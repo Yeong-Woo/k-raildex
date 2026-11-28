@@ -318,6 +318,51 @@ describe('osm-rail 수집기(DB)', () => {
     await fx.client.query(`DELETE FROM osm.way WHERE id IN (105, 106)`);
   });
 
+  it('운행 중지 노선(0048): 옛 선로(disused)와 운영 선로를 모두 받는다', async () => {
+    const author = await ensureServiceUser(fx.client, 'system', 'test');
+    await fx.client.query(
+      `INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+         (107, '{"railway":"disused","name":"시험 휴지선"}', false, ST_GeomFromText('LINESTRING(127.4 37.4, 127.41 37.41)', 4326)),
+         (108, '{"railway":"rail","name":"시험 휴지선"}', false, ST_GeomFromText('LINESTRING(127.41 37.41, 127.42 37.42)', 4326))`,
+    );
+    const line = (status: string) => ({
+      id: 'line-fx-susp',
+      name_ko: '시험 휴지선',
+      category: 'conventional',
+      rail_class: 'conventional',
+      status,
+      checked_at: '2026-11-29',
+      sources: [{ source_id: 'src-fixture-notice' }],
+      osm_map: { way_names: ['시험 휴지선'] },
+    });
+    await applyChangeset(fx.client, {
+      title: '운행 중지 노선',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [{ op: 'create', entity_type: 'line', data: line('suspended') }],
+    });
+    const ways = async () =>
+      (
+        await q<{ way_id: string }>(`SELECT way_id FROM osm.v_line_way WHERE line_id = 'line-fx-susp' ORDER BY way_id`)
+      ).map((r) => Number(r.way_id));
+    expect(await ways()).toEqual([107, 108]);
+    // 영업으로 바꾸면 운영 선로만
+    await applyChangeset(fx.client, {
+      title: '영업',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-susp', data: { status: 'operating' } }],
+    });
+    expect(await ways()).toEqual([108]);
+    await applyChangeset(fx.client, {
+      title: '되돌림',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [{ op: 'delete', entity_type: 'line', id: 'line-fx-susp', reason: '시험 정리' }],
+    });
+    await fx.client.query(`DELETE FROM osm.way WHERE id IN (107, 108)`);
+  });
+
   it('쓰기 도중 실패하면 ROLLBACK — 이전 데이터 유지, 실행 기록 failed', async () => {
     const failing: Queryable = {
       query: ((sql: string, p?: unknown[]) => {
