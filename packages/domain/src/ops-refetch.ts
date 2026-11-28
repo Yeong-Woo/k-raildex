@@ -11,6 +11,7 @@ import { documentKey, getDocument, safeFilename, sha256Hex, sniffMime, type Docu
 import { DomainError } from './errors';
 import type { FetchLike } from './external-api';
 import type { ObjectStore } from './storage';
+import { readBodyCapped } from './http-body';
 
 export interface RefetchLimits {
   maxBytes: number;
@@ -50,28 +51,13 @@ function checkScheme(raw: string): URL {
 }
 
 /** 크기 상한을 지키며 본문 읽기 */
-async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {
-  const declared = Number(res.headers.get('content-length') ?? NaN);
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    await res.body?.cancel().catch(() => {});
-    throw fail(`파일이 너무 큼(${declared} 바이트 > ${maxBytes})`, 'refetch.size');
-  }
-  if (!res.body) return Buffer.alloc(0);
-  const reader = res.body.getReader();
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw fail(`파일이 너무 큼(> ${maxBytes} 바이트)`, 'refetch.size');
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks);
-}
+const readCapped = (res: Response, maxBytes: number) =>
+  readBodyCapped(res, maxBytes, (declared) =>
+    fail(
+      declared != null ? `파일이 너무 큼(${declared} 바이트 > ${maxBytes})` : `파일이 너무 큼(> ${maxBytes} 바이트)`,
+      'refetch.size',
+    ),
+  );
 
 /** URL 내려받기(리디렉션 수동 추적) */
 export async function fetchOrigin(

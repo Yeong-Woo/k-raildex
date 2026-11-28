@@ -7,9 +7,11 @@ import {
   ScaleControl,
   setWorkerUrl,
   type GeoJSONSource,
+  type MapLayerMouseEvent,
   type LayerSpecification,
   type StyleSpecification,
 } from 'maplibre-gl';
+import { round6 } from './geo';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -135,4 +137,45 @@ export function boundsOf(fc: FeatureCollection): [[number, number], [number, num
         [maxX, maxY],
       ]
     : null;
+}
+
+/** 찍기 모드: active 동안 커서를 십자로 바꾸고 지도 클릭 한 번 → onPick(경도, 위도 — 소수 6자리) */
+export function useMapClickOnce(map: MlMap | null, active: boolean, onPick: (lng: number, lat: number) => void) {
+  const cb = useRef(onPick);
+  cb.current = onPick;
+  useEffect(() => {
+    if (!map || !active) return;
+    map.getCanvas().style.cursor = 'crosshair';
+    const onClick = (e: MapLayerMouseEvent) => cb.current(round6(e.lngLat.lng), round6(e.lngLat.lat));
+    map.once('click', onClick);
+    return () => {
+      map.off('click', onClick);
+      map.getCanvas().style.cursor = '';
+    };
+  }, [map, active]);
+}
+
+/** 레이어 점 클릭(enabled 동안) + 마우스를 올리면 손가락 커서. onClick 은 늘 최신 것을 부른다 */
+export function useLayerClick(
+  map: MlMap | null,
+  layer: string,
+  onClick: (e: MapLayerMouseEvent) => void,
+  enabled = true,
+) {
+  const cb = useRef(onClick);
+  cb.current = onClick;
+  useEffect(() => {
+    if (!map || !enabled) return;
+    const click = (e: MapLayerMouseEvent) => cb.current(e);
+    const enter = () => (map.getCanvas().style.cursor = 'pointer');
+    const leave = () => (map.getCanvas().style.cursor = '');
+    map.on('click', layer, click);
+    map.on('mouseenter', layer, enter);
+    map.on('mouseleave', layer, leave);
+    return () => {
+      map.off('click', layer, click);
+      map.off('mouseenter', layer, enter);
+      map.off('mouseleave', layer, leave);
+    };
+  }, [map, layer, enabled]);
 }

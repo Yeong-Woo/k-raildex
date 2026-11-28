@@ -35,10 +35,8 @@ export const ImporterJobSchema = z.object({
   task: z.enum([TAGO_TASK, KRIC_TASK, OSM_TASK]),
   options: ImporterOptionsSchema.default({}),
 });
-export type ImporterJob = z.input<typeof ImporterJobSchema>;
 
 export const IMPORTER_TASKS = [TAGO_TASK, KRIC_TASK, OSM_TASK] as const;
-export type ImporterTask = (typeof IMPORTER_TASKS)[number];
 
 /** 과제 실행. db 는 단일 연결(트랜잭션을 연다) */
 export async function runImporter(

@@ -10,32 +10,10 @@ import { Badge, Button, Dialog, Input } from '@k-raildex/ui';
 import { GitMerge, PauseCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorText, qs, type EntityResponse } from '../lib/api';
+import type { MergePreview, MergePreviewStation } from '@k-raildex/domain';
 import { RefInput } from '../form/widgets/RefInput';
 
-interface PreviewStation {
-  id: string;
-  name_ko: string;
-  merge_into_id: string | null;
-  has_geom: boolean;
-  lines: { line_id: string; line_name: string; status: string }[];
-}
-interface MergePreview {
-  from: PreviewStation;
-  into: PreviewStation;
-  line_stations: {
-    id: string;
-    line_id: string;
-    line_name: string;
-    status: string;
-    action: 'move' | 'combine';
-    twin_id: string | null;
-    twin_status: string | null;
-  }[];
-  references: { table: string; count: number }[];
-  distance_m: number | null;
-  adds_former_name: boolean;
-  matches_merge_into: boolean;
-}
+// 미리 보기 응답 = 도메인 타입(형식만 가져온다)
 
 const statusText = (s: string | null) => (s && isCode('status', s) ? codeLabel('status', s) : (s ?? ''));
 
@@ -48,7 +26,7 @@ async function refresh(qc: ReturnType<typeof useQueryClient>) {
   ]);
 }
 
-function StationBox({ title, s }: { title: string; s: PreviewStation }) {
+function StationBox({ title, s }: { title: string; s: MergePreviewStation }) {
   return (
     <div className="min-w-0 rounded border border-border p-2 text-xs">
       <div className="text-[11px] text-fg-muted">{title}</div>

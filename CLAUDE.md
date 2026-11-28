@@ -81,7 +81,7 @@ pnpm format             # Prettier
 ```
 apps/       web(공개 사이트, Next.js) · admin(관리 앱, Vite React) · api(NestJS) · worker(pg-boss)
 packages/   contracts(zod·코드값) · db(Drizzle·SQL·시드·픽스처) · domain(적용기·검증·계산)
-            api-client · ui · map · importers · migrate-legacy · mcp
+            api-client · ui · map · importers · migrate-legacy · mcp · storage(S3 문서 저장소·쪽 이미지 자르기, api·worker 공용)
 docker/     compose 파일
 docs/       설계·계획·결정·리뷰·legacy
 ```

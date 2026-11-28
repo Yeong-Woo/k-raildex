@@ -3,7 +3,7 @@ import pg from 'pg';
 import { createApp } from './app';
 import { loadConfig } from './config';
 import { PgBossJobQueue } from './jobs/job-queue';
-import { S3ObjectStore } from './storage/s3-store';
+import { S3ObjectStore } from '@k-raildex/storage';
 
 async function main(): Promise<void> {
   const config = loadConfig();

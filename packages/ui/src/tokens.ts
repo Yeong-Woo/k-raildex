@@ -203,7 +203,6 @@ export const STATUS_SHAPE = {
   abandoned: 'dash', // — 가로 막대
 } as const;
 export type FacilityStatus = keyof typeof STATUS_SHAPE;
-export type StatusShape = (typeof STATUS_SHAPE)[FacilityStatus];
 
 /** 계획 단계(contracts 의 14개 코드) → 단계 묶음 */
 export const STAGE_GROUP = {

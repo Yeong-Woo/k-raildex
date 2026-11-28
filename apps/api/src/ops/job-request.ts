@@ -1,5 +1,5 @@
 /** `POST /v1/admin/jobs` 본문 — 관리 앱에서 직접 보낼 수 있는 작업과 페이로드(docs/04-api.md 4-3절) */
-import { IMPORTER_TASK_LIST, JOB, type JobName, type JobPayloads } from '@k-raildex/domain';
+import { IMPORTER_TASK_LIST, JOB, type JobName } from '@k-raildex/domain';
 import { z } from 'zod';
 
 const importerTasks = IMPORTER_TASK_LIST.map((t) => t.task) as [string, ...string[]];
@@ -64,5 +64,3 @@ export const RUNNABLE_JOBS: readonly { name: JobName; label: string; description
   { name: JOB.docPageImages, label: '문서 쪽 이미지', description: 'PDF → 쪽 이미지(문서 id)' },
   { name: JOB.cleanupApiCalls, label: '외부 API 기록 정리', description: '7일 지난 응답 본문 비우기' },
 ];
-
-export type SendableJob = { [N in JobName]: { name: N; data: JobPayloads[N] } }[JobName];

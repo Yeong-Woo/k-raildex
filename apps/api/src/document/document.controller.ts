@@ -24,7 +24,7 @@ import { CurrentPrincipal, RequireScope, type Principal } from '../auth/principa
 import { ApiError } from '../common/errors';
 import { boolParam, limitParam, offsetParam } from '../common/http';
 import { DbService } from '../db/db.service';
-import { sharpCropper } from '../storage/cropper';
+import { sharpCropper } from '@k-raildex/storage';
 import { JOB_QUEUE, OBJECT_STORE } from '../tokens';
 
 type Q = Record<string, string | undefined>;

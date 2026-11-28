@@ -7,13 +7,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
+import { Marker } from 'maplibre-gl';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { Button, Card, cn } from '@k-raildex/ui';
 import { Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
 import { api, errorText, type EntityResponse } from '../lib/api';
 import type { MapPanelProps } from './EditWorkspace';
+import { round6 as round } from './geo';
 import { BASE, useMapPick } from './pick';
+import { useLayerClick, useMapClickOnce } from './useMap';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 
 interface FacilityData {
@@ -28,7 +30,6 @@ interface FacilityData {
   functions: string[];
 }
 type LngLat = { lng: number; lat: number };
-const round = (v: number) => Math.round(v * 1e6) / 1e6;
 
 export function FacilityEditMap({
   map,
@@ -67,40 +68,22 @@ export function FacilityEditMap({
 
   useMapPick(map, BASE, 'facility', onPick, !placing);
 
-  // 시설 점 클릭 → 고르기
-  useEffect(() => {
-    if (!map) return;
-    const onClick = (e: MapLayerMouseEvent) => {
-      if (placing) return;
+  // 시설 점 클릭 → 고르기(찍기 중이 아닐 때)
+  useLayerClick(
+    map,
+    'depots-depot',
+    (e) => {
       const id = e.features?.[0]?.properties?.facility_id;
       if (typeof id === 'string') select(id);
-    };
-    const enter = () => (map.getCanvas().style.cursor = 'pointer');
-    const leave = () => (map.getCanvas().style.cursor = '');
-    map.on('click', 'depots-depot', onClick);
-    map.on('mouseenter', 'depots-depot', enter);
-    map.on('mouseleave', 'depots-depot', leave);
-    return () => {
-      map.off('click', 'depots-depot', onClick);
-      map.off('mouseenter', 'depots-depot', enter);
-      map.off('mouseleave', 'depots-depot', leave);
-    };
-  }, [map, placing]);
+    },
+    !placing,
+  );
 
   // 찍기 모드: 지도 클릭 = 새 좌표
-  useEffect(() => {
-    if (!map || !placing) return;
-    map.getCanvas().style.cursor = 'crosshair';
-    const onClick = (e: MapLayerMouseEvent) => {
-      setPending({ lng: round(e.lngLat.lng), lat: round(e.lngLat.lat) });
-      setPlacing(false);
-    };
-    map.once('click', onClick);
-    return () => {
-      map.off('click', onClick);
-      map.getCanvas().style.cursor = '';
-    };
-  }, [map, placing]);
+  useMapClickOnce(map, placing, (lng, lat) => {
+    setPending({ lng, lat });
+    setPlacing(false);
+  });
 
   // 표식(끌 수 있음)
   const shown: LngLat | null = pending ?? (data?.geom ? { lng: data.geom.lng, lat: data.geom.lat } : null);

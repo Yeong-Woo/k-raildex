@@ -1,8 +1,11 @@
 /** 운영 API 응답 형태(apps/api ops.controller · packages/domain ops.ts)와 조회 훅 */
 import { useQuery } from '@tanstack/react-query';
+import type { AgentBudgetStatus, JobState, OpsJob, OpsStatus, ValidationResult } from '@k-raildex/domain';
 import { api, apiOptional, qs } from '../lib/api';
 
-export type JobState = 'created' | 'retry' | 'active' | 'completed' | 'cancelled' | 'failed';
+// 응답 형태는 도메인 타입을 그대로 쓴다(형식만 가져오므로 브라우저 번들에 서버 코드가 들어가지 않는다)
+export type { JobState, OpsJob, OpsStatus, ValidationResult };
+export type AgentBudget = AgentBudgetStatus;
 export const PENDING_STATES: readonly JobState[] = ['created', 'retry', 'active'];
 
 export const STATE_LABEL: Record<JobState, string> = {
@@ -22,63 +25,9 @@ export const STATE_TONE: Record<JobState, 'neutral' | 'good' | 'warn' | 'danger'
   failed: 'danger',
 };
 
-export interface OpsJob {
-  id: string;
-  kind: 'job' | 'run';
-  name: string;
-  state: JobState;
-  data: unknown;
-  output: unknown;
-  error: string | null;
-  created_at: string | null;
-  started_at: string | null;
-  completed_at: string | null;
-  retry_count: number | null;
-  singleton_key: string | null;
-  trigger?: string | null;
-  cost_usd?: number | null;
-  model?: string | null;
-  input_tokens?: number | null;
-  output_tokens?: number | null;
-  changeset_ids?: string[];
-  log?: string | null;
-}
-
-export interface OpsStatus {
-  failed_jobs_24h: number;
-  failed_runs_24h: number;
-  last_backup_at: string | null;
-  queue_depth: number;
-  active: number;
-  recent_failures: { id: string; kind: 'job' | 'run'; name: string; error: string | null; at: string | null }[];
-}
-
 export interface RunnableJobs {
   items: { task: string; label: string; description: string }[];
   jobs: { name: string; label: string; description: string }[];
-}
-
-export interface AgentBudget {
-  monthly_usd: number;
-  is_default: boolean;
-  updated_at: string | null;
-  month: string;
-  spent_usd: number;
-  runs: number;
-  remaining_usd: number;
-  exceeded: boolean;
-}
-
-export interface ValidationResult {
-  at: string;
-  ms: number;
-  entity_count: number;
-  rules: string[];
-  hard_count: number;
-  hard: { rule: string; entity_id?: string; entity_type: string | null; label: string; message: string }[];
-  hard_truncated: boolean;
-  soft_counts: { id: string; title: string; count: number; note?: string }[];
-  soft_total: number;
 }
 
 export interface ApiToken {

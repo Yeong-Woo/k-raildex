@@ -22,7 +22,6 @@ export const pubList = <T extends z.ZodType>(item: T) =>
 
 /** 이름·id 만 있는 참조 */
 export const pubRefSchema = z.object({ id: z.string(), name_ko: z.string() }).strict();
-export type PublicRef = z.infer<typeof pubRefSchema>;
 
 /** 공개 다운로드 가능한 원문(Q39·Q75 A) */
 export const pubDocumentSchema = z

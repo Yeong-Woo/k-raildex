@@ -1,6 +1,5 @@
 /** 개체 읽기: DB 행 → 계약 Read 모양(packages/contracts) */
 import { entityContracts, type EntityType } from '@k-raildex/contracts';
-import type { z } from 'zod';
 import type { Queryable } from './db';
 import { DomainError } from './errors';
 import { ENTITY_SPECS, readField, selectExprs, STOP_PATTERNS_FIELD, type ChildSpec } from './mapping';
@@ -138,5 +137,3 @@ export function toCreateShape(type: EntityType, read: AnyObject): AnyObject {
   for (const [k, v] of Object.entries(read)) if (keys.has(k)) out[k] = v;
   return out;
 }
-
-export type ReadOf<T extends EntityType> = z.infer<(typeof entityContracts)[T]['read']>;

@@ -21,8 +21,8 @@ import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { kmRegressions, type LsRow } from '../lib/line-stations';
 import { useLabel } from '../form/widgets/RefInput';
 import { newLineStationRow, useLineStations } from '../editors/useLineStations';
-import { bestInsertIndex, type Coord } from './geo';
-import { boundsOf, EMPTY_FC, useGeoJsonLayer, type FeatureCollection } from './useMap';
+import { bestInsertIndex, round6, type Coord } from './geo';
+import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapClickOnce, type FeatureCollection } from './useMap';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, OVERLAY_BEFORE, useMapPick } from './pick';
@@ -223,17 +223,7 @@ export function LineMapEditor({
   );
 
   // 좌표 찍기: 지도 클릭 = 새 좌표(한 번), 그 뒤 표식을 끌어 다듬는다
-  useEffect(() => {
-    if (!map || !placingId || pendingCoord) return;
-    map.getCanvas().style.cursor = 'crosshair';
-    const onClick = (e: MapLayerMouseEvent) =>
-      setPendingCoord([Number(e.lngLat.lng.toFixed(6)), Number(e.lngLat.lat.toFixed(6))]);
-    map.once('click', onClick);
-    return () => {
-      map.off('click', onClick);
-      map.getCanvas().style.cursor = '';
-    };
-  }, [map, placingId, pendingCoord]);
+  useMapClickOnce(map, !!placingId && !pendingCoord, (lng, lat) => setPendingCoord([lng, lat]));
   const pendingMarker = useRef<Marker | null>(null);
   useEffect(() => {
     pendingMarker.current?.remove();
@@ -243,7 +233,7 @@ export function LineMapEditor({
     m.getElement().dataset.testid = 'lm-place-marker';
     m.on('dragend', () => {
       const p = m.getLngLat();
-      setPendingCoord([Number(p.lng.toFixed(6)), Number(p.lat.toFixed(6))]);
+      setPendingCoord([round6(p.lng), round6(p.lat)]);
     });
     pendingMarker.current = m;
     return () => {

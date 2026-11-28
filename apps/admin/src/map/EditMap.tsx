@@ -9,14 +9,15 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
-import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
+import { Marker } from 'maplibre-gl';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CLOSED_LINE, CONSTRUCTION_LINE, STATUS_COLORS, STOP_KIND_STROKE } from '@k-raildex/map';
 import { Button, Card } from '@k-raildex/ui';
 import { Copy, Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
-import type { FeatureCollection } from './useMap';
+import { round6 as round } from './geo';
+import { useLayerClick, useMapClickOnce, type FeatureCollection } from './useMap';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, useMapPick } from './pick';
@@ -34,8 +35,6 @@ interface StationData {
 type LngLat = { lng: number; lat: number };
 /** from = 좌표를 가져온 역(있으면 "기존 역 좌표"로 저장) */
 type Pending = LngLat & { from?: { id: string; name: string } };
-
-const round = (v: number) => Math.round(v * 1e6) / 1e6;
 
 export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   const search = useSearch({ from: '/map' });
@@ -82,42 +81,19 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
     void navigate({ search: (s) => ({ ...s, tab: 'edit', station: id ?? undefined }) });
   };
 
-  // 역 점 클릭 → 선택, 커서
-  useEffect(() => {
-    if (!map) return;
-    const onClick = (e: MapLayerMouseEvent) => {
-      const id = e.features?.[0]?.properties?.station_id;
-      if (typeof id !== 'string') return;
-      if (pickingRef.current) void takeFrom(id);
-      else select(id);
-    };
-    const enter = () => (map.getCanvas().style.cursor = 'pointer');
-    const leave = () => (map.getCanvas().style.cursor = '');
-    map.on('click', 'current-station', onClick);
-    map.on('mouseenter', 'current-station', enter);
-    map.on('mouseleave', 'current-station', leave);
-    return () => {
-      map.off('click', 'current-station', onClick);
-      map.off('mouseenter', 'current-station', enter);
-      map.off('mouseleave', 'current-station', leave);
-    };
-    // select·takeFrom 은 ref·navigate 로만 상태를 바꾼다
-  }, [map]);
+  // 역 점 클릭 → 선택(다른 역 좌표 쓰기 중이면 그 역 좌표 가져오기)
+  useLayerClick(map, 'current-station', (e) => {
+    const id = e.features?.[0]?.properties?.station_id;
+    if (typeof id !== 'string') return;
+    if (pickingRef.current) void takeFrom(id);
+    else select(id);
+  });
 
   // 좌표 찍기 모드: 지도 클릭 = 새 좌표
-  useEffect(() => {
-    if (!map || !placing) return;
-    map.getCanvas().style.cursor = 'crosshair';
-    const onClick = (e: MapLayerMouseEvent) => {
-      setPending({ lng: round(e.lngLat.lng), lat: round(e.lngLat.lat) });
-      setPlacing(false);
-    };
-    map.once('click', onClick);
-    return () => {
-      map.off('click', onClick);
-      map.getCanvas().style.cursor = '';
-    };
-  }, [map, placing]);
+  useMapClickOnce(map, placing, (lng, lat) => {
+    setPending({ lng, lat });
+    setPlacing(false);
+  });
 
   // 다른 역 좌표 가져오기(그 역에 좌표가 있어야 한다 — V-H08)
   const takeFrom = async (fromId: string) => {

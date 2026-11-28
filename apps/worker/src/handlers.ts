@@ -12,7 +12,7 @@ import {
 } from '@k-raildex/domain';
 import { runImporter, type ImporterOptions } from '@k-raildex/importers';
 import type pg from 'pg';
-import { sharpCropper } from './cropper';
+import { sharpCropper } from '@k-raildex/storage';
 
 export interface WorkerDeps {
   pool: pg.Pool;

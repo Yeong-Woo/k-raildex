@@ -418,11 +418,6 @@ export async function extractDocumentText(
   });
 }
 
-export interface PageImage {
-  page: number;
-  document: DocumentRow;
-}
-
 /** 이미 만든 쪽 이미지(쪽 순) */
 export async function listPageImages(db: Queryable, id: string): Promise<DocumentRow[]> {
   await getDocument(db, id);

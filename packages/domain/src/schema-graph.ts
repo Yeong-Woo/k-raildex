@@ -450,12 +450,7 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
         sub: f.kind,
         table: 'facility',
       });
-      b.edge(
-        fk,
-        lk,
-        f.role === 'serves' ? '담당 노선' : f.role === 'located' ? '노선 위 정거장' : '붙은 선로',
-        'facility_line',
-      );
+      b.edge(fk, lk, f.role === 'serves' ? '담당 노선' : '붙은 선로', 'facility_line');
     }
     // 지도: OSM 선형(v_line_way)·계획 선형(v_line_plan_shape)
     const way = await one<{ n: number; km: number | null; cons: number }>(

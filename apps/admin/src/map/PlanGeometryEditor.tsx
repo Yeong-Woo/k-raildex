@@ -15,9 +15,9 @@ import { Badge, Button, Card, cn, Input, Label, Select, Textarea } from '@k-rail
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
-import { curveThrough, lengthKm, parseLineGeoJson, type Coord } from './geo';
+import { curveThrough, lengthKm, parseLineGeoJson, round6, type Coord } from './geo';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
-import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
+import { boundsOf, EMPTY_FC, useGeoJsonLayer, useLayerClick, useMapLibre, type FeatureCollection } from './useMap';
 import { useFeaturePopup } from './FeaturePopup';
 
 type Kind = PlanGeometry['kind'];
@@ -239,9 +239,10 @@ export function PlanGeometryEditor({
 
   // schematic: 역 클릭 → 경유역 추가
   const schematic = draft?.kind === 'schematic';
-  useEffect(() => {
-    if (!map || !schematic) return;
-    const onClick = (e: MapLayerMouseEvent) => {
+  useLayerClick(
+    map,
+    'current-station',
+    (e) => {
       const f = e.features?.[0];
       const p = f?.properties as { station_id?: string; name_ko?: string; own_coord?: string | Coord } | undefined;
       if (!p?.station_id) return;
@@ -251,18 +252,9 @@ export function PlanGeometryEditor({
       update((d) =>
         d.via[d.via.length - 1]?.id === id ? d : { ...d, via: [...d.via, { id, name: p.name_ko ?? id, coord }] },
       );
-    };
-    const enter = () => (map.getCanvas().style.cursor = 'pointer');
-    const leave = () => (map.getCanvas().style.cursor = '');
-    map.on('click', 'current-station', onClick);
-    map.on('mouseenter', 'current-station', enter);
-    map.on('mouseleave', 'current-station', leave);
-    return () => {
-      map.off('click', 'current-station', onClick);
-      map.off('mouseenter', 'current-station', enter);
-      map.off('mouseleave', 'current-station', leave);
-    };
-  }, [map, schematic]);
+    },
+    schematic,
+  );
 
   // traced·official 그리기: 지도 클릭 → 마지막 줄에 꼭짓점
   useEffect(() => {
@@ -270,7 +262,7 @@ export function PlanGeometryEditor({
     map.getCanvas().style.cursor = 'crosshair';
     const onClick = (e: MapLayerMouseEvent) => {
       if (e.originalEvent.target !== map.getCanvas()) return; // 꼭짓점 표식 클릭은 무시
-      const c: Coord = [Math.round(e.lngLat.lng * 1e6) / 1e6, Math.round(e.lngLat.lat * 1e6) / 1e6];
+      const c: Coord = [round6(e.lngLat.lng), round6(e.lngLat.lat)];
       update((d) => {
         const ls = d.lines.length ? d.lines.map((l) => [...l]) : [[]];
         ls[ls.length - 1]!.push(c);

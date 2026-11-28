@@ -17,6 +17,7 @@
     "@k-raildex/contracts": "workspace:*",
     "@k-raildex/db": "workspace:*",
     "@k-raildex/domain": "workspace:*",
+    "@k-raildex/storage": "workspace:*",
     "@nestjs/common": "12.5.1",
     "@nestjs/core": "12.5.1",
     "@nestjs/platform-fastify": "12.5.1",

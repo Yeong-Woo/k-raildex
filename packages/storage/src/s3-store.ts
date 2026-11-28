@@ -1,6 +1,6 @@
 /**
  * S3 호환 문서 저장소(로컬 SeaweedFS, 운영 R2 복제). 버킷이 없으면 처음 쓸 때 만든다.
- * (같은 구현이 apps/worker/src/s3-store.ts 에 있다 — 앱마다 @aws-sdk 의존성을 따로 가져서)
+ * api·worker 가 함께 쓴다(2026-11-29 두 앱의 같은 복사본을 합침). @aws-sdk·sharp 는 실행 시 각 앱의 node_modules 에서 찾으므로 앱 의존성에도 남긴다.
  */
 import type { Readable } from 'node:stream';
 import {

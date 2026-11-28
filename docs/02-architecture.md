@@ -83,13 +83,14 @@ k-raildex/
 │  ├─ map/            MapLibre 공용(스타일, 레이어 정의, VWorld 설정)
 │  ├─ importers/      공공데이터 수집·정규화(TAGO, 레일포털, 관보, 연표 …) — 08 문서
 │  ├─ migrate-legacy/ 기존 시스템 → 새 DB 이관 도구 (07 문서, 1회성이지만 반복 실행 가능)
+│  ├─ storage/        S3 호환 문서 저장소·쪽 이미지 자르기(sharp) — api·worker 공용(2026-11-29 두 앱의 복사본을 합침)
 │  └─ mcp/            (후순위) 에이전트용 MCP 서버
 ├─ docs/
 ├─ docker/            Dockerfile·compose
 └─ .github/workflows/
 ```
 
-의존 방향: `apps/* → packages/{api-client,ui,map,contracts}`, `apps/api·worker → packages/{domain,db,contracts,importers}`. `contracts` 는 다른 패키지에 의존하지 않는다.
+의존 방향: `apps/* → packages/{api-client,ui,map,contracts}`, `apps/api·worker → packages/{domain,db,contracts,importers,storage}`. `contracts` 는 다른 패키지에 의존하지 않는다.
 
 ## 4. 데이터 흐름
 

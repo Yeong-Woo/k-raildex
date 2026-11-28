@@ -5,7 +5,6 @@
  */
 import { codes, type Code } from '@k-raildex/contracts';
 
-export type AreaCode = Code<'area'>;
 export const AREA_TABS = codes.area.values.filter((a) => a !== 'national');
 
 export function areaMatches(areas: readonly string[], area: string): boolean {

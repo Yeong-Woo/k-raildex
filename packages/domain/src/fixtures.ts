@@ -8,13 +8,6 @@ const D = '2026-11-20';
 const SRC = 'src-fixture-notice';
 const src = [{ source_id: SRC }];
 
-export const FIXTURE_IDS = {
-  source: SRC,
-  stations: ['stn-fx-a', 'stn-fx-b', 'stn-fx-c', 'stn-fx-d', 'stn-fx-e', 'stn-fx-closed'],
-  lines: ['line-fx-one', 'line-fx-two'],
-  plans: ['plan-fx-ext', 'plan-fx-replace', 'plan-fx-withdrawn'],
-} as const;
-
 export function fixtureOps(): Op[] {
   const station = (
     id: string,

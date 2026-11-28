@@ -16,6 +16,7 @@ import { documentKey, getDocument, safeFilename, sha256Hex, type DocumentRow } f
 import { DomainError } from './errors';
 import { entityLabels } from './list';
 import type { ObjectStore } from './storage';
+import { readBodyCapped } from './http-body';
 
 type AnyObject = Record<string, unknown>;
 
@@ -829,28 +830,12 @@ class CallFailure extends Error {
   }
 }
 
-async function readCapped(res: Response, maxBytes: number): Promise<Buffer> {
-  const len = Number(res.headers.get('content-length') ?? NaN);
-  if (Number.isFinite(len) && len > maxBytes) {
-    await res.body?.cancel().catch(() => {});
-    throw new CallFailure('TOO_LARGE', `응답이 상한(${maxBytes} 바이트)보다 큼`, res.status);
-  }
-  if (!res.body) return Buffer.alloc(0);
-  const reader = res.body.getReader();
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => {});
-      throw new CallFailure('TOO_LARGE', `응답이 상한(${maxBytes} 바이트)보다 큼`, res.status);
-    }
-    chunks.push(Buffer.from(value));
-  }
-  return Buffer.concat(chunks);
-}
+const readCapped = (res: Response, maxBytes: number) =>
+  readBodyCapped(
+    res,
+    maxBytes,
+    () => new CallFailure('TOO_LARGE', `응답이 상한(${maxBytes} 바이트)보다 큼`, res.status),
+  );
 
 /** 허용 호스트만, 같은 호스트 리다이렉트만 따라간다(최대 3번) */
 async function fetchAllowed(

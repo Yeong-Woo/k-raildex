@@ -22,7 +22,6 @@ import { entityTypeOfId, idSchema } from '../ids';
 /** NULL 가능 열: 생략하면 null */
 export const nullish = <T extends z.ZodType>(schema: T) => schema.nullable().default(null);
 
-export const textSchema = z.string();
 export const optText = () => nullish(z.string());
 export const optInt = () => nullish(z.number().int());
 export const optPositiveInt = () => nullish(z.number().int().positive());

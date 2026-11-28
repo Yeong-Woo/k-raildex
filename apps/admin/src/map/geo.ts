@@ -19,7 +19,8 @@ export function lengthKm(lines: Coord[][]): number {
   return s;
 }
 
-const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
+/** 좌표 소수 6자리(약 0.1 m) — 편집기가 저장·표시하는 좌표 */
+export const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
 
 /**
  * 경유역을 지나는 곡선(중심 Catmull-Rom, alpha 0.5). 표시용 개략 선형이므로 경유역은 반드시 지나고 사이를 부드럽게 잇는다.

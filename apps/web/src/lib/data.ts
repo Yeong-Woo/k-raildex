@@ -149,10 +149,6 @@ export const getPlans = cache(() => apiGetAll<PlanItem>('/plans', publicPlanList
 export const getPlan = cache((id: string) =>
   apiGet(`/plans/${encodeURIComponent(id)}`, publicPlanDetailSchema, { tags: [`kr-id:${id}`] }),
 );
-/** 다른 화면에서 곁들여 읽을 때(없으면 null) */
-export const findPlan = cache((id: string) =>
-  apiGet(`/plans/${encodeURIComponent(id)}`, publicPlanDetailSchema, { tags: [`kr-id:${id}`], nullOn404: true }),
-);
 export const getPrograms = cache(() => apiGetAll<Program>('/plan-programs', publicPlanProgramListSchema));
 export const getProgram = cache((id: string) =>
   apiGet(`/plan-programs/${encodeURIComponent(id)}`, publicPlanProgramDetailSchema, { tags: [`kr-id:${id}`] }),

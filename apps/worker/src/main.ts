@@ -1,6 +1,6 @@
 /** worker 진입점. 환경 변수: DATABASE_URL, S3_ENDPOINT·S3_REGION·S3_BUCKET·S3_ACCESS_KEY·S3_SECRET_KEY(.env.example) */
 import { UnconfiguredObjectStore, type ObjectStore } from '@k-raildex/domain';
-import { S3ObjectStore } from './s3-store';
+import { S3ObjectStore } from '@k-raildex/storage';
 import { startWorker } from './worker';
 
 async function main(): Promise<void> {
