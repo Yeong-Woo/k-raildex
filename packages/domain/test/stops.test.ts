@@ -180,5 +180,11 @@ describe('정거장 순서 표(v_line_stop·v_line_stop_link)', () => {
     const at = (id: string) => one!.stations.find((s) => s.station_id === id)!.transfer_line_ids;
     expect(at('stn-fx-a')).toEqual(['line-fx-two']);
     expect(at('stn-fx-sig')).toEqual([]);
+    // 관리 앱 정거장 순서 표: 접속 노선은 남기되 환승 여부를 표시
+    const table = await lineStopTable(db, 'line-fx-one');
+    expect(table.find((r) => r.station_id === 'stn-fx-sig')!.connections).toEqual([
+      expect.objectContaining({ line_id: 'line-fx-two', transfer: false }),
+    ]);
+    expect(table.find((r) => r.station_id === 'stn-fx-a')!.connections[0]).toMatchObject({ transfer: true });
   });
 });

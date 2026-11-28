@@ -37,7 +37,7 @@ export interface LineStopRow {
   prev: StopLinkRef[];
   next: StopLinkRef[];
   /** 같은 역 그룹에 정거장이 있는 다른 노선 */
-  connections: { line_id: string; name_ko: string | null; status: string }[];
+  connections: { line_id: string; name_ko: string | null; status: string; transfer: boolean }[];
   region_code: string | null;
   region_name: string | null;
   address: string | null;
@@ -62,7 +62,10 @@ export async function lineStopTable(db: Queryable, lineId: string): Promise<Line
             coalesce(x.name_en, s.name_en) AS name_en, v.stop_class, x.korail_class, v.status, v.km,
             x.opened_value, x.opened_precision, x.closed_value, x.closed_precision,
             s.region_code, r.name_ko AS region_name, s.address,
-            coalesce((SELECT json_agg(json_build_object('line_id', o.line_id, 'name_ko', ol.name_ko, 'status', o.status)
+            coalesce((SELECT json_agg(json_build_object('line_id', o.line_id, 'name_ko', ol.name_ko, 'status', o.status,
+                                      -- 환승(여객 취급 정거장끼리, v_line_station_transfer 0047) / 접속만
+                                      'transfer', EXISTS (SELECT 1 FROM v_line_station_transfer t WHERE t.line_id = v.line_id
+                                                            AND t.station_id = v.station_id AND t.transfer_line_id = o.line_id))
                                       ORDER BY ol.name_ko, o.line_id)
                         FROM line_station o JOIN line ol ON ol.id = o.line_id AND ol.deleted_at IS NULL
                        WHERE o.station_id = v.station_id AND o.deleted_at IS NULL AND o.line_id <> v.line_id), '[]') AS connections

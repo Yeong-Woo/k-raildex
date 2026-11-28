@@ -93,7 +93,14 @@ export default async function StationPage({ params, searchParams }: { params: Pa
         badges={
           <>
             <StatusBadge status={s.status} />
-            {s.kind !== 'station' ? <span className="badge outline">{codeLabel('stationKind', s.kind)}</span> : null}
+            {s.kind !== 'station' ? (
+              <span
+                className="badge outline"
+                title="여객을 취급하지 않는 역 그룹 — 여기서 다른 노선으로 갈아탈 수 없습니다"
+              >
+                {codeLabel('stationKind', s.kind)} · 여객 취급 안 함
+              </span>
+            ) : null}
             {classes.map((c) => (
               <span
                 key={c}

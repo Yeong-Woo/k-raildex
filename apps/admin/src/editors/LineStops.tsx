@@ -32,7 +32,7 @@ interface StopRow {
   km: number | null;
   prev: LinkRef[];
   next: LinkRef[];
-  connections: { line_id: string; name_ko: string | null; status: string }[];
+  connections: { line_id: string; name_ko: string | null; status: string; transfer: boolean }[];
   region_name: string | null;
   address: string | null;
 }
@@ -131,9 +131,15 @@ function Section({ title, rows }: { title: string; rows: StopRow[] }) {
                           to="/data/$type/$id"
                           params={{ type: 'line', id: c.line_id }}
                           search={{ tab: 'stations' } as never}
-                          className={cn('hover:underline', c.status !== 'operating' && 'text-fg-muted')}
+                          className={cn(
+                            'hover:underline',
+                            c.status !== 'operating' && 'text-fg-muted',
+                            !c.transfer && 'text-fg-muted italic',
+                          )}
+                          title={c.transfer ? '환승' : '접속만(여객 취급 정거장끼리가 아니라 환승 아님)'}
                         >
                           {c.name_ko ?? c.line_id}
+                          {c.transfer ? null : <span className="ml-0.5 text-[10px] not-italic">(접속)</span>}
                         </Link>
                       </span>
                     ))}
@@ -184,7 +190,7 @@ export function LineStopTable({ lineId }: { lineId: string }) {
       <div className="flex flex-wrap items-center gap-3 text-xs text-fg-muted">
         <span>
           정거장 {all.length}곳. 역간 거리 = 앞 정거장과의 영업 거리 차이(둘 다 있을 때만). 구분 = 코레일 정거장
-          등급(조차장·신호장·신호소) 또는 역 그룹 종류.
+          등급(조차장·신호장·신호소) 또는 역 그룹 종류. 접속 노선의 "(접속)" = 여객 취급 정거장끼리가 아니라 환승 아님.
         </span>
         {closedCount ? (
           <label className="flex items-center gap-1">
