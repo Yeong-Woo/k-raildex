@@ -29,10 +29,10 @@ export const BASE: PickLayers = {
 export const OVERLAY_BEFORE = 'facility-tracks-track';
 const ORDER: PickKind[] = ['station', 'facility', 'line'];
 const PROP: Record<PickKind, string> = { station: 'station_id', facility: 'facility_id', line: 'line_id' };
-export const PICK_KIND_LABEL: Record<PickKind, string> = { station: '역 그룹', facility: '시설', line: '노선' };
+const PICK_KIND_LABEL: Record<PickKind, string> = { station: '역 그룹', facility: '시설', line: '노선' };
 
 /** 클릭 지점의 맨 위 대상(순서: 역 그룹 > 시설 > 노선) */
-export function pickAt(map: MlMap, e: MapMouseEvent, layers: PickLayers): PickHit | null {
+function pickAt(map: MlMap, e: MapMouseEvent, layers: PickLayers): PickHit | null {
   const pad = 5;
   const box: [[number, number], [number, number]] = [
     [e.point.x - pad, e.point.y - pad],

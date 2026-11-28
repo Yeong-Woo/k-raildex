@@ -74,7 +74,7 @@ const emptyDraft = (): Draft => ({
 });
 
 /** 문서 한 건(공개 가능 여부 확인용). 없으면 null */
-export function useDocument(id: string | null) {
+function useDocument(id: string | null) {
   return useQuery({
     queryKey: ['document', id],
     enabled: !!id,

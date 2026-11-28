@@ -11,7 +11,7 @@ type Def = {
 };
 export type Z = { _zod: { def: Def }; shape?: Record<string, Z> };
 
-export function def(s: Z): Def {
+function def(s: Z): Def {
   return s._zod.def;
 }
 
@@ -44,14 +44,14 @@ export function arrayElement(s: Z): Z | null {
   return def(b).type === 'array' ? (def(b).element ?? null) : null;
 }
 
-export function enumValues(s: Z): string[] | null {
+function enumValues(s: Z): string[] | null {
   const b = unwrap(s).base;
   const d = def(b);
   return d.type === 'enum' && d.entries ? Object.values(d.entries) : null;
 }
 
 /** 값 목록이 같은 코드값 도메인(라벨용) */
-export function codeDomainOf(values: string[]): CodeDomain | null {
+function codeDomainOf(values: string[]): CodeDomain | null {
   const key = [...values].sort().join('|');
   for (const [k, v] of Object.entries(codes)) if ([...v.values].sort().join('|') === key) return k as CodeDomain;
   return null;

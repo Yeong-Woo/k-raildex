@@ -31,7 +31,7 @@ import { jobRequestSchema, RUNNABLE_JOBS, type JobRequest } from './job-request'
 type Q = Record<string, string | undefined>;
 
 /** 동기 전체 검증을 허용하는 최대 활성 개체 수(그보다 크면 작업으로 보낸다) */
-export const SYNC_VALIDATE_MAX_ENTITIES = 50_000;
+const SYNC_VALIDATE_MAX_ENTITIES = 50_000;
 
 @Controller('v1/admin')
 export class OpsController {

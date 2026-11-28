@@ -36,7 +36,7 @@ export class ApiError extends Error {
   }
 }
 
-export const DOMAIN_STATUS: Record<DomainErrorCode, number> = {
+const DOMAIN_STATUS: Record<DomainErrorCode, number> = {
   not_found: 404,
   id_taken: 409,
   version_conflict: 409,
@@ -61,7 +61,7 @@ const HTTP_CODE: Record<number, string> = {
   503: 'service_unavailable',
 };
 
-export function zodDetails(err: z.ZodError, prefix = ''): ErrorDetail[] {
+function zodDetails(err: z.ZodError, prefix = ''): ErrorDetail[] {
   return err.issues.map((i) => ({ path: prefix + i.path.join('.'), rule: 'schema', message: i.message }));
 }
 
@@ -81,7 +81,7 @@ export function domainErrorBody(e: DomainError): ErrorBody {
   return body;
 }
 
-export function toErrorResponse(e: unknown): { status: number; body: ErrorBody } {
+function toErrorResponse(e: unknown): { status: number; body: ErrorBody } {
   if (e instanceof DomainError) return { status: DOMAIN_STATUS[e.code], body: domainErrorBody(e) };
   if (e instanceof z.ZodError)
     return { status: 400, body: { error: { code: 'bad_request', message: '요청 형식 오류', details: zodDetails(e) } } };

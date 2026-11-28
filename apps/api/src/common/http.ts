@@ -12,8 +12,6 @@ export function entityTypeParam(raw: string): EntityType {
   throw new ApiError(404, 'not_found', `알 수 없는 개체 종류: ${raw}`);
 }
 
-export const kebab = (t: EntityType): string => t.replace(/_/g, '-');
-
 export const boolParam = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0', ''])])
   .optional()

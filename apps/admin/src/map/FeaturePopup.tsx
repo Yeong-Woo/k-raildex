@@ -11,9 +11,7 @@ import { codeLabel, formatFuzzy, isCode, type FuzzyDate } from '@k-raildex/contr
 import { NO_COLOR_LINE, STAGE_FALLBACK_COLOR } from '@k-raildex/map';
 import { api } from '../lib/api';
 import { router } from '../router';
-import { keyOf, pickTargets, targetOf, type PopupTarget } from './targets';
-
-export { pickTargets, targetOf, type PopupTarget };
+import { keyOf, pickTargets, type PopupTarget } from './targets';
 
 const label = (
   domain: 'status' | 'railClass' | 'lineCategory' | 'planStage' | 'coordSource' | 'stationKind',
@@ -367,7 +365,7 @@ function highlight(map: MlMap, layers: string[], t: PopupTarget | null, preview 
 let open: { popup: Popup; root: Root } | null = null;
 
 /** 팝업 하나만 연다(이전 것은 닫음). candidates 가 여러 개면 고르기 목록부터 */
-export function showFeaturePopup(
+function showFeaturePopup(
   map: MlMap,
   qc: QueryClient,
   lngLat: [number, number],

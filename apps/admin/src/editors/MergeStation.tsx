@@ -48,7 +48,7 @@ function StationBox({ title, s }: { title: string; s: MergePreviewStation }) {
   );
 }
 
-export function MergeStationDialog({
+function MergeStationDialog({
   fromId,
   defaultIntoId,
   open,

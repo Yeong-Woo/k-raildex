@@ -39,7 +39,7 @@ export function parseAt(raw: string | null | undefined, years: readonly number[]
   return { mode: 'year', year: Math.min(hi, Math.max(lo, y)) };
 }
 
-export function atParam(at: MapAt): string | undefined {
+function atParam(at: MapAt): string | undefined {
   return at.mode === 'current' ? undefined : at.mode === 'future' ? 'future' : String(at.year);
 }
 

@@ -1,6 +1,6 @@
 /** 운행 계통 정차 패턴 비교표·운행 시간 요약(순수 함수 — test/patterns.test.ts) */
 
-export interface PatternStop {
+interface PatternStop {
   station_id: string;
   name_ko: string;
   line_id: string;

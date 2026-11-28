@@ -18,7 +18,7 @@ export interface IngestConfigRow {
 }
 
 /** RAFIS 역 CSV(cp949) → 역약어명 → 역명 목록(약어와 역명이 같으면 뺀다 — 기존 build-timetables.ts 규칙) */
-export function parseRafisAbbr(buf: Buffer): Record<string, string[]> {
+function parseRafisAbbr(buf: Buffer): Record<string, string[]> {
   const text =
     buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf
       ? buf.subarray(3).toString('utf8')
@@ -46,7 +46,7 @@ export function parseRafisAbbr(buf: Buffer): Record<string, string[]> {
  * - Q109 A: 원본 오기 "센럴파크"(인천 1호선), 역번호가 붙은 "215인천가좌"(인천 2호선)만 넣는다.
  *   깨진 셀 7건은 추정하지 않고 버린다(C-1, 리포트만).
  */
-export const KRIC_NAME_FIXES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+const KRIC_NAME_FIXES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   I4103: { 당고개: 'stn-buramsan' },
   S2801: { 센럴파크: 'stn-central-park' },
   S2802: { '215인천가좌': 'stn-incheon-gajwa' },

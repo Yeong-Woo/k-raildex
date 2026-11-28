@@ -161,7 +161,7 @@ export function Section({
 }
 
 /** 오류 제보(GitHub 이슈 양식). 주소 환경 변수가 없으면 그리지 않는다 */
-export function ReportLink({ title, path }: { title: string; path: string }) {
+function ReportLink({ title, path }: { title: string; path: string }) {
   const url = issueUrl(process.env.PUBLIC_ISSUES_URL || process.env.NEXT_PUBLIC_ISSUE_URL, title, path);
   if (!url) return null;
   return (

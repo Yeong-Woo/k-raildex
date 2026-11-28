@@ -21,7 +21,7 @@ import {
 } from './common';
 import { operatorOfEnum } from './operator-map';
 
-export const CHRONOLOGY_SOURCE = 'src-kric-chronology';
+const CHRONOLOGY_SOURCE = 'src-kric-chronology';
 
 /** 이벤트는 수기(events-manual.yaml) + 철도통합연표 기원만 저장한다. 나머지는 DB 뷰가 같은 id 로 만든다(D-3) */
 export function isStoredEvent(e: LEvent, manualIds: Set<string>): boolean {
@@ -216,7 +216,7 @@ export function transformRouteMap(m: LRouteMap, report: MigrationReport, editorN
   };
 }
 
-export const GLOSSARY_SOURCE = 'src-manual-curation';
+const GLOSSARY_SOURCE = 'src-manual-curation';
 
 /** 용어 id: term-<절 번호>-<절 안 순번>(한글 용어를 로마자로 바꾸지 않는다) */
 export function transformGlossary(

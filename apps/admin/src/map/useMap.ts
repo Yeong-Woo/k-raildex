@@ -27,11 +27,11 @@ import {
 // 번들러가 워커 파일을 옮기므로 위치를 직접 알려 준다
 setWorkerUrl(workerUrl);
 
-export const VWORLD_KEY = (import.meta.env.VITE_VWORLD_API_KEY as string | undefined) || null;
+const VWORLD_KEY = (import.meta.env.VITE_VWORLD_API_KEY as string | undefined) || null;
 export const GOOGLE_MAPS_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) || null;
 /** OSM "교통 지도"(Thunderforest Transport) 타일 키 — 없으면 그 배경은 목록에 없다 */
-export const THUNDERFOREST_KEY = (import.meta.env.VITE_THUNDERFOREST_API_KEY as string | undefined) || null;
-export const BASEMAP_KEYS: BasemapKeys = { vworldKey: VWORLD_KEY, thunderforestKey: THUNDERFOREST_KEY };
+const THUNDERFOREST_KEY = (import.meta.env.VITE_THUNDERFOREST_API_KEY as string | undefined) || null;
+const BASEMAP_KEYS: BasemapKeys = { vworldKey: VWORLD_KEY, thunderforestKey: THUNDERFOREST_KEY };
 const BASEMAP_PAINT = { 'raster-saturation': -0.4 };
 
 export type FeatureCollection = {

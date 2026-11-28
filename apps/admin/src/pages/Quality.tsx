@@ -13,7 +13,7 @@ import { api, apiOptional, errorText, qs, type EntityResponse } from '../lib/api
 import { toSlug } from '../lib/entity-types';
 import { KeepSplitButton, MergeStationButton } from '../editors/MergeStation';
 
-export interface QualityGuide {
+interface QualityGuide {
   what: string;
   steps: string[];
   done: string;

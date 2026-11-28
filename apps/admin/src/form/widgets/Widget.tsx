@@ -291,7 +291,7 @@ const PRECISIONS = [
 ] as const;
 
 /** 퍼지 날짜(FR-ADM-031): 정밀도 → 입력 형태 */
-export function FuzzyInput({ value, onChange }: { value: FuzzyDate | null; onChange: (v: unknown) => void }) {
+function FuzzyInput({ value, onChange }: { value: FuzzyDate | null; onChange: (v: unknown) => void }) {
   const p = value?.precision ?? '';
   const v = value?.value ?? '';
   const valid = !value || isValidFuzzy(value.value, value.precision);
@@ -426,7 +426,7 @@ function JsonInput({ value, onChange }: { value: unknown; onChange: (v: unknown)
 }
 
 /** 하위 객체 목록 편집(반영 내역·단계 이력·출처·별칭 …) — 요소 스키마에서 필드를 만든다 */
-export function ObjectListEditor({
+function ObjectListEditor({
   schema,
   value,
   onChange,

@@ -245,7 +245,7 @@ function nextStage(cur: Stage | null): Stage {
 }
 
 /** 계산된 현재 단계·개통 목표 + 12단계 진행 띠 */
-export function StageBar({
+function StageBar({
   stage,
   target,
   delayed,

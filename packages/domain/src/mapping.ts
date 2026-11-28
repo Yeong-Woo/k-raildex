@@ -32,7 +32,7 @@ export interface ChildSpec {
   /** 계약에 없는 열(id 등)을 읽기에서 뺀다 */
 }
 
-export interface EntitySpec {
+interface EntitySpec {
   type: EntityType;
   table: string;
   children: ChildSpec[];
@@ -217,9 +217,9 @@ export const STOP_PATTERNS_FIELD = 'stop_patterns';
 // 필드 ↔ 열 변환
 // ---------------------------------------------------------------------------
 
-export type FieldKind = 'fuzzy' | 'point' | 'geometry' | 'json' | 'plain';
+type FieldKind = 'fuzzy' | 'point' | 'geometry' | 'json' | 'plain';
 
-export function fieldKind(field: string, cols: Map<string, ColumnInfo>): FieldKind | null {
+function fieldKind(field: string, cols: Map<string, ColumnInfo>): FieldKind | null {
   if (cols.has(`${field}_value`) && cols.has(`${field}_precision`)) return 'fuzzy';
   const c = cols.get(field);
   if (!c) return null;

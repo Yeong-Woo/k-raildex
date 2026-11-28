@@ -6,7 +6,7 @@ import { api, qs } from '../lib/api';
 import { toSlug } from '../lib/entity-types';
 import { useReference } from '../lib/reference';
 
-export type ListFilter =
+type ListFilter =
   | { key: string; label: string; kind: 'code'; domain: CodeDomain }
   | { key: string; label: string; kind: 'region' | 'area' | 'bool' }
   | { key: string; label: string; kind: 'ref'; target: EntityType };

@@ -9,7 +9,7 @@ import type { DocumentRow } from './AttachmentsTab';
 type Box = [number, number, number, number];
 
 /** 끌기 두 점(0~1) → 정규화된 bbox(x0<x1, y0<y1) */
-export function normBox(a: { x: number; y: number }, b: { x: number; y: number }): Box {
+function normBox(a: { x: number; y: number }, b: { x: number; y: number }): Box {
   const c = (v: number) => Math.min(1, Math.max(0, v));
   return [c(Math.min(a.x, b.x)), c(Math.min(a.y, b.y)), c(Math.max(a.x, b.x)), c(Math.max(a.y, b.y))];
 }

@@ -20,7 +20,7 @@ export const STAGE_STRIP: readonly Stage[] = (Object.keys(PLAN_STAGE_PROGRESS) a
   .sort((a, b) => PLAN_STAGE_PROGRESS[a] - PLAN_STAGE_PROGRESS[b]);
 
 /** 띠 칸에 쓰는 짧은 이름 */
-export const STAGE_STRIP_LABEL: Readonly<Record<Stage, string>> = {
+const STAGE_STRIP_LABEL: Readonly<Record<Stage, string>> = {
   concept: '구상',
   plan_listed: '계획 반영',
   prefeasibility: '사전타당성',

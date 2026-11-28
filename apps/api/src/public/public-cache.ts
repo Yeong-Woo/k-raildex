@@ -13,7 +13,7 @@ import { dataVersion, resolveMissing } from '@k-raildex/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { DbService } from '../db/db.service';
 
-export type CacheKind =
+type CacheKind =
   /** 일반 읽기 모델(뷰·테이블) */
   | 'data'
   /** 시점별 지도(map_at_*) — 판 단위 캐시 */
@@ -39,7 +39,7 @@ interface Entry {
 }
 
 /** 크기 상한 LRU(Map 삽입 순서) */
-export class MemoCache {
+class MemoCache {
   private readonly map = new Map<string, Entry>();
   private bytes = 0;
   constructor(private readonly maxBytes = MEMO_MAX_BYTES) {}

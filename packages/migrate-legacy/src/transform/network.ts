@@ -25,7 +25,7 @@ import { aliasNames, fuzzy, nameCols, rec, regionCode, regionCodes, type Migrati
 import { LINE_OPERATOR_NAMES } from './operator-map';
 
 /** 역 문맥 외부 코드 체계(그대로 역에) */
-export const STATION_CODE_SYSTEMS = new Set([
+const STATION_CODE_SYSTEMS = new Set([
   'rafis',
   'korail_station_kilo',
   'korail_ktx_stations',
@@ -35,7 +35,7 @@ export const STATION_CODE_SYSTEMS = new Set([
   'tago_train',
 ]);
 /** 노선 문맥 코드(정거장으로, Q72 A) */
-export const LINE_CONTEXT_CODE_SYSTEMS = new Set(['tago_subway', 'kric_station_std', 'molit_metro_lines']);
+const LINE_CONTEXT_CODE_SYSTEMS = new Set(['tago_subway', 'kric_station_std', 'molit_metro_lines']);
 /** 노선 codes 키 → 외부 시스템 코드(같은 키가 역·노선에 다른 뜻으로 쓰임) */
 export const LINE_CODE_SYSTEMS: Readonly<Record<string, string>> = {
   kr_line_no: 'kr_line_no',
@@ -61,7 +61,7 @@ export function combineStatus(lineStatus: string, stationStatus: string): string
   return (STATUS_WEIGHT[lineStatus] ?? 0) >= (STATUS_WEIGHT[stationStatus] ?? 0) ? lineStatus : stationStatus;
 }
 
-export function sameFuzzy(a: FuzzyDate | null, b: FuzzyDate | null): boolean {
+function sameFuzzy(a: FuzzyDate | null, b: FuzzyDate | null): boolean {
   return a != null && b != null && a.value === b.value && a.precision === b.precision;
 }
 

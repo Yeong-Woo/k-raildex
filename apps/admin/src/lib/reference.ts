@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from './api';
 
-export interface CodeOption {
+interface CodeOption {
   value: string;
   label: string;
   desc?: string;

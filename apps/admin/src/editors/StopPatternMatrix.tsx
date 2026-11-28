@@ -24,7 +24,7 @@ interface Candidate {
 }
 
 /** 패턴 stops 를 후보 순서대로 다시 정렬(후보에 없는 정차역은 원래 자리 순서를 지켜 뒤에) */
-export function orderStops(stops: string[], candidates: string[]): string[] {
+function orderStops(stops: string[], candidates: string[]): string[] {
   const set = new Set(stops);
   const inCand = candidates.filter((c) => set.has(c));
   const extra = stops.filter((s) => !candidates.includes(s));

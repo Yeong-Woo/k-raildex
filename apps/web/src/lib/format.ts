@@ -1,5 +1,5 @@
 /** 화면 표기 도우미(순수 함수 — test/format.test.ts). 코드값 라벨은 contracts 의 codeLabel 을 쓴다. */
-import { codeLabel, formatFuzzy, fuzzyFrom, isCode, type FuzzyDate } from '@k-raildex/contracts';
+import { codeLabel, formatFuzzy, isCode, type FuzzyDate } from '@k-raildex/contracts';
 
 export { formatFuzzy };
 
@@ -64,8 +64,6 @@ export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—';
   return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : todayKst(new Date(iso));
 }
-
-export { fuzzyFrom };
 
 /**
  * 노선 칩·표지에 넣는 짧은 글자(시각 표시 전용, 데이터 아님).

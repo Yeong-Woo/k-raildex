@@ -21,7 +21,7 @@ const WIDE = new Set([
   'editor',
 ]);
 
-export function contractShape(type: EntityType): Record<string, Z> {
+function contractShape(type: EntityType): Record<string, Z> {
   return (entityContracts[type].create as unknown as { shape: Record<string, Z> }).shape;
 }
 

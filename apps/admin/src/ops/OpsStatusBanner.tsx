@@ -7,7 +7,7 @@ import { cn } from '@k-raildex/ui';
 import { fmtTime, useOpsStatus } from './api';
 
 /** 마지막 백업이 이보다 오래되면 경고(일일 백업, NFR-OPS-040) */
-export const BACKUP_STALE_HOURS = 36;
+const BACKUP_STALE_HOURS = 36;
 
 export function OpsStatusBanner({ className }: { className?: string }) {
   const q = useOpsStatus();

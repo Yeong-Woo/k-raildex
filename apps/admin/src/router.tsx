@@ -68,7 +68,7 @@ const quality = createRoute({
   component: Quality,
 });
 
-export interface MapSearch {
+interface MapSearch {
   tab?: 'edit' | 'future' | 'satellite';
   /** 지도 편집: 고른 역 */
   station?: string;

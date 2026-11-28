@@ -14,12 +14,12 @@ import { API_BASE, apiHeaders } from './api-base';
 export { API_BASE, apiHeaders };
 
 /** 데이터 재검증 주기(초) — Q52 A "30초 이내" */
-export const REVALIDATE_SECONDS = 30;
+const REVALIDATE_SECONDS = 30;
 
 /** 모든 공개 데이터 fetch 에 붙는 태그(revalidateTag('kr-data') 로 한꺼번에 비운다) */
-export const DATA_TAG = 'kr-data';
+const DATA_TAG = 'kr-data';
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly path: string,
@@ -31,7 +31,7 @@ export class ApiError extends Error {
 
 type QueryValue = string | number | boolean | null | undefined;
 
-export function apiPath(path: string, query?: Record<string, QueryValue>): string {
+function apiPath(path: string, query?: Record<string, QueryValue>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(query ?? {})) {
     if (v === undefined || v === null || v === '') continue;

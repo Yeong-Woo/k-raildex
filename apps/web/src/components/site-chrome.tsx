@@ -4,7 +4,7 @@ import { paths } from '@/lib/urls';
 import { NavLinks, type NavItem } from './nav-links';
 import { ThemeToggle } from './theme-toggle';
 
-export const NAV: NavItem[] = [
+const NAV: NavItem[] = [
   { href: paths.lines(), label: '노선', match: '/lines/' },
   { href: paths.stations(), label: '역', match: '/stations/' },
   { href: paths.services(), label: '운행 계통', match: '/services/' },

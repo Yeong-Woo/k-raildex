@@ -7,7 +7,7 @@
  */
 import type { Code } from '@k-raildex/contracts';
 
-export interface OperatorDef {
+interface OperatorDef {
   id: string;
   name_ko: string;
   kind: Code<'operatorKind'>;
@@ -60,7 +60,7 @@ export const OPERATORS: OperatorDef[] = [
   { id: 'op-namyangju-urban', name_ko: '남양주도시공사', kind: 'local_corp' },
 ];
 
-export interface OperatorAssignment {
+interface OperatorAssignment {
   operator_id: string;
   note: string | null;
 }
@@ -104,7 +104,7 @@ export const LINE_OPERATOR_NAMES: Readonly<Record<string, OperatorAssignment[]>>
  * 번호대 operator 가 enum "other" 인 것: id 접두사로 운영기관을 정한다(route_text 의 노선명 기준, 검수 필요).
  * 긴 접두사부터 비교한다.
  */
-export const OTHER_RANGE_OPERATOR: Readonly<Record<string, string>> = {
+const OTHER_RANGE_OPERATOR: Readonly<Record<string, string>> = {
   'tnr-arex': 'op-airport-railroad',
   'tnr-metro9': 'op-seoul-metro9',
   'tnr-sinbundang': 'op-neotrans',

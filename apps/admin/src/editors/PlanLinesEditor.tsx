@@ -34,7 +34,7 @@ const planShape = (entityContracts.plan.create as unknown as { shape: Record<str
 const LINES_WIDGET: Widget = { kind: 'editor', editor: 'plan_lines' } as Widget;
 
 /** plan-seoul-seobu-line → line-seoul-seobu-line */
-export const suggestLineId = (planId: string) =>
+const suggestLineId = (planId: string) =>
   planId.startsWith(`${ID_PREFIX.plan}-`) ? `${ID_PREFIX.line}-${planId.slice(ID_PREFIX.plan.length + 1)}` : '';
 
 /** 계획 출처를 노선 출처로(필드 지정은 계획 필드라 버린다, 같은 출처는 하나만) */
