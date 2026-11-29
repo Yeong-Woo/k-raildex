@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { codeLabel, entityUiMeta, isCode } from '@k-raildex/contracts';
+import { GEOMETRY_QUALITY_LABELS } from '@k-raildex/map';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
@@ -20,7 +21,23 @@ interface ListItem {
   version: number;
   updated_at: string;
   deleted_at: string | null;
+  /** 계획만(2026-11-29): 사업 유형·이어진 노선·상위 계획·표시 선형 */
+  plan?: {
+    roles: string[];
+    lines: { id: string; name_ko: string; role: string }[];
+    programs: { id: string; name_ko: string }[];
+    shape: string | null;
+  };
 }
+
+/** 표시 선형 품질 배지 색: OSM·공식 = 초록, 도면 추출 = 파랑, 개략 = 주황, 없음 = 빨강 */
+const SHAPE_TONE: Record<string, 'good' | 'info' | 'warn'> = {
+  osm_construction: 'good',
+  osm_existing: 'good',
+  official: 'good',
+  traced: 'info',
+  schematic: 'warn',
+};
 
 const LIMIT = 50;
 
@@ -148,6 +165,13 @@ export function EntityList() {
                 <th className="px-3 py-2">이름</th>
                 <th className="px-3 py-2">id</th>
                 <th className="px-3 py-2">{type === 'plan' ? '현재 단계' : '상태'}</th>
+                {type === 'plan' ? (
+                  <>
+                    <th className="px-3 py-2">사업 유형 · 노선</th>
+                    <th className="px-3 py-2">상위 계획</th>
+                    <th className="px-3 py-2">표시 선형</th>
+                  </>
+                ) : null}
                 <th className="px-3 py-2">검수</th>
                 <th className="px-3 py-2">수정</th>
               </tr>
@@ -210,6 +234,7 @@ function Row({ slug, it }: { slug: string; it: ListItem }) {
         <code className="text-xs text-fg-muted">{it.id}</code>
       </td>
       <td className="px-3 py-1.5">{st ? (isCode(domain, st) ? codeLabel(domain, st) : st) : '-'}</td>
+      {it.plan ? <PlanCells p={it.plan} /> : null}
       <td className="px-3 py-1.5">
         {it.review_status ? (
           <Badge tone={it.review_status === 'verified' ? 'good' : it.review_status === 'flagged' ? 'danger' : 'warn'}>
@@ -219,5 +244,44 @@ function Row({ slug, it }: { slug: string; it: ListItem }) {
       </td>
       <td className="px-3 py-1.5 text-xs text-fg-muted">{it.updated_at.slice(0, 16).replace('T', ' ')}</td>
     </tr>
+  );
+}
+
+function PlanCells({ p }: { p: NonNullable<ListItem['plan']> }) {
+  return (
+    <>
+      <td className="px-3 py-1.5 text-xs" data-testid="plan-roles">
+        {p.lines.length === 0 ? (
+          <span className="text-fg-muted">노선 연결 없음</span>
+        ) : (
+          <ul className="flex flex-col gap-0.5">
+            {p.lines.map((l) => (
+              <li key={`${l.role}:${l.id}`} className="flex items-center gap-1">
+                <Badge tone={l.role === 'new' ? 'info' : l.role === 'extends' ? 'good' : 'neutral'}>
+                  {isCode('planLineRole', l.role) ? codeLabel('planLineRole', l.role) : l.role}
+                </Badge>
+                <Link to="/data/$type/$id" params={{ type: 'line', id: l.id }} search={{}} className="hover:underline">
+                  {l.name_ko}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </td>
+      <td className="px-3 py-1.5 text-xs">
+        {p.programs.length === 0 ? (
+          <span className="text-fg-muted">-</span>
+        ) : (
+          p.programs.map((g) => g.name_ko).join(' · ')
+        )}
+      </td>
+      <td className="px-3 py-1.5 text-xs" data-testid="plan-shape">
+        {p.shape ? (
+          <Badge tone={SHAPE_TONE[p.shape] ?? 'neutral'}>{GEOMETRY_QUALITY_LABELS[p.shape] ?? p.shape}</Badge>
+        ) : (
+          <Badge tone="danger">없음</Badge>
+        )}
+      </td>
+    </>
   );
 }

@@ -408,3 +408,13 @@ test('정거장 순서: 탭을 열면 바로 편집 표(보기 없음), 역 그�
   await expect(page.getByTestId('neighbor-row')).toHaveCount(2);
   await expect(page.getByTestId('stop-neighbors')).toContainText('시험 2호선');
 });
+
+test('계획 사업 목록: 사업 유형·상위 계획·표시 선형 필터와 열', async ({ page }) => {
+  await page.goto('/data/plan?plan_role=extends');
+  await expect(page.getByRole('link', { name: 'plan-fx-ext' }).or(page.getByText('plan-fx-ext'))).toBeVisible();
+  await expect(page.getByTestId('plan-roles').first()).toContainText('연장');
+  await expect(page.getByTestId('plan-shape').first()).toContainText('개략');
+  await expect(page.getByText('plan-fx-replace')).toHaveCount(0);
+  await page.getByLabel('표시 선형').selectOption('none');
+  await expect(page.getByText('plan-fx-ext')).toHaveCount(0);
+});

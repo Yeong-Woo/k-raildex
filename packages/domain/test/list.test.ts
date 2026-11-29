@@ -124,6 +124,30 @@ describe('listEntities', () => {
     await expect(listEntities(db, 'source', { line: 'line-fx-one' })).rejects.toBeInstanceOf(DomainError);
   });
 
+  it('계획: 상위 계획·사업 유형·표시 선형 필터와 추가 열', async () => {
+    const ids = async (q: ListQuery) => (await listEntities(db, 'plan', q)).items.map((i) => i.id);
+    expect(await ids({ program: 'pp-fx-national-rail-4' })).toEqual([
+      'plan-fx-ext',
+      'plan-fx-replace',
+      'plan-fx-withdrawn',
+    ]);
+    expect(await ids({ plan_role: 'extends' })).toEqual(['plan-fx-ext']);
+    expect(await ids({ plan_role: 'replaces' })).toEqual(['plan-fx-replace']);
+    expect(await ids({ shape: 'schematic' })).toContain('plan-fx-ext');
+    expect(await ids({ shape: 'none' })).toContain('plan-fx-withdrawn');
+    expect(await ids({ shape: 'none' })).not.toContain('plan-fx-ext');
+    const ext = (await listEntities(db, 'plan', { q: 'plan-fx-ext' })).items.find((i) => i.id === 'plan-fx-ext')!;
+    expect(ext.plan).toMatchObject({
+      roles: ['extends'],
+      lines: [{ id: 'line-fx-one', role: 'extends' }],
+      programs: [{ id: 'pp-fx-national-rail-4' }],
+      shape: 'schematic',
+    });
+    // 계획이 아닌 목록에는 추가 열이 없고, 계획 필터는 거부
+    expect((await listEntities(db, 'line', { limit: 1 })).items[0]!.plan).toBeUndefined();
+    await expect(listEntities(db, 'line', { plan_role: 'new' })).rejects.toBeInstanceOf(DomainError);
+  });
+
   it('updated_since', async () => {
     expect((await listEntities(db, 'station', { updated_since: '2000-01-01' })).total).toBe(6);
     expect((await listEntities(db, 'station', { updated_since: '2999-01-01T00:00:00Z' })).total).toBe(0);

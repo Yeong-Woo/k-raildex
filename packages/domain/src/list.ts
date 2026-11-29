@@ -26,6 +26,12 @@ export interface ListQuery {
   line?: string;
   /** 운영기관 id — 노선(line_operator)·정거장(지정 또는 노선 운영기관)·역 그룹·운행 계통(노선 경유)·시설 */
   operator?: string;
+  /** 계획만(2026-11-29): 상위 계획 id(plan_ref 반영 내역) */
+  program?: string;
+  /** 계획만: 사업 유형 = 노선 연결 역할(plan_line.role — new 신설·extends 연장·upgrades 개량·shares·replaces) */
+  plan_role?: string;
+  /** 계획만: 표시 선형 품질(v_plan_shape.quality), 'none' = 표시 선형 없음 */
+  shape?: string;
   include_deleted?: boolean;
   /** 휴지통: 삭제된 것만 */
   deleted_only?: boolean;
@@ -52,6 +58,15 @@ export interface ListItem {
   version: number;
   updated_at: string;
   deleted_at: string | null;
+  /** 계획만: 사업 유형(노선 연결 역할들)·이어진 노선·상위 계획(반영 순서)·표시 선형 품질 */
+  plan?: PlanListExtra;
+}
+
+export interface PlanListExtra {
+  roles: string[];
+  lines: { id: string; name_ko: string; role: string }[];
+  programs: { id: string; name_ko: string }[];
+  shape: string | null;
 }
 
 export interface ListResult<T> {
@@ -245,6 +260,16 @@ function operatorCond(type: EntityType, cols: Map<string, ColumnInfo>, operator:
 // 목록
 // ---------------------------------------------------------------------------
 
+/** 계획 목록 추가 열(별칭 t = plan) */
+const PLAN_EXTRA_SQL = `json_build_object(
+  'roles', coalesce((SELECT array_agg(DISTINCT pl.role ORDER BY pl.role) FROM plan_line pl WHERE pl.plan_id = t.id), '{}'),
+  'lines', coalesce((SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', pl.role) ORDER BY pl.role, l.name_ko)
+                       FROM plan_line pl JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL WHERE pl.plan_id = t.id), '[]'),
+  'programs', coalesce((SELECT json_agg(json_build_object('id', pp.id, 'name_ko', pp.name_ko) ORDER BY x.seq, pp.id)
+                          FROM (SELECT r.program_id, min(r.seq) AS seq FROM plan_ref r WHERE r.plan_id = t.id GROUP BY r.program_id) x
+                          JOIN plan_program pp ON pp.id = x.program_id AND pp.deleted_at IS NULL), '[]'),
+  'shape', (SELECT sh.quality FROM v_plan_shape sh WHERE sh.plan_id = t.id))`;
+
 export async function listEntities(
   db: Queryable,
   type: EntityType,
@@ -280,6 +305,18 @@ export async function listEntities(
   if (query.area) where.push(areaCond(type, cols, query.area, p));
   if (query.line) where.push(lineCond(type, query.line, p));
   if (query.operator) where.push(operatorCond(type, cols, query.operator, p));
+  if (query.program || query.plan_role || query.shape) {
+    if (type !== 'plan') throw badQuery('program', 'program·plan_role·shape 필터는 계획(plan)만');
+    if (query.program)
+      where.push(`EXISTS (SELECT 1 FROM plan_ref r WHERE r.plan_id = t.id AND r.program_id = ${p.add(query.program)})`);
+    if (query.plan_role)
+      where.push(`EXISTS (SELECT 1 FROM plan_line pl WHERE pl.plan_id = t.id AND pl.role = ${p.add(query.plan_role)})`);
+    if (query.shape === 'none') where.push('NOT EXISTS (SELECT 1 FROM v_plan_shape sh WHERE sh.plan_id = t.id)');
+    else if (query.shape)
+      where.push(
+        `EXISTS (SELECT 1 FROM v_plan_shape sh WHERE sh.plan_id = t.id AND sh.quality = ${p.add(query.shape)})`,
+      );
+  }
   if (query.updated_since) {
     const d = new Date(query.updated_since);
     if (Number.isNaN(d.getTime())) throw badQuery('updated_since', 'ISO 날짜·시각이 아님');
@@ -327,10 +364,11 @@ export async function listEntities(
     version: number;
     updated_at: Date;
     deleted_at: Date | null;
+    plan: PlanListExtra | null;
   }>(
     `SELECT t.id, ${ex.label} AS name_ko, ${ex.labelEn} AS name_en, ${ex.status} AS status, ${ex.stage} AS stage,
             ${cols.has('review_status') ? 't.review_status' : 'NULL::text'} AS review_status,
-            t.version, t.updated_at, t.deleted_at
+            t.version, t.updated_at, t.deleted_at, ${type === 'plan' ? PLAN_EXTRA_SQL : 'NULL::json'} AS plan
        ${from} ${whereSql} ORDER BY ${order} LIMIT ${lim} OFFSET ${off}`,
     p.values,
   );
@@ -346,6 +384,7 @@ export async function listEntities(
       version: r.version,
       updated_at: new Date(r.updated_at).toISOString(),
       deleted_at: r.deleted_at ? new Date(r.deleted_at).toISOString() : null,
+      ...(r.plan ? { plan: r.plan } : {}),
     })),
     total: total.rows[0]?.n ?? 0,
     limit,

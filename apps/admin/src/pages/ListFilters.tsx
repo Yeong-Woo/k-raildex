@@ -1,6 +1,7 @@
 /** 목록 추가 필터(2026-11-28): 개체별로 시·도·권역·종류·노선·운영기관 등. 값은 URL 검색 매개변수 = API 목록 매개변수 */
 import { useQuery } from '@tanstack/react-query';
 import { codes, type CodeDomain, type EntityType } from '@k-raildex/contracts';
+import { GEOMETRY_QUALITY_LABELS } from '@k-raildex/map';
 import { Select } from '@k-raildex/ui';
 import { api, qs } from '../lib/api';
 import { toSlug } from '../lib/entity-types';
@@ -9,7 +10,8 @@ import { useReference } from '../lib/reference';
 type ListFilter =
   | { key: string; label: string; kind: 'code'; domain: CodeDomain }
   | { key: string; label: string; kind: 'region' | 'area' | 'bool' }
-  | { key: string; label: string; kind: 'ref'; target: EntityType };
+  | { key: string; label: string; kind: 'ref'; target: EntityType }
+  | { key: string; label: string; kind: 'options'; options: readonly { value: string; label: string }[] };
 
 const REGION: ListFilter = { key: 'region', label: '시·도', kind: 'region' };
 const AREA: ListFilter = { key: 'area', label: '권역', kind: 'area' };
@@ -45,6 +47,25 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     OPERATOR,
   ],
   facility: [{ key: 'kind', label: '시설 종류', kind: 'code', domain: 'facilityKind' }, REGION, OPERATOR, LINE],
+  // 2026-11-29: 상위 계획·사업 유형(노선 연결 역할)·표시 선형. 현재 단계는 목록 위 상태 선택
+  plan: [
+    { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },
+    { key: 'plan_role', label: '사업 유형', kind: 'code', domain: 'planLineRole' },
+    {
+      key: 'shape',
+      label: '표시 선형',
+      kind: 'options',
+      options: [
+        ...['osm_construction', 'osm_existing', 'official', 'traced', 'schematic'].map((v) => ({
+          value: v,
+          label: GEOMETRY_QUALITY_LABELS[v] ?? v,
+        })),
+        { value: 'none', label: '선형 없음' },
+      ],
+    },
+    REGION,
+    AREA,
+  ],
 };
 
 interface Props {
@@ -89,6 +110,8 @@ function FilterSelect({ def, value, onChange }: { def: ListFilter; value: string
     options = (ref.data?.regions ?? []).map((r) => ({ value: r.code, label: r.name_ko }));
   } else if (def.kind === 'area') {
     options = (ref.data?.areas ?? []).map((a) => ({ value: a.code, label: a.name_ko }));
+  } else if (def.kind === 'options') {
+    options = [...def.options];
   } else if (def.kind === 'bool') {
     options = [
       { value: 'true', label: '예' },
