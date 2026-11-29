@@ -50,17 +50,7 @@ const checkedAtUnion = CURATED_TABLES.map(
 ).join('\nUNION ALL ');
 
 export const QUALITY_RULES: readonly QualityRule[] = [
-  {
-    id: 'V-S01',
-    title: '출처가 위키뿐',
-    sql: `SELECT e.type AS entity_type, e.id AS entity_id, string_agg(s.id, ', ' ORDER BY s.id) AS detail, e.id AS sort_key
-            FROM entity e
-            JOIN record_source rs ON rs.entity_id = e.id AND rs.field IS NULL
-            JOIN source s ON s.id = rs.source_id
-           WHERE e.deleted_at IS NULL
-           GROUP BY e.id, e.type
-          HAVING bool_and(s.type = 'wiki')`,
-  },
+  // V-S01(출처가 위키뿐)은 2026-11-29 사용자 지시로 없앰 — id 는 재사용하지 않는다(C-7)
   {
     id: 'V-S02',
     title: '운영 중 여객역인데 좌표 없음 / 시·도 미상',
