@@ -363,6 +363,80 @@ describe('osm-rail 수집기(DB)', () => {
     await fx.client.query(`DELETE FROM osm.way WHERE id IN (107, 108)`);
   });
 
+  it('계획 선로(0056): 노선·시설에는 배정하지 않고 계획 선형(osm_proposed)에만 — 이름 자동·plan_osm_map', async () => {
+    const author = await ensureServiceUser(fx.client, 'system', 'test');
+    await fx.client.query(
+      `INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+         (109, '{"railway":"proposed","proposed":"subway","name":"시험 1호선"}', false, ST_GeomFromText('LINESTRING(127.5 37.5, 127.51 37.51)', 4326)),
+         (110, '{"proposed:railway":"tram","name":"시험 트램선 (예정)"}', false, ST_GeomFromText('LINESTRING(127.6 37.6, 127.61 37.61)', 4326)),
+         (111, '{"railway":"proposed","name":"시험 2호선 대체 계획선"}', false, ST_GeomFromText('LINESTRING(127.7 37.7, 127.71 37.71)', 4326))`,
+    );
+    await applyChangeset(fx.client, {
+      title: '계획 선로',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [
+        // 같은 이름(시험 1호선)의 계획 선로가 있어도 노선에는 붙지 않는다
+        {
+          op: 'update',
+          entity_type: 'line',
+          id: 'line-fx-one',
+          data: { osm_map: { relation_ids: [9001], way_names: ['시험 1호선'] } },
+        },
+        {
+          op: 'create',
+          entity_type: 'plan',
+          data: {
+            id: 'plan-fx-tram',
+            name_ko: '시험 트램선',
+            refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
+            stage_events: [
+              { stage: 'plan_listed', date: { value: '2025', precision: 'year' }, source_id: 'src-fixture-notice' },
+            ],
+            checked_at: '2026-11-29',
+            sources: [{ source_id: 'src-fixture-notice' }],
+          },
+        },
+        // 도면 추출(traced) 선형이 있는 계획은 OSM 계획 선형보다 자체 선형이 먼저
+        {
+          op: 'update',
+          entity_type: 'plan',
+          id: 'plan-fx-replace',
+          data: { osm_map: { way_names: ['시험 2호선 대체 계획선', '시험 1호선'] } },
+        },
+      ],
+    });
+    const lineWays = await q<{ way_id: string }>(`SELECT way_id FROM osm.v_line_way WHERE way_id IN (109, 110, 111)`);
+    expect(lineWays).toEqual([]);
+    const planWays = await q<{ plan_id: string; way_id: string; source: string }>(
+      `SELECT plan_id, way_id, source FROM osm.v_plan_proposed_way ORDER BY plan_id, way_id`,
+    );
+    expect(planWays.map((r) => [r.plan_id, Number(r.way_id), r.source])).toEqual([
+      ['plan-fx-replace', 109, 'map_name'],
+      ['plan-fx-replace', 111, 'map_name'],
+      ['plan-fx-tram', 110, 'auto_name'],
+    ]);
+    const shapes = await q<{ plan_id: string; quality: string; odbl: boolean }>(
+      `SELECT plan_id, quality, odbl FROM v_plan_shape WHERE plan_id IN ('plan-fx-tram', 'plan-fx-replace') ORDER BY plan_id`,
+    );
+    expect(shapes).toEqual([
+      { plan_id: 'plan-fx-replace', quality: 'traced', odbl: false },
+      { plan_id: 'plan-fx-tram', quality: 'osm_proposed', odbl: true },
+    ]);
+    await applyChangeset(fx.client, {
+      title: '되돌림',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [
+        { op: 'delete', entity_type: 'plan', id: 'plan-fx-tram', reason: '시험 정리' },
+        { op: 'update', entity_type: 'plan', id: 'plan-fx-replace', data: { osm_map: null } },
+        { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9001] } } },
+      ],
+    });
+    await fx.client.query(`DELETE FROM osm.way WHERE id IN (109, 110, 111)`);
+    expect(await q(`SELECT 1 FROM plan_osm_map`)).toEqual([]);
+  });
+
   it('쓰기 도중 실패하면 ROLLBACK — 이전 데이터 유지, 실행 기록 failed', async () => {
     const failing: Queryable = {
       query: ((sql: string, p?: unknown[]) => {
@@ -454,6 +528,19 @@ describe('osm-rail 수집기(DB)', () => {
             ],
           }),
         };
+      if (query === OSM_QUERIES.ways_proposed_kr)
+        return {
+          status: 200,
+          text: JSON.stringify({
+            ...base,
+            elements: [
+              el(106, { railway: 'proposed', proposed: 'subway', name: '시험 1호선' }, [
+                [127.152, 37.425],
+                [127.2, 37.4],
+              ]),
+            ],
+          }),
+        };
       if (query === OSM_QUERIES.ways_construction_kr)
         return {
           status: 200,
@@ -490,7 +577,7 @@ describe('osm-rail 수집기(DB)', () => {
     };
     // 재시도 대기(기본 15초×n)를 줄여 부른다
     const input = await fetchOsmLive({ post, pauseMs: 0, retry: { attempts: 3, waitMs: 1 } });
-    expect(calls.length).toBe(9);
+    expect(calls.length).toBe(10);
     const ds = buildOsmDataset(input);
     expect(ds.ways.map((w) => [w.id, w.is_construction])).toEqual([
       [101, false],
@@ -498,7 +585,9 @@ describe('osm-rail 수집기(DB)', () => {
       [103, false],
       [104, false],
       [105, false],
+      [106, false],
     ]);
+    expect(ds.ways.find((w) => w.id === 106)!.tags).toMatchObject({ railway: 'proposed', proposed: 'subway' });
     expect(ds.relations[0]!.tags).toEqual({ type: 'route', route: 'subway', name: '시험 1호선' });
     expect(ds.extracts.map((e) => e.overpass_query?.includes('area["ISO3166-1"="KR"]'))).toEqual([true, true, true]);
     expect(ds.extracts[0]!.note).toContain('2026-11-20T00:00:00Z');

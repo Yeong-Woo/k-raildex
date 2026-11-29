@@ -246,6 +246,7 @@ export function transformPlan(
     // 관계는 모든 계획을 만든 뒤 update 로 넣는다(서로 가리키는 계획이 있어 생성 순서로 풀 수 없음)
     relations: [],
     geometries,
+    osm_map: null,
     watch_keywords: [...new Set(yaml?.gazette_keywords ?? [])],
   };
 }

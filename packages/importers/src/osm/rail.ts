@@ -65,6 +65,15 @@ area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
   way(area.kr)["abandoned:railway"][!"railway"];
 );
 out geom;`,
+  /** 계획 선로(2026-11-29 사용자 지시 — 계획 사업 선형 보조). railway=proposed, 또는 railway 없이 proposed:railway 만 있는 way.
+   *  OSM 기여자가 그린 계획 선형이라 정확도가 낮다 — 운영·공사 노선 배정에는 쓰지 않는다(osm.is_proposed_way, 0056) */
+  ways_proposed_kr: `[out:json][timeout:300];
+area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
+(
+  way(area.kr)["railway"="proposed"];
+  way(area.kr)["proposed:railway"][!"railway"];
+);
+out geom;`,
   ways_construction_kr: `[out:json][timeout:300];
 area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
 way(area.kr)["railway"="construction"][!"service"];
@@ -409,6 +418,9 @@ const WAY_TAGS = [
   'abandoned:railway',
   'old_name',
   'old_railway_name',
+  /** 계획 선로(ways_proposed_kr): 계획 종류(proposed=subway 등)·생애 주기 접두 태그 */
+  'proposed',
+  'proposed:railway',
 ] as const;
 const REL_TAGS = ['type', 'route', 'name', 'name:ko', 'name:en', 'ref', 'colour', 'operator', 'network', 'from', 'to'];
 
@@ -448,7 +460,7 @@ function waysToFile(elements: OverpassElement[], extra: Partial<OsmWaysFile>): O
   return { features, ...extra };
 }
 
-/** Overpass 6회 호출 → raw 와 같은 입력 묶음 */
+/** Overpass 9회 호출(OSM_QUERIES 전부) → raw 와 같은 입력 묶음 */
 export async function fetchOsmLive(
   opts: {
     endpoint?: string;
@@ -484,6 +496,7 @@ export async function fetchOsmLive(
     ...r.ways_tracks_members_kr.json.elements,
     ...r.ways_yards_kr.json.elements,
     ...r.ways_old_kr.json.elements,
+    ...r.ways_proposed_kr.json.elements,
   ])
     if (el.type === 'way') waysMap.set(el.id, el);
   const rels = new Map<number, OverpassElement>();
@@ -503,7 +516,7 @@ export async function fetchOsmLive(
     });
   return {
     ways: {
-      name: 'overpass ways_capital+ways_highspeed+ways_tracks_members_kr+ways_yards_kr+ways_old_kr',
+      name: 'overpass ways_capital+ways_highspeed+ways_tracks_members_kr+ways_yards_kr+ways_old_kr+ways_proposed_kr',
       data: waysToFile([...waysMap.values()], {
         extracted_at: fetchedAt,
         osm_base_timestamp: base(
@@ -512,10 +525,18 @@ export async function fetchOsmLive(
           'ways_tracks_members_kr',
           'ways_yards_kr',
           'ways_old_kr',
+          'ways_proposed_kr',
         ),
-        query: `${OSM_QUERIES.ways_capital}\n\n${OSM_QUERIES.ways_highspeed}\n\n${OSM_QUERIES.ways_tracks_members_kr}\n\n${OSM_QUERIES.ways_yards_kr}\n\n${OSM_QUERIES.ways_old_kr}`,
+        query: `${OSM_QUERIES.ways_capital}\n\n${OSM_QUERIES.ways_highspeed}\n\n${OSM_QUERIES.ways_tracks_members_kr}\n\n${OSM_QUERIES.ways_yards_kr}\n\n${OSM_QUERIES.ways_old_kr}\n\n${OSM_QUERIES.ways_proposed_kr}`,
       }),
-      sha256: hash('ways_capital', 'ways_highspeed', 'ways_tracks_members_kr', 'ways_yards_kr', 'ways_old_kr'),
+      sha256: hash(
+        'ways_capital',
+        'ways_highspeed',
+        'ways_tracks_members_kr',
+        'ways_yards_kr',
+        'ways_old_kr',
+        'ways_proposed_kr',
+      ),
     },
     construction: {
       name: 'overpass ways_construction_kr',

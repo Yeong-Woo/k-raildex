@@ -115,12 +115,13 @@ function Geometry({ v }: { v: unknown }) {
   return <Badge tone={tone}>{text}</Badge>;
 }
 
-/** 계획 표시 선형 배지 색: OSM·공식 = 초록, 도면 추출 = 파랑, 개략 = 주황, 없음 = 빨강 */
+/** 계획 표시 선형 배지 색: OSM·공식 = 초록, 도면 추출·OSM 계획 = 파랑, 개략 = 주황, 없음 = 빨강 */
 const SHAPE_TONE: Record<string, Tone> = {
   osm_construction: 'good',
   osm_existing: 'good',
   official: 'good',
   traced: 'info',
+  osm_proposed: 'info',
   schematic: 'warn',
 };
 

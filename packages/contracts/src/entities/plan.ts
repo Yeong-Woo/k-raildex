@@ -121,6 +121,16 @@ export const planGeometrySchema = z
   });
 export type PlanGeometry = z.infer<typeof planGeometrySchema>;
 
+/** 계획 OSM 계획 선로 대응 plan_osm_map(0056): OSM way 이름·id 만 보관(C-5). 이름은 계획 선로(railway=proposed)만 잡는다 */
+export const planOsmMapSchema = z
+  .object({
+    way_names: z.array(z.string().min(1)).default([]),
+    way_ids: z.array(z.number().int().positive()).default([]),
+    note: optText(),
+  })
+  .strict();
+export type PlanOsmMap = z.infer<typeof planOsmMapSchema>;
+
 const shape = {
   id: idSchema('plan'),
   ...nameFieldsNoHanja,
@@ -143,6 +153,7 @@ const shape = {
   regions: z.array(regionCodeSchema).default([]),
   relations: z.array(planRelationSchema).default([]),
   geometries: z.array(planGeometrySchema).default([]),
+  osm_map: nullish(planOsmMapSchema),
   watch_keywords: z.array(z.string().min(1)).default([]),
 };
 

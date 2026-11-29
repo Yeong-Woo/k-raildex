@@ -1,4 +1,5 @@
 // 0008 상위 계획·계획 사업
+import { sql } from 'drizzle-orm';
 import { bigint, boolean, integer, numeric, pgTable, primaryKey, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { entityPk, fuzzy, meta, names, rec } from './columns';
 import { line, lineStation, station } from './network';
@@ -192,6 +193,22 @@ export const planGeometry = pgTable('plan_geometry', {
   sourceId: sourceIdRequired(),
   note: text('note'),
   ...meta(),
+});
+
+/** 계획 OSM 계획 선로 대응(0056): OSM way 이름·id 만 보관(C-5). 선형은 뷰 osm.v_plan_proposed_way */
+export const planOsmMap = pgTable('plan_osm_map', {
+  planId: text('plan_id')
+    .primaryKey()
+    .references(() => plan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+  wayNames: text('way_names')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  wayIds: bigint('way_ids', { mode: 'number' })
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  note: text('note'),
 });
 
 export const planWatchKeyword = pgTable(

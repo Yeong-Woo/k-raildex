@@ -117,7 +117,7 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
       label: '표시 선형',
       kind: 'options',
       options: [
-        ...['osm_construction', 'osm_existing', 'official', 'traced', 'schematic'].map((v) => ({
+        ...['osm_construction', 'osm_existing', 'official', 'traced', 'osm_proposed', 'schematic'].map((v) => ({
           value: v,
           label: GEOMETRY_QUALITY_LABELS[v] ?? v,
         })),

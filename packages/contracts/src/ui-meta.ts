@@ -410,6 +410,9 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       regions: f('시·도', W.regions, 'location'),
       relations: f('관련 계획', editor('plan_relations'), 'relations'),
       geometries: f('선형', editor('plan_geometries'), 'location'),
+      osm_map: f('OSM 계획 선로', editor('plan_osm_map'), 'location', {
+        help: 'OSM 계획 선로(railway=proposed) way 이름·id(예: 동탄트램 1호선). 계획 이름과 같은 이름은 자동. 지도 표시만(ODbL)',
+      }),
       watch_keywords: f('관보 감시 키워드', W.strings, 'detail'),
       ...recFields,
     },

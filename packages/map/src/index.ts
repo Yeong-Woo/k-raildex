@@ -122,6 +122,7 @@ export const GEOMETRY_QUALITY_LABELS: Readonly<Record<string, string>> = {
   osm: 'OSM 선형',
   osm_construction: 'OSM 공사 선형',
   osm_existing: '기존 노선 구간(기존 선로 활용)',
+  osm_proposed: 'OSM 계획 선형',
   official: '공식 도면',
   traced: '도면 추출',
   station_sequence: '정거장 순서 연결',

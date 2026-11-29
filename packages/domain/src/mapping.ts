@@ -120,6 +120,7 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     },
     { field: 'relations', table: 'plan_relation', fk: 'plan_id', kind: 'objects', orderBy: 'id' },
     { field: 'geometries', table: 'plan_geometry', fk: 'plan_id', kind: 'objects', orderBy: 'id', hasMeta: true },
+    { field: 'osm_map', table: 'plan_osm_map', fk: 'plan_id', kind: 'single' },
     {
       field: 'watch_keywords',
       table: 'plan_watch_keyword',
