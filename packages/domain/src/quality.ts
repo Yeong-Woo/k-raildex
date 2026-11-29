@@ -8,6 +8,7 @@ import type { Queryable } from './db';
 import { DomainError } from './errors';
 import { entityLabels } from './list';
 import { ENTITY_SPECS } from './mapping';
+import { PLAN_OSM_TRANSFER_REASON_SQL } from './plan-osm';
 import { QUALITY_GUIDE_COMMON, QUALITY_GUIDES, type QualityGuide } from './quality-guide';
 
 /**
@@ -376,6 +377,24 @@ export const QUALITY_RULES: readonly QualityRule[] = [
             FROM station s JOIN station m ON m.id = s.merge_into_id AND m.deleted_at IS NULL
            WHERE s.deleted_at IS NULL
              AND coalesce(s.editor_note, '') NOT LIKE '%분리 유지(' || m.id || ')%'`,
+  },
+  {
+    // 2026-11-30 사용자 지시: 계획 상태 노선의 OSM 선로는 계획(plan_osm_map, 0056)에 두되, 노선이 착공·개통해 상태가 바뀌었거나
+    // OSM 이 그 선로를 공사 중·완공으로 고쳤으면 그 노선의 OSM 대응(line_osm_map)으로 옮긴다(행의 [노선으로 이관]).
+    // action_ref = 옮길 노선 id(계획의 신설·연장 노선)
+    id: 'X-plan-osm-transfer',
+    title: '계획 OSM 계획 선로를 노선 OSM 대응으로 옮길 때(노선 착공·OSM 공사 중 표시)',
+    actionRef: true,
+    sql: `SELECT 'plan' AS entity_type, p.id AS entity_id,
+                 '→ ' || l.name_ko || '(' || l.id || ') · ' || array_to_string(${PLAN_OSM_TRANSFER_REASON_SQL}, ' · ') AS detail,
+                 p.name_ko || p.id AS sort_key,
+                 l.id AS action_ref
+            FROM plan p
+            JOIN plan_osm_map m ON m.plan_id = p.id AND (cardinality(m.way_names) > 0 OR cardinality(m.way_ids) > 0)
+            JOIN plan_line pl ON pl.plan_id = p.id AND pl.role IN ('new', 'extends')
+            JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
+           WHERE p.deleted_at IS NULL
+             AND cardinality(${PLAN_OSM_TRANSFER_REASON_SQL}) > 0`,
   },
   {
     // 2026-11-27 사용자 지시: 노선 단위 계획인데 노선 연결(plan_line)이 하나도 없다 — 관리 앱 계획 편집 "노선과 역할"에서

@@ -27,6 +27,7 @@ import { StationLineStations } from '../editors/StationLineStations';
 import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
 import { MergeStationButton } from '../editors/MergeStation';
+import { PlanOsmTransferButton } from '../editors/PlanOsmTransfer';
 import { RenameIdButton } from '../editors/RenameId';
 
 // 지도 강조 탭(MapLibre 는 무거우므로 탭을 열 때만 불러온다)
@@ -243,6 +244,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
               }
             />
           ) : null}
+          {type === 'plan' && !isNew && !deleted && q.data?.data.osm_map ? <PlanOsmTransferButton planId={id} /> : null}
           {type === 'station' && !isNew && !deleted ? (
             <MergeStationButton
               size="md"

@@ -7,6 +7,8 @@ import {
   listTrash,
   lookup,
   mergePreview,
+  planOsmTransferOps,
+  planOsmTransferPreview,
   schemaCases,
   schemaGraph,
   schemaTrace,
@@ -25,6 +27,7 @@ const renameSchema = z.object({ new_id: z.string().min(1), reason: z.string().op
 const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
+const planOsmTransferSchema = z.object({ line_id: idSchema('line'), reason: z.string().optional() }).strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
 
 @Controller('v1/admin')
@@ -153,6 +156,35 @@ export class AdminExtraController {
       `역 병합 ${id} → ${input.into_id}`,
     );
     return { ...this.svc.toWriteResponse(r, opts.dry_run), merged_id: id };
+  }
+
+  /** 계획 OSM 계획 선로 → 노선 OSM 대응 이관 미리 보기(저장 없음). line_id 없으면 신설·연장 노선이 하나일 때 그것 */
+  @Get('plans/:id/osm-transfer-preview')
+  @RequireScope('admin:read')
+  async planOsmTransferPreview(@Param('id') id: string, @Query('line_id') lineId: string | undefined) {
+    return planOsmTransferPreview(this.svc.db, id, lineId ? idSchema('line').parse(lineId) : null);
+  }
+
+  /** 계획 OSM 계획 선로를 노선 OSM 대응으로 옮긴다(노선 osm_map 갱신 + 계획 osm_map 비우기, 한 변경 묶음) */
+  @Post('plans/:id/osm-transfer')
+  @HttpCode(200)
+  @RequireScope('admin:write')
+  async planOsmTransfer(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Query() query: Q,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    const input = planOsmTransferSchema.parse(body ?? {});
+    const opts = writeOptionsSchema.parse(query);
+    const pv = await planOsmTransferPreview(this.svc.db, id, input.line_id);
+    const r = await this.svc.apply(
+      p,
+      planOsmTransferOps(pv),
+      { ...opts, rationale: opts.rationale ?? input.reason },
+      `계획 OSM 계획 선로 이관 ${id} → ${input.line_id}`,
+    );
+    return { ...this.svc.toWriteResponse(r, opts.dry_run), plan_id: id, line_id: input.line_id };
   }
 
   @Get('lines/:id/stations')

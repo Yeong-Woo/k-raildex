@@ -16,6 +16,7 @@ export * from './documents';
 export * from './attachments';
 export * from './revert';
 export * from './merge';
+export * from './plan-osm';
 export * from './quality';
 export * from './quality-guide';
 export * from './map';

@@ -823,6 +823,8 @@ CREATE INDEX ON osm.way USING gist (geom);
 CREATE TABLE plan_osm_map (plan_id text PRIMARY KEY REFERENCES plan(id) ON DELETE CASCADE ON UPDATE CASCADE,
   way_names text[] NOT NULL DEFAULT '{}', way_ids bigint[] NOT NULL DEFAULT '{}', note text);  -- 계약 plan.osm_map
 ```
+
+- **노선으로 이관(2026-11-30 사용자 지시)**: 계획 상태 노선의 OSM 선로는 계획(`plan_osm_map`)에 두고, 노선이 착공·개통해 상태가 계획이 아니거나 OSM 이 그 이름·id 의 선로를 공사 중·완공으로 고치면 그 계획의 신설·연장 노선 `line_osm_map` 으로 옮긴다(way 이름·id 를 더하고 `include_construction = true`, 계획 쪽은 비움 — 한 변경 묶음, 도메인 `planOsmTransferPreview`·`planOsmTransferOps`). 노선 OSM 대응은 계획 선로를 배정하지 않으므로(위) 옮긴 뒤에도 노선 지도에 계획 선로가 섞이지 않는다. 검수 목록 `X-plan-osm-transfer`.
 - 적재는 수집기 `osm-rail`(docs/08 3-1-1): `osm` 스키마 전체를 한 트랜잭션으로 교체, 추출 파일마다 `osm.extract` 1행. `is_construction` = `railway=construction`.
 - 근사 좌표 역의 선형 스냅(parcel 1km·district 3km·township 10km)은 지도 API 가 질의 시 계산.
 

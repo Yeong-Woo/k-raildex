@@ -197,6 +197,8 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/entities/{id}/references', '참조 행'],
     ['post', '/v1/admin/entities/{id}/rename', 'ID 변경(id_redirect)'],
     ['post', '/v1/admin/stations/{id}/merge', '역 병합'],
+    ['get', '/v1/admin/plans/{id}/osm-transfer-preview', '계획 OSM 계획 선로 → 노선 OSM 대응 이관 미리 보기(line_id)'],
+    ['post', '/v1/admin/plans/{id}/osm-transfer', '계획 OSM 계획 선로 → 노선 OSM 대응 이관'],
     ['get', '/v1/admin/lines/{id}/stations', '정거장 목록'],
     ['put', '/v1/admin/lines/{id}/stations', '정거장 전체 교체'],
     ['get', '/v1/admin/lines/{id}/stops', '정거장 순서 표(번호·이름·구분·접속 노선·역간 거리·영업 거리·소재지, 앞뒤)'],
