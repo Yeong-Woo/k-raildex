@@ -101,6 +101,11 @@ export function LineMapEditor({
     queryKey: ['map', 'current-lines'],
     queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
   });
+  // OSM 선형이 없는 노선(동탄도시철도 등)은 계획 선형으로 강조·범위 맞춤
+  const planLines = useQuery({
+    queryKey: ['map', 'plan-lines'],
+    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/plan-lines'),
+  });
   const entity = useQuery({
     queryKey: ['entity', 'line', lineId],
     enabled: !!lineId,
@@ -145,10 +150,15 @@ export function LineMapEditor({
 
   const selFc = useMemo<FeatureCollection>(
     () =>
-      lineId && lines.data
-        ? { type: 'FeatureCollection', features: lines.data.features.filter((f) => f.properties?.line_id === lineId) }
+      lineId && (lines.data || planLines.data)
+        ? {
+            type: 'FeatureCollection',
+            features: [...(lines.data?.features ?? []), ...(planLines.data?.features ?? [])].filter(
+              (f) => f.properties?.line_id === lineId,
+            ),
+          }
         : EMPTY_FC,
-    [lines.data, lineId],
+    [lines.data, planLines.data, lineId],
   );
   const color =
     entity.data?.data.color ?? (selFc.features[0]?.properties?.color as string | null | undefined) ?? DEFAULT_COLOR;

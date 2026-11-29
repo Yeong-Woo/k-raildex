@@ -115,6 +115,26 @@ export async function currentMapStations(db: Queryable): Promise<FeatureCollecti
   return { type: 'FeatureCollection', features: collect(rows) };
 }
 
+/**
+ * 관리 앱 공용 지도: OSM 선형이 없는 노선의 계획 선형(2026-11-29 사용자 지시 — 동탄도시철도처럼 계획·건설 중인데 OSM 에 없는 노선).
+ * 노선을 신설·연장(new·extends)으로 가진 계획의 v_plan_shape 선형. 상태는 가리지 않는다. 노선마다 개략이 아닌 선형을 먼저.
+ */
+export async function planOnlyMapLines(db: Queryable): Promise<FeatureCollection> {
+  const { rows } = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT DISTINCT ON (l.id) l.id, ST_AsGeoJSON(sh.geom, 6)::json AS geometry,
+            json_build_object('line_id', l.id, 'name_ko', l.name_ko, 'status', l.status, 'color', l.color,
+              'shape_plan_id', sh.plan_id, 'quality', sh.quality, 'plan_shape', true) AS properties
+       FROM line l
+       JOIN plan_line pl ON pl.line_id = l.id AND pl.role IN ('new', 'extends')
+       JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+       JOIN v_plan_shape sh ON sh.plan_id = pl.plan_id AND sh.geom IS NOT NULL
+      WHERE l.deleted_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = l.id)
+      ORDER BY l.id, sh.quality = 'schematic', pl.plan_id`,
+  );
+  return { type: 'FeatureCollection', features: collect(rows) };
+}
+
 export async function currentMapLines(db: Queryable): Promise<FeatureCollection> {
   const { rows } = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
     `SELECT m.line_id || CASE WHEN m.is_construction THEN ':construction' ELSE '' END AS id,

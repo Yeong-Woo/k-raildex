@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { Marker } from 'maplibre-gl';
 import { codeLabel, isCode } from '@k-raildex/contracts';
-import { CLOSED_LINE, CONSTRUCTION_LINE, STATUS_COLORS, STOP_KIND_STROKE } from '@k-raildex/map';
+import { CLOSED_LINE, CONSTRUCTION_LINE, PLAN_ONLY_LINE, STATUS_COLORS, STOP_KIND_STROKE } from '@k-raildex/map';
 import { Button, Card } from '@k-raildex/ui';
 import { Copy, Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
@@ -321,6 +321,10 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
             <li className="col-span-2 flex items-center gap-1">
               <span className="inline-block w-4 border-t-2 border-dotted" style={{ borderColor: CLOSED_LINE.color }} />
               {CLOSED_LINE.label}
+            </li>
+            <li className="col-span-2 flex items-center gap-1">
+              <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: '#3C79D1' }} />
+              {PLAN_ONLY_LINE.label}
             </li>
           </ul>
           <p className="mt-1">배경 지도는 지도 오른쪽 위에서 고릅니다(OSM 교통 지도·OSM 표준·VWorld).</p>

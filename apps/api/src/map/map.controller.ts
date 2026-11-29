@@ -5,6 +5,7 @@
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import {
   currentMapLines,
+  planOnlyMapLines,
   currentMapStations,
   lineGeometry,
   osmWays,
@@ -71,6 +72,13 @@ export class MapController {
   @RequireScope('admin:read')
   async depots() {
     return publicMapDepots(this.dbs.db, { allKinds: true });
+  }
+
+  /** OSM 선형이 없는 노선의 계획 선형(v_plan_shape) — 공용 편집 지도 */
+  @Get('plan-lines')
+  @RequireScope('admin:read')
+  async planLines() {
+    return planOnlyMapLines(this.dbs.db);
   }
 
   @Get('current-lines')

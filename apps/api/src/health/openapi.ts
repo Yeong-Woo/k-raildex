@@ -251,6 +251,7 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/map/stations', '시점별 역 GeoJSON'],
     ['get', '/v1/admin/map/current-stations', '현재 역 GeoJSON(mv_map_station)'],
     ['get', '/v1/admin/map/current-lines', '현재 노선 GeoJSON(mv_map_line, ODbL)'],
+    ['get', '/v1/admin/map/plan-lines', 'OSM 선형이 없는 노선의 계획 선형 GeoJSON(v_plan_shape)'],
     [
       'get',
       '/v1/admin/map/focus/{type}/{id}',

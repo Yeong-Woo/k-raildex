@@ -48,6 +48,30 @@ export const isConstructionExpression = (): unknown[] => [
 ];
 
 /** 폐지 노선(옛 선로, 관리 앱 현재 지도만 — 공개 현재 지도에는 없다) — 연한 회색 짧은 점선(2026-11-28) */
+/** 계획 선형(OSM 선형이 없는 노선, 관리 앱 공용 지도): 노선색 긴 점선 — 개략(schematic)은 더 가늘고 흐리게 */
+export const PLAN_ONLY_LINE = {
+  dasharray: [4, 2],
+  label: '계획 선형(OSM 선형 없음, 노선색 긴 점선 · 개략은 가늘게)',
+} as const;
+
+export function planOnlyLineLayers(source: string): LayerSpec[] {
+  const schematic = ['==', ['get', 'quality'], 'schematic'];
+  return [
+    {
+      id: `${source}-line`,
+      type: 'line',
+      source,
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], NO_COLOR_LINE],
+        'line-width': ['case', schematic, 1.5, 3],
+        'line-opacity': ['case', schematic, 0.55, 0.85],
+        'line-dasharray': [...PLAN_ONLY_LINE.dasharray],
+      },
+    },
+  ];
+}
+
 export const CLOSED_LINE = { color: '#9AA0A6', dasharray: [1, 1.5], label: '폐지(옛 선로, 연한 회색 점선)' } as const;
 /** 폐지 선: 노선 상태 폐지·폐선 */
 export const isClosedExpression = (): unknown[] => ['in', ['get', 'status'], ['literal', ['closed', 'abandoned']]];

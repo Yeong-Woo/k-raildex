@@ -6,7 +6,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { useQuery } from '@tanstack/react-query';
-import { currentLineLayers, currentStationLayers, depotLayers, facilityTrackLayers } from '@k-raildex/map';
+import {
+  currentLineLayers,
+  currentStationLayers,
+  depotLayers,
+  facilityTrackLayers,
+  planOnlyLineLayers,
+} from '@k-raildex/map';
 import { apiOptional } from '../lib/api';
 import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 import { EditMap } from './EditMap';
@@ -28,6 +34,7 @@ export interface MapPanelProps {
 }
 
 const LINE_LAYERS = currentLineLayers('current-lines');
+const PLAN_LINE_LAYERS = planOnlyLineLayers('plan-lines');
 const TRACK_LAYERS = facilityTrackLayers('facility-tracks');
 const STATION_LAYERS = currentStationLayers('current-stations');
 const DEPOT_LAYERS = depotLayers('depots');
@@ -80,14 +87,17 @@ export function EditWorkspace({
 /** 어느 대상이든 같은 지도 레이어 */
 function BaseLayers({ map }: { map: MlMap | null }) {
   const lines = useQuery({ queryKey: ['map', 'current-lines'], queryFn: fetchFc('/v1/admin/map/current-lines') });
+  // OSM 선형이 없는 노선의 계획 선형(동탄도시철도 등) — 노선 선과 같은 층, 노선 고르기 대상
+  const planLines = useQuery({ queryKey: ['map', 'plan-lines'], queryFn: fetchFc('/v1/admin/map/plan-lines') });
   const tracks = useQuery({ queryKey: ['map', 'facility-tracks'], queryFn: fetchFc('/v1/admin/map/facility-tracks') });
   const stations = useQuery({
     queryKey: ['map', 'current-stations'],
     queryFn: fetchFc('/v1/admin/map/current-stations'),
   });
   const depots = useQuery({ queryKey: ['map', 'depots'], queryFn: fetchFc('/v1/admin/map/depots') });
-  // 순서: 노선 선 → 시설 선로 → 역 그룹 점 → 시설 점(목록 강조는 시설 선로 아래)
+  // 순서: 노선 선 → 계획 선형(OSM 없음) → 시설 선로 → 역 그룹 점 → 시설 점(목록 강조는 시설 선로 아래)
   useGeoJsonLayer(map, 'current-lines', lines.data, LINE_LAYERS);
+  useGeoJsonLayer(map, 'plan-lines', planLines.data, PLAN_LINE_LAYERS);
   useGeoJsonLayer(map, 'facility-tracks', tracks.data, TRACK_LAYERS);
   useGeoJsonLayer(map, 'current-stations', stations.data, STATION_LAYERS);
   useGeoJsonLayer(map, 'depots', depots.data, DEPOT_LAYERS);

@@ -257,6 +257,18 @@ describe('품질·지도 API', () => {
       attribution: '© OpenStreetMap contributors, ODbL',
       features: [],
     });
+    // OSM 선형이 없는 노선의 계획 선형(공용 편집 지도): 연장 계획 plan-fx-ext 의 개략 선형이 노선 line-fx-one 으로
+    const pl = (await req('GET', '/v1/admin/map/plan-lines')).json();
+    expect(pl.features).toEqual([
+      expect.objectContaining({
+        id: 'line-fx-one',
+        properties: expect.objectContaining({
+          line_id: 'line-fx-one',
+          shape_plan_id: 'plan-fx-ext',
+          quality: 'schematic',
+        }),
+      }),
+    ]);
     expect((await req('GET', '/v1/admin/map/timeline?stage_min=concept')).json()).toMatchObject({
       years: [
         { year: 2029, count: 1 },
