@@ -113,6 +113,22 @@ describe('기존 노선 구간(0052)', () => {
     });
   });
 
+  it('신설 노선이 있는 계획은 개략 선형을 버리지 않고 구간과 합친다(0054 — CTX)', async () => {
+    const shareLine = {
+      line_id: 'line-fx-one',
+      role: 'shares',
+      from_line_station_id: 'ls-fx-one--fx-a',
+      to_line_station_id: 'ls-fx-one--fx-b',
+    };
+    await share({ lines: [shareLine, { line_id: 'line-fx-two', role: 'new' }] });
+    const g = await planGeometry(db, 'plan-fx-share');
+    const shape = g.shape as { properties: Record<string, unknown>; geometry: { coordinates: unknown[] } };
+    expect(shape.properties).toMatchObject({ quality: 'schematic', odbl: true });
+    // 개략 선형(가~나 경유역) + 구간(상·하행 중 하나) = 조각 둘 이상
+    expect(shape.geometry.coordinates.length).toBeGreaterThanOrEqual(2);
+    await share({ lines: [shareLine] });
+  });
+
   it('V-H20: 다른 노선의 정거장·시작만 적은 공용 구간은 거부', async () => {
     const bad = (from: string | null, to: string | null) =>
       share({
