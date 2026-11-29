@@ -400,17 +400,10 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   await removeEntity(page, 'facility', 'fac-e2e-depot');
 });
 
-test('정거장 순서: [보기] 위키형 표, 역 그룹 [앞뒤 정거장] 탭(노선별)', async ({ page }) => {
+test('정거장 순서: 탭을 열면 바로 편집 표(보기 없음), 역 그룹 [앞뒤 정거장] 탭(노선별)', async ({ page }) => {
   await page.goto('/data/line/line-fx-one?tab=stations');
-  await expect(page.getByTestId('stops-mode-view')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('stop-section').first()).toContainText('본선');
-  const rows = page.getByTestId('stop-row');
-  await expect(rows.first()).toContainText('가');
-  await expect(rows.first()).toContainText('101');
-  await expect(rows.first()).toContainText('시험 2호선');
-  expect(await rows.count()).toBeGreaterThanOrEqual(4);
-  await page.getByTestId('stops-mode-edit').click();
   await expect(page.getByTestId('ls-row').first()).toBeVisible();
+  await expect(page.getByTestId('stops-mode-view')).toHaveCount(0);
   await page.goto('/data/station/stn-fx-a?tab=neighbors');
   await expect(page.getByTestId('neighbor-row')).toHaveCount(2);
   await expect(page.getByTestId('stop-neighbors')).toContainText('시험 2호선');

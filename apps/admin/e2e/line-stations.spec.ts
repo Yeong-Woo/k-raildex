@@ -2,7 +2,6 @@ import { expect, removeEntity, test, toast } from './fixtures';
 
 test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ page }) => {
   await page.goto('/data/line/line-fx-one?tab=stations');
-  await page.getByTestId('stops-mode-edit').click();
   const names = page.getByTestId('ls-station-name');
   await expect(names).toHaveText(['가', '나', '다', '라']);
 
@@ -33,7 +32,6 @@ test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ pag
   await expect(toast(page, '정거장 순서를 저장했습니다')).toBeVisible();
 
   await page.reload();
-  await page.getByTestId('stops-mode-edit').click();
   await expect(names).toHaveText(['나', '가', '다', '라']);
   await expect(page.getByTestId('ls-row').nth(2).getByLabel('노선별 상태')).toHaveValue('under_construction');
   await expect(page.getByTestId('ls-row').nth(0).getByLabel('km')).toHaveValue('5');
@@ -48,7 +46,6 @@ test('역 상세 [노선별] 탭에 정거장 카드와 계산된 상태가 나�
 test('노선 정거장 순서: 새 역 그룹을 만들어 고른 행 뒤에 넣고 저장한다(폐선 노선 등)', async ({ page }) => {
   const api = process.env.E2E_API_URL;
   await page.goto('/data/line/line-fx-two?tab=stations');
-  await page.getByTestId('stops-mode-edit').click();
   const rows = page.getByTestId('ls-row');
   await expect(rows.first()).toBeVisible();
   const before = await page.getByTestId('ls-station-name').allInnerTexts();

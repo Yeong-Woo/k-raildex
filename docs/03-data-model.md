@@ -799,7 +799,7 @@ CREATE TABLE facility_line (facility_id text REFERENCES facility(id), line_id te
 - `v_line_stop`(line_id, branch, line_station_id, station_id, name_ko, stop_class, km, status, pos): 같은 노선·지선 안 순번.
 - `v_line_stop_link`(from → to, 노선 순서 방향): basis sequence = 같은 노선·지선에서 이웃, branch = 갈라지는 정거장 → 지선 첫 정거장. `distance_km` = 두 정거장 km 가 모두 있을 때 차이, 하나라도 없으면 NULL(미확인).
 - `v_stop_neighbor`(역 그룹별 direction prev·next): 분기·여러 노선에 걸친 역 그룹은 여러 행.
-- 관리 앱 노선 [정거장 순서] 탭 = 보기(위키백과 "역 목록"형 표: 번호·정거장(한자·로마자)·구분·접속 노선·역간 거리·영업 거리·소재지, 본선·지선별) ↔ 편집. 역 그룹 [앞뒤 정거장] 탭. API `GET /v1/admin/lines/:id/stops`, `GET /v1/admin/stations/:id/stop-neighbors`.
+- 관리 앱 노선 [정거장 순서] 탭 = 편집 표만(2026-11-29 보기 표 없앰). 역 그룹 [앞뒤 정거장] 탭. API `GET /v1/admin/lines/:id/stops`, `GET /v1/admin/stations/:id/stop-neighbors`.
 - 0042 의 시설 쪽 장치(시설 종류 신호장·신호소·조차장, `facility_line` role located·앞 정거장·km)는 0045 에서 없앴다.
 
 ### 4-19. OSM 스키마 `osm` (Q31 A)

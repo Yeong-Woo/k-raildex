@@ -22,7 +22,7 @@ import { changedFields, pretty } from '../lib/diff';
 import { fromSlug, toSlug } from '../lib/entity-types';
 import { emptyRecord, FormEngine } from '../form/FormEngine';
 import { LineStationsEditor } from '../editors/LineStationsEditor';
-import { LineStopTable, StopNeighbors } from '../editors/LineStops';
+import { StopNeighbors } from '../editors/StopNeighbors';
 import { StationLineStations } from '../editors/StationLineStations';
 import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
@@ -316,7 +316,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           <>
             {type === 'line' ? (
               <TabsContent value="stations" className="pt-4">
-                <LineStopsTab lineId={id} />
+                <LineStationsEditor lineId={id} />
               </TabsContent>
             ) : null}
             {type === 'station' ? (
@@ -486,39 +486,6 @@ function History({ path }: { path: string }) {
           </Card>
         );
       })}
-    </div>
-  );
-}
-
-/** 노선 [정거장 순서] 탭: 보기(위키백과 역 목록형 표) ↔ 편집(정거장 편집 표) */
-function LineStopsTab({ lineId }: { lineId: string }) {
-  const [edit, setEdit] = useState(false);
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex gap-1 text-sm" role="group" aria-label="정거장 순서 보기">
-        {(
-          [
-            [false, '보기'],
-            [true, '편집'],
-          ] as const
-        ).map(([v, label]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={edit === v}
-            data-testid={v ? 'stops-mode-edit' : 'stops-mode-view'}
-            className={
-              edit === v
-                ? 'rounded-full border border-primary bg-primary/10 px-3 py-0.5 font-semibold'
-                : 'rounded-full border border-border px-3 py-0.5 hover:bg-muted'
-            }
-            onClick={() => setEdit(v)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      {edit ? <LineStationsEditor lineId={lineId} /> : <LineStopTable lineId={lineId} />}
     </div>
   );
 }
