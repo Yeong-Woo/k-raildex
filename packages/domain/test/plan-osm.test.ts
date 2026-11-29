@@ -111,4 +111,55 @@ describe('계획 OSM 계획 선로 이관', () => {
       /옮길 OSM 계획 선로가 없음/,
     );
   });
+
+  it('0057: 운영 중 노선의 연장 계획은 공사 단계일 때만 그 노선의 OSM 공사 선형을 쓴다', async () => {
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (811, '{"railway":"construction","name":"다른 사업 공사선"}', true, ST_GeomFromText('LINESTRING(127.3 37.0, 127.4 36.9)', 4326))`);
+    const geom = {
+      type: 'MultiLineString',
+      coordinates: [
+        [
+          [127.0, 37.5],
+          [127.02, 37.52],
+        ],
+      ],
+    };
+    await apply([
+      { op: 'update', entity_type: 'line', id: 'line-fx-two', data: { osm_map: { way_ids: [811] } } },
+      {
+        op: 'create',
+        entity_type: 'plan',
+        data: {
+          id: 'plan-fx-two-ext',
+          name_ko: '시험 2호선 연장',
+          refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: SRC }],
+          stage_events: [{ stage: 'basic_plan', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+          lines: [{ line_id: 'line-fx-two', role: 'extends' }],
+          geometries: [{ kind: 'traced', geom, source_id: SRC }],
+          checked_at: D,
+          sources: [{ source_id: SRC }],
+        },
+      },
+    ]);
+    await db.query('SELECT refresh_derived()');
+    const q = async () =>
+      (await db.query(`SELECT quality FROM v_plan_shape WHERE plan_id = 'plan-fx-two-ext'`)).rows[0]?.quality;
+    // 기본계획 단계: 운영 중 노선(시험 2호선)의 다른 공사 선로를 가져오지 않고 자체 선형
+    expect(await q()).toBe('traced');
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'plan',
+        id: 'plan-fx-two-ext',
+        data: {
+          stage_events: [
+            { stage: 'basic_plan', date: { value: '2025', precision: 'year' }, source_id: SRC },
+            { stage: 'construction', date: { value: '2026', precision: 'year' }, source_id: SRC },
+          ],
+        },
+      },
+    ]);
+    // 공사 단계가 되면 그 노선의 OSM 공사 선형
+    expect(await q()).toBe('osm_construction');
+  });
 });
