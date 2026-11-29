@@ -1,4 +1,5 @@
-/** 기존 노선 구간(0052): 개량·선로 공용 계획 노선의 시작·끝 정거장 → 노선 OSM 선형을 잘라 계획 선형·미래 지도로, V-H20 */
+/** 기존 노선 구간(0052): 개량·선로 공용 계획 노선의 시작·끝 정거장 → 노선 OSM 선형을 잘라 계획 선형·미래 지도로, V-H20.
+ *  OSM 공사 선형 ∪ 자체 선형(0055) */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
@@ -142,6 +143,81 @@ describe('기존 노선 구간(0052)', () => {
     });
     await expect(bad('ls-fx-one--fx-a', 'ls-fx-one--fx-a')).rejects.toMatchObject({
       details: { violations: [expect.objectContaining({ rule: 'V-H20' })] },
+    });
+  });
+});
+
+describe('OSM 공사 선형 ∪ 자체 선형(0055 — 결정 B)', () => {
+  it('OSM 공사 선형이 일부만 있으면 자체 traced 선형의 나머지를 더한다(계획 선형·미래 지도)', async () => {
+    // 신설 노선: OSM 공사 way 는 127.2~127.21(약 0.9km)뿐, 자체 traced 는 127.2~127.3(약 8.8km)
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (703, '{"railway":"construction"}', true, ST_GeomFromText('LINESTRING(127.2 37.5, 127.21 37.5)', 4326))`);
+    await applyChangeset(db, {
+      title: '신설 노선 + 자체 선형',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [
+        {
+          op: 'create',
+          entity_type: 'line',
+          data: {
+            id: 'line-fx-union',
+            name_ko: '시험 급행선',
+            category: 'conventional',
+            rail_class: 'conventional',
+            status: 'under_construction',
+            checked_at: D,
+            sources: [{ source_id: SRC }],
+            osm_map: { way_ids: [703] },
+          },
+        },
+        {
+          op: 'create',
+          entity_type: 'plan',
+          data: {
+            id: 'plan-fx-union',
+            name_ko: '시험 급행철도',
+            refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', section: '급행', source_id: SRC }],
+            stage_events: [{ stage: 'construction', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+            lines: [{ line_id: 'line-fx-union', role: 'new' }],
+            geometries: [
+              {
+                kind: 'traced',
+                geom: {
+                  type: 'MultiLineString',
+                  coordinates: [
+                    [
+                      [127.2, 37.5],
+                      [127.25, 37.5],
+                      [127.3, 37.5],
+                    ],
+                  ],
+                },
+                source_id: SRC,
+              },
+            ],
+            checked_at: D,
+            sources: [{ source_id: SRC }],
+          },
+        },
+      ],
+    });
+    await db.query('SELECT refresh_derived()');
+    const g = await planGeometry(db, 'plan-fx-union');
+    const shape = g.shape as { properties: Record<string, unknown>; geometry: { coordinates: number[][][] } };
+    expect(shape.properties).toMatchObject({ quality: 'osm_construction', odbl: true });
+    // OSM 조각 + 자체 선형 중 OSM 300m 밖(127.2135~127.3) 조각
+    expect(shape.geometry.coordinates).toHaveLength(2);
+    const maxLng = Math.max(...shape.geometry.coordinates.flat().map((c) => c[0]!));
+    expect(maxLng).toBeCloseTo(127.3, 3);
+    const m = await mapAtLines(db, { year: null, stage_min: 'concept', include_undated: true });
+    expect(m.features.find((x) => x.id === 'plan:plan-fx-union')?.properties).toMatchObject({
+      quality: 'osm_construction',
+    });
+    expect(m.features.find((x) => x.id === 'plan:plan-fx-union:own')?.properties).toMatchObject({
+      quality: 'traced',
+      odbl: false,
+      line_id: 'line-fx-union',
     });
   });
 });
