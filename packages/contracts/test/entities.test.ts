@@ -129,7 +129,7 @@ describe('station', () => {
     kind: 'station',
     region_code: '11',
     region_basis: 'address',
-    address: '서울특별시 용산구 한강대로 405',
+    address_road: '서울특별시 용산구 한강대로 405',
     geom: { lat: 37.5547, lng: 126.9706 },
     coord_source: 'derived',
     coord_basis: 'parcel',

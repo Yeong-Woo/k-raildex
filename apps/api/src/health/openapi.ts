@@ -258,6 +258,12 @@ export function buildOpenApi(): Json {
       '개체 지도 강조(역 그룹·정거장·노선·운행 계통·시설): 강조할 노선·역 그룹·시설 id + 시설 점',
     ],
     ['get', '/v1/admin/map/timeline', '연도별 개통 예정 계획 수'],
+    [
+      'get',
+      '/v1/admin/address/convert',
+      '도로명주소 ↔ 지번주소 후보(행정안전부 도로명주소 API, 키 없으면 VWorld 역지오코딩)',
+    ],
+    ['get', '/v1/admin/address/geocode', '도로명·지번주소 → 좌표(VWorld 지오코더, WGS84)'],
     ['get', '/v1/admin/tokens', '서비스 토큰 목록'],
     ['post', '/v1/admin/tokens', '서비스 토큰 발급(평문은 한 번만)'],
     ['delete', '/v1/admin/tokens/{id}', '서비스 토큰 폐기'],

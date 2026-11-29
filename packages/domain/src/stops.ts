@@ -61,7 +61,7 @@ export async function lineStopTable(db: Queryable, lineId: string): Promise<Line
     `SELECT v.line_station_id, v.pos, v.branch, v.station_id, x.station_code, v.name_ko, s.name_hanja,
             coalesce(x.name_en, s.name_en) AS name_en, v.stop_class, x.korail_class, v.status, v.km,
             x.opened_value, x.opened_precision, x.closed_value, x.closed_precision,
-            s.region_code, r.name_ko AS region_name, s.address,
+            s.region_code, r.name_ko AS region_name, coalesce(s.address_road, s.address_jibun) AS address,
             coalesce((SELECT json_agg(json_build_object('line_id', o.line_id, 'name_ko', ol.name_ko, 'status', o.status,
                                       -- 환승(여객 취급 정거장끼리, v_line_station_transfer 0047) / 접속만
                                       'transfer', EXISTS (SELECT 1 FROM v_line_station_transfer t WHERE t.line_id = v.line_id

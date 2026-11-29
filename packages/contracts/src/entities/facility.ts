@@ -52,7 +52,9 @@ const shape = {
   opened: optFuzzy(),
   closed: optFuzzy(),
   region_code: nullish(regionCodeSchema),
-  address: optText(),
+  /** 도로명주소·지번주소(0050) — 둘 중 하나라도 비면 품질 V-S15 */
+  address_road: optText(),
+  address_jibun: optText(),
   geom: nullish(pointSchema),
   coord_source: nullish(z.enum(codes.coordSource.values)),
   coord_basis: nullish(z.enum(codes.coordBasis.values)),

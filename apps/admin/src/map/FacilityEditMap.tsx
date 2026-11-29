@@ -23,7 +23,8 @@ interface FacilityData {
   name_ko: string;
   kind: string;
   status: string;
-  address: string | null;
+  address_road: string | null;
+  address_jibun: string | null;
   geom: { lat: number; lng: number } | null;
   coord_source: string | null;
   coord_basis: string | null;
@@ -168,8 +169,10 @@ export function FacilityEditMap({
                         .join(' · ')
                     : '미확인'}
                 </dd>
-                <dt className="text-fg-muted">주소</dt>
-                <dd>{data.address ?? '미확인'}</dd>
+                <dt className="text-fg-muted">도로명주소</dt>
+                <dd>{data.address_road ?? '미확인'}</dd>
+                <dt className="text-fg-muted">지번주소</dt>
+                <dd>{data.address_jibun ?? '미확인'}</dd>
                 <dt className="text-fg-muted">좌표</dt>
                 <dd>{data.geom ? `${data.geom.lat}, ${data.geom.lng}` : '없음'}</dd>
                 {pending ? (

@@ -236,6 +236,10 @@ CREATE TABLE ref_region (
 );
 ```
 
+시·도 통합(0050, 2026-11-29): 「전남광주통합특별시 설치를 위한 특별법」(2026-07-01 시행)으로 전라남도(46)·광주광역시(29)를 지우고
+전남광주통합특별시(12 = 행정안전부 법정동코드 1200000000, 슬러그 `jeonnam-gwangju`, 권역 honam)를 둔다. 개체의 region_code·line_region·plan_region 은 12 로 옮겼다.
+옛 이름은 이관 별칭(`REGION_ALIASES`)과 주소 정규화에서 12 로 읽는다. 공개 사이트 옛 지역 주소(`/stations/region/gwangju|jeonnam/`)는 301 로 옮긴다.
+
 ### 4-2. 출처 `source`
 
 ```sql
@@ -325,7 +329,8 @@ CREATE TABLE station (
   kind            text NOT NULL DEFAULT 'station',          -- station|freight (0039: 신호장·조차장·차량기지는 facility, 분기점·연결선은 line)
   region_code     text REFERENCES ref_region(code),
   region_basis    text,            -- address|interpolated|manual
-  address         text,
+  address_road    text,            -- 도로명주소(0050 — 옛 address 를 모양으로 나눔)
+  address_jibun   text,            -- 지번주소. 둘 중 하나라도 비면 V-S15
   geom            geography(Point,4326),   -- 대표 좌표
   coord_source    text,            -- official|manual|derived (osm 금지, C-6)
   coord_basis     text,            -- parcel|district|township|existing_station
@@ -749,7 +754,7 @@ CREATE TABLE facility (
   functions text[] NOT NULL DEFAULT '{}',             -- facilityFunction: 주박·검수·경정비·중정비·시설 보수
   operator_id text REFERENCES operator(id),
   status text NOT NULL DEFAULT 'operating', FUZZY(opened), FUZZY(closed),
-  region_code, address, geom geography(Point,4326), coord_source, coord_basis, coord_query, coord_note,  -- 역 그룹과 같은 좌표 규칙
+  region_code, address_road, address_jibun, geom geography(Point,4326), coord_source, coord_basis, coord_query, coord_note,  -- 역 그룹과 같은 좌표 규칙
   description text, REC
 );
 CREATE TABLE facility_line (facility_id text REFERENCES facility(id), line_id text REFERENCES line(id),
@@ -1037,6 +1042,7 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-S12 | 미래 지도 대상인데 선형이 schematic 뿐                                                                                                                                                                                                                                               |
 | V-S13 | 개통 예정이 지났는데 미개통(지연)                                                                                                                                                                                                                                                    |
 | V-S14 | 시간표 세트의 정거장 미해석                                                                                                                                                                                                                                                          |
+| V-S15 | 역 그룹·시설의 도로명주소·지번주소 중 비어 있음(0050, 2026-11-29). 관리 앱 [주소 변환]으로 채운다                                                                                                                                                                                    |
 
 이관 검수 목록(같은 틀, 07 문서): `X-milestone-auto`(기대 일정 출처 자동 선택, Q100 A) · `X-stage-override`(현재 단계 수동 지정) · `X-plan-abandoned-evidence`(stage_override = abandoned 인데 단계 이력에 폐기 항목 없음 — "폐기 근거 필요", Q101 A) · `X-service-dropped-stops`(운행 계통 `extra.dropped_stops` 의 정차역 중 아직 그 패턴에 그 역의 정차역이 없는 것, Q105 A) · `X-source-license-unknown`.
 

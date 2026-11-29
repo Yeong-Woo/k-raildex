@@ -209,6 +209,20 @@ export const QUALITY_RULES: readonly QualityRule[] = [
             FROM timetable_set ts JOIN station s ON s.id = ts.station_id AND s.deleted_at IS NULL
            WHERE ts.line_station_id IS NULL`,
   },
+  {
+    // 2026-11-29 사용자 지시: 주소를 도로명주소·지번주소로 나누고(0050) 하나라도 비면 검수 — 주소 변환(관리 앱)으로 채운다
+    id: 'V-S15',
+    title: '도로명주소·지번주소 중 비어 있음',
+    sql: `SELECT x.entity_type, x.id AS entity_id,
+                 CASE WHEN x.address_road IS NULL AND x.address_jibun IS NULL THEN '도로명·지번 없음'
+                      WHEN x.address_road IS NULL THEN '도로명 없음 — 지번: ' || x.address_jibun
+                      ELSE '지번 없음 — 도로명: ' || x.address_road END AS detail,
+                 x.name_ko || x.id AS sort_key
+            FROM (SELECT 'station' AS entity_type, id, name_ko, address_road, address_jibun FROM station WHERE deleted_at IS NULL
+                  UNION ALL
+                  SELECT 'facility', id, name_ko, address_road, address_jibun FROM facility WHERE deleted_at IS NULL) x
+           WHERE x.address_road IS NULL OR x.address_jibun IS NULL`,
+  },
   // ---- 이관 검수 목록(docs/07-migration.md)
   {
     id: 'X-milestone-auto',
@@ -388,7 +402,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     id: 'X-facility-no-coord',
     title: '시설 좌표 없음(역·시설 편집에서 찍기)',
     sql: `SELECT 'facility' AS entity_type, x.id AS entity_id,
-                 coalesce(x.address, '주소 미확인') AS detail, x.name_ko || x.id AS sort_key
+                 coalesce(x.address_road, x.address_jibun, '주소 미확인') AS detail, x.name_ko || x.id AS sort_key
             FROM facility x
            WHERE x.deleted_at IS NULL AND x.geom IS NULL AND x.status IN ('operating', 'suspended', 'under_construction')`,
   },

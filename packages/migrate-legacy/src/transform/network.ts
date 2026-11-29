@@ -10,6 +10,7 @@ import {
   type SourceLink,
   type StationCreate,
 } from '@k-raildex/contracts';
+import { splitAddress } from '@k-raildex/domain';
 import type { Commented } from '../read/legacy';
 import type {
   LCodes,
@@ -293,7 +294,8 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       kind: (s.kind === 'freight' ? 'freight' : 'station') as StationCreate['kind'],
       region_code: region,
       region_basis: null,
-      address: s.address ?? null,
+      address_road: splitAddress(s.address).road,
+      address_jibun: splitAddress(s.address).jibun,
       geom: hasGeom && s.coord_source ? { lat: s.lat!, lng: s.lng! } : null,
       coord_source: hasGeom ? ((s.coord_source as StationCreate['coord_source']) ?? null) : null,
       coord_basis: hasGeom ? ((s.coord_basis as StationCreate['coord_basis']) ?? null) : null,

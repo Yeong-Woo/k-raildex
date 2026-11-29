@@ -61,6 +61,7 @@ services:
       KRIC_KEY: ${KRIC_KEY:-}
       SEOUL_OPEN_KEY: ${SEOUL_OPEN_KEY:-}
       LAW_GO_KR_OC: ${LAW_GO_KR_OC:-}
+      JUSO_API_KEY: ${JUSO_API_KEY:-}
     depends_on:
       db: { condition: service_healthy }
     restart: 'no'

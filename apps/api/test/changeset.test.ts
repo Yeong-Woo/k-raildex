@@ -75,7 +75,7 @@ describe('변경 묶음', () => {
     const id = (
       await req('POST', '/v1/admin/changesets', {
         title: '실패',
-        ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-none', data: { address: 'x' } }],
+        ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-none', data: { address_road: 'x' } }],
       })
     ).json().id;
     const prev = (await req('POST', `/v1/admin/changesets/${id}/preview`)).json();

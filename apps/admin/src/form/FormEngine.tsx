@@ -4,6 +4,7 @@ import { Card, FieldShell } from '@k-raildex/ui';
 import type { Z } from './introspect';
 import { defaultFor, WidgetInput } from './widgets/Widget';
 import { specialEditor } from './special';
+import { AddressTools } from './AddressTools';
 
 type Obj = Record<string, unknown>;
 
@@ -95,6 +96,9 @@ export function FormEngine({
                   </FieldShell>
                 );
               })}
+              {g.key === 'location' && 'address_road' in meta.fields ? (
+                <AddressTools record={value} onChange={onChange} />
+              ) : null}
             </div>
           </Card>
         );

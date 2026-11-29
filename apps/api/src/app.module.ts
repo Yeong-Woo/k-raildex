@@ -9,6 +9,7 @@ import { RecordingJobQueue } from './jobs/job-queue';
 import { UnconfiguredObjectStore, type JobQueue, type ObjectStore } from '@k-raildex/domain';
 import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose';
 import type pg from 'pg';
+import { AddressModule } from './address/address.module';
 import { AttachmentModule } from './attachment/attachment.module';
 import { AuthModule } from './auth/auth.module';
 import { ChangesetModule } from './changeset/changeset.module';
@@ -83,6 +84,7 @@ export class AppModule {
         DocumentModule,
         AttachmentModule,
         QualityModule,
+        AddressModule,
         MapModule,
         EntityModule,
         ChangesetModule,

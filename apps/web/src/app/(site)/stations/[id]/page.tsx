@@ -86,7 +86,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
         ]}
         title={`${s.name_ko}역`}
         sub={
-          [s.name_en, s.name_hanja, s.name_full && s.name_full !== s.name_ko ? s.name_full : null, s.address]
+          [s.name_en, s.name_hanja, s.name_full && s.name_full !== s.name_ko ? s.name_full : null]
             .filter(Boolean)
             .join(' · ') || undefined
         }
@@ -429,6 +429,22 @@ export default async function StationPage({ params, searchParams }: { params: Pa
         <aside className="aside" aria-label="역 정보">
           <div className="panel">
             <h3>위치</h3>
+            {s.address_road || s.address_jibun ? (
+              <dl className="kv">
+                {s.address_road ? (
+                  <>
+                    <dt>도로명주소</dt>
+                    <dd>{s.address_road}</dd>
+                  </>
+                ) : null}
+                {s.address_jibun ? (
+                  <>
+                    <dt>지번주소</dt>
+                    <dd>{s.address_jibun}</dd>
+                  </>
+                ) : null}
+              </dl>
+            ) : null}
             {s.coord ? (
               <dl className="kv">
                 <dt>좌표</dt>

@@ -158,7 +158,7 @@ describe('목록·상세', () => {
     expect(l.items[0]).toMatchObject({ id: 'stn-fx-a', label: '가' });
     const ref = (await req('GET', '/v1/admin/reference')).json();
     expect(ref.codes.status).toEqual(expect.arrayContaining([{ value: 'operating', label: '운영 중' }]));
-    expect(ref.regions.length).toBe(17);
+    expect(ref.regions.length).toBe(16);
     expect(ref.areas.map((a: { code: string }) => a.code)).toContain('capital');
     expect(Array.isArray(ref.external_systems)).toBe(true);
     const refs = (await req('GET', '/v1/admin/entities/line-fx-one/references')).json();
@@ -217,17 +217,17 @@ describe('쓰기', () => {
   });
 
   it('PATCH: If-Match 없음 428, 오래된 version 409, 성공 시 version+1', async () => {
-    const none = await req('PATCH', '/v1/admin/station/stn-fx-new', { address: 'a' });
+    const none = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'a' });
     expect(none.statusCode).toBe(428);
     expect(none.json().error.code).toBe('precondition_required');
-    const ok = await req('PATCH', '/v1/admin/station/stn-fx-new', { address: 'a' }, { 'if-match': 'W/"1"' });
+    const ok = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'a' }, { 'if-match': 'W/"1"' });
     expect(ok.statusCode).toBe(200);
-    expect(ok.json()).toMatchObject({ version: 2, data: { address: 'a' } });
+    expect(ok.json()).toMatchObject({ version: 2, data: { address_road: 'a' } });
     expect(ok.headers.etag).toBe('W/"2"');
-    const stale = await req('PATCH', '/v1/admin/station/stn-fx-new', { address: 'b' }, { 'if-match': '1' });
+    const stale = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'b' }, { 'if-match': '1' });
     expect(stale.statusCode).toBe(409);
     expect(stale.json().error).toMatchObject({ code: 'version_conflict', current_version: 2 });
-    const garbage = await req('PATCH', '/v1/admin/station/stn-fx-new', { address: 'b' }, { 'if-match': 'abc' });
+    const garbage = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'b' }, { 'if-match': 'abc' });
     expect(garbage.statusCode).toBe(400);
   });
 
@@ -277,7 +277,7 @@ describe('쓰기', () => {
 
   it('이력', async () => {
     await req('POST', '/v1/admin/station', stationBody('stn-fx-hist', '이력'));
-    await req('PATCH', '/v1/admin/station/stn-fx-hist', { address: 'x' }, { 'if-match': '1' });
+    await req('PATCH', '/v1/admin/station/stn-fx-hist', { address_road: 'x' }, { 'if-match': '1' });
     const h = (await req('GET', '/v1/admin/station/stn-fx-hist/history')).json();
     expect(h.total).toBe(2);
     expect(h.items.map((i: { op: string }) => i.op)).toEqual(['update', 'create']);

@@ -108,8 +108,10 @@ export default async function FacilityPage({ params }: { params: Params }) {
           </Section>
           <Section id="location" title="위치">
             <dl className="kv">
-              <dt>주소</dt>
-              <dd>{f.address ?? '미확인'}</dd>
+              <dt>도로명주소</dt>
+              <dd>{f.address_road ?? '미확인'}</dd>
+              <dt>지번주소</dt>
+              <dd>{f.address_jibun ?? '미확인'}</dd>
               <dt>좌표</dt>
               <dd>
                 {f.coord ? `${f.coord.lat}, ${f.coord.lng}` : '미확인'}

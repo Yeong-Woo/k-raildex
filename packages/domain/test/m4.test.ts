@@ -214,16 +214,18 @@ describe('되돌리기', () => {
     expect(await readEntity(db, 'station', 'stn-rv-1')).toBeNull();
     await domainError(revertChangeset(db, created.changeset_id, author), 'invalid_state');
 
-    const upd = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address: '주소1' } }]);
+    const upd = await apply([
+      { op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: '주소1' } },
+    ]);
     const r = await revertChangeset(db, upd.changeset_id, author);
     expect(r.kind).toBe('entity');
-    expect((await readEntity(db, 'station', 'stn-fx-b'))!.address).toBeNull();
+    expect((await readEntity(db, 'station', 'stn-fx-b'))!.address_road).toBeNull();
     const cs = await db.query(`SELECT origin, reverts_changeset_id FROM changeset WHERE id = $1`, [r.changeset_id]);
     expect(cs.rows[0]).toEqual({ origin: 'revert', reverts_changeset_id: upd.changeset_id });
 
     // 같은 필드가 그 뒤에 다시 바뀌면 409
-    const u1 = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address: 'A' } }]);
-    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address: 'B' } }]);
+    const u1 = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: 'A' } }]);
+    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: 'B' } }]);
     await domainError(revertChangeset(db, u1.changeset_id, author), 'version_conflict');
 
     const ren = await apply([{ op: 'rename_id', entity_type: 'station', id: 'stn-fx-c', new_id: 'stn-fx-c2' }]);
@@ -244,13 +246,13 @@ describe('되돌리기', () => {
 
   it('op 하나만(seq)', async () => {
     const two = await apply([
-      { op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { address: '가주소' } },
-      { op: 'update', entity_type: 'station', id: 'stn-fx-e', data: { address: '마주소' } },
+      { op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { address_road: '가주소' } },
+      { op: 'update', entity_type: 'station', id: 'stn-fx-e', data: { address_road: '마주소' } },
     ]);
     await domainError(revertChangeset(db, two.changeset_id, author, { seq: 2, entity_id: 'stn-fx-a' }), 'validation');
     await revertChangeset(db, two.changeset_id, author, { seq: 2, entity_id: 'stn-fx-e' });
-    expect((await readEntity(db, 'station', 'stn-fx-e'))!.address).toBeNull();
-    expect((await readEntity(db, 'station', 'stn-fx-a'))!.address).toBe('가주소');
+    expect((await readEntity(db, 'station', 'stn-fx-e'))!.address_road).toBeNull();
+    expect((await readEntity(db, 'station', 'stn-fx-a'))!.address_road).toBe('가주소');
     await domainError(revertChangeset(db, two.changeset_id, author, { seq: 2 }), 'invalid_state');
   });
 });
@@ -297,14 +299,14 @@ describe('승인: 일부·충돌', () => {
       title: '수정 제안',
       origin: 'agent',
       author_id: author,
-      ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address: '제안' } }],
+      ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address_road: '제안' } }],
     });
-    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address: '직접' } }]);
+    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address_road: '직접' } }]);
     const e = await domainError(approveDraft(db, id, author), 'version_conflict');
     expect(e.details.violations?.[0]).toMatchObject({ rule: 'base_data_version', entity_id: 'stn-fx-d' });
     expect((await db.query(`SELECT status FROM changeset WHERE id = $1`, [id])).rows[0].status).toBe('draft');
     await approveDraft(db, id, author, { force: true });
-    expect((await readEntity(db, 'station', 'stn-fx-d'))!.address).toBe('제안');
+    expect((await readEntity(db, 'station', 'stn-fx-d'))!.address_road).toBe('제안');
   });
 });
 
@@ -370,7 +372,8 @@ describe('품질·지도(픽스처)', () => {
     const e = st.items.find((i) => i.id === 'stn-fx-e')!;
     expect(e.issues.map((x) => x.rule)).toContain('V-S05');
     expect(e.lines).toContain('시험 2호선');
-    expect(st.items.some((i) => i.issues.length === 0)).toBe(true);
+    // V-S15(주소 둘 중 비어 있음)는 픽스처 역 그룹 모두에 걸리므로 빼고 본다
+    expect(st.items.some((i) => i.issues.every((x) => x.rule === 'V-S15'))).toBe(true);
     expect(st.items.find((i) => i.id === 'stn-q-dup')).toMatchObject({ name_ko: '나', has_geom: true });
     // 계획 선형 편집: 계획마다 단계·표시 선형 품질·이어진 노선, 계획 규칙(V-S12 등)
     const plans = await reviewList(db, 'plan');

@@ -35,6 +35,12 @@ const config: NextConfig = {
     return [
       { source: '/favicon.svg', destination: '/icon.svg', statusCode: 301 },
       { source: '/favicon.ico', destination: '/icon.svg', statusCode: 301 },
+      // 2026-07-01 전라남도·광주광역시 → 전남광주통합특별시(0050)
+      {
+        source: '/stations/region/:slug(gwangju|jeonnam)/',
+        destination: '/stations/region/jeonnam-gwangju/',
+        statusCode: 301,
+      },
     ];
   },
   async headers() {

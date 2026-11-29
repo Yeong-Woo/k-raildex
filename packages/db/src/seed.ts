@@ -12,7 +12,6 @@ export const REGIONS = [
   { code: '26', name: '부산광역시', short: '부산', slug: 'busan', area: 'southeast' },
   { code: '27', name: '대구광역시', short: '대구', slug: 'daegu', area: 'daegyeong' },
   { code: '28', name: '인천광역시', short: '인천', slug: 'incheon', area: 'capital' },
-  { code: '29', name: '광주광역시', short: '광주', slug: 'gwangju', area: 'honam' },
   { code: '30', name: '대전광역시', short: '대전', slug: 'daejeon', area: 'chungcheong' },
   { code: '31', name: '울산광역시', short: '울산', slug: 'ulsan', area: 'southeast' },
   { code: '36', name: '세종특별자치시', short: '세종', slug: 'sejong', area: 'chungcheong' },
@@ -21,7 +20,8 @@ export const REGIONS = [
   { code: '43', name: '충청북도', short: '충북', slug: 'chungbuk', area: 'chungcheong' },
   { code: '44', name: '충청남도', short: '충남', slug: 'chungnam', area: 'chungcheong' },
   { code: '52', name: '전북특별자치도', short: '전북', slug: 'jeonbuk', area: 'honam' },
-  { code: '46', name: '전라남도', short: '전남', slug: 'jeonnam', area: 'honam' },
+  // 2026-07-01 전라남도(46)·광주광역시(29) 통합 — 법정동코드 12(0050)
+  { code: '12', name: '전남광주통합특별시', short: '전남광주', slug: 'jeonnam-gwangju', area: 'honam' },
   { code: '47', name: '경상북도', short: '경북', slug: 'gyeongbuk', area: 'daegyeong' },
   { code: '48', name: '경상남도', short: '경남', slug: 'gyeongnam', area: 'southeast' },
   { code: '50', name: '제주특별자치도', short: '제주', slug: 'jeju', area: 'jeju' },
@@ -31,6 +31,8 @@ export const REGIONS = [
 export const REGION_ALIASES: Readonly<Record<string, string>> = {
   강원도: '51',
   전라북도: '52',
+  전라남도: '12',
+  광주광역시: '12',
 };
 
 const AREA_EN: Record<string, string> = {

@@ -197,7 +197,10 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       kind: f('역 종류', code('stationKind'), 'class'),
       region_code: f('시·도', W.region, 'location'),
       region_basis: f('시·도 근거', code('regionBasis'), 'location'),
-      address: f('주소', W.text, 'location'),
+      address_road: f('도로명주소', W.text, 'location', {
+        help: '예: 서울특별시 용산구 한강대로 405 — [주소 변환]으로 지번주소·좌표를 찾는다',
+      }),
+      address_jibun: f('지번주소', W.text, 'location', { help: '예: 서울특별시 용산구 동자동 43-205' }),
       geom: f('대표 좌표', W.point, 'location'),
       coord_source: f('좌표 출처', code('coordSource'), 'location'),
       coord_basis: f('근사 좌표 근거', code('coordBasis'), 'location', { help: '역 자체 위치가 아닌 대표점일 때' }),
@@ -519,7 +522,10 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       opened: f('개통', W.fuzzy, 'dates'),
       closed: f('폐지', W.fuzzy, 'dates'),
       region_code: f('시·도', W.region, 'location'),
-      address: f('주소', W.text, 'location'),
+      address_road: f('도로명주소', W.text, 'location', {
+        help: '예: 서울특별시 용산구 한강대로 405 — [주소 변환]으로 지번주소·좌표를 찾는다',
+      }),
+      address_jibun: f('지번주소', W.text, 'location', { help: '예: 서울특별시 용산구 동자동 43-205' }),
       geom: f('대표 좌표', W.point, 'location'),
       coord_source: f('좌표 출처', code('coordSource'), 'location'),
       coord_basis: f('근사 좌표 근거', code('coordBasis'), 'location', { help: '시설 자체 위치가 아닌 대표점일 때' }),

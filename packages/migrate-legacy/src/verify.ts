@@ -199,7 +199,7 @@ export async function reverseStations(db: Queryable): Promise<{ stations: Obj[];
       status: s.calc_status,
       kind: s.kind === 'station' ? undefined : s.kind,
       region: s.region_code ? REGION_NAME.get(String(s.region_code)) : undefined,
-      address: s.address,
+      address: s.address_road ?? s.address_jibun,
       lat: num(s.lat),
       lng: num(s.lng),
       coord_source: s.coord_source,

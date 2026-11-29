@@ -76,7 +76,13 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
     staleTime: 60_000,
     queryFn: () =>
       api<{
-        data: { name_en: string | null; address: string | null; coord_source: string | null; grade: string | null };
+        data: {
+          name_en: string | null;
+          address_road: string | null;
+          address_jibun: string | null;
+          coord_source: string | null;
+          grade: string | null;
+        };
         derived: { status?: string; opened?: FuzzyDate | null; closed?: FuzzyDate | null; line_count?: number };
       }>(`/v1/admin/station/${encodeURIComponent(id)}`),
   });
@@ -121,7 +127,8 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
       </Row>
       <Row k="개통">{st.data?.derived.opened ? formatFuzzy(st.data.derived.opened) : null}</Row>
       <Row k="폐지">{st.data?.derived.closed ? formatFuzzy(st.data.derived.closed) : null}</Row>
-      <Row k="주소">{st.data?.data.address}</Row>
+      <Row k="도로명주소">{st.data?.data.address_road}</Row>
+      <Row k="지번주소">{st.data?.data.address_jibun}</Row>
       <Row k="좌표">{coord}</Row>
       <div className="text-[11px] text-fg-muted">{id}</div>
       <EditLink type="station" id={id} text="역 편집" />
