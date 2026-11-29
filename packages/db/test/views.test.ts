@@ -474,4 +474,28 @@ describe('물리화 뷰', () => {
     );
     expect(rows.map((r) => r.entity_id)).toEqual(['stn-a', 'stn-b']);
   });
+
+  it('검색: 신호장 등 여객역 아닌 역 그룹도 찾되 여객역보다 가중치가 낮다(0053)', async () => {
+    await db.query('BEGIN');
+    try {
+      await put('station', {
+        id: 'stn-sig',
+        name_ko: '마신호장',
+        region_code: '47',
+        kind: 'operational',
+        checked_at: D,
+      });
+      await db.query('REFRESH MATERIALIZED VIEW mv_search');
+      const { rows } = await db.query(
+        `SELECT entity_id, rank_boost FROM mv_search WHERE name_kind = 'name' AND entity_id IN ('stn-sig', 'stn-a') ORDER BY 1`,
+      );
+      expect(rows).toEqual([
+        { entity_id: 'stn-a', rank_boost: 10 },
+        { entity_id: 'stn-sig', rank_boost: 8 },
+      ]);
+    } finally {
+      await db.query('ROLLBACK');
+      await db.query('REFRESH MATERIALIZED VIEW mv_search');
+    }
+  });
 });
