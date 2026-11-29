@@ -5,6 +5,7 @@
  *   도로명주소·지번주소를 한 레코드로 준다. 키가 없거나 결과가 없으면 (도로명 → 지번) VWorld 주소 검색의 같은 건물 레코드,
  *   그것도 없으면 VWorld 지오코더(좌표) → 역지오코딩(type=both)으로 후보를 만든다. 역지오코딩은 좌표가 떨어진 필지를 돌려주므로 다른 필지일 수 있다(approximate: true).
  * - 주소 → 좌표: VWorld 지오코더(getcoord, EPSG:4326, 키 VWORLD_API_KEY). 도로명 먼저, 없으면 지번.
+ * - 좌표 → 주소: VWorld 역지오코딩(getAddress type=both) — 그 점이 놓인 필지·가까운 건물의 도로명·지번(근사).
  * - 결과는 개체를 바꾸지 않는다(C-8). 관리 앱이 폼에 채우고 사람이 저장한다.
  * - 호출 주소는 고정 호스트 두 곳뿐이고, 키는 응답·오류 문구에 싣지 않는다.
  */
@@ -416,4 +417,41 @@ export async function geocodeAddress(
   }
   if (input.jibun?.trim()) return vworldGeocode(http, input.jibun, 'jibun');
   return null;
+}
+
+export interface ReverseGeocodeResult {
+  provider: 'vworld';
+  road: string | null;
+  jibun: string | null;
+  zip: string | null;
+  region_code: string | null;
+  point: { lat: number; lng: number };
+}
+
+/** 대한민국 대략 범위(독도·마라도 포함) — 바깥 좌표는 부르지 않는다 */
+const KR_BOUNDS = { minLat: 33, maxLat: 38.7, minLng: 124.5, maxLng: 132 };
+
+/** 좌표 → 도로명·지번(VWorld 역지오코딩). 둘 다 없으면 null. 점이 놓인 필지라 역 출입구·건물과 다를 수 있다 */
+export async function reverseGeocode(
+  http: AddressHttp,
+  point: { lat: number; lng: number },
+): Promise<ReverseGeocodeResult | null> {
+  const { lat, lng } = point;
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < KR_BOUNDS.minLat ||
+    lat > KR_BOUNDS.maxLat ||
+    lng < KR_BOUNDS.minLng ||
+    lng > KR_BOUNDS.maxLng
+  )
+    throw new DomainError('validation', '대한민국 범위 밖 좌표');
+  const r = await vworldReverse(http, point);
+  if (!r.road && !r.jibun) return null;
+  return {
+    provider: 'vworld',
+    ...r,
+    region_code: regionCodeOfAddress(r.road ?? r.jibun),
+    point: { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 },
+  };
 }

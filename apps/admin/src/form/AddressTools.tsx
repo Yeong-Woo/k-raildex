@@ -1,6 +1,6 @@
 /**
- * 위치 묶음의 주소 도구(2026-11-29): 도로명주소 ↔ 지번주소 변환, 주소 → 좌표.
- * GET /v1/admin/address/convert·geocode 결과를 폼에만 채운다 — 저장은 사람이 한다(C-8).
+ * 위치 묶음의 주소 도구(2026-11-29): 도로명주소 ↔ 지번주소 변환, 주소 → 좌표, 좌표 → 주소.
+ * GET /v1/admin/address/convert·geocode·reverse 결과를 폼에만 채운다 — 저장은 사람이 한다(C-8).
  */
 import { useState } from 'react';
 import { Badge, Button } from '@k-raildex/ui';
@@ -72,6 +72,21 @@ export function AddressTools({ record, onChange }: { record: Obj; onChange: (v: 
       setGeo(r.result ?? 'none');
     });
 
+  /** 좌표 → 주소: 결과를 변환 후보 하나로 보여 준다(역지오코딩이라 늘 근사) */
+  const reverse = () =>
+    run(async () => {
+      if (!geom) return;
+      setGeo(null);
+      const r = await api<{
+        result: { road: string | null; jibun: string | null; zip: string | null; region_code: string | null } | null;
+      }>(`/v1/admin/address/reverse${qs({ lat: geom.lat, lng: geom.lng })}`);
+      setConv({
+        provider: 'vworld',
+        candidates: r.result ? [{ ...r.result, building: null, exact: false, approximate: true, point: geom }] : [],
+        note: 'VWorld 역지오코딩 — 좌표가 놓인 필지·가까운 건물이라 역 건물 주소와 다를 수 있음(확인 후 저장)',
+      });
+    });
+
   const applyCandidate = (c: Candidate) => {
     onChange({
       ...record,
@@ -124,6 +139,9 @@ export function AddressTools({ record, onChange }: { record: Obj; onChange: (v: 
           data-testid="addr-geocode"
         >
           좌표 찾기
+        </Button>
+        <Button size="sm" variant="outline" disabled={busy || !geom} onClick={reverse} data-testid="addr-reverse">
+          좌표 → 주소
         </Button>
         {busy ? <span className="text-xs text-fg-muted">찾는 중…</span> : null}
       </div>

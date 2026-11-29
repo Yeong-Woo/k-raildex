@@ -179,6 +179,24 @@ M3(이관)과 M4(관리 API)는 M2 이후 **병행 가능**하다. 관리 앱 �
 | M9     | 9.1 packages/mcp(도구 7종, 허용 도메인, 근거 필수) 9.2 Claude Code 연결 가이드                                                                                                                                                                                                                                                       | 계획 1건 조사 → draft → 승인                                         |
 | M10    | 10.1 `pnpm agent:run`(Claude API 도구 루프, 예산 강제) 10.2 과제: new-plan-intake → plan-stage-refresh → opening-watch → station-table-extract → 연표(Q57) 10.3 pdf-figure-extract·traced-geometry 10.4 지표 대시보드                                                                                                                | 월 30달러 안, 승인율 지표 표시                                       |
 
+## 8-1. 보류 과제 (필요할 때 착수)
+
+지금 진행하지 않고, 조건이 생기면 착수한다. 착수 때 설계 문서(03·04·05)와 결정 표를 함께 고친다.
+
+### 노선 흡수 `merge_line` (2026-11-29 기록)
+
+- **계기:** 공사 중 구간을 별도 노선으로 둔 것이 개통해 본선에 합쳐질 때. 첫 대상은 `line-seoul-9-phase4`(9호선 4단계, 중앙보훈병원~고덕강일, 계획 `plan-seoul-9-phase4` — 노선 역할 new)를 개통 때 `line-seoul-9` 에 합치는 것. 같은 일이 다른 공사 구간 노선에도 생긴다.
+- **지금 있는 것:** `line.parent_line_id` = "합칠 노선"(Q22 A, 점진 통합). 공개 노선 화면·노선 목록 거르기·지도 강조가 이 값을 쓴다. 9호선 4단계에는 아직 넣지 않았다. 넣어도 데이터 구조는 그대로다.
+- **빠진 것:** 흡수를 한 변경 묶음으로 하는 연산. 손으로 하면 (1) 정거장 id 가 바뀌어(`ls-<A>--x` → `ls-<B>--x`) 그 id 를 가리키는 행을 하나씩 고쳐야 하고, (2) 옛 id 의 `id_redirect` 가 남지 않는다(지금은 ID 변경·역 병합만 남긴다).
+- **연산 안(A → B, 역 병합 `merge_station` 과 같은 틀):**
+  1. 입력: 흡수할 노선 A, 받을 노선 B, 넣을 위치(B 의 어느 정거장 뒤, 또는 B 의 지선 이름). 미리 보기(FR-ADM-062 처럼 저장 없이 할 일 목록) → 승인 → 적용.
+  2. A 의 정거장을 B 정거장 순서의 위치에 붙인다. 같은 역 그룹이 B 에 이미 있으면(예: 중앙보훈병원) 하나로 합치고 A 쪽 값은 B 쪽 빈칸만 채운다. 새 정거장 id 는 B 규칙으로 만든다.
+  3. 옛 정거장 id 를 가리키는 행을 새 id 로: `stop_pattern_stop.line_station_id`, `timetable_set.line_station_id`, `plan_line.from_line_station_id`·`to_line_station_id`, `line_station.branch_from_id`·`managed_by_id`, 정거장의 `record_source`·`external_ref`·`entity_name`.
+  4. 노선 A 를 가리키는 행을 B 로: `plan_line`(역할 new → extends 로 바꿀지 미리 보기에서 고름), `service_line`, `facility_line`, `line_operator`·`line_region`(합집합), `line_osm_map`(way 목록 합침), `train_number_range_line`·`rolling_stock_range_line`, A 의 `record_source`·`entity_name`(A 이름은 B 의 former 별칭), 다른 노선의 `parent_line_id`·`branch_of_id`.
+  5. `id_redirect`: A → B, A 의 정거장 id → 새 정거장 id. A 와 옛 정거장은 소프트 삭제(id 영구 예약, C-7). 되돌리기는 역 병합처럼 불가(409) — 미리 보기가 그 대신이다.
+- **개통 때 데이터 할 일(도구와 별개):** 흡수한 정거장 상태 → 운영·개통일·역번호, 가칭(예: "939정거장 (길동)")은 공식 역명으로, 계획 개통 단계 이력, 공개 지도 확인.
+- **시험:** 픽스처 노선 둘로 정거장·참조·리다이렉트·같은 역 그룹 합치기·미리 보기 = 적용 결과 일치.
+
 ## 9. 위험과 대응
 
 | 위험                                                | 영향                         | 대응                                                                                                 |

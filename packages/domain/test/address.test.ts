@@ -5,6 +5,7 @@ import {
   jibunWithPrefix,
   normalizeAddress,
   regionCodeOfAddress,
+  reverseGeocode,
   splitAddress,
 } from '../src/address';
 
@@ -193,6 +194,21 @@ describe('주소 변환', () => {
     await expect(geocodeAddress(down, { road: '서울특별시 용산구 한강대로 405' })).rejects.toThrow(
       'HTTP 503 (3회 시도)',
     );
+  });
+  it('좌표 → 주소: 역지오코딩 결과(시·도 코드 포함), 범위 밖 좌표는 거부', async () => {
+    const h = http(vworld);
+    await expect(reverseGeocode(h, { lat: 35.1435488, lng: 126.7996312 })).resolves.toEqual({
+      provider: 'vworld',
+      road: '전남광주통합특별시 광산구 상무대로 314-99',
+      jibun: '전남광주통합특별시 광산구 송정동 713',
+      zip: '62423',
+      region_code: '12',
+      point: { lat: 35.143549, lng: 126.799631 },
+    });
+    expect(h.calls[0]!.searchParams.get('point')).toBe('126.7996312,35.1435488');
+    await expect(reverseGeocode(h, { lat: 51.5, lng: -0.1 })).rejects.toThrow('범위 밖');
+    const none = http(() => ({ response: { status: 'NOT_FOUND' } }));
+    await expect(reverseGeocode(none, { lat: 37.55, lng: 126.97 })).resolves.toBeNull();
   });
   it('좌표: 도로명 먼저, 못 찾으면 지번', async () => {
     const h = http(vworld);

@@ -264,6 +264,7 @@ export function buildOpenApi(): Json {
       '도로명주소 ↔ 지번주소 후보(행정안전부 도로명주소 API, 키 없으면 VWorld 역지오코딩)',
     ],
     ['get', '/v1/admin/address/geocode', '도로명·지번주소 → 좌표(VWorld 지오코더, WGS84)'],
+    ['get', '/v1/admin/address/reverse', '좌표 → 도로명·지번주소(VWorld 역지오코딩, 근사)'],
     ['get', '/v1/admin/tokens', '서비스 토큰 목록'],
     ['post', '/v1/admin/tokens', '서비스 토큰 발급(평문은 한 번만)'],
     ['delete', '/v1/admin/tokens/{id}', '서비스 토큰 폐기'],
