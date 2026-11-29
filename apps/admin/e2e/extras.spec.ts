@@ -418,3 +418,16 @@ test('계획 사업 목록: 사업 유형·상위 계획·표시 선형 필터�
   await page.getByLabel('표시 선형').selectOption('none');
   await expect(page.getByText('plan-fx-ext')).toHaveCount(0);
 });
+
+test('목록 한눈에 보기: 역 그룹 주소·좌표·점검, 노선 정거장·선형, 누락 필터', async ({ page }) => {
+  await page.goto('/data/station?line=line-fx-one');
+  await expect(page.getByTestId('info-address').first()).toContainText('없음');
+  await expect(page.getByTestId('info-coord').first()).toBeVisible();
+  await expect(page.getByTestId('info-review').first().getByTestId('review-tag')).toBeVisible();
+  await page.getByLabel('주소').selectOption('both');
+  // 픽스처 역 그룹에는 주소가 없다 → 도로명·지번 둘 다 있는 것은 0건
+  await expect(page.getByTestId('info-address')).toHaveCount(0);
+  await page.goto('/data/line?q=line-fx-one');
+  await expect(page.getByTestId('info-stations').first()).toContainText('4곳');
+  await expect(page.getByTestId('info-geometry').first()).toBeVisible();
+});

@@ -2,13 +2,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { codeLabel, entityUiMeta, isCode } from '@k-raildex/contracts';
-import { GEOMETRY_QUALITY_LABELS } from '@k-raildex/map';
+import { codeLabel, entityUiMeta, isCode, type EntityType } from '@k-raildex/contracts';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { fromSlug } from '../lib/entity-types';
 import { LIST_FILTERS, ListFilters } from './ListFilters';
+import { INFO_HEADERS, InfoCells } from './ListInfo';
+import { ReviewTag, type ReviewIssue, type ReviewListItem, type ReviewType } from '../map/ReviewPicker';
 import type { ListSearch } from '../router';
 
 interface ListItem {
@@ -21,23 +22,12 @@ interface ListItem {
   version: number;
   updated_at: string;
   deleted_at: string | null;
-  /** 계획만(2026-11-29): 사업 유형·이어진 노선·상위 계획·표시 선형 */
-  plan?: {
-    roles: string[];
-    lines: { id: string; name_ko: string; role: string }[];
-    programs: { id: string; name_ko: string }[];
-    shape: string | null;
-  };
+  /** 한눈에 보기 열(2026-11-29, 역 그룹·정거장·노선·운행 계통·시설·계획 — ListInfo.tsx) */
+  info?: Record<string, unknown>;
 }
 
-/** 표시 선형 품질 배지 색: OSM·공식 = 초록, 도면 추출 = 파랑, 개략 = 주황, 없음 = 빨강 */
-const SHAPE_TONE: Record<string, 'good' | 'info' | 'warn'> = {
-  osm_construction: 'good',
-  osm_existing: 'good',
-  official: 'good',
-  traced: 'info',
-  schematic: 'warn',
-};
+/** 품질 규칙(점검) 열이 있는 종류 = GET /v1/admin/quality/entities/:type */
+const REVIEW_TYPES: readonly string[] = ['station', 'line', 'plan', 'facility'] satisfies ReviewType[];
 
 const LIMIT = 50;
 
@@ -60,7 +50,16 @@ export function EntityList() {
         `/v1/admin/${slug}${qs({ ...extra, q: search.q, status: search.status, review_status: search.review_status, sort: search.sort, offset: search.offset ?? 0, limit: LIMIT })}`,
       ),
   });
+  const review = useQuery({
+    queryKey: ['quality', 'entities', type],
+    enabled: !!type && REVIEW_TYPES.includes(type),
+    staleTime: 30_000,
+    queryFn: () => api<{ items: ReviewListItem[] }>(`/v1/admin/quality/entities/${type}`),
+  });
+  const issues = new Map((review.data?.items ?? []).map((r) => [r.id, r.issues]));
   if (!type) return <Empty>알 수 없는 개체 종류</Empty>;
+  const infoHeaders = INFO_HEADERS[type] ?? [];
+  const hasReview = REVIEW_TYPES.includes(type);
   const meta = entityUiMeta[type];
   const offset = search.offset ?? 0;
   const total = query.data?.total ?? 0;
@@ -165,20 +164,25 @@ export function EntityList() {
                 <th className="px-3 py-2">이름</th>
                 <th className="px-3 py-2">id</th>
                 <th className="px-3 py-2">{type === 'plan' ? '현재 단계' : '상태'}</th>
-                {type === 'plan' ? (
-                  <>
-                    <th className="px-3 py-2">사업 유형 · 노선</th>
-                    <th className="px-3 py-2">상위 계획</th>
-                    <th className="px-3 py-2">표시 선형</th>
-                  </>
-                ) : null}
+                {infoHeaders.map((h) => (
+                  <th key={h} className="px-3 py-2">
+                    {h}
+                  </th>
+                ))}
+                {hasReview ? <th className="px-3 py-2">점검</th> : null}
                 <th className="px-3 py-2">검수</th>
                 <th className="px-3 py-2">수정</th>
               </tr>
             </thead>
             <tbody>
               {query.data.items.map((it) => (
-                <Row key={it.id} slug={slug} it={it} />
+                <Row
+                  key={it.id}
+                  slug={slug}
+                  type={type}
+                  it={it}
+                  issues={hasReview ? (review.data ? (issues.get(it.id) ?? []) : null) : undefined}
+                />
               ))}
             </tbody>
           </table>
@@ -209,7 +213,18 @@ export function EntityList() {
   );
 }
 
-function Row({ slug, it }: { slug: string; it: ListItem }) {
+function Row({
+  slug,
+  type,
+  it,
+  issues,
+}: {
+  slug: string;
+  type: EntityType;
+  it: ListItem;
+  /** undefined = 점검 열 없음, null = 불러오는 중 */
+  issues?: ReviewIssue[] | null;
+}) {
   const st = it.stage ?? it.status;
   const domain = it.stage ? 'planStage' : 'status';
   return (
@@ -234,7 +249,12 @@ function Row({ slug, it }: { slug: string; it: ListItem }) {
         <code className="text-xs text-fg-muted">{it.id}</code>
       </td>
       <td className="px-3 py-1.5">{st ? (isCode(domain, st) ? codeLabel(domain, st) : st) : '-'}</td>
-      {it.plan ? <PlanCells p={it.plan} /> : null}
+      <InfoCells type={type} info={it.info} />
+      {issues === undefined ? null : (
+        <td className="px-3 py-1.5" data-testid="info-review">
+          {issues === null ? <span className="text-xs text-fg-muted">…</span> : <ReviewTag issues={issues} />}
+        </td>
+      )}
       <td className="px-3 py-1.5">
         {it.review_status ? (
           <Badge tone={it.review_status === 'verified' ? 'good' : it.review_status === 'flagged' ? 'danger' : 'warn'}>
@@ -244,44 +264,5 @@ function Row({ slug, it }: { slug: string; it: ListItem }) {
       </td>
       <td className="px-3 py-1.5 text-xs text-fg-muted">{it.updated_at.slice(0, 16).replace('T', ' ')}</td>
     </tr>
-  );
-}
-
-function PlanCells({ p }: { p: NonNullable<ListItem['plan']> }) {
-  return (
-    <>
-      <td className="px-3 py-1.5 text-xs" data-testid="plan-roles">
-        {p.lines.length === 0 ? (
-          <span className="text-fg-muted">노선 연결 없음</span>
-        ) : (
-          <ul className="flex flex-col gap-0.5">
-            {p.lines.map((l) => (
-              <li key={`${l.role}:${l.id}`} className="flex items-center gap-1">
-                <Badge tone={l.role === 'new' ? 'info' : l.role === 'extends' ? 'good' : 'neutral'}>
-                  {isCode('planLineRole', l.role) ? codeLabel('planLineRole', l.role) : l.role}
-                </Badge>
-                <Link to="/data/$type/$id" params={{ type: 'line', id: l.id }} search={{}} className="hover:underline">
-                  {l.name_ko}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </td>
-      <td className="px-3 py-1.5 text-xs">
-        {p.programs.length === 0 ? (
-          <span className="text-fg-muted">-</span>
-        ) : (
-          p.programs.map((g) => g.name_ko).join(' · ')
-        )}
-      </td>
-      <td className="px-3 py-1.5 text-xs" data-testid="plan-shape">
-        {p.shape ? (
-          <Badge tone={SHAPE_TONE[p.shape] ?? 'neutral'}>{GEOMETRY_QUALITY_LABELS[p.shape] ?? p.shape}</Badge>
-        ) : (
-          <Badge tone="danger">없음</Badge>
-        )}
-      </td>
-    </>
   );
 }

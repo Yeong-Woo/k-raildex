@@ -17,16 +17,49 @@ const REGION: ListFilter = { key: 'region', label: '시·도', kind: 'region' };
 const AREA: ListFilter = { key: 'area', label: '권역', kind: 'area' };
 const LINE: ListFilter = { key: 'line', label: '노선', kind: 'ref', target: 'line' };
 const OPERATOR: ListFilter = { key: 'operator', label: '운영기관', kind: 'ref', target: 'operator' };
+/** 2026-11-29 누락·보강 찾기 필터 */
+const COORD: ListFilter = {
+  key: 'coord',
+  label: '좌표',
+  kind: 'options',
+  options: [
+    { value: 'exact', label: '있음(기관·수기)' },
+    { value: 'approx', label: '근사(추정·대표점)' },
+    { value: 'borrowed', label: '다른 역 좌표' },
+    { value: 'none', label: '없음' },
+  ],
+};
+const ADDRESS: ListFilter = {
+  key: 'address',
+  label: '주소',
+  kind: 'options',
+  options: [
+    { value: 'both', label: '도로명·지번' },
+    { value: 'partial', label: '하나만' },
+    { value: 'road', label: '도로명만' },
+    { value: 'jibun', label: '지번만' },
+    { value: 'none', label: '없음' },
+  ],
+};
 
 /** 개체별 필터. key 는 API 목록 매개변수(region·area·line·operator) 또는 스칼라 열 이름 */
 export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
-  station: [REGION, AREA, { key: 'kind', label: '역 종류', kind: 'code', domain: 'stationKind' }, LINE, OPERATOR],
+  station: [
+    REGION,
+    AREA,
+    { key: 'kind', label: '역 종류', kind: 'code', domain: 'stationKind' },
+    LINE,
+    OPERATOR,
+    ADDRESS,
+    COORD,
+  ],
   line_station: [
     LINE,
     REGION,
     OPERATOR,
     { key: 'korail_class', label: '정거장 등급', kind: 'code', domain: 'korailStationClass' },
     { key: 'order_confirmed', label: '순서 확정', kind: 'bool' },
+    COORD,
   ],
   line: [
     REGION,
@@ -38,6 +71,17 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     { ...LINE, label: '본선·합칠 노선' },
     { key: 'passenger_service', label: '여객 취급', kind: 'bool' },
     { key: 'is_wide_area', label: '광역철도', kind: 'bool' },
+    {
+      key: 'geometry',
+      label: '선형',
+      kind: 'options',
+      options: [
+        { value: 'osm', label: 'OSM' },
+        { value: 'osm_construction', label: 'OSM 공사' },
+        { value: 'plan', label: '계획 선형' },
+        { value: 'none', label: '없음' },
+      ],
+    },
   ],
   service: [
     AREA,
@@ -45,8 +89,25 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     { key: 'train_class_id', label: '열차 등급', kind: 'ref', target: 'train_class' },
     LINE,
     OPERATOR,
+    {
+      key: 'geometry',
+      label: '선형',
+      kind: 'options',
+      options: [
+        { value: 'osm', label: 'OSM' },
+        { value: 'approx', label: '근사' },
+        { value: 'none', label: '없음' },
+      ],
+    },
   ],
-  facility: [{ key: 'kind', label: '시설 종류', kind: 'code', domain: 'facilityKind' }, REGION, OPERATOR, LINE],
+  facility: [
+    { key: 'kind', label: '시설 종류', kind: 'code', domain: 'facilityKind' },
+    REGION,
+    OPERATOR,
+    LINE,
+    ADDRESS,
+    COORD,
+  ],
   // 2026-11-29: 상위 계획·사업 유형(노선 연결 역할)·표시 선형. 현재 단계는 목록 위 상태 선택
   plan: [
     { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },

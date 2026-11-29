@@ -32,6 +32,12 @@ export interface ListQuery {
   plan_role?: string;
   /** 계획만: 표시 선형 품질(v_plan_shape.quality), 'none' = 표시 선형 없음 */
   shape?: string;
+  /** 좌표 상태(역 그룹·시설·정거장의 역 그룹): exact·approx·borrowed·none */
+  coord?: string;
+  /** 주소 상태(역 그룹·시설): both·road·jibun·none, partial = 하나만 */
+  address?: string;
+  /** 선형(노선: osm·osm_construction·plan·none, 운행 계통: osm·approx·none) */
+  geometry?: string;
   include_deleted?: boolean;
   /** 휴지통: 삭제된 것만 */
   deleted_only?: boolean;
@@ -58,16 +64,25 @@ export interface ListItem {
   version: number;
   updated_at: string;
   deleted_at: string | null;
-  /** 계획만: 사업 유형(노선 연결 역할들)·이어진 노선·상위 계획(반영 순서)·표시 선형 품질 */
-  plan?: PlanListExtra;
+  /**
+   * 한눈에 보기 열(2026-11-29) — 개체 종류별 요약(역 그룹·정거장·노선·운행 계통·시설·계획). 그 밖의 종류는 없음.
+   * 모양은 LIST_INFO_SQL 의 json_build_object 그대로(관리 앱 EntityList 가 종류별로 그린다).
+   */
+  info?: Record<string, unknown>;
 }
 
-export interface PlanListExtra {
-  roles: string[];
-  lines: { id: string; name_ko: string; role: string }[];
-  programs: { id: string; name_ko: string }[];
-  shape: string | null;
-}
+/** 좌표 상태: exact 기관·수기 좌표 / approx 추정·대표점 / borrowed 다른 역 좌표 / none 없음 */
+const COORD_STATE = (t: string, borrow: boolean) => `CASE
+  WHEN ${t}.geom IS NULL ${borrow ? `AND ${t}.coord_same_as_id IS NULL` : ''} THEN 'none'
+  ${borrow ? `WHEN ${t}.geom IS NULL THEN 'borrowed'` : ''}
+  WHEN ${t}.coord_basis IS NOT NULL OR ${t}.coord_source = 'derived' THEN 'approx' ELSE 'exact' END`;
+
+/** 주소 상태: both 도로명·지번 / road 도로명만 / jibun 지번만 / none 없음 */
+const ADDRESS_STATE = (t: string) => `CASE
+  WHEN ${t}.address_road IS NOT NULL AND ${t}.address_jibun IS NOT NULL THEN 'both'
+  WHEN ${t}.address_road IS NOT NULL THEN 'road' WHEN ${t}.address_jibun IS NOT NULL THEN 'jibun' ELSE 'none' END`;
+
+const NAMES = (sql: string) => `coalesce((${sql}), '[]'::json)`;
 
 export interface ListResult<T> {
   items: T[];
@@ -260,15 +275,64 @@ function operatorCond(type: EntityType, cols: Map<string, ColumnInfo>, operator:
 // 목록
 // ---------------------------------------------------------------------------
 
-/** 계획 목록 추가 열(별칭 t = plan) */
-const PLAN_EXTRA_SQL = `json_build_object(
+/** 한눈에 보기 열(별칭 t). 노선 목록은 {id, name_ko, status?} */
+const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
+  station: `json_build_object(
+    'kind', t.kind, 'region', (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code),
+    'address', ${ADDRESS_STATE('t')}, 'address_road', t.address_road, 'address_jibun', t.address_jibun,
+    'coord', ${COORD_STATE('t', true)}, 'coord_source', t.coord_source, 'coord_basis', t.coord_basis,
+    'name_hanja', t.name_hanja IS NOT NULL, 'name_en', t.name_en IS NOT NULL,
+    'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'status', x.status) ORDER BY l.name_ko, x.id)
+                FROM line_station x JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL WHERE x.station_id = t.id AND x.deleted_at IS NULL`)},
+    'operators', ${NAMES(`SELECT json_agg(DISTINCT o.name_ko) FROM v_line_station_operator vo JOIN operator o ON o.id = vo.operator_id
+                    WHERE vo.station_id = t.id`)})`,
+  line_station: `json_build_object(
+    'line', (SELECT json_build_object('id', l.id, 'name_ko', l.name_ko) FROM line l WHERE l.id = t.line_id),
+    'station', json_build_object('id', ls_s.id, 'name_ko', ls_s.name_ko, 'kind', ls_s.kind),
+    'station_code', t.station_code, 'km', t.km, 'branch', t.branch, 'korail_class', t.korail_class,
+    'order_confirmed', t.order_confirmed, 'opened', t.opened_value, 'closed', t.closed_value,
+    'coord', ${COORD_STATE('ls_s', true)},
+    'operators', ${NAMES(`SELECT json_agg(DISTINCT o.name_ko) FROM v_line_station_operator vo JOIN operator o ON o.id = vo.operator_id
+                    WHERE vo.line_station_id = t.id`)})`,
+  line: `json_build_object(
+    'category', t.category, 'length_km', t.length_km, 'color', t.color, 'passenger_service', t.passenger_service,
+    'regions', ${NAMES(`SELECT json_agg(r.short_ko ORDER BY r.ord) FROM line_region lr JOIN ref_region r ON r.code = lr.region_code WHERE lr.line_id = t.id`)},
+    'operators', ${NAMES(`SELECT json_agg(o.name_ko ORDER BY lo.ord, o.id) FROM line_operator lo JOIN operator o ON o.id = lo.operator_id WHERE lo.line_id = t.id`)},
+    'station_count', (SELECT count(*)::int FROM line_station x WHERE x.line_id = t.id AND x.deleted_at IS NULL),
+    'stations_no_coord', (SELECT count(*)::int FROM line_station x JOIN station s ON s.id = x.station_id
+                            WHERE x.line_id = t.id AND x.deleted_at IS NULL AND s.geom IS NULL AND s.coord_same_as_id IS NULL),
+    'km_missing', (SELECT count(*)::int FROM line_station x WHERE x.line_id = t.id AND x.deleted_at IS NULL AND x.km IS NULL),
+    'geometry', CASE WHEN EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = t.id AND NOT g.is_construction) THEN 'osm'
+                     WHEN EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = t.id) THEN 'osm_construction'
+                     WHEN EXISTS (SELECT 1 FROM plan_line pl JOIN v_plan_shape sh ON sh.plan_id = pl.plan_id WHERE pl.line_id = t.id AND pl.role = 'new') THEN 'plan'
+                     ELSE 'none' END)`,
+  service: `json_build_object(
+    'kind', t.kind, 'color', t.color,
+    'train_class', (SELECT c.name_ko FROM train_class c WHERE c.id = t.train_class_id),
+    'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko) ORDER BY sl.seq) FROM service_line sl
+                JOIN line l ON l.id = sl.line_id AND l.deleted_at IS NULL WHERE sl.service_id = t.id`)},
+    'operators', ${NAMES(`SELECT json_agg(DISTINCT o.name_ko) FROM service_line sl JOIN line_operator lo ON lo.line_id = sl.line_id
+                    JOIN operator o ON o.id = lo.operator_id WHERE sl.service_id = t.id`)},
+    'patterns', (SELECT count(*)::int FROM stop_pattern sp WHERE sp.service_id = t.id),
+    'stops', (SELECT count(DISTINCT sps.line_station_id)::int FROM stop_pattern sp JOIN stop_pattern_stop sps ON sps.pattern_id = sp.id WHERE sp.service_id = t.id),
+    'geometry', CASE WHEN EXISTS (SELECT 1 FROM mv_service_geometry g WHERE g.service_id = t.id AND NOT g.approximate) THEN 'osm'
+                     WHEN EXISTS (SELECT 1 FROM mv_service_geometry g WHERE g.service_id = t.id) THEN 'approx' ELSE 'none' END)`,
+  facility: `json_build_object(
+    'kind', t.kind, 'functions', t.functions, 'region', (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code),
+    'address', ${ADDRESS_STATE('t')}, 'address_road', t.address_road, 'address_jibun', t.address_jibun,
+    'coord', ${COORD_STATE('t', false)}, 'coord_source', t.coord_source, 'coord_basis', t.coord_basis,
+    'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', fl.role) ORDER BY fl.role DESC, fl.ord, l.id)
+                FROM facility_line fl JOIN line l ON l.id = fl.line_id AND l.deleted_at IS NULL WHERE fl.facility_id = t.id`)},
+    'operators', ${NAMES(`SELECT json_agg(o.name_ko) FROM operator o WHERE o.id = t.operator_id`)})`,
+  plan: `json_build_object(
   'roles', coalesce((SELECT array_agg(DISTINCT pl.role ORDER BY pl.role) FROM plan_line pl WHERE pl.plan_id = t.id), '{}'),
   'lines', coalesce((SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', pl.role) ORDER BY pl.role, l.name_ko)
                        FROM plan_line pl JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL WHERE pl.plan_id = t.id), '[]'),
   'programs', coalesce((SELECT json_agg(json_build_object('id', pp.id, 'name_ko', pp.name_ko) ORDER BY x.seq, pp.id)
                           FROM (SELECT r.program_id, min(r.seq) AS seq FROM plan_ref r WHERE r.plan_id = t.id GROUP BY r.program_id) x
                           JOIN plan_program pp ON pp.id = x.program_id AND pp.deleted_at IS NULL), '[]'),
-  'shape', (SELECT sh.quality FROM v_plan_shape sh WHERE sh.plan_id = t.id))`;
+  'shape', (SELECT sh.quality FROM v_plan_shape sh WHERE sh.plan_id = t.id))`,
+};
 
 export async function listEntities(
   db: Queryable,
@@ -317,6 +381,29 @@ export async function listEntities(
         `EXISTS (SELECT 1 FROM v_plan_shape sh WHERE sh.plan_id = t.id AND sh.quality = ${p.add(query.shape)})`,
       );
   }
+  if (query.coord) {
+    const ok = ['exact', 'approx', 'borrowed', 'none'];
+    if (!ok.includes(query.coord)) throw badQuery('coord', `coord 는 ${ok.join('·')}`);
+    const expr =
+      type === 'station'
+        ? COORD_STATE('t', true)
+        : type === 'facility'
+          ? COORD_STATE('t', false)
+          : type === 'line_station'
+            ? COORD_STATE('ls_s', true)
+            : null;
+    if (!expr) throw badQuery('coord', `${type} 는 coord 필터를 지원하지 않음`);
+    where.push(`(${expr}) = ${p.add(query.coord)}`);
+  }
+  if (query.address) {
+    if (type !== 'station' && type !== 'facility') throw badQuery('address', `${type} 는 address 필터를 지원하지 않음`);
+    if (query.address === 'partial') where.push(`(${ADDRESS_STATE('t')}) IN ('road', 'jibun')`);
+    else where.push(`(${ADDRESS_STATE('t')}) = ${p.add(query.address)}`);
+  }
+  if (query.geometry) {
+    if (type !== 'line' && type !== 'service') throw badQuery('geometry', `${type} 는 geometry 필터를 지원하지 않음`);
+    where.push(`(${LIST_INFO_SQL[type]})->>'geometry' = ${p.add(query.geometry)}`);
+  }
   if (query.updated_since) {
     const d = new Date(query.updated_since);
     if (Number.isNaN(d.getTime())) throw badQuery('updated_since', 'ISO 날짜·시각이 아님');
@@ -364,11 +451,11 @@ export async function listEntities(
     version: number;
     updated_at: Date;
     deleted_at: Date | null;
-    plan: PlanListExtra | null;
+    info: Record<string, unknown> | null;
   }>(
     `SELECT t.id, ${ex.label} AS name_ko, ${ex.labelEn} AS name_en, ${ex.status} AS status, ${ex.stage} AS stage,
             ${cols.has('review_status') ? 't.review_status' : 'NULL::text'} AS review_status,
-            t.version, t.updated_at, t.deleted_at, ${type === 'plan' ? PLAN_EXTRA_SQL : 'NULL::json'} AS plan
+            t.version, t.updated_at, t.deleted_at, ${LIST_INFO_SQL[type] ?? 'NULL::json'} AS info
        ${from} ${whereSql} ORDER BY ${order} LIMIT ${lim} OFFSET ${off}`,
     p.values,
   );
@@ -384,7 +471,7 @@ export async function listEntities(
       version: r.version,
       updated_at: new Date(r.updated_at).toISOString(),
       deleted_at: r.deleted_at ? new Date(r.deleted_at).toISOString() : null,
-      ...(r.plan ? { plan: r.plan } : {}),
+      ...(r.info ? { info: r.info } : {}),
     })),
     total: total.rows[0]?.n ?? 0,
     limit,

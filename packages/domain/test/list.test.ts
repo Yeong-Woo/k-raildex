@@ -137,15 +137,51 @@ describe('listEntities', () => {
     expect(await ids({ shape: 'none' })).toContain('plan-fx-withdrawn');
     expect(await ids({ shape: 'none' })).not.toContain('plan-fx-ext');
     const ext = (await listEntities(db, 'plan', { q: 'plan-fx-ext' })).items.find((i) => i.id === 'plan-fx-ext')!;
-    expect(ext.plan).toMatchObject({
+    expect(ext.info).toMatchObject({
       roles: ['extends'],
       lines: [{ id: 'line-fx-one', role: 'extends' }],
       programs: [{ id: 'pp-fx-national-rail-4' }],
       shape: 'schematic',
     });
-    // 계획이 아닌 목록에는 추가 열이 없고, 계획 필터는 거부
-    expect((await listEntities(db, 'line', { limit: 1 })).items[0]!.plan).toBeUndefined();
+    // 요약 열이 없는 종류(출처)에는 info 가 없고, 계획 필터는 다른 종류에서 거부
+    expect((await listEntities(db, 'source', { limit: 1 })).items[0]!.info).toBeUndefined();
     await expect(listEntities(db, 'line', { plan_role: 'new' })).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it('한눈에 보기(info)와 누락 찾기 필터: 좌표·주소·선형', async () => {
+    const all = (await listEntities(db, 'station', { limit: 200 })).items;
+    const a = all.find((i) => i.id === 'stn-fx-a')!;
+    expect(a.info).toMatchObject({
+      address: 'none',
+      lines: expect.arrayContaining([expect.objectContaining({ id: 'line-fx-one' })]),
+    });
+    expect(['exact', 'approx', 'borrowed', 'none']).toContain(a.info!.coord);
+    // 좌표 필터는 info.coord 와 같은 규칙
+    for (const c of ['exact', 'approx', 'borrowed', 'none']) {
+      const ids = (await listEntities(db, 'station', { coord: c, limit: 200 })).items.map((i) => i.id);
+      expect(ids.sort()).toEqual(
+        all
+          .filter((i) => i.info!.coord === c)
+          .map((i) => i.id)
+          .sort(),
+      );
+    }
+    expect((await listEntities(db, 'station', { address: 'none', limit: 200 })).total).toBe(all.length);
+    expect((await listEntities(db, 'station', { address: 'partial' })).total).toBe(0);
+    // 노선: 정거장 수·좌표 없는 정거장 수·선형
+    const one = (await listEntities(db, 'line', { q: 'line-fx-one' })).items.find((i) => i.id === 'line-fx-one')!;
+    expect(one.info).toMatchObject({ station_count: 4, geometry: expect.any(String) });
+    const geo = one.info!.geometry as string;
+    expect((await listEntities(db, 'line', { geometry: geo, limit: 200 })).items.map((i) => i.id)).toContain(
+      'line-fx-one',
+    );
+    // 정거장: 노선·역 그룹 요약
+    const ls = (await listEntities(db, 'line_station', { line: 'line-fx-one', limit: 1, sort: 'seq' })).items[0]!;
+    expect(ls.info).toMatchObject({ line: { id: 'line-fx-one' }, station: { id: expect.stringMatching(/^stn-/) } });
+    // 지원하지 않는 종류의 필터는 거부
+    await expect(listEntities(db, 'line', { coord: 'none' })).rejects.toBeInstanceOf(DomainError);
+    await expect(listEntities(db, 'station', { geometry: 'none' })).rejects.toBeInstanceOf(DomainError);
+    await expect(listEntities(db, 'station', { coord: 'bad' })).rejects.toBeInstanceOf(DomainError);
   });
 
   it('updated_since', async () => {
