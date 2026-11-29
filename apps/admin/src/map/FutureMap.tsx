@@ -374,6 +374,13 @@ function Legend({ odbl }: { odbl: boolean }) {
           {GEOMETRY_QUALITY_LABELS.schematic}
         </li>
         <li className="flex items-center gap-2">
+          <svg width="32" height="10" aria-hidden>
+            <line x1="0" y1="7" x2="32" y2="7" stroke="currentColor" strokeOpacity={0.35} strokeWidth={2} />
+            <line x1="0" y1="3" x2="32" y2="3" stroke="currentColor" strokeWidth={3} />
+          </svg>
+          {GEOMETRY_QUALITY_LABELS.osm_existing}
+        </li>
+        <li className="flex items-center gap-2">
           <svg width="32" height="8" aria-hidden>
             <line x1="0" y1="4" x2="32" y2="4" stroke={FREIGHT_LINE.color} strokeWidth={FREIGHT_LINE.width} />
           </svg>

@@ -1,0 +1,131 @@
+/** 기존 노선 구간(0052): 개량·선로 공용 계획 노선의 시작·끝 정거장 → 노선 OSM 선형을 잘라 계획 선형·미래 지도로, V-H20 */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { freshDb, type FreshDb } from '@k-raildex/db/testing';
+import { applyChangeset, ensureServiceUser, fixtureOps, lineSection, mapAtLines, planGeometry } from '../src';
+
+let fx: FreshDb;
+let db: pg.Client;
+let author: string;
+const SRC = 'src-fixture-notice';
+const D = '2026-11-29';
+type Shape = { properties: Record<string, unknown> } | null;
+
+const share = (data: Record<string, unknown>) =>
+  applyChangeset(db, {
+    title: '공용 구간',
+    origin: 'admin_edit',
+    author_id: author,
+    ops: [{ op: 'update', entity_type: 'plan', id: 'plan-fx-share', data }],
+  });
+
+beforeAll(async () => {
+  fx = await freshDb();
+  db = fx.client;
+  author = await ensureServiceUser(db, 'system', 'test');
+  await applyChangeset(db, { title: '픽스처', origin: 'legacy_migration', author_id: author, ops: fixtureOps() });
+  // 시험 1호선(가 127.0,37.5 → 나 127.05,37.48 → 다 127.1,37.45) 복선: 상·하행 way 가 따로(약 10m 떨어짐)
+  await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+    (701, '{"railway":"rail"}', false, ST_GeomFromText('LINESTRING(127.0 37.5, 127.05 37.48, 127.1 37.45)', 4326)),
+    (702, '{"railway":"rail"}', false, ST_GeomFromText('LINESTRING(127.0 37.5001, 127.05 37.4801, 127.1 37.4501)', 4326))`);
+  await applyChangeset(db, {
+    title: 'OSM 배정 + 공용 계획',
+    origin: 'admin_edit',
+    author_id: author,
+    ops: [
+      { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { way_ids: [701, 702] } } },
+      {
+        op: 'create',
+        entity_type: 'plan',
+        data: {
+          id: 'plan-fx-share',
+          name_ko: '시험 광역철도',
+          refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', section: '가~나', source_id: SRC }],
+          stage_events: [{ stage: 'construction', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+          lines: [{ line_id: 'line-fx-one', role: 'shares' }],
+          checked_at: D,
+          sources: [{ source_id: SRC }],
+        },
+      },
+    ],
+  });
+  await db.query('SELECT refresh_derived()');
+});
+afterAll(async () => fx?.close());
+
+describe('기존 노선 구간(0052)', () => {
+  it('미리 보기: 두 정거장 사이 OSM 선형을 자른다(기준 정거장 3, 틈 0)', async () => {
+    const r = await lineSection(db, {
+      line_id: 'line-fx-one',
+      from_line_station_id: 'ls-fx-one--fx-c',
+      to_line_station_id: 'ls-fx-one--fx-a',
+    });
+    expect(r).toMatchObject({ anchors: 3, gaps: 0 });
+    // 가~다 직선 약 10.4km, 선형은 나를 거쳐 조금 더 길다
+    expect(r.length_km).toBeGreaterThan(10);
+    expect(r.length_km).toBeLessThan(11.5);
+    expect(r.attribution).toContain('ODbL');
+    await expect(
+      lineSection(db, {
+        line_id: 'line-fx-one',
+        from_line_station_id: 'ls-fx-one--fx-a',
+        to_line_station_id: 'ls-fx-two--fx-e',
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
+  });
+
+  it('구간을 적으면 계획 선형이 osm_existing(ODbL), 미래 지도에 계획 선으로 나온다', async () => {
+    const before = await planGeometry(db, 'plan-fx-share');
+    expect(before.shape).toBeNull();
+    await share({
+      lines: [
+        {
+          line_id: 'line-fx-one',
+          role: 'shares',
+          from_line_station_id: 'ls-fx-one--fx-a',
+          to_line_station_id: 'ls-fx-one--fx-b',
+        },
+      ],
+    });
+    const g = await planGeometry(db, 'plan-fx-share');
+    expect((g.shape as Shape)?.properties).toMatchObject({ quality: 'osm_existing', odbl: true });
+    expect(g.sections).toHaveLength(1);
+    expect((g.sections as { properties: Record<string, unknown> }[])[0]!.properties).toMatchObject({
+      kind: 'section',
+      line_id: 'line-fx-one',
+      role: 'shares',
+      anchors: 2,
+      gaps: 0,
+    });
+    const m = await mapAtLines(db, { year: null, stage_min: 'concept', include_undated: true });
+    const f = m.features.find((x) => x.id === 'plan:plan-fx-share');
+    expect(f?.properties).toMatchObject({ quality: 'osm_existing', odbl: true, status: 'planned' });
+    // 기존 노선은 그대로 그린다(숨기지 않음)
+    expect(m.features.some((x) => x.id === 'line:line-fx-one')).toBe(true);
+  });
+
+  it('개략 선형보다 구간이 앞선다', async () => {
+    await share({
+      geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-a', 'stn-fx-b'], source_id: SRC }],
+    });
+    expect(((await planGeometry(db, 'plan-fx-share')).shape as Shape)?.properties).toMatchObject({
+      quality: 'osm_existing',
+    });
+  });
+
+  it('V-H20: 다른 노선의 정거장·시작만 적은 공용 구간은 거부', async () => {
+    const bad = (from: string | null, to: string | null) =>
+      share({
+        lines: [{ line_id: 'line-fx-one', role: 'shares', from_line_station_id: from, to_line_station_id: to }],
+      });
+    await expect(bad('ls-fx-two--fx-a', 'ls-fx-one--fx-b')).rejects.toMatchObject({
+      details: { violations: [expect.objectContaining({ rule: 'V-H20' })] },
+    });
+    await expect(bad('ls-fx-one--fx-a', null)).rejects.toMatchObject({
+      details: { violations: [expect.objectContaining({ rule: 'V-H20' })] },
+    });
+    await expect(bad('ls-fx-one--fx-a', 'ls-fx-one--fx-a')).rejects.toMatchObject({
+      details: { violations: [expect.objectContaining({ rule: 'V-H20' })] },
+    });
+  });
+});

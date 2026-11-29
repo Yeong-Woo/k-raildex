@@ -3,6 +3,7 @@ import {
   availableBasemaps,
   basemapStyle,
   futureLineLayers,
+  existingSectionOffsetExpression,
   resolveBasemap,
   LINE_STYLES,
   STAGE_COLORS,
@@ -41,6 +42,9 @@ describe('map styles', () => {
     expect(layers[0]!.paint!['line-dasharray']).toBeUndefined();
     expect(layers[2]!.paint!['line-dasharray']).toEqual(LINE_STYLES.dashed_thin.dasharray);
     expect(svgDash('solid')).toBeUndefined();
+    // 기존 노선 구간(osm_existing)만 옆으로 비켜 그린다(줌 보간이 맨 바깥)
+    expect(layers[0]!.paint!['line-offset']).toEqual(existingSectionOffsetExpression());
+    expect((existingSectionOffsetExpression() as unknown[])[0]).toBe('interpolate');
   });
 
   it('defines a palette color for each of the 12 progress stages', () => {

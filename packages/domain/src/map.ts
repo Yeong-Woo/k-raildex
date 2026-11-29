@@ -315,7 +315,7 @@ export async function lineGeometry(db: Queryable, lineId: string): Promise<Featu
   };
 }
 
-/** 계획 선형 편집: 계획 선형 목록(kind·via_station_ids·accuracy) + 경유역 점 + v_plan_shape 결과 + 계획 연장(plan_ref) */
+/** 계획 선형 편집: 계획 선형 목록(kind·via_station_ids·accuracy) + 경유역 점 + v_plan_shape 결과 + 계획 연장(plan_ref) + 기존 노선 구간(sections) */
 export async function planGeometry(db: Queryable, planId: string): Promise<FeatureCollection> {
   const plan = await db.query<{ id: string; name_ko: string }>(
     `SELECT id, name_ko FROM plan WHERE id = $1 AND deleted_at IS NULL`,
@@ -356,11 +356,26 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
     `SELECT program_id, section, length_km FROM plan_ref WHERE plan_id = $1 ORDER BY seq`,
     [planId],
   );
+  // 기존 노선 구간(개량·선로 공용 + 시작·끝 정거장, 0052 v_plan_line_section)
+  const sections = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT 'section-' || v.line_id || '-' || v.role AS id, ST_AsGeoJSON(v.geom, 6)::json AS geometry,
+            json_build_object('kind', 'section', 'line_id', v.line_id, 'line_name_ko', l.name_ko, 'role', v.role,
+              'from_line_station_id', v.from_line_station_id, 'to_line_station_id', v.to_line_station_id,
+              'from_name', (SELECT coalesce(x.name_ko, st.name_ko) FROM line_station x JOIN station st ON st.id = x.station_id
+                             WHERE x.id = v.from_line_station_id),
+              'to_name', (SELECT coalesce(x.name_ko, st.name_ko) FROM line_station x JOIN station st ON st.id = x.station_id
+                           WHERE x.id = v.to_line_station_id),
+              'anchors', v.anchors, 'gaps', v.gaps, 'length_km', v.length_km::float8) AS properties
+       FROM v_plan_line_section v JOIN line l ON l.id = v.line_id
+      WHERE v.plan_id = $1 ORDER BY v.line_id, v.role`,
+    [planId],
+  );
   const s = shape.rows[0];
   return {
     type: 'FeatureCollection',
     plan: plan.rows[0],
-    ...(s?.odbl ? { attribution: OSM_ATTRIBUTION } : {}),
+    ...(s?.odbl || sections.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
+    sections: collect(sections.rows),
     shape: s
       ? {
           type: 'Feature',
@@ -378,6 +393,47 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
       : null,
     refs: refs.rows.map((r) => ({ ...r, length_km: r.length_km == null ? null : Number(r.length_km) })),
     features: [...collect(geoms.rows), ...collect(via.rows)],
+  };
+}
+
+/**
+ * 기존 노선 구간 미리 보기(0052 line_section_geom): 노선 OSM 선형을 두 정거장 사이에서 자른 선 + 기준 정거장 수·직선으로 이은 틈 수.
+ * 관리 앱 [계획 선형 편집 → 기존 노선 구간]이 저장 전에 쓴다. OSM 좌표는 응답으로만 내보낸다(C-5).
+ */
+export async function lineSection(
+  db: Queryable,
+  q: { line_id: string; from_line_station_id: string; to_line_station_id: string },
+): Promise<FeatureCollection> {
+  const ends = await db.query<{ id: string; line_id: string }>(
+    `SELECT id, line_id FROM line_station WHERE id = ANY($1) AND deleted_at IS NULL`,
+    [[q.from_line_station_id, q.to_line_station_id]],
+  );
+  const bad = [q.from_line_station_id, q.to_line_station_id].filter(
+    (id) => !ends.rows.some((r) => r.id === id && r.line_id === q.line_id),
+  );
+  if (bad.length || q.from_line_station_id === q.to_line_station_id)
+    throw new DomainError('validation', `구간 정거장 오류: ${bad.join(', ') || '시작 = 끝'}`, {
+      violations: [{ rule: 'V-H20', path: 'from_line_station_id', message: '그 노선의 서로 다른 정거장 두 개' }],
+    });
+  const { rows } = await db.query<{ geometry: unknown; anchors: number; gaps: number; length_km: number | null }>(
+    `SELECT ST_AsGeoJSON(geom, 6)::json AS geometry, anchors, gaps,
+            round((ST_Length(geom::geography) / 1000)::numeric, 2)::float8 AS length_km
+       FROM line_section_geom($1, $2, $3)`,
+    [q.line_id, q.from_line_station_id, q.to_line_station_id],
+  );
+  const r = rows[0];
+  return {
+    type: 'FeatureCollection',
+    attribution: OSM_ATTRIBUTION,
+    line_id: q.line_id,
+    from_line_station_id: q.from_line_station_id,
+    to_line_station_id: q.to_line_station_id,
+    anchors: r?.anchors ?? 0,
+    gaps: r?.gaps ?? 0,
+    length_km: r?.length_km ?? null,
+    features: r?.geometry
+      ? [{ type: 'Feature', id: 'section', geometry: r.geometry, properties: { kind: 'section', line_id: q.line_id } }]
+      : [],
   };
 }
 

@@ -121,6 +121,7 @@ export const STATUS_COLORS: Readonly<Record<string, string>> = {
 export const GEOMETRY_QUALITY_LABELS: Readonly<Record<string, string>> = {
   osm: 'OSM 선형',
   osm_construction: 'OSM 공사 선형',
+  osm_existing: '기존 노선 구간(기존 선로 활용)',
   official: '공식 도면',
   traced: '도면 추출',
   station_sequence: '정거장 순서 연결',
@@ -183,6 +184,15 @@ export function lineColorExpression(): unknown[] {
   return ['coalesce', ['get', 'color'], stageColorExpression()];
 }
 
+/**
+ * 기존 노선 구간(quality osm_existing, 0052): 기존 선로를 그대로 쓰는 개량·선로 공용 계획은 기존 노선과 같은 자리라
+ * 계획 선을 기존 노선 옆으로 비켜 그린다(px, 줌에 따라). line-offset 은 줌 보간이 맨 바깥이어야 한다
+ */
+export function existingSectionOffsetExpression(): unknown[] {
+  const isExisting = ['==', ['get', 'quality'], 'osm_existing'];
+  return ['interpolate', ['linear'], ['zoom'], 6, ['case', isExisting, 2.5, 0], 13, ['case', isExisting, 6, 0]];
+}
+
 /** 미래 지도 선 레이어: 선 모양별로 한 층(점선 패턴은 레이어 단위) */
 export function futureLineLayers(source: string): LayerSpec[] {
   return (Object.keys(LINE_STYLES) as LineStyle[]).map((style) => {
@@ -191,6 +201,7 @@ export function futureLineLayers(source: string): LayerSpec[] {
       'line-color': ['case', isFreightExpression(), FREIGHT_LINE.color, lineColorExpression()],
       'line-width': ['case', isFreightExpression(), FREIGHT_LINE.width, s.width],
       'line-opacity': ['case', ['==', ['get', 'quality'], 'schematic'], 0.75, 1],
+      'line-offset': existingSectionOffsetExpression(),
     };
     if (s.dasharray) paint['line-dasharray'] = s.dasharray;
     return {

@@ -254,6 +254,11 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/map/plan-lines', 'OSM 선형이 없는 노선의 계획 선형 GeoJSON(v_plan_shape)'],
     [
       'get',
+      '/v1/admin/map/line-section',
+      '기존 노선 구간 미리 보기(line_id, from, to 정거장 — 노선 OSM 선형을 자른 선, ODbL)',
+    ],
+    [
+      'get',
       '/v1/admin/map/focus/{type}/{id}',
       '개체 지도 강조(역 그룹·정거장·노선·운행 계통·시설): 강조할 노선·역 그룹·시설 id + 시설 점',
     ],

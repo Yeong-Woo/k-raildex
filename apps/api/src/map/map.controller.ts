@@ -11,6 +11,7 @@ import {
   osmWays,
   parseBbox,
   planGeometry,
+  lineSection,
   mapAtLines,
   mapAtStations,
   mapTimeline,
@@ -119,6 +120,17 @@ export class MapController {
   @RequireScope('admin:read')
   async planGeometry(@Param('plan_id') planId: string) {
     return planGeometry(this.dbs.db, planId);
+  }
+
+  /** 기존 노선 구간 미리 보기(0052): line_id·from·to(정거장 id) → 노선 OSM 선형을 잘라 낸 선(ODbL, 저장하지 않음) */
+  @Get('line-section')
+  @RequireScope('admin:read')
+  async lineSection(@Query() q: Q) {
+    if (!q.line_id || !q.from || !q.to)
+      throw new DomainError('validation', 'line_id·from·to 가 필요함', {
+        violations: [{ rule: 'schema', path: 'line_id', message: 'line_id·from·to(정거장 id)' }],
+      });
+    return lineSection(this.dbs.db, { line_id: q.line_id, from_line_station_id: q.from, to_line_station_id: q.to });
   }
 
   @Get('timeline')

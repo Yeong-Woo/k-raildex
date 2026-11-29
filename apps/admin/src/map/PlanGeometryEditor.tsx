@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
-import { codeLabel, codes, type PlanGeometry } from '@k-raildex/contracts';
+import { codeLabel, codes, type PlanGeometry, type PlanLine } from '@k-raildex/contracts';
 import { currentLineLayers, currentStationLayers, GEOMETRY_QUALITY_LABELS, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Input, Label, Select, Textarea } from '@k-raildex/ui';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -19,6 +19,7 @@ import { curveThrough, lengthKm, parseLineGeoJson, round6, type Coord } from './
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 import { boundsOf, EMPTY_FC, useGeoJsonLayer, useLayerClick, useMapLibre, type FeatureCollection } from './useMap';
 import { useFeaturePopup } from './FeaturePopup';
+import { PlanSectionPanel } from './PlanSectionPanel';
 
 type Kind = PlanGeometry['kind'];
 const KINDS = codes.planGeometryKind.values as readonly Kind[];
@@ -27,6 +28,8 @@ interface PlanGeometryResponse extends FeatureCollection {
   plan: { id: string; name_ko: string };
   shape: { type: 'Feature'; geometry: unknown; properties: Record<string, unknown> } | null;
   refs: { program_id: string; section: string | null; length_km: number | null }[];
+  /** 기존 노선 구간(0052) */
+  sections: FeatureCollection['features'];
   attribution?: string;
 }
 
@@ -154,6 +157,7 @@ export function PlanGeometryEditor({
   const [drawing, setDrawing] = useState(false);
   const [paste, setPaste] = useState('');
   const markers = useRef<Marker[]>([]);
+  const [sectionEditing, setSectionEditing] = useState(false);
 
   const stations = useQuery({
     queryKey: ['map', 'current-stations'],
@@ -167,7 +171,7 @@ export function PlanGeometryEditor({
     queryKey: ['entity', 'plan', planId],
     enabled: !!planId,
     queryFn: () =>
-      api<EntityResponse<{ name_ko: string; geometries: PlanGeometry[] }>>(
+      api<EntityResponse<{ name_ko: string; geometries: PlanGeometry[]; lines: PlanLine[] }>>(
         `/v1/admin/plan/${encodeURIComponent(planId!)}`,
       ),
   });
@@ -228,7 +232,7 @@ export function PlanGeometryEditor({
   useGeoJsonLayer(map, 'stations', stations.data, currentStationLayers('stations'));
 
   // 편집 중이 아닐 때만 역·노선 정보 팝업(편집 중 클릭은 경유역·꼭짓점 추가)
-  useFeaturePopup(map, ['current-station', 'current-line', 'current-line-construction'], !draft);
+  useFeaturePopup(map, ['current-station', 'current-line', 'current-line-construction'], !draft && !sectionEditing);
 
   // 계획을 고르면 선형 범위로
   useEffect(() => {
@@ -467,6 +471,17 @@ export function PlanGeometryEditor({
                   : '미확인'}
               </div>
             </Card>
+            {planId ? (
+              <PlanSectionPanel
+                map={map}
+                planId={planId}
+                version={entity.data?.version}
+                lines={entity.data?.data.lines ?? []}
+                sections={geo.data.sections ?? []}
+                disabled={draft != null}
+                onEditingChange={setSectionEditing}
+              />
+            ) : null}
             <section>
               <h2 className="mb-1 text-xs font-semibold text-fg-muted">계획 선형 {base.length}개</h2>
               <ul className="flex flex-col gap-1" data-testid="plan-geometries">

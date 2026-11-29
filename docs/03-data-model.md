@@ -590,8 +590,8 @@ CREATE TABLE plan_milestone (      -- 기대 일정(앞으로의 예정) (Q88·Q
 );
 CREATE TABLE plan_line (           -- 계획 ↔ 노선 + 역할 (Q90 A)
   plan_id text REFERENCES plan(id), line_id text REFERENCES line(id),
-  role text NOT NULL DEFAULT 'new',  -- new(신설 노선이 됨) | extends(기존 노선 연장) | upgrades(개량, 지도 변화 없음) | shares(선로 공용 — 고치지 않고 함께 씀, 지도 변화 없음, 0029) | replaces(개통 시 대체되어 사라지는 노선·구간)
-  from_line_station_id text REFERENCES line_station(id),   -- replaces·extends 의 구간(선택)
+  role text NOT NULL DEFAULT 'new',  -- new(신설 노선이 됨) | extends(기존 노선 연장) | upgrades(개량) | shares(선로 공용 — 고치지 않고 함께 씀, 0029) | replaces(개통 시 대체되어 사라지는 노선·구간)
+  from_line_station_id text REFERENCES line_station(id),   -- 구간(선택): replaces·extends 의 구간, upgrades·shares 의 기존 노선 구간(0052 — 시작·끝 함께, V-H20)
   to_line_station_id   text REFERENCES line_station(id),
   note text,
   PRIMARY KEY (plan_id, line_id, role)
@@ -626,6 +626,7 @@ CREATE TABLE plan_watch_keyword (plan_id text REFERENCES plan(id), keyword text,
 
 - 기존 `target_open` 은 `plan_milestone(stage=opened)` 로 옮긴다. 개통 목표 = 유효한(가장 최근 `as_of`) opened 예정(뷰 `v_plan_target_open`).
 - 선형 우선순위(뷰 `v_plan_shape`): `plan_line(role new/extends)` 노선의 OSM 공사 선형 > traced/official > schematic. 아직 개통 전인 신설(`new`) 노선은 OSM 이 완공 선로로 그린 것도 쓰고(시운전 중 등, 0048), 공사 단계인 개량(`upgrades`) 계획은 그 노선의 OSM 공사 선로를 쓴다(복선화·고속화 공사 구간, 0049). schematic 은 지도에서 "개략"(가는 점선 + 범례 "선형 미확정")으로만 그린다.
+- **기존 노선 구간**(0052, 2026-11-29 사용자 지시 — 충청권 광역철도 1단계처럼 기존 선로를 그대로 쓰는 사업): `plan_line role upgrades/shares` 에 시작·끝 정거장(`from/to_line_station_id`)을 적으면 함수 `line_section_geom(line, from, to)` 이 그 노선의 OSM 선형(`mv_map_line`)을 두 정거장 사이에서 잘라 뷰 `v_plan_line_section`(계획·노선별 구간 선형·기준 정거장 수 `anchors`·직선으로 이은 틈 `gaps`·`length_km`)을 만든다. 자르기: 구간 안 정거장(양 끝 + 운영·휴업이고 근사 좌표가 아닌 정거장)을 기준점으로, 이웃한 두 기준점에서 500m 안을 지나는 OSM 선형 조각 중 가장 가까운 것을 잘라 잇는다(없으면 직선 + gaps). OSM 좌표는 저장하지 않고 뷰에서만 계산한다(C-5, ODbL). `v_plan_shape` = 기본 선형(`v_plan_shape_base` — 위 우선순위) + 구간: 기본 선형이 없거나 개략뿐이면 구간만(품질 `osm_existing` "기존 노선 구간"), 그 밖이면 둘을 합치고 기본 선형 품질을 쓴다(GTX-C = 신설 노선 OSM 공사 선형 + 공용 구간). 공사 중 노선의 계획 선형(`v_line_plan_shape`)은 기본 선형만 쓴다.
 - scope `station`·`facility` 사업은 상위 계획 반영이 없어도 된다(V-H04 완화).
 
 ### 4-12. 연표 이벤트 `event` (Q27 A)
@@ -981,7 +982,8 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 | `v_plan_stage`                                                      | stage_override ?? 단계 이력 규칙(아래)                                                                                                                                                                                                                                                             | `Plan.stage`                       |
 | `v_plan_target_open`                                                | 유효한 `plan_milestone(stage=opened)`(as_of 최신)                                                                                                                                                                                                                                                  | `Plan.target_open`                 |
 | `v_unopened_target`                                                 | 미개통 역·노선의 개통 목표 = 연결 계획 개통 예정 중 가장 이른 것 ?? 개체 opened                                                                                                                                                                                                                    | `unopenedTargetDate()`             |
-| `v_plan_shape`                                                      | 계획별 표시 선형과 품질 등급(osm_construction > traced/official > schematic)                                                                                                                                                                                                                       | plans.geojson                      |
+| `v_plan_shape`                                                      | 계획별 표시 선형과 품질 등급(osm_construction > traced/official > osm_existing(기존 노선 구간, 0052) > schematic)                                                                                                                                                                                  | plans.geojson                      |
+| `v_plan_line_section`                                               | 개량·선로 공용 계획 노선의 기존 노선 구간 선형(`line_section_geom`, OSM 선형을 시작·끝 정거장 사이에서 자름 — ODbL, 0052)                                                                                                                                                                          | 관리 앱 계획 선형 편집·지도        |
 | `v_map_at(year)`                                                    | **시점별 지도**(미래 지도, 6-1절)                                                                                                                                                                                                                                                                  | (신설)                             |
 | `v_event_all`                                                       | event ∪ 파생 이벤트                                                                                                                                                                                                                                                                                | events.json                        |
 | `v_timetable_summary`                                               | 세트별 첫차·막차·편수·by_hour[24]                                                                                                                                                                                                                                                                  | timetable-summaries.json           |
@@ -1000,7 +1002,7 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 2. 미개통 계획 P 의 개통 예정 시점 T = `v_plan_target_open`. T 의 시작 연도 ≤ Y 이면 P 를 적용한다(미정은 "목표 미정" 칸에서만, 목표가 지난 미개통은 현재 연도에 "지연" 표시).
    - `plan_line role=new/extends`: 그 노선(공사 중·계획 상태)·정거장을 더한다. extends 는 연장 대상 노선의 색·이름으로 이어 그린다. new 도 노선 레코드가 있으면 노선 이름으로(계획 이름은 plan_id 로 정보 패널에, 0022). 계획 하나가 노선 여럿을 신설·연장하면(인덕원동탄선 사업 = 인덕원동탄선 + 서동탄~동탄 1호선 연장) 노선마다 따로 그리고 이름·색은 그 노선(새 노선의 `line.color` 도 쓴다), 첫 노선은 `plan:<계획>`, 나머지는 `plan:<계획>:<노선>`(0023).
    - `role=replaces`: 해당 노선(또는 from~to 구간)을 숨긴다. `plan_station role=closes`: 그 역을 숨긴다.
-   - `role=upgrades`·`shares`: 지도 변화 없음(정보 패널에만).
+   - `role=upgrades`·`shares`: 기존 노선은 그대로 두고, 기존 노선 구간(시작·끝 정거장, 0052)이 있으면 그 구간을 계획 선으로 **덧그린다**(결정 (가), 2026-11-29 — 품질 `osm_existing`, 지도는 기존 노선 옆으로 비켜 그린다 `line-offset`). 노선 단위로 그린 계획(신설·연장 노선 OSM 공사 선형이 있는 GTX-B·C)의 구간은 `plan:<계획>:<공용 노선>` 으로 따로(이름·색은 그 계획 첫 노선). 구간이 없으면 지도 변화 없음(정보 패널에만).
    - 노선 레코드가 아직 없는 계획(구상·계획 단계)은 `v_plan_shape` 선형과 `plan_station role=new` 역으로 그린다.
 3. **지금 공사 중인 노선·역은 어느 시점에도 보인다**(사용자 지시 2026-11-25): 연결 계획(new·extends)의 개통 목표 연도 전에는 현재 지도처럼 공사 중(굵은 점선, `line:<노선>:construction`)으로, 목표 연도부터 계획 선(개통 예정)으로 그린다. 계획과 묶이지 않은 공사 중 구간(병점기지선 연장부였던 것 등)은 모든 시점에 공사 중. 공사 중 노선의 역(계획 상태 역 포함)도 모든 시점에 보인다(0022·0024). OSM 공사 선형이 없는 공사 중 노선(수서광주선)은 그 노선을 신설·연장하는 공사 단계 계획(신설·연장 노선이 하나뿐)의 계획 선형으로 현재 지도·목표 전 시점에 공사 중으로 그린다(뷰 `v_line_plan_shape`, 0027 — 계획 선형의 `quality`·`odbl` 을 그대로). 폐역은 시점 지도에서 뺀다.
 4. 표시 속성: 단계별 선 모양(시공 실선 / 설계 굵은 점선 / 그 전 가는 점선), 색 = 연장이면 기존 노선색, 공식색(`plan.color`, 출처 필수) 있으면 그 색, 아니면 단계 대표색(Q91 A). 선형 품질 schematic 은 "개략" 표시.
@@ -1022,6 +1024,7 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 
 - `mv_search(entity_id, type, name, name_kind, chosung, code, area_codes, url_path, rank_boost)` + GIN trigram.
 - 정확 일치 → 앞부분 → 포함 → trigram 유사도. 초성 질의는 `chosung`. 역번호는 정거장 `station_code`. 정거장 이름·별칭은 역(그룹) 결과로 모은다.
+- 역 그룹은 종류를 가리지 않고 넣는다(0053 — 신호장·신호소·조차장 `operational`, 화물역 `freight` 도. 여객역 `station` 보다 가중치 2 낮게). 0044 에서 신호장 등이 정거장으로 통합된 뒤 공개 역 그룹 화면이 있는데 검색에서만 빠져 "문단신호장"이 누락으로 보였다(2026-11-29).
 
 ## 8. 검증 규칙 (Q46 A: 일단 구현, 운영하며 조정)
 
@@ -1051,6 +1054,7 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-H16 | `plan_milestone` basis official·press 는 출처 필수                                                                     |
 | V-H18 | `managed_by_id` 가 가리키는 역은 `korail_class = management`, 관리역 자신은 `managed_by_id` 없음(0031)                 |
 | V-H19 | `line_station.branch_from_id`(갈라지는 정거장)는 같은 노선의 다른 지선(또는 본선) 정거장(0042)                         |
+| V-H20 | `plan_line` 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장, 개량·선로 공용 구간은 시작·끝을 함께(0052)              |
 
 ### 8-3. Soft (경고, 품질 대시보드)
 

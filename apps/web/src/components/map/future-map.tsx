@@ -1073,6 +1073,13 @@ function Legend({ odbl }: { odbl: boolean }) {
         ))}
         <li>
           <svg width="36" height="12" aria-hidden="true">
+            <line x1="0" y1="8" x2="36" y2="8" stroke={NO_COLOR_LINE} strokeWidth="2.5" />
+            <line x1="0" y1="3" x2="36" y2="3" stroke={STAGE_COLORS.construction!} strokeWidth="3" />
+          </svg>
+          {GEOMETRY_QUALITY_LABELS.osm_existing}(기존 노선 옆에)
+        </li>
+        <li>
+          <svg width="36" height="12" aria-hidden="true">
             <circle cx="18" cy="6" r="4" fill="#fff" stroke={STATUS_COLORS.under_construction} strokeWidth="2" />
           </svg>
           새 역(속이 빈 원)

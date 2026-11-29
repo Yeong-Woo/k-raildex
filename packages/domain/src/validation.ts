@@ -138,6 +138,20 @@ export const HARD_RULES: HardRule[] = [
                   OR j.branch IS NOT DISTINCT FROM x.branch)`,
   },
   {
+    id: 'V-H20',
+    message:
+      '계획 노선 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장이어야 하고, 개량·선로 공용 구간은 시작·끝을 함께 적어야 함(0052)',
+    sql: `SELECT pl.plan_id AS entity_id, pl.line_id || ' ' || pl.role AS detail FROM plan_line pl
+            LEFT JOIN line_station a ON a.id = pl.from_line_station_id
+            LEFT JOIN line_station b ON b.id = pl.to_line_station_id
+           WHERE pl.plan_id = ANY($1)
+             AND ((pl.from_line_station_id IS NOT NULL AND (a.line_id <> pl.line_id OR a.deleted_at IS NOT NULL))
+                  OR (pl.to_line_station_id IS NOT NULL AND (b.line_id <> pl.line_id OR b.deleted_at IS NOT NULL))
+                  OR pl.from_line_station_id = pl.to_line_station_id
+                  OR (pl.role IN ('upgrades', 'shares')
+                      AND (pl.from_line_station_id IS NULL) <> (pl.to_line_station_id IS NULL)))`,
+  },
+  {
     id: 'V-H17',
     message: '활성 행이 삭제(휴지통)된 개체를 가리킴',
     sql: `SELECT r.plan_id AS entity_id, r.line_id AS detail FROM plan_line r JOIN entity e ON e.id = r.line_id

@@ -4,6 +4,7 @@
  * - 배경: VWorld(서버가 넘긴 키, FR-WEB-028) → 타일이 하나도 안 뜨고 오류가 나면 OSM 표준 타일로 바꾼다. OSM 선형이 있으면 ODbL 표기
  * - 선: 선 모양 = 단계(API line_style), 색 = color → 단계 대표색 → 상태 대표색(수도권 전철만 공식 색, 나머지 상태색 승계)
  *   개략(schematic) 선형은 가는 점선 + 흐리게(FR-WEB-024). 색 없는 계획은 선 위에 이름 라벨(FR-WEB-023)
+ *   기존 노선 구간(osm_existing — 기존 선로를 쓰는 계획)은 기존 노선 옆으로 비켜 덧그린다(0052)
  * - 글자: style glyphs 없이 로컬 글꼴(자가 호스팅 Pretendard)로 그린다 — 외부 글꼴 서버 없음
  * - 강조: #line= #station= #plan= (부모가 넘긴 highlight)
  * - 운행 계통(#service=, FR-WEB-029): 계통 선형(정차 구간 실선 · 운행 예정 노선 점선)을 계통 색으로 위에 그리고 나머지 선은 흐리게
@@ -37,6 +38,7 @@ import {
   CONSTRUCTION_LINE,
   NO_COLOR_LINE,
   STATUS_COLORS,
+  existingSectionOffsetExpression,
 } from '@k-raildex/map';
 import type { MapHash } from '@/lib/map-years';
 
@@ -109,7 +111,13 @@ function lineLayers(): LayerSpecification[] {
       source: 'lines',
       filter: ['==', ['get', 'feature_id'], '__none__'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#F5B700', 'line-width': 12, 'line-opacity': 0.55, 'line-blur': 1 },
+      paint: {
+        'line-color': '#F5B700',
+        'line-width': 12,
+        'line-opacity': 0.55,
+        'line-blur': 1,
+        'line-offset': existingSectionOffsetExpression(),
+      },
     } as unknown as LayerSpecification,
   ];
   for (const style of Object.keys(LINE_STYLES) as (keyof typeof LINE_STYLES)[]) {
@@ -130,6 +138,8 @@ function lineLayers(): LayerSpecification[] {
         ['case', isFreightExpression(), FREIGHT_LINE.width * 1.6, isPlan, s.width * 1.6, 4.5],
       ],
       'line-opacity': LINE_OPACITY,
+      // 기존 노선 구간(기존 선로 활용, 0052)은 기존 노선 옆으로 비켜 그린다
+      'line-offset': existingSectionOffsetExpression(),
     };
     if (s.dasharray) paint['line-dasharray'] = s.dasharray;
     layers.push({
