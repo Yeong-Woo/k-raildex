@@ -36,9 +36,12 @@ export function transformSource(s: LSource, report: MigrationReport, editorNote:
     report.add('출처 published_at 해석 실패(published_raw 로 보관)', `${s.id}: ${s.published_at}`);
   return {
     id: s.id,
+    // 출처 계열(0051)은 이관 뒤 도감에서 나눈다(품질 V-S16)
+    group_id: null,
     title: s.title,
     publisher: s.publisher,
     type: s.type as SourceCreate['type'],
+    region_code: null,
     url: s.url ?? null,
     license: s.license,
     license_class: cls,

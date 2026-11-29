@@ -5,6 +5,8 @@ export interface SourceGroup {
   n: number;
   source_id: string;
   title: string;
+  /** 출처 계열(상위 계층) 이름 — 없으면 null */
+  group_name: string | null;
   publisher: string;
   type: PublicSourceRef['type'];
   url: string | null;
@@ -35,6 +37,7 @@ export function groupSources(refs: readonly PublicSourceRef[], primaryEntityId?:
         n: map.size + 1,
         source_id: r.source_id,
         title: r.title,
+        group_name: r.group?.name_ko ?? null,
         publisher: r.publisher,
         type: r.type,
         url: r.url,

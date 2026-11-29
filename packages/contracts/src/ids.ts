@@ -23,6 +23,7 @@ export const ID_PREFIX: Readonly<Record<EntityType, string>> = {
   route_map: 'map',
   glossary_term: 'term',
   facility: 'fac',
+  source_group: 'sg',
 };
 
 /** 슬러그: 소문자·숫자·하이픈. 정거장(ls-)은 `--` 구분자를 허용한다 */

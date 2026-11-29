@@ -391,7 +391,9 @@ function sublabelExpr(type: EntityType): string {
     case 'line':
       return `(SELECT string_agg(r.short_ko, '·' ORDER BY r.ord) FROM line_region lr JOIN ref_region r ON r.code = lr.region_code WHERE lr.line_id = t.id)`;
     case 'source':
-      return `t.publisher`;
+      return `concat_ws(' · ', (SELECT g.name_ko FROM source_group g WHERE g.id = t.group_id), t.publisher)`;
+    case 'source_group':
+      return `t.issuer`;
     case 'plan':
       return `vps.stage`;
     case 'service':

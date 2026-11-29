@@ -26,6 +26,7 @@
 | 개체       | 접두사  | 예 / 비고                                                                                                                   |
 | ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
 | 출처       | `src-`  | `src-molit-nrp4-notice`                                                                                                     |
+| 출처 계열  | `sg-`   | `sg-molit-notice` (출처 상위 계층, 0051)                                                                                    |
 | 운영기관   | `op-`   | `op-korail` (신설)                                                                                                          |
 | 역         | `stn-`  | `stn-seoul`                                                                                                                 |
 | 정거장     | `ls-`   | `ls-gyeongbu--seoul` (`ls-<노선 id 꼬리>--<역 id 꼬리>`, 같은 노선에 같은 역이 두 번이면 `-2`). **내부 id — 공개 URL 없음** |
@@ -240,14 +241,41 @@ CREATE TABLE ref_region (
 전남광주통합특별시(12 = 행정안전부 법정동코드 1200000000, 슬러그 `jeonnam-gwangju`, 권역 honam)를 둔다. 개체의 region_code·line_region·plan_region 은 12 로 옮겼다.
 옛 이름은 이관 별칭(`REGION_ALIASES`)과 주소 정규화에서 12 로 읽는다. 공개 사이트 옛 지역 주소(`/stations/region/gwangju|jeonnam/`)는 301 로 옮긴다.
 
-### 4-2. 출처 `source`
+### 4-2. 출처 `source` — 두 계층(0051, 2026-11-29)
+
+출처는 두 계층이다.
+
+- **상위 = 출처 계열 `source_group`**(id `sg-`): 발행 기관 또는 매체 묶음.
+  - 예: 국토교통부 고시, 대도시권광역교통위원회 고시, 지방자치단체 발표, 한국철도공사, KRIC(레일포털), 언론 기사, 위키·공동 편집·개인 자료(위키백과·나무위키·리브레 위키·OSM·개인 블로그를 한 계열로).
+  - 등급 `tier`(legal 법령·고시 > official 공식 기관 > press 언론·학술 > auxiliary 보조 — C-1 우선순위)·종류 `kind`·기본 라이선스를 가진다.
+  - 기관 이름이 바뀌어도(건설교통부 → 국토해양부 → 국토교통부, 한국철도시설공단 → 국가철도공단) 계열은 계보 하나다. 당시 이름은 하위 출처 `publisher` 에 적는다.
+  - 출처 연결(record_source)을 요구하지 않는다(entity_table.curated = false).
+- **하위 = 출처 `source`**: 어떤 자료인지(제목·자료 종류 `type`·고시 번호·발행일·주소).
+  - 환경영향평가·예비타당성조사는 계열이 아니라 자료 종류다(발행 기관 = 계열, 예: 서울특별시 → 지방자치단체 발표 + `type` eia).
+  - 지방자치단체 계열(`kind` local_government)이면 `region_code`(시·도)를 적는다(V-S17). 계열이 없으면 V-S16.
+  - 같은 문서가 여러 곳에 실리면(국토교통부 보도자료의 정책브리핑 게재본 등) 계열은 발행 주체, 실린 곳은 `url` 에만.
 
 ```sql
+CREATE TABLE source_group (
+  id text PRIMARY KEY REFERENCES entity(id),   -- sg-...
+  name_ko text NOT NULL,                       -- 삭제 안 된 것 중 유일
+  kind text NOT NULL,     -- central_government|local_government|legislature|public_agency|operator|research|media|academic|community|internal
+  tier text NOT NULL,     -- legal|official|press|auxiliary
+  issuer text,            -- 발행 기관 정식 이름(언론 기사·위키 같은 묶음이면 NULL)
+  operator_id text REFERENCES operator(id),
+  homepage text, default_license text, default_license_class text, default_attribution text,
+  description text, ord integer NOT NULL DEFAULT 0,
+  REC
+);
+
 CREATE TABLE source (
   id            text PRIMARY KEY REFERENCES entity(id),   -- src-...
+  group_id      text REFERENCES source_group(id),          -- 상위 계층(0051)
   title         text NOT NULL,
-  publisher     text NOT NULL,
-  type          text NOT NULL,  -- dataset_file|dataset_api|notice|law|press_release|official_page|news|map_image|manual|wiki
+  publisher     text NOT NULL,  -- 당시 발행처 이름(부서·언론사·관보 호수)
+  type          text NOT NULL,  -- 자료 종류: dataset_file|dataset_api|notice|law|press_release|official_page|news|map_image|manual|wiki
+                                --   |report|eia(환경영향평가)|feasibility(예비타당성조사)|minutes(회의록)|map_data(OSM 등)|blog (0051)
+  region_code   text REFERENCES ref_region(code),          -- 지방자치단체 계열이면 시·도(0051)
   url           text,
   license       text NOT NULL,
   license_class text NOT NULL,  -- 원문 공개 판정용 (Q75): public_work(저작권법 제7조: 법령·고시·공고·관보) | kogl_1..kogl_4 | open(ODbL·CC 등) | restricted | unknown
@@ -1043,6 +1071,8 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-S13 | 개통 예정이 지났는데 미개통(지연)                                                                                                                                                                                                                                                    |
 | V-S14 | 시간표 세트의 정거장 미해석                                                                                                                                                                                                                                                          |
 | V-S15 | 역 그룹·시설의 도로명주소·지번주소 중 비어 있음(0050, 2026-11-29). 관리 앱 [주소 변환]으로 채운다                                                                                                                                                                                    |
+| V-S16 | 출처가 출처 계열(상위 계층)을 가리키지 않음(0051)                                                                                                                                                                                                                                    |
+| V-S17 | 지방자치단체 계열 출처인데 `region_code`(시·도) 없음(0051)                                                                                                                                                                                                                           |
 
 이관 검수 목록(같은 틀, 07 문서): `X-milestone-auto`(기대 일정 출처 자동 선택, Q100 A) · `X-stage-override`(현재 단계 수동 지정) · `X-plan-abandoned-evidence`(stage_override = abandoned 인데 단계 이력에 폐기 항목 없음 — "폐기 근거 필요", Q101 A) · `X-service-dropped-stops`(운행 계통 `extra.dropped_stops` 의 정차역 중 아직 그 패턴에 그 역의 정차역이 없는 것, Q105 A) · `X-source-license-unknown`.
 

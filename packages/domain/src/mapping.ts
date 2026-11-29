@@ -204,6 +204,7 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
   ]),
   route_map: spec('route_map'),
   glossary_term: spec('glossary_term'),
+  source_group: spec('source_group', [], true),
   facility: spec('facility', [
     { field: 'lines', table: 'facility_line', fk: 'facility_id', kind: 'objects', orderColumn: 'ord' },
     { field: 'osm_map', table: 'facility_osm_map', fk: 'facility_id', kind: 'single' },

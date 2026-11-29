@@ -219,6 +219,7 @@ export function SourcesSection({
                   <span>{g.title}</span>
                 )}
                 <span className="meta">
+                  {g.group_name && g.group_name !== g.publisher ? `${g.group_name} · ` : ''}
                   {g.publisher} · {codeLabel('sourceType', g.type)} · {g.license}
                   {g.license_class !== 'unknown' && g.license !== codeLabel('licenseClass', g.license_class)
                     ? ` (${codeLabel('licenseClass', g.license_class)})`

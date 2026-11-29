@@ -223,6 +223,22 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                   SELECT 'facility', id, name_ko, address_road, address_jibun FROM facility WHERE deleted_at IS NULL) x
            WHERE x.address_road IS NULL OR x.address_jibun IS NULL`,
   },
+  {
+    // 2026-11-29 출처 두 계층(0051): 하위 출처는 상위 계열을 가리켜야 한다
+    id: 'V-S16',
+    title: '출처 계열(상위 계층) 없음',
+    sql: `SELECT 'source' AS entity_type, s.id AS entity_id, s.publisher || ' · ' || s.type AS detail, s.id AS sort_key
+            FROM source s
+           WHERE s.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM source_group g WHERE g.id = s.group_id AND g.deleted_at IS NULL)`,
+  },
+  {
+    id: 'V-S17',
+    title: '지방자치단체 계열 출처인데 시·도 없음',
+    sql: `SELECT 'source' AS entity_type, s.id AS entity_id, s.publisher AS detail, s.id AS sort_key
+            FROM source s JOIN source_group g ON g.id = s.group_id AND g.deleted_at IS NULL
+           WHERE s.deleted_at IS NULL AND g.kind = 'local_government' AND s.region_code IS NULL`,
+  },
   // ---- 이관 검수 목록(docs/07-migration.md)
   {
     id: 'X-milestone-auto',

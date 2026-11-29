@@ -15,15 +15,19 @@ import {
 } from 'drizzle-orm/pg-core';
 import { dateStr, fuzzy, meta, rec, tstz } from './columns';
 import { appUser, changeset, entity } from './system';
+import { refRegion } from './reference';
+import { operator } from './network';
 import { numericArray, tsvector } from './types';
 
 export const source = pgTable('source', {
   id: text('id')
     .primaryKey()
     .references(() => entity.id, { onUpdate: 'cascade' }),
+  groupId: text('group_id').references((): AnyPgColumn => sourceGroup.id, { onUpdate: 'cascade' }),
   title: text('title').notNull(),
   publisher: text('publisher').notNull(),
   type: text('type').notNull(),
+  regionCode: text('region_code').references(() => refRegion.code),
   url: text('url'),
   license: text('license').notNull(),
   licenseClass: text('license_class').notNull(),
@@ -37,6 +41,26 @@ export const source = pgTable('source', {
   datasetKey: text('dataset_key'),
   download: jsonb('download'),
   note: text('note'),
+  ...rec(),
+  ...meta(),
+});
+
+/** 0051 출처 계열(상위 계층) */
+export const sourceGroup = pgTable('source_group', {
+  id: text('id')
+    .primaryKey()
+    .references(() => entity.id, { onUpdate: 'cascade' }),
+  nameKo: text('name_ko').notNull(),
+  kind: text('kind').notNull(),
+  tier: text('tier').notNull(),
+  issuer: text('issuer'),
+  operatorId: text('operator_id').references(() => operator.id, { onUpdate: 'cascade' }),
+  homepage: text('homepage'),
+  defaultLicense: text('default_license'),
+  defaultLicenseClass: text('default_license_class'),
+  defaultAttribution: text('default_attribution'),
+  description: text('description'),
+  ord: integer('ord').notNull().default(0),
   ...rec(),
   ...meta(),
 });

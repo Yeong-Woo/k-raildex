@@ -5,6 +5,7 @@ import {
   pubAreas,
   pubAttachmentSchema,
   pubDocumentSchema,
+  pubSourceGroupSchema,
   pubEventSchema,
   pubFuzzy,
   pubList,
@@ -263,6 +264,7 @@ export const publicSourceSchema = z
   .object({
     id: z.string(),
     title: z.string(),
+    group: pubSourceGroupSchema.nullable(),
     publisher: z.string(),
     type: z.enum(codes.sourceType.values),
     url: z.string().nullable(),

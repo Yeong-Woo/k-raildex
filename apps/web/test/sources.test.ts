@@ -6,6 +6,7 @@ const ref = (o: Partial<PublicSourceRef>): PublicSourceRef => ({
   entity_id: 'stn-a',
   source_id: 'src-a',
   title: 'A',
+  group: null,
   publisher: 'P',
   type: 'dataset_file',
   url: null,

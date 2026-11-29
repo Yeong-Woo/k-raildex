@@ -29,7 +29,12 @@ export default async function SourcesPage({ searchParams }: { searchParams: SP }
   const link = (c: Record<string, string | undefined>) => withQuery(paths.sources(), current, c, { type: 'all' });
   const shown = all
     .filter((s) => (type === 'all' || s.type === type) && (!docs || s.documents.length > 0))
-    .sort((a, b) => a.publisher.localeCompare(b.publisher, 'ko') || a.title.localeCompare(b.title, 'ko'));
+    .sort(
+      (a, b) =>
+        (a.group?.name_ko ?? '힣').localeCompare(b.group?.name_ko ?? '힣', 'ko') ||
+        a.publisher.localeCompare(b.publisher, 'ko') ||
+        a.title.localeCompare(b.title, 'ko'),
+    );
   const typeTabs = TYPES.filter((t) => t === 'all' || all.some((s) => s.type === t)).map((t) => ({
     value: t,
     label: t === 'all' ? '전체' : codeLabel('sourceType', t),
@@ -116,6 +121,7 @@ export default async function SourcesPage({ searchParams }: { searchParams: SP }
                       s.title
                     )}
                     <span className="name-sub">
+                      {s.group && s.group.name_ko !== s.publisher ? `${s.group.name_ko} · ` : ''}
                       {s.publisher}
                       {s.notice_number ? ` · ${s.notice_number}` : ''}
                     </span>

@@ -36,6 +36,7 @@ export const codes = {
     route_map: { ko: '노선도' },
     glossary_term: { ko: '용어' },
     facility: { ko: '시설' },
+    source_group: { ko: '출처 계열' },
   }),
   status: table({
     operating: { ko: '운영 중' },
@@ -336,6 +337,33 @@ export const codes = {
     map_image: { ko: '노선도·위치도' },
     manual: { ko: '수기 정리' },
     wiki: { ko: '위키(보조)' },
+    // 2026-11-29 출처 두 계층 — 하위 계층 자료 종류(0051)
+    report: { ko: '보고서·연구' },
+    eia: { ko: '환경영향평가', desc: '전략환경영향평가·환경영향평가서(초안 포함)' },
+    feasibility: { ko: '예비타당성조사', desc: '예비타당성조사·타당성 재조사 보고서·결과' },
+    minutes: { ko: '회의록' },
+    map_data: { ko: '지도 데이터', desc: 'OpenStreetMap 등' },
+    blog: { ko: '개인·블로그' },
+  }),
+  /** 출처 계열 종류(0051) */
+  sourceGroupKind: table({
+    central_government: { ko: '중앙 행정기관' },
+    local_government: { ko: '지방자치단체', desc: '하위 출처에 시·도를 적는다(V-S17)' },
+    legislature: { ko: '국회·지방의회' },
+    public_agency: { ko: '공공기관' },
+    operator: { ko: '철도 운영기관' },
+    research: { ko: '연구기관' },
+    media: { ko: '언론' },
+    academic: { ko: '학술' },
+    community: { ko: '위키·공동 편집·개인' },
+    internal: { ko: '도감 자체' },
+  }),
+  /** 출처 등급(C-1 우선순위: 법령·고시 > 공식 기관 > 언론 > 위키) */
+  sourceTier: table({
+    legal: { ko: '법령·고시' },
+    official: { ko: '공식 기관' },
+    press: { ko: '언론·학술' },
+    auxiliary: { ko: '보조(위키 등)' },
   }),
   sourceRefresh: table({
     yearly: { ko: '매년' },

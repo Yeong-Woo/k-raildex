@@ -19,6 +19,7 @@ import {
 import { RouteMapCreateSchema, RouteMapReadSchema, RouteMapUpdateSchema } from './route-map';
 import { ServiceCreateSchema, ServiceReadSchema, ServiceUpdateSchema } from './service';
 import { SourceCreateSchema, SourceReadSchema, SourceUpdateSchema } from './source';
+import { SourceGroupCreateSchema, SourceGroupReadSchema, SourceGroupUpdateSchema } from './source-group';
 import { StationCreateSchema, StationReadSchema, StationUpdateSchema } from './station';
 import { TrainClassCreateSchema, TrainClassReadSchema, TrainClassUpdateSchema } from './train-class';
 import {
@@ -61,6 +62,7 @@ export {
   type SourceLink,
 } from './common';
 export * from './source';
+export * from './source-group';
 export * from './operator';
 export * from './station';
 export * from './line-station';
@@ -109,6 +111,7 @@ export const entityContracts = {
   route_map: { create: RouteMapCreateSchema, update: RouteMapUpdateSchema, read: RouteMapReadSchema },
   glossary_term: { create: GlossaryTermCreateSchema, update: GlossaryTermUpdateSchema, read: GlossaryTermReadSchema },
   facility: { create: FacilityCreateSchema, update: FacilityUpdateSchema, read: FacilityReadSchema },
+  source_group: { create: SourceGroupCreateSchema, update: SourceGroupUpdateSchema, read: SourceGroupReadSchema },
 } as const satisfies Record<EntityType, ContractSet>;
 
 export type EntityContracts = typeof entityContracts;

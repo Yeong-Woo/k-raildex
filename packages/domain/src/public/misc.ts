@@ -11,6 +11,7 @@ import {
   namesOf,
   paginate,
   SOURCE_DOCS_JSON,
+  SOURCE_GROUP_JSON,
   sourcesOf,
   TARGET_JSON,
   URL_PATH_SQL,
@@ -443,7 +444,7 @@ export async function publicSources(db: Queryable, q: Page & { type?: string; q?
       `EXISTS (SELECT 1 FROM source_document sd JOIN document d ON d.id = sd.document_id WHERE sd.source_id = s.id AND ${DOC_PUBLIC})`,
     );
   const { rows } = await db.query(
-    `SELECT s.id, s.title, s.publisher, s.type, s.url, s.license, s.license_class, s.attribution, ${fz('s.published')} AS published,
+    `SELECT s.id, s.title, ${SOURCE_GROUP_JSON} AS "group", s.publisher, s.type, s.url, s.license, s.license_class, s.attribution, ${fz('s.published')} AS published,
             s.published_raw, s.data_as_of, s.retrieved_at::text AS retrieved_at, s.notice_number, s.checked_at::text AS checked_at,
             coalesce(u.n, 0) AS used_by,
             ${SOURCE_DOCS_JSON} AS documents

@@ -40,6 +40,10 @@ export const DOC_PUBLIC = `d.publishable AND d.deleted_at IS NULL AND d.license_
   AND (d.kind <> 'figure_crop' OR NOT EXISTS (SELECT 1 FROM document pd WHERE pd.id = d.parent_document_id
        AND (pd.license_class IN ('kogl_3', 'kogl_4') OR pd.deleted_at IS NOT NULL)))`;
 
+/** 출처(별칭 s)의 출처 계열(상위 계층, 0051) JSON — 없으면 null */
+export const SOURCE_GROUP_JSON = `(SELECT json_build_object('id', g.id, 'name_ko', g.name_ko, 'kind', g.kind, 'tier', g.tier)
+  FROM source_group g WHERE g.id = s.group_id AND g.deleted_at IS NULL)`;
+
 /** 출처(별칭 s)의 공개 원문 목록 JSON */
 export const SOURCE_DOCS_JSON = `coalesce((SELECT json_agg(${DOC_JSON} ORDER BY d.created_at, d.id)
   FROM source_document sd JOIN document d ON d.id = sd.document_id WHERE sd.source_id = s.id AND ${DOC_PUBLIC}), '[]'::json)`;
@@ -185,7 +189,7 @@ function group<T extends { entity_id: string }>(rows: T[]): Map<string, T[]> {
 export async function sourcesOf(db: Queryable, ids: readonly string[]): Promise<PublicSourceRef[]> {
   if (!ids.length) return [];
   const { rows } = await db.query<{ j: PublicSourceRef }>(
-    `SELECT json_build_object('entity_id', rs.entity_id, 'source_id', s.id, 'title', s.title, 'publisher', s.publisher,
+    `SELECT json_build_object('entity_id', rs.entity_id, 'source_id', s.id, 'title', s.title, 'group', ${SOURCE_GROUP_JSON}, 'publisher', s.publisher,
               'type', s.type, 'url', s.url, 'license', s.license, 'license_class', s.license_class, 'attribution', s.attribution,
               'published', ${fz('s.published')}, 'retrieved_at', s.retrieved_at, 'checked_at', s.checked_at,
               'field', rs.field, 'locator', rs.locator, 'note', rs.note, 'documents', ${SOURCE_DOCS_JSON}) AS j
@@ -202,7 +206,7 @@ export async function sourcesById(db: Queryable, sourceIds: readonly string[]): 
   const ids = [...new Set(sourceIds.filter(Boolean))];
   if (!ids.length) return [];
   const { rows } = await db.query<{ j: PublicSourceRef }>(
-    `SELECT json_build_object('entity_id', s.id, 'source_id', s.id, 'title', s.title, 'publisher', s.publisher,
+    `SELECT json_build_object('entity_id', s.id, 'source_id', s.id, 'title', s.title, 'group', ${SOURCE_GROUP_JSON}, 'publisher', s.publisher,
               'type', s.type, 'url', s.url, 'license', s.license, 'license_class', s.license_class, 'attribution', s.attribution,
               'published', ${fz('s.published')}, 'retrieved_at', s.retrieved_at, 'checked_at', s.checked_at,
               'field', NULL, 'locator', NULL, 'note', NULL, 'documents', ${SOURCE_DOCS_JSON}) AS j

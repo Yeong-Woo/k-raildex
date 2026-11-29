@@ -39,12 +39,23 @@ export const pubDocumentSchema = z
   .strict();
 export type PublicDocument = z.infer<typeof pubDocumentSchema>;
 
+/** 출처 계열(상위 계층, 0051) */
+export const pubSourceGroupSchema = z
+  .object({
+    id: z.string(),
+    name_ko: z.string(),
+    kind: z.enum(codes.sourceGroupKind.values),
+    tier: z.enum(codes.sourceTier.values),
+  })
+  .strict();
+
 /** 출처 연결 + 출처 정보(FR-WEB-005 "출처" 절). entity_id = 출처가 붙은 개체(정거장이면 ls-) */
 export const pubSourceRefSchema = z
   .object({
     entity_id: z.string(),
     source_id: z.string(),
     title: z.string(),
+    group: pubSourceGroupSchema.nullable(),
     publisher: z.string(),
     type: z.enum(codes.sourceType.values),
     url: z.string().nullable(),
