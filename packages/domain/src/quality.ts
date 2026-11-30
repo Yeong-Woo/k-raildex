@@ -160,7 +160,10 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                  AND b.range_from <= a.range_to AND a.range_from <= b.range_to
            WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL
              AND (a.valid_to_to IS NULL OR b.valid_from_from IS NULL OR a.valid_to_to >= b.valid_from_from)
-             AND (b.valid_to_to IS NULL OR a.valid_from_from IS NULL OR b.valid_to_to >= a.valid_from_from)`,
+             AND (b.valid_to_to IS NULL OR a.valid_from_from IS NULL OR b.valid_to_to >= a.valid_from_from)
+             -- 번호 공간을 나눠 쓰는 것으로 확인하면 어느 한쪽 내부 메모에 상대 id(2026-11-30 — V-S06 과 같은 방식)
+             AND position(b.id IN coalesce(a.editor_note, '')) = 0
+             AND position(a.id IN coalesce(b.editor_note, '')) = 0`,
   },
   {
     id: 'V-S10',

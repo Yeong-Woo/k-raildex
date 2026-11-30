@@ -354,6 +354,34 @@ describe('품질·지도(픽스처)', () => {
     ]);
   });
 
+  it('V-S09 열차번호대 겹침: 번호 공간 공유를 확인해 내부 메모에 상대 id 를 적으면 빠진다(2026-11-30)', async () => {
+    const tnr = (id: string, from: number, to: number) => ({
+      op: 'create' as const,
+      entity_type: 'train_number_range' as const,
+      data: {
+        id,
+        operator_id: 'op-fx-metro',
+        range_from: from,
+        range_to: to,
+        group: 'other',
+        checked_at: '2026-11-30',
+        sources: SRC,
+      },
+    });
+    await apply([tnr('tnr-q-a', 4000, 4999), tnr('tnr-q-b', 4000, 4199)]);
+    const ids = async () => (await qualityItems(db, 'V-S09', { limit: 10, offset: 0 })).items.map((i) => i.entity_id);
+    expect((await ids()).sort()).toEqual(['tnr-q-a', 'tnr-q-b']);
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'train_number_range',
+        id: 'tnr-q-a',
+        data: { editor_note: '확인: tnr-q-b 와 번호 공간 공유' },
+      },
+    ]);
+    expect(await ids()).toEqual([]);
+  });
+
   it('고르기 목록(지도 편집·노선 편집): 개체별 걸린 규칙, 정거장 규칙은 그 역·노선에', async () => {
     const lines = await reviewList(db, 'line');
     const s10 = await qualityItems(db, 'V-S10', { limit: 50, offset: 0 });
