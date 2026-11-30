@@ -52,12 +52,14 @@ export async function publicAreas(db: Queryable) {
     q(
       `SELECT a AS k, count(*)::int AS n FROM v_line_area la JOIN v_public_line pv ON pv.line_id = la.line_id AND NOT pv.is_segment, unnest(la.areas) a GROUP BY a`,
     ),
-    q(`SELECT a AS k, count(*)::int AS n FROM station s JOIN v_station_area sa ON sa.station_id = s.id, unnest(sa.areas) a
+    q(`SELECT a AS k, count(*)::int AS n FROM station s JOIN v_public_station ps ON ps.station_id = s.id
+         JOIN v_station_area sa ON sa.station_id = s.id, unnest(sa.areas) a
         WHERE s.deleted_at IS NULL AND s.kind = 'station' GROUP BY a`),
     q(`SELECT a AS k, count(*)::int AS n FROM v_service_area, unnest(areas) a GROUP BY a`),
     q(`SELECT a AS k, count(*)::int AS n FROM v_plan_area, unnest(areas) a GROUP BY a`),
     q(
-      `SELECT region_code AS k, count(*)::int AS n FROM station WHERE deleted_at IS NULL AND kind = 'station' GROUP BY 1`,
+      `SELECT region_code AS k, count(*)::int AS n FROM station s JOIN v_public_station ps ON ps.station_id = s.id
+        WHERE s.kind = 'station' GROUP BY 1`,
     ),
     q(
       `SELECT lr.region_code AS k, count(*)::int AS n FROM line_region lr JOIN v_public_line pv ON pv.line_id = lr.line_id AND NOT pv.is_segment GROUP BY 1`,
@@ -136,7 +138,8 @@ export async function publicHome(db: Queryable, version: number): Promise<Public
   const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
   const [lines, stations, services, stages, single, areas, upcoming, recent] = await Promise.all([
     counts(`SELECT status AS k, count(*)::int AS n FROM v_public_line WHERE NOT is_segment GROUP BY 1`),
-    counts(`SELECT st.status AS k, count(*)::int AS n FROM station s JOIN v_station_status st ON st.station_id = s.id
+    counts(`SELECT st.status AS k, count(*)::int AS n FROM station s JOIN v_public_station ps ON ps.station_id = s.id
+             JOIN v_station_status st ON st.station_id = s.id
              WHERE s.deleted_at IS NULL AND s.kind = 'station' GROUP BY 1`),
     counts(`SELECT kind AS k, count(*)::int AS n FROM service WHERE deleted_at IS NULL GROUP BY 1`),
     counts(`SELECT coalesce(stage, 'unknown') AS k, count(*)::int AS n FROM v_plan_stage GROUP BY 1`),
@@ -196,6 +199,7 @@ export async function publicUpcoming(db: Queryable, q: { area?: string }) {
               coalesce((SELECT array_agg(ps.plan_id ORDER BY ps.plan_id) FROM v_plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
                          WHERE ps.station_id = s.id), '{}') AS plan_ids
          FROM v_unopened_target u JOIN station s ON s.id = u.entity_id AND s.kind = 'station'
+         JOIN v_public_station pst ON pst.station_id = s.id
          JOIN v_station_status st ON st.station_id = s.id JOIN v_station_area sa ON sa.station_id = s.id
         WHERE u.entity_type = 'station' ${area ? `AND ${area} = ANY (sa.areas)` : ''}
         ORDER BY fuzzy_from(u.value, u.precision) NULLS LAST, s.name_ko, s.id`,
@@ -418,6 +422,9 @@ export async function publicSearch(db: Queryable, q: { q: string; type?: string;
                OR (s.code IS NOT NULL AND s.code ILIKE '%' || $1 || '%')
                OR ($1 ~ '^[ㄱ-ㅎ]+$' AND s.chosung LIKE '%' || $1 || '%'))
           AND ($2::text IS NULL OR s.type = $2) AND ($3::text IS NULL OR $3 = ANY (s.area_codes))
+          -- LG.8: 대표가 아닌 안의 노선·그 안에만 있는 역 그룹은 검색에서 뺀다
+          AND (s.type <> 'line' OR EXISTS (SELECT 1 FROM v_public_line pv WHERE pv.line_id = s.entity_id))
+          AND (s.type <> 'station' OR EXISTS (SELECT 1 FROM v_public_station ps WHERE ps.station_id = s.entity_id))
      ), best AS (
        SELECT DISTINCT ON (m.entity_id) m.* FROM m ORDER BY m.entity_id, m.score DESC, m.name_kind = 'name' DESC
      )
@@ -497,7 +504,7 @@ export async function publicSitemap(db: Queryable) {
   const { rows } = await db.query<{ path: string; lastmod: string | null }>(
     `SELECT path, lastmod::text FROM (
        SELECT '/lines/' || l.id || '/' AS path, l.updated_at::date AS lastmod, 1 AS g, l.id FROM line l JOIN v_public_line pv ON pv.line_id = l.id
-       UNION ALL SELECT '/stations/' || id || '/', updated_at::date, 2, id FROM station WHERE deleted_at IS NULL AND kind = 'station'
+       UNION ALL SELECT '/stations/' || s.id || '/', s.updated_at::date, 2, s.id FROM station s JOIN v_public_station ps ON ps.station_id = s.id WHERE s.kind = 'station'
        UNION ALL SELECT '/services/' || id || '/', updated_at::date, 3, id FROM service WHERE deleted_at IS NULL
        UNION ALL SELECT '/plans/' || id || '/', updated_at::date, 4, id FROM plan WHERE deleted_at IS NULL
        UNION ALL SELECT '/transfer-centers/' || id || '/', updated_at::date, 5, id FROM transfer_center WHERE deleted_at IS NULL

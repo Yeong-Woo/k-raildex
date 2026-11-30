@@ -172,7 +172,7 @@ WITH vl AS (
          coalesce(array_agg(DISTINCT v.station_code ORDER BY v.station_code) FILTER (WHERE v.station_code IS NOT NULL), '{}') AS codes,
          array_agg(DISTINCT v.rail_class ORDER BY v.rail_class) AS classes,
          bool_or(l.review_status = 'verified') AS line_verified
-    FROM v_station_line v JOIN line l ON l.id = v.line_id GROUP BY v.station_id
+    FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id GROUP BY v.station_id
 ), vs AS (
   SELECT ss.station_id, array_agg(DISTINCT ss.kind ORDER BY ss.kind) AS kinds FROM v_station_service ss GROUP BY ss.station_id
 )
@@ -189,6 +189,7 @@ SELECT s.id, s.name_ko, s.name_en, s.kind, st.status, ${fz('st.opened')} AS open
        CASE WHEN s.review_status = 'flagged' THEN 'flagged'
             WHEN s.review_status = 'verified' OR coalesce(vl.line_verified, false) THEN 'verified' ELSE 'unverified' END AS review_status
   FROM station s
+  JOIN v_public_station ps ON ps.station_id = s.id
   JOIN v_station_status st ON st.station_id = s.id
   JOIN v_station_area sa ON sa.station_id = s.id
   LEFT JOIN vl ON vl.station_id = s.id
@@ -248,6 +249,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
             s.coord_source, s.coord_basis, (s.coord_basis IS NOT NULL) AS approximate, s.grade, s.history_text, s.intro_text,
             sa.areas, lc.line_classes, rv.review_status, ${REC_JSON('s')} AS meta
        FROM station s
+       JOIN v_public_station ps ON ps.station_id = s.id
        JOIN v_station_status st ON st.station_id = s.id
        JOIN v_station_area sa ON sa.station_id = s.id
        JOIN v_station_line_class lc ON lc.station_id = s.id
@@ -269,7 +271,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
               coalesce((SELECT json_agg(json_build_object('id', n.station_id, 'name_ko', n.name_ko) ORDER BY n.seq)
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq > v.seq
                                    AND n.branch IS NOT DISTINCT FROM v.branch ORDER BY n.seq LIMIT 1) n), '[]'::json) AS next
-         FROM v_station_line v JOIN line l ON l.id = v.line_id
+         FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id
          LEFT JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
         WHERE v.station_id = $1 ORDER BY l.rail_class, v.line_id, v.seq`,
       [id],

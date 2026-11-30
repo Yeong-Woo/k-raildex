@@ -270,6 +270,17 @@ SELECT l.id AS line_id, coalesce(l.status, vs.status) AS status,
                     WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends') AND pl.is_representative
                       AND pl.dropped_precision IS NULL));
 
+-- 7-1) 공개 사이트에 내보내는 역 그룹(LG.8): 정거장이 없는 역 그룹(단독 상태) 또는 공개 노선(v_public_line)에 정거장이 있는 것.
+--      대표가 아닌 안·탈락한 안에만 있는 역 그룹은 관리 앱에만(목록·검색·사이트맵·상세에서 빠진다)
+CREATE VIEW v_public_station AS
+SELECT s.id AS station_id
+  FROM station s
+ WHERE s.deleted_at IS NULL
+   AND (NOT EXISTS (SELECT 1 FROM line_station x JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
+                     WHERE x.station_id = s.id AND x.deleted_at IS NULL)
+        OR EXISTS (SELECT 1 FROM line_station x JOIN v_public_line pv ON pv.line_id = x.line_id
+                    WHERE x.station_id = s.id AND x.deleted_at IS NULL));
+
 -- 8) 파생 갱신: 옛 계획 자체 선형 OSM 밖 부분(mv_plan_own_gap)은 더 갱신하지 않는다(v_plan_shape_legacy 비교용으로만 남음).
 --    노선 선형 요약은 mv_line_own_gap 뒤, 계획 선형 요약은 노선 선형 뒤
 CREATE OR REPLACE FUNCTION refresh_derived() RETURNS void

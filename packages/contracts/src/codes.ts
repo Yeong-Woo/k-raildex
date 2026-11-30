@@ -503,6 +503,7 @@ export const codes = {
     restore: { ko: '복구' },
     purge: { ko: '영구 삭제' },
     merge_station: { ko: '역 병합' },
+    merge_line: { ko: '노선 흡수' },
     rename_id: { ko: 'ID 변경' },
     replace_children: { ko: '하위 목록 교체' },
   }),

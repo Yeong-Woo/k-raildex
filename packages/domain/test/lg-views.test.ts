@@ -228,3 +228,38 @@ describe('v_public_line(LG.8)', () => {
     ]);
   });
 });
+
+describe('v_public_station(LG.8)', () => {
+  it('대표가 아닌 안에만 있는 역 그룹은 빠지고, 대표 안·단독 역 그룹은 남는다', async () => {
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'station',
+        data: {
+          id: 'stn-fx-only-b',
+          name_ko: '비안역',
+          region_code: '11',
+          checked_at: '2026-11-30',
+          sources: [{ source_id: SRC }],
+        },
+      },
+      {
+        op: 'create',
+        entity_type: 'line_station',
+        data: {
+          id: 'ls-fx-alt-b--fx-only-b',
+          line_id: 'line-fx-alt-b',
+          station_id: 'stn-fx-only-b',
+          seq: 2,
+          status: 'planned',
+        },
+      },
+    ]);
+    const got = (
+      await rows<{ station_id: string }>(
+        `SELECT station_id FROM v_public_station WHERE station_id IN ('stn-fx-only-b', 'stn-fx-new', 'stn-fx-closed', 'stn-fx-a') ORDER BY 1`,
+      )
+    ).map((r) => r.station_id);
+    expect(got).toEqual(['stn-fx-a', 'stn-fx-closed', 'stn-fx-new']);
+  });
+});
