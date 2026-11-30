@@ -461,6 +461,60 @@ CREATE TABLE line_osm_map (
 );
 ```
 
+### 4-7-1. 노선 선형·계획 연결 재설계 LG (목표 설계 — 구현 전, 2026-11-30 결정 LG-1~9)
+
+> 이 절은 LG 작업(11 문서 8-2절)이 끝나면 4-7·4-11 절 본문에 녹이고 지운다. 그때까지 4-11 절의 `plan_geometry`·`plan_osm_map`·`plan_station`·`v_plan_shape` 설명이 **현재** 동작이다.
+
+**원칙.** "어디로 지나는가"는 물리 노선의 사실이다. 계획 사업은 "어느 노선을 언제·어떻게 만들거나 고치는가"만 말하고 지도 정보(자체 선형·OSM 대응)를 갖지 않는다. 계획 ↔ 노선은 다대다(`plan_line`)다.
+
+- **계획이 만드는 노선**(`role new`·`extends`): 신설 노선, 연장 구간 노선(`parent_line_id` = 연장 대상, LG-3), 단계 사업의 단계별 노선. 착공 전에는 이 노선들이 **계획안**이다(LG-6 — 필드 없이 착공 전 상태로 안다). 신설·연장 계획은 선형이 없어도 노선을 가진다(LG-4).
+- **계획이 영향을 주는 노선**(`role upgrades`·`shares`·`replaces`): 기존 노선. 선형은 그 노선 것이고 계획은 구간(시작·끝 정거장, 0052)만 가리킨다. 역 하나만 짓거나 고치는 사업(scope `station`)은 그 정거장을 시작·끝으로 하는 `upgrades` 연결로 나타낸다(임시 가정 — review notes).
+- **여러 안**은 구조가 막지 않는 예외다(LG). 안마다 노선 하나, 안끼리 역 그룹을 공유하고 정거장은 노선마다 둔다. 공개 사이트에는 대표안만 나간다.
+
+```sql
+-- 노선 자체 선형(plan_geometry 를 옮긴다 — 같은 열)
+CREATE TABLE line_geometry (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  line_id     text NOT NULL REFERENCES line(id),
+  kind        text NOT NULL,       -- schematic(경유역, LG-7) | traced(도면 추출) | official(공식 좌표)
+  via_station_ids text[],          -- schematic: 경유 역 그룹 순서(정거장 순서와 별개 — 정차하지 않는 경유점 가능)
+  geom        geometry(MultiLineString,4326),
+  accuracy_m  integer, method_note text,
+  source_id   text NOT NULL REFERENCES source(id),
+  note        text,
+  META,
+  CHECK (kind <> 'schematic' OR via_station_ids IS NOT NULL)
+);
+ALTER TABLE line
+  ADD COLUMN alternative_name     text,   -- 안 이름(선택, LG-6): 'A안'·'예타 대안 2'. 있을 때만 "OO선 · A안"
+  ADD COLUMN geometry_source      text,   -- 선형 출처 수동 지정(선택, LG-9): osm|osm_construction|official|traced|osm_proposed|schematic
+  ADD COLUMN geometry_source_note text;   -- 수동 지정 근거(geometry_source 가 있으면 필수)
+-- line.status: 착공 이후 값만 저장(under_construction|operating|suspended|closed). 착공 전 노선은 NULL — v_line_status 가 계산(LG-2)
+ALTER TABLE line_osm_map
+  ADD COLUMN exclude_way_ids bigint[] NOT NULL DEFAULT '{}',  -- 뺄 way(plan_osm_map 에서 옮김)
+  ADD COLUMN auto boolean NOT NULL DEFAULT true;              -- 착공 전 노선: 노선 이름 ↔ OSM 계획 선로 이름 자동 대응(LG-5)
+ALTER TABLE plan_line
+  ADD COLUMN is_representative boolean NOT NULL DEFAULT true, -- 대표안(LG-1) — 계획이 만드는 노선(new·extends)에만 뜻이 있음
+  ADD COLUMN representative_source_id text REFERENCES source(id),
+  ADD COLUMN representative_note text,   -- 대표가 아닌 안이 있는 계획: 대표 쪽에 출처 또는 메모 필수
+  ADD COLUMN FUZZY(dropped),             -- 안 탈락(사실, LG-2): 날짜·출처
+  ADD COLUMN dropped_source_id text REFERENCES source(id);
+-- 폐지(이관 뒤 DROP): plan_geometry → line_geometry, plan_osm_map → line_osm_map, plan_station → line_station(LG-8)
+```
+
+**파생 뷰(저장하지 않음).**
+
+- `v_line_status(line_id, status, basis)`: 저장된 `line.status` 가 있으면 그것(`basis = stored`). NULL(착공 전)이면 계획에서 계산 — 이 노선을 만드는(new·extends) 연결 중 탈락하지 않았고 계획 현재 단계가 `abandoned` 가 아닌 것이 하나라도 있으면 `planned`, 없으면 `abandoned`(`basis = plan`). 역 그룹 상태(`v_station_status`)·목록·공개 사이트·품질 규칙은 `line.status` 대신 이 뷰를 쓴다.
+- `v_line_shape(line_id, source, quality, odbl, geom)`: 노선 하나의 표시 선형. 후보 = OSM 완공(`osm.v_line_geometry` 공사 아님) · OSM 공사 · official · traced · OSM 계획 선로(착공 전 노선만, `osm.v_line_way` 가 받음) · schematic(경유역 보간). **기본 우선순위**(LG-9): OSM 완공 > OSM 공사 > official > traced > OSM 계획 > schematic. `geometry_source` 가 있으면 그 후보(있을 때만 — 없으면 기본 순서로 내려가고 품질 규칙이 알림). OSM 공사가 고른 후보이면 자체 선형(official·traced) 중 OSM 공사에서 300m 밖 부분을 더한다(0055 그대로, 노선 단위).
+- `v_plan_shape(plan_id, quality, odbl, geom)`: 계획의 대표·미탈락 노선들의 `v_line_shape` 합 + 영향 노선 구간(0052 `v_plan_line_section`). 품질 = 대표 노선 중 가장 낮은 품질(schematic < osm_proposed < traced < official < osm_construction < osm), 만드는 노선 선형이 없으면 구간만(`osm_existing`). 계획이 선형을 저장하지 않으므로 0057·`v_line_plan_shape`·`v_plan_shape_base`·`v_plan_own_gap` 류 예외는 없어진다.
+- `v_plan_station(plan_id, station_id, role)`: 계획이 만드는 대표·미탈락 노선의 정거장 → 역 그룹. role = 역 그룹 상태가 착공 전이면 `new`, 아니면 `existing`(LG-8). `plan_station` 표를 대신한다.
+- 현재 지도(`mv_map_line`): 공사 중 노선도 `v_line_shape` 를 쓴다(지금 `v_line_plan_shape` 대신). 시점별 지도(`map_at_lines`): 계획 P 를 적용할 때 P 의 대표·미탈락 만드는 노선을 노선 단위로 그린다(`plan:<계획>` / `plan:<계획>:<노선>` 이름 규칙 그대로).
+- `osm.v_line_way`: 착공 전 노선(`v_line_status = planned`)은 OSM 계획 선로(`osm.is_proposed_way`)도 받는다 — `way_names`·`way_ids`·`relation_ids` + `auto`(노선 이름 `osm.norm_name` ↔ 선로 이름), `exclude_way_ids` 로 뺀다. 운영·휴업 노선은 계획 선로를 받지 않는다(지금과 같음). 안끼리 같은 계획 선로를 가질 수 있다(공유 배정).
+
+**검증(추가).** Hard: 착공 전(`status` NULL) 노선은 만드는 연결(new·extends)이 하나 이상 / `geometry_source` 가 있으면 `geometry_source_note` 필수 / 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모) / 탈락 연결은 탈락 출처 필수. Soft: 지정한 `geometry_source` 후보가 없음 / 착공 전 노선의 정거장 역 그룹이 다른 안과만 공유되고 대표안에 없음(검토용).
+
+**이관(LG.4, 한 변경 묶음씩 미리 보기 → 승인).** ① 만드는 노선이 없는 신설·연장 계획에 계획안 노선을 만든다(연장 = 연장 구간 노선 + `parent_line_id`, 지금 운영 노선에 붙은 개통 전 `extends` 28건은 그 구간 노선으로 연결을 옮긴다). ② `plan_geometry` → 그 계획의 만드는 노선 `line_geometry`(만드는 노선이 둘 이상이면 수동 목록). ③ `plan_osm_map` → `line_osm_map`. ④ `plan_station role new` → 만드는 노선 정거장(없으면 계획 상태 정거장을 만든다). ⑤ 착공 전 노선의 `status` → NULL. 이관 전후로 공개 미래 지도·계획 선형 스냅숏을 비교한다.
+
 ### 4-8. 열차 등급 `train_class`
 
 ```sql
@@ -542,6 +596,8 @@ CREATE TABLE plan_program_figure (program_id text REFERENCES plan_program(id), s
 ```
 
 ### 4-11. 계획 사업 `plan`
+
+> LG 재설계(4-7-1절, 2026-11-30 결정) 뒤에는 계획이 지도 정보를 갖지 않는다 — 아래 `plan_station`·`plan_geometry`(와 4-19 `plan_osm_map`)는 폐지 예정, `plan_line` 에 대표·탈락 열이 붙는다.
 
 ```sql
 CREATE TABLE plan (
