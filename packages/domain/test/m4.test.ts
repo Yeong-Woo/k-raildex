@@ -62,6 +62,8 @@ beforeAll(async () => {
   db = fx.client;
   author = await ensureServiceUser(db, 'system', 'test');
   await applyChangeset(db, { title: '픽스처', origin: 'legacy_migration', author_id: author, ops: fixtureOps() });
+  // 목록·품질 규칙의 선형 요약은 물리화 뷰(0062) — 운영에서는 worker 가 갱신
+  await db.query('SELECT refresh_derived()');
 });
 afterAll(async () => fx?.close());
 

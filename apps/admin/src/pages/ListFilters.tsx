@@ -173,7 +173,7 @@ function FilterSelect({ def, value, onChange }: { def: ListFilter; value: string
     staleTime: 5 * 60_000,
     queryFn: () =>
       api<{ items: { id: string; name_ko: string | null }[] }>(
-        `/v1/admin/${toSlug((def as { target: EntityType }).target)}${qs({ sort: 'name_ko', limit: 500 })}`,
+        `/v1/admin/${toSlug((def as { target: EntityType }).target)}${qs({ sort: 'name_ko', limit: 500, info: 'false' })}`,
       ),
   });
   let options: { value: string; label: string }[];

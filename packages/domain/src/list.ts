@@ -30,7 +30,7 @@ export interface ListQuery {
   program?: string;
   /** 계획만: 사업 유형 = 노선 연결 역할(plan_line.role — new 신설·extends 연장·upgrades 개량·shares·replaces) */
   plan_role?: string;
-  /** 계획만: 표시 선형 품질(v_plan_shape.quality), 'none' = 표시 선형 없음 */
+  /** 계획만: 표시 선형 품질(v_plan_shape.quality — 목록은 요약 물리화 mv_plan_shape_quality), 'none' = 표시 선형 없음 */
   shape?: string;
   /** 좌표 상태(역 그룹·시설·정거장의 역 그룹): exact·approx·borrowed·none */
   coord?: string;
@@ -51,6 +51,8 @@ export interface ListQuery {
   offset?: number;
   /** 개체별 필터: 스칼라 열 = 값(예: line_station 의 line_id, line 의 category) */
   filters?: Record<string, string>;
+  /** false = 한눈에 보기 열(info)을 만들지 않는다(필터 드롭다운처럼 id·이름만 필요할 때). 기본 true */
+  info?: boolean;
 }
 
 export interface ListItem {
@@ -295,6 +297,17 @@ function operatorCond(type: EntityType, cols: Map<string, ColumnInfo>, operator:
 // 목록
 // ---------------------------------------------------------------------------
 
+/**
+ * 노선 선형 상태: osm(OSM 선형) · osm_construction(OSM 공사 선형만) · plan(신설 계획의 표시 선형) · none.
+ * 행마다 선형 뷰를 계산하면 느려서(0062) 요약 물리화 뷰를 읽는다 — refresh_derived 뒤 반영.
+ */
+const LINE_GEOMETRY_STATE = `CASE
+  WHEN EXISTS (SELECT 1 FROM osm.mv_line_geometry_kind g WHERE g.line_id = t.id AND g.has_osm) THEN 'osm'
+  WHEN EXISTS (SELECT 1 FROM osm.mv_line_geometry_kind g WHERE g.line_id = t.id) THEN 'osm_construction'
+  WHEN EXISTS (SELECT 1 FROM plan_line pl JOIN mv_plan_shape_quality sh ON sh.plan_id = pl.plan_id
+                WHERE pl.line_id = t.id AND pl.role = 'new') THEN 'plan'
+  ELSE 'none' END`;
+
 /** 한눈에 보기 열(별칭 t). 노선 목록은 {id, name_ko, status?} */
 const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
   station: `json_build_object(
@@ -323,10 +336,7 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
     'stations_no_coord', (SELECT count(*)::int FROM line_station x JOIN station s ON s.id = x.station_id
                             WHERE x.line_id = t.id AND x.deleted_at IS NULL AND s.geom IS NULL AND s.coord_same_as_id IS NULL),
     'km_missing', (SELECT count(*)::int FROM line_station x WHERE x.line_id = t.id AND x.deleted_at IS NULL AND x.km IS NULL),
-    'geometry', CASE WHEN EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = t.id AND NOT g.is_construction) THEN 'osm'
-                     WHEN EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = t.id) THEN 'osm_construction'
-                     WHEN EXISTS (SELECT 1 FROM plan_line pl JOIN v_plan_shape sh ON sh.plan_id = pl.plan_id WHERE pl.line_id = t.id AND pl.role = 'new') THEN 'plan'
-                     ELSE 'none' END)`,
+    'geometry', ${LINE_GEOMETRY_STATE})`,
   service: `json_build_object(
     'kind', t.kind, 'color', t.color,
     'train_class', (SELECT c.name_ko FROM train_class c WHERE c.id = t.train_class_id),
@@ -353,7 +363,7 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
   'programs', coalesce((SELECT json_agg(json_build_object('id', pp.id, 'name_ko', pp.name_ko) ORDER BY x.seq, pp.id)
                           FROM (SELECT r.program_id, min(r.seq) AS seq FROM plan_ref r WHERE r.plan_id = t.id GROUP BY r.program_id) x
                           JOIN plan_program pp ON pp.id = x.program_id AND pp.deleted_at IS NULL), '[]'),
-  'shape', (SELECT sh.quality FROM v_plan_shape sh WHERE sh.plan_id = t.id))`,
+  'shape', (SELECT sh.quality FROM mv_plan_shape_quality sh WHERE sh.plan_id = t.id))`,
 };
 
 export async function listEntities(
@@ -397,10 +407,11 @@ export async function listEntities(
       where.push(`EXISTS (SELECT 1 FROM plan_ref r WHERE r.plan_id = t.id AND r.program_id = ${p.add(query.program)})`);
     if (query.plan_role)
       where.push(`EXISTS (SELECT 1 FROM plan_line pl WHERE pl.plan_id = t.id AND pl.role = ${p.add(query.plan_role)})`);
-    if (query.shape === 'none') where.push('NOT EXISTS (SELECT 1 FROM v_plan_shape sh WHERE sh.plan_id = t.id)');
+    if (query.shape === 'none')
+      where.push('NOT EXISTS (SELECT 1 FROM mv_plan_shape_quality sh WHERE sh.plan_id = t.id)');
     else if (query.shape)
       where.push(
-        `EXISTS (SELECT 1 FROM v_plan_shape sh WHERE sh.plan_id = t.id AND sh.quality = ${p.add(query.shape)})`,
+        `EXISTS (SELECT 1 FROM mv_plan_shape_quality sh WHERE sh.plan_id = t.id AND sh.quality = ${p.add(query.shape)})`,
       );
   }
   if (query.coord) {
@@ -424,7 +435,9 @@ export async function listEntities(
   }
   if (query.geometry) {
     if (type !== 'line' && type !== 'service') throw badQuery('geometry', `${type} 는 geometry 필터를 지원하지 않음`);
-    where.push(`(${LIST_INFO_SQL[type]})->>'geometry' = ${p.add(query.geometry)}`);
+    // 노선은 info 전체를 만들지 않고 상태 식만 비교한다
+    const expr = type === 'line' ? LINE_GEOMETRY_STATE : `(${LIST_INFO_SQL[type]})->>'geometry'`;
+    where.push(`(${expr}) = ${p.add(query.geometry)}`);
   }
   if (query.osm) {
     if (!OSM_VIEW[type]) throw badQuery('osm', `${type} 는 osm 필터를 지원하지 않음`);
@@ -483,7 +496,7 @@ export async function listEntities(
   }>(
     `SELECT t.id, ${ex.label} AS name_ko, ${ex.labelEn} AS name_en, ${ex.status} AS status, ${ex.stage} AS stage,
             ${cols.has('review_status') ? 't.review_status' : 'NULL::text'} AS review_status,
-            t.version, t.updated_at, t.deleted_at, ${LIST_INFO_SQL[type] ?? 'NULL::json'} AS info
+            t.version, t.updated_at, t.deleted_at, ${(query.info !== false && LIST_INFO_SQL[type]) || 'NULL::json'} AS info
        ${from} ${whereSql} ORDER BY ${order} LIMIT ${lim} OFFSET ${off}`,
     p.values,
   );

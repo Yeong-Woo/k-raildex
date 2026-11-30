@@ -49,6 +49,7 @@ const LIST_KEYS = [
   'geometry',
   'osm',
   'include_deleted',
+  'info',
   'updated_since',
   'sort',
   'limit',
@@ -71,6 +72,11 @@ const listQuerySchema = z.object({
   geometry: z.string().optional(),
   osm: z.string().optional(),
   include_deleted: boolParam,
+  /** false·0 = 한눈에 보기 열(info) 없이(필터 드롭다운 등). 기본 포함 */
+  info: z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true' || v === '1')),
   updated_since: z.string().optional(),
   sort: z.string().optional(),
   limit: limitParam,

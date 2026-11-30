@@ -41,6 +41,8 @@ beforeAll(async () => {
       { op: 'delete', entity_type: 'station', id: 'stn-fx-trash', reason: '시험' },
     ],
   });
+  // 계획·노선 목록의 선형 요약은 물리화 뷰(0062) — 운영에서는 worker 가 갱신
+  await db.query('SELECT refresh_derived()');
 });
 afterAll(async () => fx.close());
 
@@ -143,6 +145,12 @@ describe('listEntities', () => {
       programs: [{ id: 'pp-fx-national-rail-4' }],
       shape: 'schematic',
     });
+    // info=false(필터 드롭다운): 같은 항목을 info 없이
+    const lite = (await listEntities(db, 'plan', { q: 'plan-fx-ext', info: false })).items.find(
+      (i) => i.id === 'plan-fx-ext',
+    )!;
+    expect(lite.name_ko).toBe(ext.name_ko);
+    expect(lite.info).toBeUndefined();
     // 요약 열이 없는 종류(출처)에는 info 가 없고, 계획 필터는 다른 종류에서 거부
     expect((await listEntities(db, 'source', { limit: 1 })).items[0]!.info).toBeUndefined();
     await expect(listEntities(db, 'line', { plan_role: 'new' })).rejects.toBeInstanceOf(DomainError);

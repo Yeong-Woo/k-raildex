@@ -189,7 +189,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                  CASE WHEN sh.plan_id IS NULL THEN '선형 없음' ELSE '개략 선형뿐' END AS detail, m.name_ko || m.plan_id AS sort_key
             FROM map_at_plans(NULL, 'concept', false) m
             JOIN v_plan_stage st ON st.plan_id = m.plan_id
-            LEFT JOIN v_plan_shape sh ON sh.plan_id = m.plan_id
+            LEFT JOIN mv_plan_shape_quality sh ON sh.plan_id = m.plan_id
            WHERE (sh.plan_id IS NULL OR sh.quality = 'schematic')
              -- Q143 A: 기본계획 이상만
              AND st.stage IN (${BASIC_PLAN_OR_LATER_UNOPENED})`,
@@ -307,17 +307,17 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     sql: `SELECT 'line' AS entity_type, l.id AS entity_id, l.name_ko AS detail, '1' || l.name_ko AS sort_key
             FROM line l
            WHERE l.deleted_at IS NULL AND l.status = 'under_construction'
-             AND NOT EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = l.id)
-             AND NOT EXISTS (SELECT 1 FROM v_line_plan_shape s WHERE s.line_id = l.id AND s.quality <> 'schematic')
+             AND NOT EXISTS (SELECT 1 FROM osm.mv_line_geometry_kind g WHERE g.line_id = l.id)
+             AND NOT EXISTS (SELECT 1 FROM mv_line_plan_shape_quality s WHERE s.line_id = l.id AND s.quality <> 'schematic')
           UNION ALL
           SELECT 'plan', p.id, p.name_ko || CASE WHEN sh.quality = 'schematic' THEN ' (개략 선형만)' ELSE '' END, '2' || p.name_ko
             FROM plan p
             JOIN v_plan_stage st ON st.plan_id = p.id AND st.stage = 'construction'
-            LEFT JOIN v_plan_shape sh ON sh.plan_id = p.id
+            LEFT JOIN mv_plan_shape_quality sh ON sh.plan_id = p.id
            WHERE p.deleted_at IS NULL
              AND (sh.plan_id IS NULL OR sh.quality = 'schematic')
              -- 신설·연장 노선이 있거나 노선 연결이 없는 계획, 또는 개량·선로 공용뿐이어도(0052 — 기존 노선 구간으로 그린다)
-             AND NOT EXISTS (SELECT 1 FROM plan_line pl JOIN osm.v_line_geometry g ON g.line_id = pl.line_id AND g.is_construction
+             AND NOT EXISTS (SELECT 1 FROM plan_line pl JOIN osm.mv_line_geometry_kind g ON g.line_id = pl.line_id AND g.has_construction
                               WHERE pl.plan_id = p.id AND pl.role IN ('new', 'extends'))`,
   },
   {
@@ -421,7 +421,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                  p.name_ko || p.id AS sort_key
             FROM plan p
             LEFT JOIN v_plan_stage st ON st.plan_id = p.id
-            LEFT JOIN v_plan_shape sh ON sh.plan_id = p.id
+            LEFT JOIN mv_plan_shape_quality sh ON sh.plan_id = p.id
            WHERE p.deleted_at IS NULL AND p.scope = 'line'
              -- 2026-11-27 사용자 결정: 노선 개체는 기본계획 이상 계획만 만든다(그 전 단계는 계획 선형으로만)
              AND st.stage IN (${BASIC_PLAN_OR_LATER_UNOPENED}, 'opened')
@@ -547,7 +547,7 @@ export interface ReviewListItem {
   /** 역 그룹: 지나는 노선 이름(가나다순) · 노선: 지선이면 본선 이름 하나(v_line_branch) · 계획: 이어진 노선 이름 */
   lines: string[];
   status: string | null;
-  /** 역 종류(station·signal 등) · 노선: 노선 분류(category) · 계획: 표시 선형 품질(v_plan_shape.quality, 없으면 null) */
+  /** 역 종류(station·signal 등) · 노선: 노선 분류(category) · 계획: 표시 선형 품질(v_plan_shape.quality — 요약 물리화 mv_plan_shape_quality, 없으면 null) */
   kind: string | null;
   /** 역: 좌표 있음 · 계획: 표시 선형 있음 · 노선: 비움 */
   has_geom: boolean | null;
@@ -616,7 +616,7 @@ export async function reviewList(db: Queryable, type: ReviewListType): Promise<{
                   NULL::int AS station_count, p.color,
                   coalesce((SELECT array_agg(l.name_ko ORDER BY l.name_ko) FROM plan_line pl
                               JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL WHERE pl.plan_id = p.id), '{}') AS lines
-             FROM plan p LEFT JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN v_plan_shape sh ON sh.plan_id = p.id
+             FROM plan p LEFT JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN mv_plan_shape_quality sh ON sh.plan_id = p.id
             WHERE p.deleted_at IS NULL ORDER BY p.name_ko, p.id`
           : `SELECT l.id, l.name_ko, l.status, l.category AS kind, NULL::boolean AS has_geom, l.color,
                 coalesce((SELECT ARRAY[p.name_ko] FROM v_line_branch b JOIN line p ON p.id = b.branch_of_line_id WHERE b.line_id = l.id),
