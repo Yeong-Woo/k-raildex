@@ -137,6 +137,8 @@ export async function applyChangeset(
     await db.query(`UPDATE changeset SET status = 'applied', applied_at = now() WHERE id = $1`, [id]);
     if (opts.inspect) await opts.inspect(db);
     if (opts.dryRun) {
+      // 미리 보기도 커밋 때의 지연 제약(V-H01 출처 필수)을 검사한다 — 2026-12-01 미리 보기 통과·승인 실패
+      await checkDeferred(db);
       await db.query('ROLLBACK');
       return { ...result, data_version: null };
     }
@@ -348,13 +350,26 @@ async function commit(db: Queryable): Promise<void> {
   try {
     await db.query('COMMIT');
   } catch (e) {
-    const msg = (e as Error).message;
-    // 지연 제약 트리거(V-H01 출처 필수)는 COMMIT 시점에 실패한다
-    const m = /^(V-H\d+): (\S+)/.exec(msg);
-    throw new DomainError('validation', '검증 실패', {
-      violations: [{ rule: m?.[1] ?? 'db', path: '', entity_id: m?.[2], message: msg }],
-    });
+    throw deferredViolation(e);
   }
+}
+
+/** 지연 제약 트리거를 지금 실행한다(dryRun 은 COMMIT 하지 않으므로) */
+async function checkDeferred(db: Queryable): Promise<void> {
+  try {
+    await db.query('SET CONSTRAINTS ALL IMMEDIATE');
+  } catch (e) {
+    throw deferredViolation(e);
+  }
+}
+
+/** 지연 제약 트리거(V-H01 출처 필수)는 COMMIT(또는 SET CONSTRAINTS ALL IMMEDIATE) 시점에 실패한다 */
+function deferredViolation(e: unknown): DomainError {
+  const msg = (e as Error).message;
+  const m = /^(V-H\d+): (\S+)/.exec(msg);
+  return new DomainError('validation', '검증 실패', {
+    violations: [{ rule: m?.[1] ?? 'db', path: '', entity_id: m?.[2], message: msg }],
+  });
 }
 
 function opTargetId(op: Op): string {

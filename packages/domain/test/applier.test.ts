@@ -183,6 +183,36 @@ describe('수정', () => {
     );
     expect((await readEntity(db, 'station', 'stn-fx-b'))?.name_en).toBe('Na');
   });
+
+  it('dryRun(미리 보기)도 커밋 때의 지연 제약(V-H01 레코드 출처)을 검사한다', async () => {
+    // 2026-12-01: 필드 출처만 있는 새 노선이 미리 보기는 통과하고 승인 때 V-H01 로 실패했다
+    await expectDomainError(
+      applyChangeset(
+        db,
+        {
+          title: 'dry-vh01',
+          origin: 'admin_edit',
+          author_id: author,
+          ops: [
+            {
+              op: 'create',
+              entity_type: 'facility',
+              data: {
+                id: 'fac-fx-fieldsrc',
+                name_ko: '필드출처만',
+                checked_at: '2026-12-01',
+                sources: [{ source_id: 'src-fixture-notice', field: 'name_ko' }],
+              },
+            },
+          ],
+        },
+        { dryRun: true },
+      ),
+      'validation',
+      'V-H01',
+    );
+    expect(await readEntity(db, 'facility', 'fac-fx-fieldsrc')).toBeNull();
+  });
 });
 
 describe('삭제·복구·영구 삭제', () => {
