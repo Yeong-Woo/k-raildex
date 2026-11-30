@@ -733,7 +733,8 @@ export async function osmLinkCandidates(
     throw badQuery(`${category} 는 ${OSM_LINK_TARGETS[category].join('·')} 와만 연결`);
   const limit = Math.min(Math.max(1, opts.limit ?? 10), 30);
   const term = opts.q?.trim() || null;
-  const like = term ? `%${escapeLike(term)}%` : null;
+  // 띄어쓰기를 무시하고 찾는다(2026-11-30 — OSM 이름 "가천 차량기지"·우리 이름 "가천차량기지"처럼 띄어쓰기가 달라 못 찾던 것)
+  const like = term ? `%${escapeLike(term.replace(/\s+/g, ''))}%` : null;
   const linked = new Set(detail.item.matches.filter((m) => m.type === type).map((m) => m.id));
   const name = detail.item.name ?? detail.tags['name:ko'] ?? detail.tags.name ?? '';
 
@@ -762,8 +763,8 @@ export async function osmLinkCandidates(
           AND (CASE WHEN $4::text IS NULL
                     THEN t.geom IS NOT NULL AND $1::float8 IS NOT NULL
                          AND ST_DWithin(t.geom::geography, o.geom::geography, ${CANDIDATE_RADIUS_M})
-                    ELSE t.name_ko ILIKE $4 OR t.id ILIKE $4
-                         OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND n.name ILIKE $4) END)
+                    ELSE regexp_replace(t.name_ko, '\\s', '', 'g') ILIKE $4 OR t.id ILIKE $4
+                         OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND regexp_replace(n.name, '\\s', '', 'g') ILIKE $4) END)
         ORDER BY name_match DESC, distance_m NULLS LAST, t.name_ko, t.id
         LIMIT $5`,
       [lng, lat, name, like, limit],
@@ -783,8 +784,8 @@ export async function osmLinkCandidates(
               false AS name_match
          FROM ${t} t ${isLine ? 'LEFT JOIN v_line_status vs ON vs.line_id = t.id' : 'LEFT JOIN v_plan_stage st ON st.plan_id = t.id'}
         WHERE t.deleted_at IS NULL
-          AND ($2::text IS NULL OR t.name_ko ILIKE $2 OR t.id ILIKE $2
-               OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND n.name ILIKE $2))
+          AND ($2::text IS NULL OR regexp_replace(t.name_ko, '\\s', '', 'g') ILIKE $2 OR t.id ILIKE $2
+               OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND regexp_replace(n.name, '\\s', '', 'g') ILIKE $2))
         ORDER BY ${preFirst}score DESC, t.name_ko, t.id
         LIMIT $3`,
       [name, like, limit],

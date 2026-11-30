@@ -284,3 +284,12 @@ describe('선로 묶음(relation 없이 way 몇 개로 된 노선, 2026-11-30)',
     expect(c.items.find((i) => i.id === 'line-fx-two')).toMatchObject({ type: 'line', linked: true });
   });
 });
+
+describe('연결 후보 검색은 띄어쓰기를 무시한다(2026-11-30)', () => {
+  it('역 그룹·노선 이름을 띄어 써도·붙여 써도 찾는다', async () => {
+    const st = await osmLinkCandidates(db, 'station', 'n2', { q: '가 역' });
+    expect(st.items.map((i) => i.id)).toContain('stn-fx-a');
+    const ln = await osmLinkCandidates(db, 'line', 'r9901', { q: '시험1 호선' });
+    expect(ln.items.map((i) => i.id)).toContain('line-fx-one');
+  });
+});
