@@ -501,14 +501,14 @@ ALTER TABLE plan_line
   ADD COLUMN FUZZY(dropped),             -- 안 탈락(사실, LG-2): 날짜·출처
   ADD COLUMN dropped_source_id text REFERENCES source(id);
 -- 폐지: plan_geometry → line_geometry, plan_osm_map → line_osm_map, plan_station → line_station(LG-8).
---   0066 부터 계약·적용기 밖(이관 도구 lg-migrate 의 입력으로만 남음), 운영 이관을 적용한 뒤 0067 에서 DROP
+--   0066 부터 계약·적용기 밖(이관 도구 lg-migrate 의 입력으로만 남음), 운영 이관을 적용한 뒤 0068 에서 DROP
 ```
 
 **파생 뷰(저장하지 않음).**
 
 - `v_line_status(line_id, status, basis)`: 저장된 `line.status` 가 있으면 그것(`basis = stored`). NULL(착공 전)이면 계획에서 계산 — 이 노선을 만드는(new·extends) 연결 중 탈락하지 않았고 계획 현재 단계가 `abandoned` 가 아닌 것이 하나라도 있으면 `planned`, 없으면 `abandoned`(`basis = plan`). 역 그룹 상태(`v_station_status`)·목록·공개 사이트·품질 규칙은 `line.status` 대신 이 뷰를 쓴다.
 - `v_line_shape(line_id, source, quality, odbl, geom)`: 노선 하나의 표시 선형. 후보 = OSM 완공(운영·휴업·폐선 노선 — `osm.v_line_geometry` 공사 아님) · OSM 공사(개통 전 노선 — 그 노선 OSM 선형 전부, 시운전처럼 OSM 이 완공으로 그린 구간 포함) · official · traced · OSM 계획 선로(`osm.v_line_proposed_way`) · schematic(경유역 보간). **기본 우선순위**(LG-9): OSM 완공 > OSM 공사 > official > traced > OSM 계획 > schematic. `geometry_source` 가 있으면 그 후보(있을 때만 — 없으면 기본 순서로 내려가고 품질 규칙이 알림). OSM 공사가 고른 후보이면 자체 선형(official 우선, 없으면 traced) 중 그 노선 OSM 선형과 그 노선을 만드는 계획의 기존 노선 구간에서 300m 밖 부분(500m 이상 조각)을 더한다(0055 를 노선 단위로 — 물리화 `mv_line_own_gap`, `refresh_derived`). TS 구현 `lineStatus`·`pickLineShape`(calc.ts)와 교차 시험.
-- `v_plan_shape(plan_id, quality, odbl, geom)`(0064 `v_plan_shape_lg` → 0066 에서 이름 교체, 옛 뷰는 `v_plan_shape_legacy` 로 이관 비교에만 남기고 0067 에서 지움): 계획의 대표·미탈락 노선들의 `v_line_shape` 합 + 공사 단계 개량 계획의 대상 노선 OSM 공사 선형(0049 유지) + 영향 노선 구간(0052 `v_plan_line_section`). 품질 = 대표 노선 중 가장 낮은 품질(schematic < osm_proposed < traced < official < osm_construction < osm), 만드는 노선 선형이 없으면 구간만(`osm_existing`). 계획이 선형을 저장하지 않으므로 0057·`v_line_plan_shape`·`v_plan_shape_base`·`v_plan_own_gap` 류 예외는 없어진다.
+- `v_plan_shape(plan_id, quality, odbl, geom)`(0064 `v_plan_shape_lg` → 0066 에서 이름 교체, 옛 뷰는 `v_plan_shape_legacy` 로 이관 비교에만 남기고 0068 에서 지움): 계획의 대표·미탈락 노선들의 `v_line_shape` 합 + 공사 단계 개량 계획의 대상 노선 OSM 공사 선형(0049 유지) + 영향 노선 구간(0052 `v_plan_line_section`). 품질 = 대표 노선 중 가장 낮은 품질(schematic < osm_proposed < traced < official < osm_construction < osm), 만드는 노선 선형이 없으면 구간만(`osm_existing`). 계획이 선형을 저장하지 않으므로 0057·`v_line_plan_shape`·`v_plan_shape_base`·`v_plan_own_gap` 류 예외는 없어진다.
 - `v_plan_station(plan_id, station_id, role)`: 계획이 만드는 대표·미탈락 노선의 정거장 → 역 그룹. role = 역 그룹 상태가 착공 전이면 `new`, 아니면 `existing`(LG-8). `plan_station` 표를 대신한다.
 - 현재 지도: OSM 공사 선형이 없는 공사 중 노선은 `v_line_shape`(옛 `v_line_plan_shape` 대신, 0066). 시점별 지도(`map_at_lines`, 0066): 계획 P 를 적용할 때 P 의 대표·미탈락 만드는 노선 중 개통 전 노선을 `v_line_shape` 로 노선 단위로 그린다(`plan:<계획>` / `plan:<계획>:<노선>` 이름 규칙 그대로 — 연장(extends) 구간 노선은 합칠 노선의 이름·색). 그런 노선이 없으면 `v_plan_shape` 하나, 있으면 기존 노선 구간(`:<노선>`)·공사 단계 개량 대상 공사 선형(`:upgrade`)을 더한다. 자체 선형의 OSM 밖 부분(옛 `:own`)은 노선 선형에 들어 있다. 반영되지 않은 공사 중 노선은 `line:<노선>:construction` = `v_line_shape`.
 - `v_public_line(line_id, status, is_segment)`(0066, LG.8): 공개 사이트가 내보내는 노선 — 상태 = `v_line_status`, 착공 전 노선은 대표·미탈락 만드는 연결이 있는 것만(대표가 아닌 안·탈락한 안은 관리 앱에만). `is_segment` = 개통 전 연장·개량 구간 노선(합칠 노선 있음): 공개 노선 목록·권역·홈 집계에서 빼고 합칠 노선 상세의 하위 노선(`child_lines`)·관련 계획으로 보인다. 공개 계획의 노선 목록도 신설·연장은 대표·미탈락 안만.

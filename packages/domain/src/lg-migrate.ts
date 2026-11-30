@@ -87,7 +87,7 @@ function classFromRefs(refs: AnyObject[]): { category: string | null; rail_class
 }
 
 /**
- * 옛 계획 지도 데이터(0066 부터 계약·적용기 밖 — 이 도구의 입력으로만 남음, 0067 에서 지움):
+ * 옛 계획 지도 데이터(0066 부터 계약·적용기 밖 — 이 도구의 입력으로만 남음, 0068 에서 지움):
  * 계획 선형(plan_geometry)·OSM 계획 선로 대응(plan_osm_map)·계획 역(plan_station)을 계약 모양으로 읽는다
  */
 async function legacyPlanMap(

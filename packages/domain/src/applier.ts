@@ -629,7 +629,7 @@ async function renameId(
     newId,
     reason ?? null,
   ]);
-  // 배열 열(노선 개략 선형 경유역)은 FK 가 아니라 직접 바꾼다. 옛 계획 선형(plan_geometry)은 LG 이관 입력이라 함께 맞춘다(0067 에서 지움)
+  // 배열 열(노선 개략 선형 경유역)은 FK 가 아니라 직접 바꾼다. 옛 계획 선형(plan_geometry)은 LG 이관 입력이라 함께 맞춘다(0068 에서 지움)
   if (type === 'station') {
     for (const t of ['line_geometry', 'plan_geometry'])
       await ctx.db.query(

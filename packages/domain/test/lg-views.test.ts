@@ -263,3 +263,40 @@ describe('v_public_station(LG.8)', () => {
     expect(got).toEqual(['stn-fx-a', 'stn-fx-closed', 'stn-fx-new']);
   });
 });
+
+describe('운영 중 노선을 짓는 개통 전 계획(0067 — GTX-A)', () => {
+  it('계획 선형 = 그 노선의 OSM 공사 선로, 시점별 지도에서 같은 공사 선로를 따로 그리지 않는다', async () => {
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (9103, '{"railway":"construction"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.0, 37.5), ST_MakePoint(127.0, 37.55)), 4326))`);
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'line',
+        id: 'line-fx-one',
+        data: { osm_map: { way_ids: [9103], include_construction: true } },
+      },
+      {
+        op: 'create',
+        entity_type: 'plan',
+        data: {
+          id: 'plan-fx-op',
+          name_ko: '시험 1호선 남은 구간',
+          refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: SRC }],
+          stage_events: [{ stage: 'construction', date: { value: '2024', precision: 'year' }, source_id: SRC }],
+          lines: [{ line_id: 'line-fx-one', role: 'new' }],
+          checked_at: '2026-11-30',
+          sources: [{ source_id: SRC }],
+        },
+      },
+    ]);
+    const s = await rows<{ quality: string; km: number }>(
+      `SELECT quality, round((ST_Length(geom::geography) / 1000)::numeric, 1)::float8 AS km FROM v_plan_shape WHERE plan_id = 'plan-fx-op'`,
+    );
+    expect(s).toEqual([{ quality: 'osm_construction', km: 5.5 }]); // 공사 선로 하나(0.05°) 만 — 노선 전체가 아니다
+    const ids = (
+      await rows<{ feature_id: string }>(`SELECT feature_id FROM map_at_lines(NULL, 'concept', true) ORDER BY 1`)
+    ).map((r) => r.feature_id);
+    expect(ids).toContain('plan:plan-fx-op');
+    expect(ids).not.toContain('line:line-fx-one:construction');
+  });
+});
