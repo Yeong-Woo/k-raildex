@@ -429,6 +429,22 @@ export const QUALITY_RULES: readonly QualityRule[] = [
              AND coalesce(p.editor_note, '') NOT LIKE '%노선 연결 안 함%'`,
   },
   {
+    // 2026-11-30 사용자 결정(LG.4): 착공 전 노선(계획안)은 범주·법적 분류를 모르면 비운다(0065) — 추측으로 채우지 않고 검수 목록에 올린다.
+    // 착공부터는 CHECK 로 둘 다 필수라 착공 전 노선만 걸린다. 근거(계획 고시·보고서)로 채우면 빠진다
+    id: 'X-line-class-unknown',
+    title: '착공 전 노선의 범주·법적 분류 미확인',
+    sql: `SELECT 'line' AS entity_type, l.id AS entity_id,
+                 concat_ws(' · ',
+                   CASE WHEN l.category IS NULL THEN '범주 없음' END,
+                   CASE WHEN l.rail_class IS NULL THEN '법적 분류 없음' END,
+                   (SELECT '계획 ' || string_agg(p.name_ko, ', ' ORDER BY p.name_ko)
+                      FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+                     WHERE pl.line_id = l.id)) AS detail,
+                 l.name_ko || coalesce(l.alternative_name, '') || l.id AS sort_key
+            FROM line l
+           WHERE l.deleted_at IS NULL AND (l.category IS NULL OR l.rail_class IS NULL)`,
+  },
+  {
     // 2026-11-27 운영기관 정리(사용자 지시): 정거장의 현재 운영기관을 정할 수 없다 — 노선 운영기관이 둘 이상(구간 분할·공동 운영)인데
     // 정거장에 운영기관이 없거나, 노선에 운영기관이 없다(v_line_station_operator basis ambiguous·none). 운영 중·휴업 정거장만(공사 중·계획은 운영기관 미정이 정상)
     id: 'X-line-station-operator',

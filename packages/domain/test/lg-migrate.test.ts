@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, ensureServiceUser, fixtureOps, readEntity, runLgMigration } from '../src';
+import { applyChangeset, ensureServiceUser, fixtureOps, qualityItems, readEntity, runLgMigration } from '../src';
 
 let fx: FreshDb;
 let db: pg.Client;
@@ -68,6 +68,12 @@ describe('LG 이관', () => {
     expect((await db.query(`SELECT status FROM v_line_status WHERE line_id = 'line-fx-replace'`)).rows[0]).toEqual({
       status: 'planned',
     });
+    // 범주·법적 분류를 모르면 비우고 품질 검수 목록(X-line-class-unknown)에 올린다 — 분류를 아는 구간 노선은 안 걸린다
+    const unknown = (await qualityItems(db, 'X-line-class-unknown', { limit: 50, offset: 0 })).items;
+    expect(unknown.map((i) => [i.entity_id, i.detail])).toEqual([
+      ['line-fx-replace', '범주 없음 · 법적 분류 없음 · 계획 시험 2호선 대체 신선'],
+      ['line-fx-withdrawn', '범주 없음 · 법적 분류 없음 · 계획 시험 철회 사업'],
+    ]);
     // 계획 선형이 노선에서 계산된다
     const shapes = (
       await db.query(
