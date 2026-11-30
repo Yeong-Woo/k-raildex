@@ -99,9 +99,10 @@ test('지도 편집·노선 편집: 목록에서 고르기 — 노선명 병기,
   await expect(page).toHaveURL(/station=stn-fx-c/);
   await expect(page.getByTestId('map-selected-station')).toContainText('다');
 
-  // 노선은 노선 지도 편집 [정거장](2026-11-30 — 역·시설 편집에서 분리)
-  await page.goto('/map?tool=line');
-  await expect(page.getByTestId('line-map-mode-stops')).toHaveAttribute('aria-pressed', 'true');
+  // 같은 화면의 [노선] 대상 → [정거장](2026-11-30 — 한 지도 위에서)
+  await page.getByTestId('edit-target-line').click();
+  await expect(page.getByTestId('edit-target-line')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('edit-line-mode-stops')).toHaveAttribute('aria-pressed', 'true');
   const lines = page.getByTestId('review-list-line');
   await lines.getByTestId('review-row').filter({ hasText: 'line-fx-two' }).click();
   await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
@@ -396,7 +397,7 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   expect(at('정거장')).toBeLessThan(at('노선'));
   expect(at('시설')).toBeGreaterThan(at('노선'));
   expect(labels.map((x) => x.trim())).not.toContain('현재 노선 편집');
-  expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['역·시설 편집', '노선 지도 편집', '계획 선형']));
+  expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['지도 편집', '계획 선형']));
   const r = await page.request.post(`${api}/v1/admin/facility`, {
     data: {
       id: 'fac-e2e-depot',

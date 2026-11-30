@@ -8,9 +8,12 @@
  *   - 길이(하버사인) vs 계획 연장(plan_ref.length_km). 저장 = PATCH line { geometries: [...] }(If-Match, 다른 선형은 그대로)
  * - 노선 표시 선형(v_line_shape)과 표시 선형 출처(LG-9: 기본 우선순위 또는 노선마다 수동 지정 + 근거) = PATCH line { geometry_source, geometry_source_note }
  * 경유역 좌표는 자체 좌표(station.geom)만 쓴다 — 지도에서 OSM 선형에 스냅해 보이는 근사 좌표 역은 own_coord 로 바꾼다(C-6).
+ * 지도 편집의 [노선] → [선형] 탭(2026-11-30)은 `embed` 로 공용 지도(EditWorkspace)에 끼운다 — 자기 지도를 만들지 않고
+ * 왼쪽 목록과 지도 위 안내만 그린다. 노선 선·역 그룹 점은 공용 지도의 것(같은 레이어 id)을 쓴다.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
@@ -22,9 +25,18 @@ import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
 import { curveThrough, lengthKm, parseLineGeoJson, round6, type Coord } from './geo';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
-import { boundsOf, EMPTY_FC, useGeoJsonLayer, useLayerClick, useMapLibre, type FeatureCollection } from './useMap';
+import {
+  boundsOf,
+  EMPTY_FC,
+  useGeoJsonLayer,
+  useLayerClick,
+  useMapBusy,
+  useMapLibre,
+  type FeatureCollection,
+} from './useMap';
 import { useFeaturePopup } from './FeaturePopup';
 import { PlanSectionPanel } from './PlanSectionPanel';
+import type { MapEmbed } from './EditWorkspace';
 
 /** 노선 자체 선형 한 건(contracts ownGeometrySchema) */
 type OwnGeometry = LineCreate['geometries'][number];
@@ -227,16 +239,21 @@ export function PlanGeometryEditor({
   planId,
   lineId,
   lineOnly = false,
+  embed,
   onChange,
 }: {
   planId: string | null;
   lineId: string | null;
-  /** 노선 지도 편집의 [선형] 탭(2026-11-30): 계획 고르기 대신 노선 고르기(계획 맥락은 [계획 선형] 화면) */
+  /** 지도 편집 [노선] → [선형] 탭(2026-11-30): 계획 고르기 대신 노선 고르기(계획 맥락은 [계획 선형] 화면) */
   lineOnly?: boolean;
+  /** 공용 지도(지도 편집)에 끼운다 — 자기 지도를 만들지 않는다 */
+  embed?: MapEmbed;
   onChange: (patch: GeometryToolChange) => void;
 }) {
   const qc = useQueryClient();
-  const { container, map } = useMapLibre();
+  // 훅 순서를 지키려고 늘 부르되, 끼울 때는 지도 칸을 그리지 않으므로 지도가 만들어지지 않는다
+  const own = useMapLibre();
+  const map = embed ? embed.map : own.map;
   const review = useReviewList('plan');
   const selectedPlan = planId ? review.data?.items.find((it) => it.id === planId) : undefined;
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -340,20 +357,31 @@ export function PlanGeometryEditor({
     return fc(feats);
   }, [draft]);
 
-  useGeoJsonLayer(map, 'ctx-lines', lines.data, currentLineLayers('ctx-lines'));
-  useGeoJsonLayer(map, 'plan-shape', planShapeFc, PLAN_SHAPE_LAYERS);
-  useGeoJsonLayer(map, 'line-shape', lineShapeFc, LINE_SHAPE_LAYERS);
-  useGeoJsonLayer(map, 'line-osm-ways', osmFc, OSM_WAY_LAYERS);
-  useGeoJsonLayer(map, 'line-geoms', shown, EXISTING_LAYERS);
-  useGeoJsonLayer(map, 'draft', draftFc, DRAFT_LAYERS);
-  useGeoJsonLayer(map, 'stations', stations.data, currentStationLayers('stations'));
+  // 맥락 노선 선·역 그룹 점: 레이어 id(current-line·current-station …)가 공용 지도의 것과 같다 — 끼울 때는 공용 지도 것을 쓴다
+  // (여기서 그리면 이 화면이 사라질 때 같은 id 의 공용 레이어를 지운다). 이 화면의 선은 공용 역 그룹 점 아래에 넣는다
+  useGeoJsonLayer(embed ? null : map, 'ctx-lines', lines.data, currentLineLayers('ctx-lines'));
+  const before = embed ? 'current-station' : undefined;
+  useGeoJsonLayer(map, 'plan-shape', planShapeFc, PLAN_SHAPE_LAYERS, before);
+  useGeoJsonLayer(map, 'line-shape', lineShapeFc, LINE_SHAPE_LAYERS, before);
+  useGeoJsonLayer(map, 'line-osm-ways', osmFc, OSM_WAY_LAYERS, before);
+  useGeoJsonLayer(map, 'line-geoms', shown, EXISTING_LAYERS, before);
+  useGeoJsonLayer(map, 'draft', draftFc, DRAFT_LAYERS, before);
+  useGeoJsonLayer(embed ? null : map, 'stations', stations.data, currentStationLayers('stations'));
 
   // 편집 중이 아닐 때만 역·노선 정보 팝업(편집 중 클릭은 경유역·꼭짓점 추가)
   useFeaturePopup(map, ['current-station', 'current-line', 'current-line-construction'], !draft && !sectionEditing);
+  // 편집 중에는 공용 지도의 다른 팝업(OSM 객체 점 등)이 클릭을 가로채지 않게
+  useMapBusy(map, draft != null || sectionEditing);
 
-  // 노선을 고르면 노선 선형 범위로(노선 선형이 없으면 계획 표시 선형)
+  // 노선을 고르면 노선 선형 범위로(노선 선형이 없으면 계획 표시 선형). 공용 지도에서 탭을 바꿔 들어왔으면 처음 노선은 그대로 둔다
+  const keepLine = useRef(embed?.keepView ? lineId : null);
   useEffect(() => {
     if (!map) return;
+    if (geo.data && keepLine.current) {
+      const same = geo.data.line.id === keepLine.current;
+      keepLine.current = null;
+      if (same) return;
+    }
     const own = geo.data
       ? [...geo.data.features, ...(geo.data.shape ? [geo.data.shape] : []), ...geo.data.osm_ways]
       : [];
@@ -541,565 +569,579 @@ export function PlanGeometryEditor({
   const lineInfo = geo.data?.line;
   const attribution = lines.data?.attribution ?? geo.data?.attribution ?? planGeo.data?.attribution;
 
-  return (
-    <div className="absolute inset-0 flex">
-      <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
-        <div className={cn('flex min-h-0 flex-col', planId || activeLineId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
-          <Label>{lineOnly ? '노선' : '계획'}</Label>
-          {lineOnly ? (
-            <ReviewPicker
-              type="line"
-              selectedId={lineId}
-              className="min-h-0 flex-1"
-              onSelect={(it) => onChange({ line: it.id })}
-            />
-          ) : (
-            <ReviewPicker
-              type="plan"
-              selectedId={planId}
-              className="min-h-0 flex-1"
-              onSelect={(it) => onChange({ plan: it.id, line: null })}
-            />
-          )}
-        </div>
-        {planId ? (
-          <Card className="p-3" data-testid="plan-selected">
-            <div className="flex items-center gap-2">
-              <strong className="min-w-0 truncate">
-                {selectedPlan?.name_ko ?? planGeo.data?.plan.name_ko ?? planId}
-              </strong>
-              {selectedPlan ? <ReviewTag issues={selectedPlan.issues} /> : null}
-              <button
-                className="ml-auto text-fg-muted hover:text-fg"
-                aria-label="계획 선택 해제"
-                onClick={() => onChange({ plan: null, line: null })}
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            {selectedPlan ? <ReviewIssues issues={selectedPlan.issues} /> : null}
-            {planGeo.data ? (
-              <div className="mt-2 border-t border-border pt-2" data-testid="plan-shape">
-                <div className="mb-1 text-xs font-semibold text-fg-muted">계획 표시 선형(v_plan_shape) — 맥락</div>
-                {planShape ? (
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className="inline-block h-1.5 w-4"
-                      style={{ background: PLAN_SHAPE_COLOR, opacity: 0.5 }}
-                      aria-hidden
-                    />
-                    <Badge tone={planShape.quality === 'schematic' ? 'warn' : 'good'}>
-                      {qualityLabel(planShape.quality)}
-                    </Badge>
-                    {planShape.length_km != null ? <span>{String(planShape.length_km)}km</span> : null}
-                    {planShape.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
-                  </div>
-                ) : (
-                  <p className="text-xs text-fg-muted">없음</p>
-                )}
-                <div className="mt-1 text-xs text-fg-muted">
-                  계획 연장(상위 계획 반영):{' '}
-                  {refs.length
-                    ? refs.map((r) => `${r.length_km}km${r.section ? `(${r.section})` : ''}`).join(' · ')
-                    : '미확인'}
-                </div>
-              </div>
-            ) : null}
-          </Card>
-        ) : !activeLineId ? (
-          <p className="text-xs text-fg-muted">
-            {lineOnly
-              ? '선형을 편집할 노선을 고르세요. 계획 맥락(계획 표시 선형·기존 노선 구간·여러 안)은 [계획 선형] 화면에서 봅니다.'
-              : '계획을 고르면 그 계획의 신설·연장 노선(여러 안)과 계획 표시 선형·기존 노선 구간을 봅니다. 노선을 골라 선형을 편집하거나 [노선 지도 편집]에서 엽니다.'}
-          </p>
-        ) : null}
-
-        {planId && planGeo.data ? (
-          <section data-testid="plan-lines">
-            <h2 className="mb-1 text-xs font-semibold text-fg-muted">계획의 신설·연장 노선 {planLines.length}개</h2>
-            {planLines.length ? (
-              <ul className="flex flex-col gap-1">
-                {planLines.map((r) => (
-                  <li key={`${r.line_id}-${r.role}`}>
-                    <button
-                      type="button"
-                      data-testid="plan-line-row"
-                      data-id={r.line_id}
-                      aria-pressed={r.line_id === activeLineId}
-                      className={cn(
-                        'flex w-full flex-col gap-0.5 rounded border border-border px-2 py-1 text-left hover:bg-muted',
-                        r.line_id === activeLineId && 'border-primary bg-primary/5',
-                        r.dropped && 'opacity-60',
-                      )}
-                      onClick={() => onChange({ line: r.line_id })}
-                    >
-                      <span className="flex flex-wrap items-center gap-1">
-                        <Badge>{codeLabel('planLineRole', r.role)}</Badge>
-                        <strong className="min-w-0 truncate">{lineLabel(r.name_ko, r.alternative_name)}</strong>
-                        {r.is_representative ? <Badge tone="good">대표</Badge> : <Badge>대표 아님</Badge>}
-                        {r.dropped ? <Badge tone="danger">탈락</Badge> : null}
-                      </span>
-                      <span className="text-[11px] text-fg-muted">
-                        {r.line_id} · {statusLabel(r.status)} · 선형{' '}
-                        {r.shape_quality ? qualityLabel(r.shape_quality) : '없음'}
-                        {r.shape_manual ? '(수동 지정)' : ''}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p
-                className="rounded border border-dashed border-border p-2 text-xs text-fg-muted"
-                data-testid="plan-no-lines"
-              >
-                이 계획에는 신설·연장 노선이 없습니다. 선형은 이제 노선이 갖습니다 — 계획 편집의 [노선과 역할] → [새
-                노선 만들기]로 노선을 더한 뒤 여기서 선형을 그리세요.{' '}
-                <Link to="/data/$type/$id" params={{ type: 'plan', id: planId }} className="underline">
-                  계획 편집 열기
-                </Link>
-              </p>
-            )}
-          </section>
-        ) : null}
-
-        {planId && planGeo.data ? (
-          <PlanSectionPanel
-            map={map}
-            planId={planId}
-            version={planEntity.data?.version}
-            lines={planEntity.data?.data.lines ?? []}
-            sections={planGeo.data.sections ?? []}
-            disabled={draft != null}
-            onEditingChange={setSectionEditing}
+  const aside = (
+    <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
+      <div className={cn('flex min-h-0 flex-col', planId || activeLineId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
+        <Label>{lineOnly ? '노선' : '계획'}</Label>
+        {lineOnly ? (
+          <ReviewPicker
+            type="line"
+            selectedId={lineId}
+            className="min-h-0 flex-1"
+            onSelect={(it) => onChange({ line: it.id })}
           />
-        ) : null}
-
-        {activeLineId ? (
-          <Card className="p-3" data-testid="line-selected">
-            <div className="flex items-center gap-2">
-              {lineInfo?.color ? (
-                <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: lineInfo.color }} />
-              ) : null}
-              <strong className="min-w-0 truncate">
-                {lineInfo ? lineLabel(lineInfo.name_ko, lineInfo.alternative_name) : activeLineId}
-              </strong>
-              <Link
-                to="/data/$type/$id"
-                params={{ type: 'line', id: activeLineId }}
-                className="text-xs text-fg-muted underline"
-              >
-                노선 상세
-              </Link>
-              {!lineOnly ? (
-                <Link
-                  to="/map"
-                  search={{ tool: 'line', mode: 'shape', line: activeLineId } as never}
-                  className="text-xs text-fg-muted underline"
-                  data-testid="open-line-map"
-                >
-                  노선 지도 편집
-                </Link>
-              ) : null}
-              {lineId ? (
-                <button
-                  className="ml-auto text-fg-muted hover:text-fg"
-                  aria-label="노선 선택 해제"
-                  onClick={() => onChange({ line: null })}
-                >
-                  <X className="size-4" />
-                </button>
-              ) : null}
-            </div>
-            <p className="mt-0.5 text-[11px] text-fg-muted">
-              {activeLineId}
-              {lineInfo ? ` · ${statusLabel(lineInfo.status)}${lineInfo.stored_status ? '' : '(계획에서 계산)'}` : ''}
-            </p>
-            {geo.data?.plans.length ? (
-              <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" data-testid="line-plans">
-                <span className="text-fg-muted">이 노선을 잇는 계획:</span>
-                {geo.data.plans.map((p) => (
-                  <button
-                    key={`${p.plan_id}-${p.role}`}
-                    type="button"
-                    className={cn('underline', p.plan_id === planId ? 'font-semibold' : 'text-fg-muted')}
-                    onClick={() => onChange({ plan: p.plan_id, line: activeLineId })}
-                  >
-                    {p.name_ko}({isCode('planLineRole', p.role) ? codeLabel('planLineRole', p.role) : p.role}
-                    {p.is_representative ? '' : '·대표 아님'}
-                    {p.dropped ? '·탈락' : ''})
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </Card>
-        ) : null}
-
-        {activeLineId && geo.data ? (
-          <>
-            <Card className="p-3" data-testid="line-shape">
-              <div className="mb-1 text-xs font-semibold text-fg-muted">노선 표시 선형(v_line_shape)</div>
-              {geo.data.shape ? (
-                <div className="flex flex-wrap items-center gap-2">
+        ) : (
+          <ReviewPicker
+            type="plan"
+            selectedId={planId}
+            className="min-h-0 flex-1"
+            onSelect={(it) => onChange({ plan: it.id, line: null })}
+          />
+        )}
+      </div>
+      {planId ? (
+        <Card className="p-3" data-testid="plan-selected">
+          <div className="flex items-center gap-2">
+            <strong className="min-w-0 truncate">
+              {selectedPlan?.name_ko ?? planGeo.data?.plan.name_ko ?? planId}
+            </strong>
+            {selectedPlan ? <ReviewTag issues={selectedPlan.issues} /> : null}
+            <button
+              className="ml-auto text-fg-muted hover:text-fg"
+              aria-label="계획 선택 해제"
+              onClick={() => onChange({ plan: null, line: null })}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          {selectedPlan ? <ReviewIssues issues={selectedPlan.issues} /> : null}
+          {planGeo.data ? (
+            <div className="mt-2 border-t border-border pt-2" data-testid="plan-shape">
+              <div className="mb-1 text-xs font-semibold text-fg-muted">계획 표시 선형(v_plan_shape) — 맥락</div>
+              {planShape ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span
                     className="inline-block h-1.5 w-4"
-                    style={{ background: LINE_SHAPE_COLOR, opacity: 0.6 }}
+                    style={{ background: PLAN_SHAPE_COLOR, opacity: 0.5 }}
                     aria-hidden
                   />
-                  <Badge tone={geo.data.shape.properties.quality === 'schematic' ? 'warn' : 'good'}>
-                    {qualityLabel(geo.data.shape.properties.quality)}
+                  <Badge tone={planShape.quality === 'schematic' ? 'warn' : 'good'}>
+                    {qualityLabel(planShape.quality)}
                   </Badge>
-                  {geo.data.shape.properties.manual ? <Badge tone="warn">수동 지정</Badge> : null}
-                  {geo.data.shape.properties.length_km != null ? (
-                    <span>{String(geo.data.shape.properties.length_km)}km</span>
-                  ) : null}
-                  {geo.data.shape.properties.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
+                  {planShape.length_km != null ? <span>{String(planShape.length_km)}km</span> : null}
+                  {planShape.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
                 </div>
               ) : (
                 <p className="text-xs text-fg-muted">없음</p>
               )}
-              {osmWays.length ? (
-                <div className="mt-2 flex flex-col gap-1 text-xs" data-testid="line-osm-ways">
-                  <label className="flex items-center gap-1.5">
-                    <input type="checkbox" checked={showOsm} onChange={(e) => setShowOsm(e.target.checked)} />
-                    <span
-                      className="inline-block h-0 w-5 border-t-2 border-dotted"
-                      style={{ borderColor: OSM_WAY_COLOR }}
-                    />
-                    연결된 OSM 계획 선로 {osmWays.length}개 ·{' '}
-                    {Math.round(osmWays.reduce((n, f) => n + Number(f.properties?.length_km ?? 0), 0) * 10) / 10}km
-                    <Link
-                      to="/osm"
-                      search={{ view: 'objects', cat: 'proposed', ref: `w${String(osmWays[0]!.properties?.way_id)}` }}
-                      className="ml-1 text-fg-muted underline"
-                    >
-                      OSM 객체
-                    </Link>
-                  </label>
-                  {geo.data.shape && geo.data.shape.properties.quality !== 'osm_proposed' ? (
-                    <span className="text-fg-muted">
-                      표시 선형에는 쓰이지 않습니다 — {qualityLabel(geo.data.shape.properties.quality)} 선형이
-                      {geo.data.shape.properties.manual ? ' 수동 지정돼 있습니다' : ' 우선순위에서 앞섭니다'}. 지도에는
-                      참고로만 그립니다.
-                    </span>
-                  ) : null}
-                </div>
-              ) : null}
-              <GeometrySourceControl
-                key={`${activeLineId}-${lineInfo?.geometry_source ?? ''}-${lineInfo?.geometry_source_note ?? ''}`}
-                lineId={activeLineId}
-                version={lineEntity.data?.version}
-                current={lineInfo?.geometry_source ?? null}
-                currentNote={lineInfo?.geometry_source_note ?? null}
-                candidates={geo.data.candidates}
-                disabled={draft != null}
-                onSaved={invalidate}
-              />
-            </Card>
-            <section>
-              <h2 className="mb-1 text-xs font-semibold text-fg-muted">노선 자체 선형 {base.length}개</h2>
-              <ul className="flex flex-col gap-1" data-testid="line-geometries">
-                {existing.map((f) => {
-                  const p = f.properties!;
-                  const i = Number(p.index);
-                  return (
-                    <li
-                      key={i}
-                      className={cn(
-                        'flex items-center gap-2 rounded border border-border px-2 py-1',
-                        draft?.index === i && 'border-primary',
-                      )}
-                      data-testid="line-geometry-row"
-                    >
-                      <span
-                        className="inline-block size-2.5 rounded-full"
-                        style={{ background: KIND_COLORS[p.kind as Kind] }}
-                      />
-                      <span>
-                        {i + 1}. {codeLabel('planGeometryKind', String(p.kind) as Kind)}
-                      </span>
-                      <span className="text-xs text-fg-muted">
-                        {p.length_km != null ? `${String(p.length_km)}km` : ''}
-                        {Array.isArray(p.via_station_ids) ? ` · 경유역 ${p.via_station_ids.length}` : ''}
-                        {p.accuracy_m != null ? ` · ±${String(p.accuracy_m)}m` : ''}
-                      </span>
-                      <span className="ml-auto flex gap-1">
-                        <button
-                          type="button"
-                          className="text-fg-muted hover:text-fg"
-                          aria-label={`${i + 1}번 선형 편집`}
-                          onClick={() => startEdit(i)}
-                        >
-                          <Pencil className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          className="text-fg-muted hover:text-danger"
-                          aria-label={`${i + 1}번 선형 삭제`}
-                          onClick={() => remove(i)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {!draft ? (
-                <div className="mt-2 flex flex-wrap gap-1">
-                  {KINDS.map((k) => (
-                    <Button
-                      key={k}
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        set(newDraft(k), []);
-                        setDrawing(k !== 'schematic');
-                      }}
-                    >
-                      <Plus className="size-3.5" /> {codeLabel('planGeometryKind', k)}
-                    </Button>
-                  ))}
-                </div>
-              ) : null}
-            </section>
-          </>
-        ) : null}
-
-        {draft ? (
-          <Card className="flex flex-col gap-2 p-3" data-testid="geometry-draft">
-            <div className="flex items-center gap-2">
-              <strong>{draft.index == null ? '새 선형' : `${draft.index + 1}번 선형 편집`}</strong>
-              <Select
-                aria-label="선형 종류"
-                className="ml-auto h-8 w-36"
-                value={draft.kind}
-                onChange={(e) => {
-                  const kind = e.target.value as Kind;
-                  update((d) => ({ ...d, kind }));
-                  setDrawing(kind !== 'schematic');
-                }}
-              >
-                {KINDS.map((k) => (
-                  <option key={k} value={k}>
-                    {codeLabel('planGeometryKind', k)}
-                  </option>
-                ))}
-              </Select>
+              <div className="mt-1 text-xs text-fg-muted">
+                계획 연장(상위 계획 반영):{' '}
+                {refs.length
+                  ? refs.map((r) => `${r.length_km}km${r.section ? `(${r.section})` : ''}`).join(' · ')
+                  : '미확인'}
+              </div>
             </div>
+          ) : null}
+        </Card>
+      ) : !activeLineId ? (
+        <p className="text-xs text-fg-muted">
+          {lineOnly
+            ? '선형을 편집할 노선을 고르세요. 계획 맥락(계획 표시 선형·기존 노선 구간·여러 안)은 [계획 선형] 화면에서 봅니다.'
+            : '계획을 고르면 그 계획의 신설·연장 노선(여러 안)과 계획 표시 선형·기존 노선 구간을 봅니다. 노선을 골라 선형을 편집하거나 [지도 편집]의 노선 [선형] 탭에서 엽니다.'}
+        </p>
+      ) : null}
 
-            {draft.kind === 'schematic' ? (
-              <>
-                <p className="text-xs text-fg-muted">지도에서 역을 차례로 클릭하세요(아래에서 찾아 더해도 됩니다).</p>
-                <ol className="flex flex-col gap-0.5" data-testid="via-list">
-                  {draft.via.map((v, i) => (
-                    <li key={`${v.id}-${i}`} className="flex items-center gap-1 text-xs">
-                      <span className="w-5 text-right text-fg-muted">{i + 1}.</span>
-                      <span>{v.name}</span>
-                      <span className="text-fg-muted">{v.id}</span>
-                      <span className="ml-auto flex gap-0.5">
-                        <button
-                          type="button"
-                          aria-label="위로"
-                          disabled={i === 0}
-                          onClick={() =>
-                            update((d) => {
-                              const via = [...d.via];
-                              [via[i - 1], via[i]] = [via[i]!, via[i - 1]!];
-                              return { ...d, via };
-                            })
-                          }
-                        >
-                          <ArrowUp className="size-3" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="아래로"
-                          disabled={i === draft.via.length - 1}
-                          onClick={() =>
-                            update((d) => {
-                              const via = [...d.via];
-                              [via[i + 1], via[i]] = [via[i]!, via[i + 1]!];
-                              return { ...d, via };
-                            })
-                          }
-                        >
-                          <ArrowDown className="size-3" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="빼기"
-                          onClick={() => update((d) => ({ ...d, via: d.via.filter((_, j) => j !== i) }))}
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <AddStation
-                  onAdd={(v) => update((d) => ({ ...d, via: [...d.via, v] }))}
-                  stations={stations.data ?? null}
-                />
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={draft.curved}
-                    onChange={(e) => update((d) => ({ ...d, curved: e.target.checked }))}
-                  />
-                  곡선으로 잇기(미리 보기·저장. 끄면 경유역 직선)
-                </label>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    size="sm"
-                    variant={drawing ? 'secondary' : 'outline'}
-                    onClick={() => setDrawing((x) => !x)}
-                    data-testid="draw-toggle"
+      {planId && planGeo.data ? (
+        <section data-testid="plan-lines">
+          <h2 className="mb-1 text-xs font-semibold text-fg-muted">계획의 신설·연장 노선 {planLines.length}개</h2>
+          {planLines.length ? (
+            <ul className="flex flex-col gap-1">
+              {planLines.map((r) => (
+                <li key={`${r.line_id}-${r.role}`}>
+                  <button
+                    type="button"
+                    data-testid="plan-line-row"
+                    data-id={r.line_id}
+                    aria-pressed={r.line_id === activeLineId}
+                    className={cn(
+                      'flex w-full flex-col gap-0.5 rounded border border-border px-2 py-1 text-left hover:bg-muted',
+                      r.line_id === activeLineId && 'border-primary bg-primary/5',
+                      r.dropped && 'opacity-60',
+                    )}
+                    onClick={() => onChange({ line: r.line_id })}
                   >
-                    <Pencil className="size-3.5" /> {drawing ? '그리기 끝' : '이어 그리기'}
-                  </Button>
+                    <span className="flex flex-wrap items-center gap-1">
+                      <Badge>{codeLabel('planLineRole', r.role)}</Badge>
+                      <strong className="min-w-0 truncate">{lineLabel(r.name_ko, r.alternative_name)}</strong>
+                      {r.is_representative ? <Badge tone="good">대표</Badge> : <Badge>대표 아님</Badge>}
+                      {r.dropped ? <Badge tone="danger">탈락</Badge> : null}
+                    </span>
+                    <span className="text-[11px] text-fg-muted">
+                      {r.line_id} · {statusLabel(r.status)} · 선형{' '}
+                      {r.shape_quality ? qualityLabel(r.shape_quality) : '없음'}
+                      {r.shape_manual ? '(수동 지정)' : ''}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              className="rounded border border-dashed border-border p-2 text-xs text-fg-muted"
+              data-testid="plan-no-lines"
+            >
+              이 계획에는 신설·연장 노선이 없습니다. 선형은 이제 노선이 갖습니다 — 계획 편집의 [노선과 역할] → [새 노선
+              만들기]로 노선을 더한 뒤 여기서 선형을 그리세요.{' '}
+              <Link to="/data/$type/$id" params={{ type: 'plan', id: planId }} className="underline">
+                계획 편집 열기
+              </Link>
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {planId && planGeo.data ? (
+        <PlanSectionPanel
+          map={map}
+          planId={planId}
+          version={planEntity.data?.version}
+          lines={planEntity.data?.data.lines ?? []}
+          sections={planGeo.data.sections ?? []}
+          disabled={draft != null}
+          onEditingChange={setSectionEditing}
+        />
+      ) : null}
+
+      {activeLineId ? (
+        <Card className="p-3" data-testid="line-selected">
+          <div className="flex items-center gap-2">
+            {lineInfo?.color ? (
+              <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: lineInfo.color }} />
+            ) : null}
+            <strong className="min-w-0 truncate">
+              {lineInfo ? lineLabel(lineInfo.name_ko, lineInfo.alternative_name) : activeLineId}
+            </strong>
+            <Link
+              to="/data/$type/$id"
+              params={{ type: 'line', id: activeLineId }}
+              className="text-xs text-fg-muted underline"
+            >
+              노선 상세
+            </Link>
+            {!lineOnly ? (
+              <Link
+                to="/map"
+                search={{ tab: 'edit', target: 'line', mode: 'shape', line: activeLineId } as never}
+                className="text-xs text-fg-muted underline"
+                data-testid="open-line-map"
+              >
+                지도 편집
+              </Link>
+            ) : null}
+            {lineId ? (
+              <button
+                className="ml-auto text-fg-muted hover:text-fg"
+                aria-label="노선 선택 해제"
+                onClick={() => onChange({ line: null })}
+              >
+                <X className="size-4" />
+              </button>
+            ) : null}
+          </div>
+          <p className="mt-0.5 text-[11px] text-fg-muted">
+            {activeLineId}
+            {lineInfo ? ` · ${statusLabel(lineInfo.status)}${lineInfo.stored_status ? '' : '(계획에서 계산)'}` : ''}
+          </p>
+          {geo.data?.plans.length ? (
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" data-testid="line-plans">
+              <span className="text-fg-muted">이 노선을 잇는 계획:</span>
+              {geo.data.plans.map((p) => (
+                <button
+                  key={`${p.plan_id}-${p.role}`}
+                  type="button"
+                  className={cn('underline', p.plan_id === planId ? 'font-semibold' : 'text-fg-muted')}
+                  onClick={() => onChange({ plan: p.plan_id, line: activeLineId })}
+                >
+                  {p.name_ko}({isCode('planLineRole', p.role) ? codeLabel('planLineRole', p.role) : p.role}
+                  {p.is_representative ? '' : '·대표 아님'}
+                  {p.dropped ? '·탈락' : ''})
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {activeLineId && geo.data ? (
+        <>
+          <Card className="p-3" data-testid="line-shape">
+            <div className="mb-1 text-xs font-semibold text-fg-muted">노선 표시 선형(v_line_shape)</div>
+            {geo.data.shape ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="inline-block h-1.5 w-4"
+                  style={{ background: LINE_SHAPE_COLOR, opacity: 0.6 }}
+                  aria-hidden
+                />
+                <Badge tone={geo.data.shape.properties.quality === 'schematic' ? 'warn' : 'good'}>
+                  {qualityLabel(geo.data.shape.properties.quality)}
+                </Badge>
+                {geo.data.shape.properties.manual ? <Badge tone="warn">수동 지정</Badge> : null}
+                {geo.data.shape.properties.length_km != null ? (
+                  <span>{String(geo.data.shape.properties.length_km)}km</span>
+                ) : null}
+                {geo.data.shape.properties.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
+              </div>
+            ) : (
+              <p className="text-xs text-fg-muted">없음</p>
+            )}
+            {osmWays.length ? (
+              <div className="mt-2 flex flex-col gap-1 text-xs" data-testid="line-osm-ways">
+                <label className="flex items-center gap-1.5">
+                  <input type="checkbox" checked={showOsm} onChange={(e) => setShowOsm(e.target.checked)} />
+                  <span
+                    className="inline-block h-0 w-5 border-t-2 border-dotted"
+                    style={{ borderColor: OSM_WAY_COLOR }}
+                  />
+                  연결된 OSM 계획 선로 {osmWays.length}개 ·{' '}
+                  {Math.round(osmWays.reduce((n, f) => n + Number(f.properties?.length_km ?? 0), 0) * 10) / 10}km
+                  <Link
+                    to="/osm"
+                    search={{ view: 'objects', cat: 'proposed', ref: `w${String(osmWays[0]!.properties?.way_id)}` }}
+                    className="ml-1 text-fg-muted underline"
+                  >
+                    OSM 객체
+                  </Link>
+                </label>
+                {geo.data.shape && geo.data.shape.properties.quality !== 'osm_proposed' ? (
+                  <span className="text-fg-muted">
+                    표시 선형에는 쓰이지 않습니다 — {qualityLabel(geo.data.shape.properties.quality)} 선형이
+                    {geo.data.shape.properties.manual ? ' 수동 지정돼 있습니다' : ' 우선순위에서 앞섭니다'}. 지도에는
+                    참고로만 그립니다.
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            <GeometrySourceControl
+              key={`${activeLineId}-${lineInfo?.geometry_source ?? ''}-${lineInfo?.geometry_source_note ?? ''}`}
+              lineId={activeLineId}
+              version={lineEntity.data?.version}
+              current={lineInfo?.geometry_source ?? null}
+              currentNote={lineInfo?.geometry_source_note ?? null}
+              candidates={geo.data.candidates}
+              disabled={draft != null}
+              onSaved={invalidate}
+            />
+          </Card>
+          <section>
+            <h2 className="mb-1 text-xs font-semibold text-fg-muted">노선 자체 선형 {base.length}개</h2>
+            <ul className="flex flex-col gap-1" data-testid="line-geometries">
+              {existing.map((f) => {
+                const p = f.properties!;
+                const i = Number(p.index);
+                return (
+                  <li
+                    key={i}
+                    className={cn(
+                      'flex items-center gap-2 rounded border border-border px-2 py-1',
+                      draft?.index === i && 'border-primary',
+                    )}
+                    data-testid="line-geometry-row"
+                  >
+                    <span
+                      className="inline-block size-2.5 rounded-full"
+                      style={{ background: KIND_COLORS[p.kind as Kind] }}
+                    />
+                    <span>
+                      {i + 1}. {codeLabel('planGeometryKind', String(p.kind) as Kind)}
+                    </span>
+                    <span className="text-xs text-fg-muted">
+                      {p.length_km != null ? `${String(p.length_km)}km` : ''}
+                      {Array.isArray(p.via_station_ids) ? ` · 경유역 ${p.via_station_ids.length}` : ''}
+                      {p.accuracy_m != null ? ` · ±${String(p.accuracy_m)}m` : ''}
+                    </span>
+                    <span className="ml-auto flex gap-1">
+                      <button
+                        type="button"
+                        className="text-fg-muted hover:text-fg"
+                        aria-label={`${i + 1}번 선형 편집`}
+                        onClick={() => startEdit(i)}
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="text-fg-muted hover:text-danger"
+                        aria-label={`${i + 1}번 선형 삭제`}
+                        onClick={() => remove(i)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            {!draft ? (
+              <div className="mt-2 flex flex-wrap gap-1">
+                {KINDS.map((k) => (
                   <Button
+                    key={k}
                     size="sm"
                     variant="outline"
-                    disabled={!draft.lines[draft.lines.length - 1]?.length}
-                    onClick={() => update((d) => ({ ...d, lines: [...d.lines, []] }))}
+                    onClick={() => {
+                      set(newDraft(k), []);
+                      setDrawing(k !== 'schematic');
+                    }}
                   >
-                    새 줄
+                    <Plus className="size-3.5" /> {codeLabel('planGeometryKind', k)}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => update((d) => ({ ...d, lines: [[]] }))}>
-                    모두 지우기
-                  </Button>
-                </div>
-                <p className="text-xs text-fg-muted">
-                  지도를 클릭하면 꼭짓점이 더해지고, 꼭짓점을 끌면 옮겨집니다. 꼭짓점{' '}
-                  {draft.lines.reduce((s, l) => s + l.length, 0)}개 · 줄 {draft.lines.filter((l) => l.length).length}개
-                </p>
-                <Textarea
-                  aria-label="GeoJSON 붙여넣기"
-                  placeholder="GeoJSON(LineString·MultiLineString·Feature) 붙여넣기 — 좌표는 [경도, 위도]"
-                  value={paste}
-                  onChange={(e) => setPaste(e.target.value)}
-                  className="min-h-16 font-mono text-xs"
-                />
-                <Button size="sm" variant="outline" disabled={!paste.trim()} onClick={applyPaste}>
-                  붙여 넣은 선으로 바꾸기
-                </Button>
-              </>
-            )}
-
-            <div className="rounded bg-muted px-2 py-1 text-xs" data-testid="draft-length">
-              길이 <strong>{km.toFixed(2)}km</strong>
-              {planId ? (
-                <span className="block text-fg-muted">
-                  계획 연장 {refs.length ? refs.map((r) => `${r.length_km}km`).join(' / ') : '미확인'}
-                  {refs[0]?.length_km ? ` (차이 ${(km - refs[0].length_km).toFixed(2)}km)` : ''}
-                </span>
-              ) : null}
-            </div>
-
-            <div data-testid="geometry-source">
-              <Label>출처(필수)</Label>
-              <RefInput
-                target="source"
-                value={draft.source_id}
-                onChange={(v) => update((d) => ({ ...d, source_id: v }))}
-              />
-            </div>
-            <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
-              <Label htmlFor="geom-accuracy">정확도(m)</Label>
-              <Input
-                id="geom-accuracy"
-                inputMode="numeric"
-                value={draft.accuracy_m}
-                onChange={(e) => update((d) => ({ ...d, accuracy_m: e.target.value.trim() }), false)}
-              />
-              <Label htmlFor="geom-method">방법 메모</Label>
-              <Input
-                id="geom-method"
-                value={draft.method_note}
-                placeholder="예: 기본계획 도면 1:25,000 에서 추출"
-                onChange={(e) => update((d) => ({ ...d, method_note: e.target.value }), false)}
-              />
-              <Label htmlFor="geom-note">비고</Label>
-              <Input
-                id="geom-note"
-                value={draft.note}
-                onChange={(e) => update((d) => ({ ...d, note: e.target.value }), false)}
-              />
-            </div>
-            {problems.length ? (
-              <ul className="text-xs text-warn" data-testid="draft-problems">
-                {problems.map((p) => (
-                  <li key={p}>· {p}</li>
                 ))}
-              </ul>
+              </div>
             ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={!!problems.length || save.isPending} onClick={submit}>
-                {save.isPending ? '저장 중…' : '선형 저장'}
-              </Button>
-              <Button size="sm" variant="outline" disabled={!past.length} onClick={undo}>
-                <Undo2 className="size-3.5" /> 되돌리기
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  set(null, []);
-                  setDrawing(false);
-                }}
-              >
-                취소
-              </Button>
-            </div>
-            <p className="text-[11px] text-fg-muted">
-              저장하면 노선의 다른 선형은 그대로 두고 이 선형만 더하거나 바꿉니다. OSM 선형을 따라 그리지
-              마세요(ODbL·C-6).
-            </p>
-          </Card>
-        ) : null}
+          </section>
+        </>
+      ) : null}
 
-        <section className="mt-auto text-[11px] text-fg-muted">
-          <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
-            {KINDS.map((k) => (
-              <li key={k} className="flex items-center gap-1">
-                <span className="inline-block h-0.5 w-4" style={{ background: KIND_COLORS[k] }} />
-                {codeLabel('planGeometryKind', k)}
-              </li>
-            ))}
+      {draft ? (
+        <Card className="flex flex-col gap-2 p-3" data-testid="geometry-draft">
+          <div className="flex items-center gap-2">
+            <strong>{draft.index == null ? '새 선형' : `${draft.index + 1}번 선형 편집`}</strong>
+            <Select
+              aria-label="선형 종류"
+              className="ml-auto h-8 w-36"
+              value={draft.kind}
+              onChange={(e) => {
+                const kind = e.target.value as Kind;
+                update((d) => ({ ...d, kind }));
+                setDrawing(kind !== 'schematic');
+              }}
+            >
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {codeLabel('planGeometryKind', k)}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {draft.kind === 'schematic' ? (
+            <>
+              <p className="text-xs text-fg-muted">지도에서 역을 차례로 클릭하세요(아래에서 찾아 더해도 됩니다).</p>
+              <ol className="flex flex-col gap-0.5" data-testid="via-list">
+                {draft.via.map((v, i) => (
+                  <li key={`${v.id}-${i}`} className="flex items-center gap-1 text-xs">
+                    <span className="w-5 text-right text-fg-muted">{i + 1}.</span>
+                    <span>{v.name}</span>
+                    <span className="text-fg-muted">{v.id}</span>
+                    <span className="ml-auto flex gap-0.5">
+                      <button
+                        type="button"
+                        aria-label="위로"
+                        disabled={i === 0}
+                        onClick={() =>
+                          update((d) => {
+                            const via = [...d.via];
+                            [via[i - 1], via[i]] = [via[i]!, via[i - 1]!];
+                            return { ...d, via };
+                          })
+                        }
+                      >
+                        <ArrowUp className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="아래로"
+                        disabled={i === draft.via.length - 1}
+                        onClick={() =>
+                          update((d) => {
+                            const via = [...d.via];
+                            [via[i + 1], via[i]] = [via[i]!, via[i + 1]!];
+                            return { ...d, via };
+                          })
+                        }
+                      >
+                        <ArrowDown className="size-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="빼기"
+                        onClick={() => update((d) => ({ ...d, via: d.via.filter((_, j) => j !== i) }))}
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <AddStation
+                onAdd={(v) => update((d) => ({ ...d, via: [...d.via, v] }))}
+                stations={stations.data ?? null}
+              />
+              <label className="flex items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={draft.curved}
+                  onChange={(e) => update((d) => ({ ...d, curved: e.target.checked }))}
+                />
+                곡선으로 잇기(미리 보기·저장. 끄면 경유역 직선)
+              </label>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  size="sm"
+                  variant={drawing ? 'secondary' : 'outline'}
+                  onClick={() => setDrawing((x) => !x)}
+                  data-testid="draw-toggle"
+                >
+                  <Pencil className="size-3.5" /> {drawing ? '그리기 끝' : '이어 그리기'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!draft.lines[draft.lines.length - 1]?.length}
+                  onClick={() => update((d) => ({ ...d, lines: [...d.lines, []] }))}
+                >
+                  새 줄
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => update((d) => ({ ...d, lines: [[]] }))}>
+                  모두 지우기
+                </Button>
+              </div>
+              <p className="text-xs text-fg-muted">
+                지도를 클릭하면 꼭짓점이 더해지고, 꼭짓점을 끌면 옮겨집니다. 꼭짓점{' '}
+                {draft.lines.reduce((s, l) => s + l.length, 0)}개 · 줄 {draft.lines.filter((l) => l.length).length}개
+              </p>
+              <Textarea
+                aria-label="GeoJSON 붙여넣기"
+                placeholder="GeoJSON(LineString·MultiLineString·Feature) 붙여넣기 — 좌표는 [경도, 위도]"
+                value={paste}
+                onChange={(e) => setPaste(e.target.value)}
+                className="min-h-16 font-mono text-xs"
+              />
+              <Button size="sm" variant="outline" disabled={!paste.trim()} onClick={applyPaste}>
+                붙여 넣은 선으로 바꾸기
+              </Button>
+            </>
+          )}
+
+          <div className="rounded bg-muted px-2 py-1 text-xs" data-testid="draft-length">
+            길이 <strong>{km.toFixed(2)}km</strong>
+            {planId ? (
+              <span className="block text-fg-muted">
+                계획 연장 {refs.length ? refs.map((r) => `${r.length_km}km`).join(' / ') : '미확인'}
+                {refs[0]?.length_km ? ` (차이 ${(km - refs[0].length_km).toFixed(2)}km)` : ''}
+              </span>
+            ) : null}
+          </div>
+
+          <div data-testid="geometry-source">
+            <Label>출처(필수)</Label>
+            <RefInput
+              target="source"
+              value={draft.source_id}
+              onChange={(v) => update((d) => ({ ...d, source_id: v }))}
+            />
+          </div>
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-center gap-2">
+            <Label htmlFor="geom-accuracy">정확도(m)</Label>
+            <Input
+              id="geom-accuracy"
+              inputMode="numeric"
+              value={draft.accuracy_m}
+              onChange={(e) => update((d) => ({ ...d, accuracy_m: e.target.value.trim() }), false)}
+            />
+            <Label htmlFor="geom-method">방법 메모</Label>
+            <Input
+              id="geom-method"
+              value={draft.method_note}
+              placeholder="예: 기본계획 도면 1:25,000 에서 추출"
+              onChange={(e) => update((d) => ({ ...d, method_note: e.target.value }), false)}
+            />
+            <Label htmlFor="geom-note">비고</Label>
+            <Input
+              id="geom-note"
+              value={draft.note}
+              onChange={(e) => update((d) => ({ ...d, note: e.target.value }), false)}
+            />
+          </div>
+          {problems.length ? (
+            <ul className="text-xs text-warn" data-testid="draft-problems">
+              {problems.map((p) => (
+                <li key={p}>· {p}</li>
+              ))}
+            </ul>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!!problems.length || save.isPending} onClick={submit}>
+              {save.isPending ? '저장 중…' : '선형 저장'}
+            </Button>
+            <Button size="sm" variant="outline" disabled={!past.length} onClick={undo}>
+              <Undo2 className="size-3.5" /> 되돌리기
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                set(null, []);
+                setDrawing(false);
+              }}
+            >
+              취소
+            </Button>
+          </div>
+          <p className="text-[11px] text-fg-muted">
+            저장하면 노선의 다른 선형은 그대로 두고 이 선형만 더하거나 바꿉니다. OSM 선형을 따라 그리지
+            마세요(ODbL·C-6).
+          </p>
+        </Card>
+      ) : null}
+
+      <section className="mt-auto text-[11px] text-fg-muted">
+        <ul className="flex flex-wrap gap-x-3 gap-y-0.5">
+          {KINDS.map((k) => (
+            <li key={k} className="flex items-center gap-1">
+              <span className="inline-block h-0.5 w-4" style={{ background: KIND_COLORS[k] }} />
+              {codeLabel('planGeometryKind', k)}
+            </li>
+          ))}
+          <li className="flex items-center gap-1">
+            <span className="inline-block h-1.5 w-4" style={{ background: LINE_SHAPE_COLOR, opacity: 0.5 }} /> 노선 표시
+            선형
+          </li>
+          {planId ? (
             <li className="flex items-center gap-1">
-              <span className="inline-block h-1.5 w-4" style={{ background: LINE_SHAPE_COLOR, opacity: 0.5 }} /> 노선
+              <span className="inline-block h-2 w-4" style={{ background: PLAN_SHAPE_COLOR, opacity: 0.35 }} /> 계획
               표시 선형
             </li>
-            {planId ? (
-              <li className="flex items-center gap-1">
-                <span className="inline-block h-2 w-4" style={{ background: PLAN_SHAPE_COLOR, opacity: 0.35 }} /> 계획
-                표시 선형
-              </li>
-            ) : null}
-            <li className="flex items-center gap-1">
-              <span className="inline-block h-1 w-4 bg-[#DC2626]" /> 편집 중
-            </li>
-          </ul>
-          {attribution ? <p className="mt-1">노선 선형 {attribution}</p> : null}
-        </section>
-      </aside>
+          ) : null}
+          <li className="flex items-center gap-1">
+            <span className="inline-block h-1 w-4 bg-[#DC2626]" /> 편집 중
+          </li>
+        </ul>
+        {attribution ? <p className="mt-1">노선 선형 {attribution}</p> : null}
+      </section>
+    </aside>
+  );
+  const hint =
+    draft?.kind === 'schematic' ? (
+      <div className="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-fg shadow">
+        경유역을 차례로 클릭하세요 ({draft.via.length}개)
+      </div>
+    ) : drawing ? (
+      <div className="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-fg shadow">
+        지도를 클릭해 꼭짓점을 더하세요
+      </div>
+    ) : null;
+
+  // 공용 지도: 왼쪽 목록만(지도 칸은 EditWorkspace), 안내는 지도 위 띄움으로
+  if (embed)
+    return (
+      <>
+        {aside}
+        {embed.overlay && hint ? createPortal(hint, embed.overlay) : null}
+      </>
+    );
+  return (
+    <div className="absolute inset-0 flex">
+      {aside}
       <div className="relative min-w-0 flex-1">
         <div className="absolute inset-0">
-          <div ref={container} className="h-full w-full" data-testid="geometry-map" />
+          <div ref={own.container} className="h-full w-full" data-testid="geometry-map" />
         </div>
-        {draft?.kind === 'schematic' ? (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-fg shadow">
-            경유역을 차례로 클릭하세요 ({draft.via.length}개)
-          </div>
-        ) : drawing ? (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-primary px-3 py-1.5 text-xs text-primary-fg shadow">
-            지도를 클릭해 꼭짓점을 더하세요
-          </div>
-        ) : null}
+        {hint}
       </div>
     </div>
   );

@@ -15,7 +15,7 @@ import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CONSTRUCTION_LINE, isConstructionExpression, NO_COLOR_LINE, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Empty, Input, Label } from '@k-raildex/ui';
-import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, MapPin, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, MapPin, Move, RotateCcw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { kmRegressions, type LsRow } from '../lib/line-stations';
@@ -27,6 +27,7 @@ import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, OVERLAY_BEFORE, useMapPick } from './pick';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
+import { StopCoordFix } from './StopCoordFix';
 
 /** 노선색이 없을 때(선·순서 표식·점선) — 지도와 같은 검정에 가까운 색 */
 const DEFAULT_COLOR = NO_COLOR_LINE;
@@ -91,7 +92,10 @@ export function LineMapEditor({
   const [placingId, setPlacingId] = useState<string | null>(null);
   const [pendingCoord, setPendingCoord] = useState<Coord | null>(null);
   const [placed, setPlaced] = useState<Map<string, Coord>>(() => new Map());
-  const busy = adding || !!placingId;
+  /** 좌표 고치기(2026-11-30): 켜면 정거장 역 그룹 표식을 끌어 옮긴다. moved = 저장 전 옮긴 좌표 */
+  const [fixing, setFixing] = useState(false);
+  const [moved, setMoved] = useState<Map<string, Coord>>(() => new Map());
+  const busy = adding || !!placingId || fixing;
   // 역 그룹 추가·좌표 찍기 중에는 OSM 객체 팝업도 끈다
   useMapBusy(map, busy);
 
@@ -122,7 +126,23 @@ export function LineMapEditor({
   const clearLine = () => {
     if (ls.dirty && !window.confirm('저장하지 않은 정거장 순서 변경이 있습니다. 버리고 노선 선택을 해제할까요?'))
       return;
+    if (
+      moved.size &&
+      !window.confirm(`저장하지 않은 좌표 변경 ${moved.size}곳이 있습니다. 버리고 노선 선택을 해제할까요?`)
+    )
+      return;
     onLineChange(null);
+  };
+  const toggleFixing = () => {
+    if (
+      fixing &&
+      moved.size &&
+      !window.confirm(`저장하지 않은 좌표 변경 ${moved.size}곳을 버리고 좌표 고치기를 끌까요?`)
+    )
+      return;
+    setMoved(new Map());
+    setAdding(false);
+    setFixing((v) => !v);
   };
 
   // 노선이 바뀌면 추가 모드·안내를 끈다
@@ -131,6 +151,8 @@ export function LineMapEditor({
     setMessage(null);
     setPlacingId(null);
     setPendingCoord(null);
+    setFixing(false);
+    setMoved(new Map());
   }, [lineId]);
 
   /** 역 id → 지도 좌표·이름(mv_map_station) */
@@ -146,6 +168,7 @@ export function LineMapEditor({
   }, [stations.data]);
   /** 지도 역 점(여객역) → 없으면 역 자체 좌표(화물역·신호장·조차장은 지도 역 점에 없다) */
   const coordOf = (r: LsRow): Coord | null =>
+    moved.get(r.station_id) ??
     placed.get(r.station_id) ??
     stationInfo.get(r.station_id)?.coord ??
     (r.station_geom ? [r.station_geom.lng, r.station_geom.lat] : null);
@@ -180,7 +203,7 @@ export function LineMapEditor({
         .filter((g) => g.length >= 2)
         .map((g) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: g }, properties: { color } })),
     };
-  }, [rows, stationInfo, color, placed]);
+  }, [rows, stationInfo, color, placed, moved]);
 
   // 노선 선·역 그룹·시설 레이어는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 노선 강조·순서 선만(역 그룹 점 아래)
   useGeoJsonLayer(map, 'lm-sel', selFc, SEL_LAYERS, OVERLAY_BEFORE);
@@ -209,11 +232,13 @@ export function LineMapEditor({
   }, [map, lineId, ls.query.data, stations.data, selFc]);
 
   // 순서 번호 표식(클릭은 지도로 통과)
-  const markerKey = JSON.stringify(rows.map((r) => [r.station_id, coordOf(r)])) + color + (placingId ?? '');
+  const markerKey =
+    JSON.stringify(rows.map((r) => [r.station_id, coordOf(r)])) + color + (placingId ?? '') + (fixing ? 'fix' : '');
   useEffect(() => {
     for (const m of markers.current) m.remove();
     markers.current = [];
-    if (!map) return;
+    // 좌표 고치기 중에는 끌 수 있는 표식(StopCoordFix)이 대신 그린다
+    if (!map || fixing) return;
     rows.forEach((r, i) => {
       const c = coordOf(r);
       if (!c || r.station_id === placingId) return;
@@ -351,7 +376,16 @@ export function LineMapEditor({
   };
   // Esc = 추가 모드 끄기, 아니면 노선 선택 해제(입력 칸에서는 무시)
   const escRef = useRef<() => void>(() => {});
-  escRef.current = () => (placingId ? cancelPlacing() : adding ? setAdding(false) : lineId ? clearLine() : undefined);
+  escRef.current = () =>
+    placingId
+      ? cancelPlacing()
+      : adding
+        ? setAdding(false)
+        : fixing
+          ? toggleFixing()
+          : lineId
+            ? clearLine()
+            : undefined;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -439,9 +473,19 @@ export function LineMapEditor({
               <div className="flex flex-col gap-1 border-b border-border px-3 py-2">
                 <Button
                   size="sm"
+                  variant={fixing ? 'default' : 'outline'}
+                  aria-pressed={fixing}
+                  disabled={!!placingId || adding}
+                  data-testid="lm-fix-toggle"
+                  onClick={toggleFixing}
+                >
+                  <Move className="size-3.5" /> {fixing ? '좌표 고치는 중 — 끄기' : '좌표 고치기(표식 끌기)'}
+                </Button>
+                <Button
+                  size="sm"
                   variant={adding ? 'default' : 'outline'}
                   aria-pressed={adding}
-                  disabled={!!placingId}
+                  disabled={!!placingId || fixing}
                   onClick={() => {
                     setAdding((v) => !v);
                     setMessage(null);
@@ -465,6 +509,23 @@ export function LineMapEditor({
                   </p>
                 ) : null}
               </div>
+              {fixing && lineId ? (
+                <StopCoordFix
+                  map={map}
+                  lineId={lineId}
+                  rows={rows}
+                  color={color}
+                  moved={moved}
+                  setMoved={setMoved}
+                  onSaved={(coords) =>
+                    setPlaced((m) => {
+                      const next = new Map(m);
+                      for (const [id, c] of coords) next.set(id, c);
+                      return next;
+                    })
+                  }
+                />
+              ) : null}
               {regress.size ? (
                 <p className="flex items-center gap-1 border-b border-border bg-warn/10 px-3 py-1.5 text-xs text-warn">
                   <AlertTriangle className="size-3.5" /> km 역행 {regress.size}곳 — 순서나 km 를 확인하세요(V-S04)
@@ -507,6 +568,11 @@ export function LineMapEditor({
                               {r.station_name_ko ?? <StationName id={r.station_id} />}
                             </Link>
                             {!r.id ? <Badge tone="good">새 행</Badge> : null}
+                            {moved.has(r.station_id) ? (
+                              <Badge tone="warn" data-testid="lm-moved">
+                                좌표 바뀜
+                              </Badge>
+                            ) : null}
                             {r.branch ? <Badge>지선 {r.branch}</Badge> : null}
                             {r.station_kind && r.station_kind !== 'station' && isCode('stationKind', r.station_kind) ? (
                               <Badge>{codeLabel('stationKind', r.station_kind)}</Badge>

@@ -1,7 +1,8 @@
 /**
- * 역·시설·노선 편집(2026-11-28 통합): 지도 하나를 세 편집 목록이 함께 쓴다.
- * 대상(역 그룹·시설·노선)은 왼쪽 목록의 필터일 뿐이다(사용자 지시) — 지도 레이어(노선 선·시설 선로·역 그룹 점·시설 점)는
- * 여기서 한 번만 그려 어느 대상이든 똑같다. 목록은 고른 것의 표시(표식·고른 노선 강조·순서 번호)만 더한다.
+ * 지도 편집(2026-11-28 통합, 2026-11-30 노선 지도 편집까지 합침): 지도 하나를 모든 편집 목록이 함께 쓴다.
+ * 대상(역 그룹·시설·노선)과 노선의 하위 탭(정거장·선형·OSM 대응)은 왼쪽 목록을 바꿀 뿐이다(사용자 지시) —
+ * 지도 레이어(노선 선·시설 선로·역 그룹 점·시설 점)는 여기서 한 번만 그려 어느 대상이든 똑같다.
+ * 목록은 고른 것의 표시(표식·고른 노선 강조·순서 번호·선형 초안·OSM way)만 더한다. 대상·탭을 바꿔도 지도는 다시 만들지 않는다.
  * OSM 역·시설 객체(참고, ODbL)도 여기서 그린다(OsmFeatureLayer — 켜고 끌 수 있음, 표시만).
  */
 import { useRef, useState, type ReactNode } from 'react';
@@ -19,6 +20,8 @@ import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 import { EditMap } from './EditMap';
 import { FacilityEditMap } from './FacilityEditMap';
 import { LineMapEditor } from './LineMapEditor';
+import { OsmMappingCheck } from './OsmMappingCheck';
+import { PlanGeometryEditor } from './PlanGeometryEditor';
 import { OsmFeatureToggle, useOsmFeatureLayer, useOsmFeatureToggle } from './OsmFeatureLayer';
 import type { PickKind } from './pick';
 
@@ -35,6 +38,17 @@ export interface MapPanelProps {
   onPick: (kind: PickKind, id: string) => void;
 }
 
+/** 자기 지도를 만드는 화면(선형·OSM 매핑 점검)을 이 공용 지도에 끼울 때 넘기는 것 */
+export type MapEmbed = Pick<MapPanelProps, 'map' | 'overlay' | 'keepView'>;
+
+/** 노선 대상의 하위 탭: 정거장 · 선형 · OSM 대응 */
+export type LineMapMode = 'stops' | 'shape' | 'osm';
+export const LINE_MAP_MODES: readonly [LineMapMode, string][] = [
+  ['stops', '정거장'],
+  ['shape', '선형'],
+  ['osm', 'OSM 대응'],
+];
+
 const LINE_LAYERS = currentLineLayers('current-lines');
 const PLAN_LINE_LAYERS = planOnlyLineLayers('plan-lines');
 const TRACK_LAYERS = facilityTrackLayers('facility-tracks');
@@ -45,25 +59,32 @@ const MAP_TESTID: Record<PickKind, string> = { station: 'edit-map', facility: 'f
 
 export function EditWorkspace({
   target,
+  lineMode,
   facilityId,
   lineId,
   onPick,
   onFacility,
   onLine,
+  onPlan,
 }: {
   target: PickKind;
+  /** 노선 대상의 하위 탭 */
+  lineMode: LineMapMode;
   facilityId: string | null;
   lineId: string | null;
   onPick: (kind: PickKind, id: string | null) => void;
   onFacility: (id: string | null) => void;
   onLine: (id: string | null) => void;
+  /** [선형] 탭에서 이 노선을 잇는 계획을 누르면 → 계획 선형 화면 */
+  onPlan: (planId: string, lineId: string | null) => void;
 }) {
   const { container, map } = useMapLibre();
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
-  // 처음 연 대상만 고른 것으로 지도를 옮긴다(주소로 들어온 경우). 대상을 바꾼 뒤에는 지도를 그대로 둔다
-  const first = useRef(target);
+  // 처음 연 대상·탭만 고른 것으로 지도를 옮긴다(주소로 들어온 경우). 대상·탭을 바꾼 뒤에는 지도를 그대로 둔다
+  const view = target === 'line' ? `line:${lineMode}` : target;
+  const first = useRef(view);
   const switched = useRef(false);
-  if (target !== first.current) switched.current = true;
+  if (view !== first.current) switched.current = true;
   const common: MapPanelProps = { map, overlay, keepView: switched.current, onPick };
   // OSM 객체 점 — 부모 효과는 자식(BaseLayers) 뒤에 돌므로 역 그룹 점 아래에 끼울 수 있다
   const [osmOn, setOsmOn] = useOsmFeatureToggle();
@@ -71,6 +92,21 @@ export function EditWorkspace({
 
   let panel: ReactNode;
   if (target === 'facility') panel = <FacilityEditMap {...common} facilityId={facilityId} onSelect={onFacility} />;
+  else if (target === 'line' && lineMode === 'shape')
+    panel = (
+      <PlanGeometryEditor
+        embed={common}
+        planId={null}
+        lineId={lineId}
+        lineOnly
+        onChange={(p) => {
+          if (p.plan) onPlan(p.plan, p.line ?? lineId);
+          else if ('line' in p) onLine(p.line ?? null);
+        }}
+      />
+    );
+  else if (target === 'line' && lineMode === 'osm')
+    panel = <OsmMappingCheck embed={common} lineId={lineId} onLineChange={onLine} />;
   else if (target === 'line') panel = <LineMapEditor {...common} lineId={lineId} onLineChange={onLine} />;
   else panel = <EditMap {...common} />;
 

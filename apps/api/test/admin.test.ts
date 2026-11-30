@@ -478,3 +478,31 @@ describe('계획에 노선 더하기(LG.6, plans/:id/lines)', () => {
     ]);
   });
 });
+
+describe('역 그룹 좌표 한꺼번에 고치기(stations/coords)', () => {
+  it('여러 역 그룹을 한 변경 묶음으로, 근사 표시는 지우고 근거 출처는 geom 필드로, 오래된 version 은 409', async () => {
+    const ver = async (id: string) => (await req('GET', `/v1/admin/station/${id}`)).json().version as number;
+    const stale = await req('POST', '/v1/admin/stations/coords', {
+      items: [{ id: 'stn-fx-b', geom: { lat: 37.481, lng: 127.051 }, version: (await ver('stn-fx-b')) + 9 }],
+      coord_source: 'manual',
+    });
+    expect(stale.statusCode).toBe(409);
+    const r = await req('POST', '/v1/admin/stations/coords', {
+      items: [
+        { id: 'stn-fx-b', geom: { lat: 37.481, lng: 127.051 }, version: await ver('stn-fx-b') },
+        { id: 'stn-fx-d', geom: { lat: 37.421, lng: 127.151 } },
+      ],
+      coord_source: 'official',
+      source_id: 'src-fixture-notice',
+      note: '시험: 노선도 대조',
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ count: 2 });
+    const cs = (await req('GET', `/v1/admin/changesets/${r.json().changeset_id}`)).json();
+    expect(cs.ops.map((o: { entity_id: string }) => o.entity_id).sort()).toEqual(['stn-fx-b', 'stn-fx-d']);
+    const d = (await req('GET', '/v1/admin/station/stn-fx-d')).json().data;
+    expect(d).toMatchObject({ geom: { lat: 37.421, lng: 127.151 }, coord_source: 'official', coord_basis: null });
+    const b = (await req('GET', '/v1/admin/station/stn-fx-b')).json().data;
+    expect(b.sources).toContainEqual(expect.objectContaining({ source_id: 'src-fixture-notice', field: 'geom' }));
+  });
+});

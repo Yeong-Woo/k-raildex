@@ -13,6 +13,7 @@ import {
   lineStopTable,
   mergeLinePreview,
   planAddLineOps,
+  stationCoordOps,
   stopNeighbors,
   TRACE_ROOT_TYPES,
 } from '@k-raildex/domain';
@@ -28,6 +29,25 @@ const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
+const stationCoordsSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            id: idSchema('station'),
+            geom: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).strict(),
+            version: z.number().int().positive().optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+    coord_source: z.enum(['official', 'manual']),
+    source_id: idSchema('source').nullish(),
+    note: z.string().nullish(),
+  })
+  .strict();
 const mergeLineSchema = z
   .object({
     into_id: idSchema('line'),
@@ -199,6 +219,21 @@ export class AdminExtraController {
       `역 병합 ${id} → ${input.into_id}`,
     );
     return { ...this.svc.toWriteResponse(r, opts.dry_run), merged_id: id };
+  }
+
+  /**
+   * 역 그룹 좌표 한꺼번에 고치기(2026-11-30, dry_run 지원): 노선 지도 편집 [정거장]의 좌표 고치기 — 옮긴 역 그룹들을 한 변경 묶음으로.
+   * 항목 version 이 다르면 409. 근사 좌표 표시·좌표 빌려 오기는 지운다
+   */
+  @Post('stations/coords')
+  @HttpCode(200)
+  @RequireScope('admin:write')
+  async stationCoords(@Body() body: unknown, @Query() query: Q, @CurrentPrincipal() p: Principal) {
+    const input = stationCoordsSchema.parse(body ?? {});
+    const opts = writeOptionsSchema.parse(query);
+    const ops = await stationCoordOps(this.svc.db, input);
+    const r = await this.svc.apply(p, ops, opts, `역 그룹 좌표 ${ops.length}곳 고치기`);
+    return { ...this.svc.toWriteResponse(r, opts.dry_run), count: ops.length };
   }
 
   /** 노선 흡수 미리 보기(LG.7, 저장 없음): 붙일 위치·옮길 정거장(새 id)·합칠 같은 역 그룹 정거장·참조 수 */

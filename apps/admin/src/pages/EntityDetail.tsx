@@ -250,7 +250,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           {type === 'line' && !isNew && !deleted ? (
             <Link
               to="/map"
-              search={{ tool: 'line', mode: 'shape', line: id } as never}
+              search={{ tab: 'edit', target: 'line', mode: 'shape', line: id } as never}
               className={buttonVariants({ variant: 'outline' })}
               data-testid="line-geometry-edit"
             >

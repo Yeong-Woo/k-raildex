@@ -271,6 +271,7 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/map/current-stations', '현재 역 GeoJSON(mv_map_station)'],
     ['get', '/v1/admin/map/current-lines', '현재 노선 GeoJSON(mv_map_line, ODbL)'],
     ['get', '/v1/admin/map/plan-lines', 'OSM 선형이 없는 노선의 자체 선형 GeoJSON(v_line_shape)'],
+    ['post', '/v1/admin/stations/coords', '역 그룹 좌표 한꺼번에 고치기(한 변경 묶음, dry_run)'],
     ['get', '/v1/admin/lines/{id}/merge-preview', '노선 흡수 미리 보기(into_id·after_line_station_id)'],
     ['post', '/v1/admin/lines/{id}/merge', '노선 흡수(연장 구간 노선 → 본 노선, dry_run, 되돌리기 불가)'],
     ['post', '/v1/admin/plans/{id}/lines', '계획에 노선 더하기(새 노선·다른 안, 노선 만들기 + 계획 연결 한 변경 묶음)'],
