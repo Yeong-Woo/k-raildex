@@ -11,6 +11,7 @@ import {
   schemaGraph,
   schemaTrace,
   lineStopTable,
+  planAddLineOps,
   stopNeighbors,
   TRACE_ROOT_TYPES,
 } from '@k-raildex/domain';
@@ -26,6 +27,42 @@ const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
+const planAddLineSchema = z
+  .object({
+    plan_version: z.number().int().positive(),
+    line: z
+      .object({
+        id: idSchema('line'),
+        name_ko: z.string().optional(),
+        name_en: z.string().nullish(),
+        alternative_name: z.string().nullish(),
+        category: z.enum(codes.lineCategory.values).nullish(),
+        rail_class: z.enum(codes.railClass.values).nullish(),
+        status: z.literal('under_construction').nullish(),
+        parent_line_id: idSchema('line').nullish(),
+      })
+      .strict(),
+    link: z
+      .object({
+        role: z.enum(codes.planLineRole.values),
+        is_representative: z.boolean().optional(),
+        note: z.string().nullish(),
+      })
+      .strict(),
+    alternative_of: z
+      .object({
+        line_id: idSchema('line'),
+        base_alternative_name: z.string().nullish(),
+        copy_stops: z.boolean().optional(),
+      })
+      .strict()
+      .nullish(),
+    representative: z
+      .object({ source_id: idSchema('source').nullish(), note: z.string().nullish() })
+      .strict()
+      .nullish(),
+  })
+  .strict();
 
 @Controller('v1/admin')
 export class AdminExtraController {
@@ -153,6 +190,31 @@ export class AdminExtraController {
       `역 병합 ${id} → ${input.into_id}`,
     );
     return { ...this.svc.toWriteResponse(r, opts.dry_run), merged_id: id };
+  }
+
+  /**
+   * 계획에 노선 더하기(LG.6): [새 노선 만들기]·[다른 안 추가] — 노선 만들기 + 계획 연결을 한 변경 묶음으로(착공 전 노선은
+   * 계획 연결이 있어야 한다, V-H21). plan_version = 계획 version(다르면 409)
+   */
+  @Post('plans/:id/lines')
+  @HttpCode(200)
+  @RequireScope('admin:write')
+  async planAddLine(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Query() query: Q,
+    @CurrentPrincipal() p: Principal,
+  ) {
+    const input = planAddLineSchema.parse(body ?? {});
+    const opts = writeOptionsSchema.parse(query);
+    const ops = await planAddLineOps(this.svc.db, id, input);
+    const r = await this.svc.apply(
+      p,
+      ops,
+      opts,
+      input.alternative_of ? `다른 안 추가 ${id} → ${input.line.id}` : `새 노선 만들기 ${id} → ${input.line.id}`,
+    );
+    return { ...this.svc.toWriteResponse(r, opts.dry_run), plan_id: id, line_id: input.line.id, ops: ops.length };
   }
 
   @Get('lines/:id/stations')

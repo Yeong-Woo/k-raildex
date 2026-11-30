@@ -408,3 +408,73 @@ describe('역 병합', () => {
     expect(bad.statusCode).toBe(422);
   });
 });
+
+describe('계획에 노선 더하기(LG.6, plans/:id/lines)', () => {
+  const ver = async (id: string) => (await req('GET', `/v1/admin/plan/${id}`)).json().version as number;
+
+  it('새 노선: 착공 전 노선(상태 비움)과 계획 연결을 한 변경 묶음으로, 오래된 version 은 409', async () => {
+    const v = await ver('plan-fx-withdrawn');
+    const stale = await req('POST', '/v1/admin/plans/plan-fx-withdrawn/lines', {
+      plan_version: v + 5,
+      line: { id: 'line-fx-wd', name_ko: '철회 신선' },
+      link: { role: 'new' },
+    });
+    expect(stale.statusCode).toBe(409);
+    const r = await req('POST', '/v1/admin/plans/plan-fx-withdrawn/lines', {
+      plan_version: v,
+      line: { id: 'line-fx-wd', name_ko: '철회 신선' },
+      link: { role: 'new' },
+    });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toMatchObject({ line_id: 'line-fx-wd', ops: 2 });
+    const line = (await req('GET', '/v1/admin/line/line-fx-wd')).json().data;
+    expect(line).toMatchObject({
+      status: null,
+      category: null,
+      sources: [expect.objectContaining({ source_id: 'src-fixture-notice' })],
+    });
+    const plan = (await req('GET', '/v1/admin/plan/plan-fx-withdrawn')).json().data;
+    expect(plan.lines).toEqual([
+      expect.objectContaining({ line_id: 'line-fx-wd', role: 'new', is_representative: true }),
+    ]);
+  });
+
+  it('다른 안: 기준 안의 분류·합칠 노선을 물려받고 정거장(역 그룹)을 복사, 대표 근거가 없으면 거부(V-H22)', async () => {
+    const body = (v: number, extra: Record<string, unknown> = {}) => ({
+      plan_version: v,
+      line: { id: 'line-fx-ext-b', alternative_name: 'B안' },
+      link: { role: 'new' },
+      alternative_of: { line_id: 'line-fx-ext', base_alternative_name: 'A안', copy_stops: true },
+      ...extra,
+    });
+    const bad = await req('POST', '/v1/admin/plans/plan-fx-ext/lines', body(await ver('plan-fx-ext')));
+    expect(bad.statusCode).toBe(422);
+    expect(JSON.stringify(bad.json())).toContain('V-H22');
+    const r = await req(
+      'POST',
+      '/v1/admin/plans/plan-fx-ext/lines',
+      body(await ver('plan-fx-ext'), { representative: { note: '시험: 기본계획 노선안' } }),
+    );
+    expect(r.statusCode).toBe(200);
+    const b = (await req('GET', '/v1/admin/line/line-fx-ext-b')).json().data;
+    expect(b).toMatchObject({
+      alternative_name: 'B안',
+      category: 'metro',
+      rail_class: 'urban',
+      parent_line_id: 'line-fx-one',
+      status: null,
+    });
+    expect((await req('GET', '/v1/admin/line/line-fx-ext')).json().data.alternative_name).toBe('A안');
+    const stops = (await req('GET', '/v1/admin/lines/line-fx-ext-b/stations')).json().items;
+    expect(stops.map((s: { station_id: string; status: string }) => [s.station_id, s.status])).toEqual([
+      ['stn-fx-d', 'planned'],
+    ]);
+    const plan = (await req('GET', '/v1/admin/plan/plan-fx-ext')).json().data;
+    expect(
+      plan.lines.map((l: Record<string, unknown>) => [l.line_id, l.role, l.is_representative, l.representative_note]),
+    ).toEqual([
+      ['line-fx-ext', 'extends', true, '시험: 기본계획 노선안'],
+      ['line-fx-ext-b', 'extends', false, null],
+    ]);
+  });
+});

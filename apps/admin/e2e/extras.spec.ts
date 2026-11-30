@@ -244,7 +244,7 @@ test('역 상세: 중복 역을 [병합…]으로 합치고 [ID 변경…]으로
   for (const id of ['ls-fx-one--e2e-dup-a', 'ls-fx-two--e2e-dup-b']) await removeEntity(page, 'line-station', id);
 });
 
-test('계획 편집: 노선 없는 계획에 [새 노선 만들기]로 노선을 만들고 저장하면 이어진다(X-plan-no-line)', async ({
+test('계획 편집: 노선 없는 계획에 [새 노선 만들기]로 착공 전 노선을 만들어 바로 잇고, [다른 안 추가]로 B안을 더한다(X-plan-no-line·LG.6)', async ({
   page,
 }) => {
   const api = process.env.E2E_API_URL;
@@ -273,19 +273,39 @@ test('계획 편집: 노선 없는 계획에 [새 노선 만들기]로 노선을
   await expect(dlg.getByLabel('노선 id')).toHaveValue('line-e2e-noline');
   await expect(dlg.getByLabel('이름', { exact: true })).toHaveValue('이투이선');
   await dlg.getByLabel('노선 종류').selectOption('light_rail');
-  await dlg.getByLabel('철도 구분').selectOption('urban');
-  await expect(dlg).toContainText('src-fixture-notice');
+  await dlg.getByLabel(/^철도 구분/).selectOption('urban');
+  await expect(dlg).toContainText('계획의 출처를 노선 출처로');
   await page.getByTestId('new-line-create').click();
-  await expect(toast(page, '계획을 저장하면 연결됩니다')).toBeVisible();
+  // 노선 만들기 + 계획 연결이 한 변경 묶음(착공 전 노선은 계획 연결이 있어야 한다, V-H21) — 계획을 따로 저장하지 않는다
+  await expect(toast(page, '이 계획에 이었습니다')).toBeVisible();
   await expect(ed).not.toContainText('이어진 노선이 없습니다');
-
-  await page.getByRole('button', { name: /^저장/ }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: '저장', exact: true }).click();
-  await expect(toast(page, '저장했습니다')).toBeVisible();
   const plan = await (await page.request.get(`${api}/v1/admin/plan/plan-e2e-noline`)).json();
   expect(plan.data.lines).toEqual([expect.objectContaining({ line_id: 'line-e2e-noline', role: 'new' })]);
   const line = await (await page.request.get(`${api}/v1/admin/line/line-e2e-noline`)).json();
-  expect(line.data).toMatchObject({ status: 'planned', category: 'light_rail', rail_class: 'urban' });
+  expect(line.data).toMatchObject({ status: null, category: 'light_rail', rail_class: 'urban' });
+
+  // 다른 안 추가: 대표 안 근거를 적어야 만들 수 있다(V-H22), 기준 안에 A안 이름이 붙는다
+  await ed.getByTestId('alt-line-open').click();
+  const alt = page.getByTestId('alt-line-dialog');
+  await expect(alt.getByLabel('새 안 노선 id')).toHaveValue('line-e2e-noline-b');
+  await expect(page.getByTestId('alt-line-create')).toBeDisabled();
+  await alt.getByLabel(/^대표 안 근거/).fill('시험: 기본계획 노선안');
+  await page.getByTestId('alt-line-create').click();
+  await expect(toast(page, '노선 line-e2e-noline-b 를 만들어')).toBeVisible();
+  const plan2 = await (await page.request.get(`${api}/v1/admin/plan/plan-e2e-noline`)).json();
+  expect(plan2.data.lines).toEqual([
+    expect.objectContaining({
+      line_id: 'line-e2e-noline',
+      is_representative: true,
+      representative_note: '시험: 기본계획 노선안',
+    }),
+    expect.objectContaining({ line_id: 'line-e2e-noline-b', is_representative: false }),
+  ]);
+  const b = await (await page.request.get(`${api}/v1/admin/line/line-e2e-noline-b`)).json();
+  expect(b.data).toMatchObject({ alternative_name: 'B안', category: 'light_rail', status: null });
+  expect((await (await page.request.get(`${api}/v1/admin/line/line-e2e-noline`)).json()).data.alternative_name).toBe(
+    'A안',
+  );
   await page.goto('/quality?rule=X-plan-no-line');
   await expect(page.getByTestId('quality-items').locator('tr', { hasText: 'plan-e2e-noline' })).toHaveCount(0);
 });

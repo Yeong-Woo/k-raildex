@@ -69,6 +69,8 @@ const ID_FIELD_TARGET: Record<string, EntityType> = {
   service_id: 'service',
   from_line_station_id: 'line_station',
   to_line_station_id: 'line_station',
+  representative_source_id: 'source',
+  dropped_source_id: 'source',
   branch_from_id: 'line_station',
   train_class_id: 'train_class',
 };
@@ -186,4 +188,12 @@ export const CHILD_LABELS: Record<string, string> = {
   way_ids: 'OSM way id',
   share_with: '함께 쓰는 노선',
   connect_terminals: '끝 역까지 직선 연결',
+  // 계획 ↔ 노선(LG-1·LG-2): 대표 안·근거·안 탈락
+  is_representative: '대표 안',
+  representative_source_id: '대표 근거 출처',
+  representative_note: '대표 근거 메모',
+  dropped: '안 탈락',
+  dropped_source_id: '탈락 출처',
+  exclude_way_ids: '제외 OSM way id',
+  auto: '이름 자동 대응',
 };
