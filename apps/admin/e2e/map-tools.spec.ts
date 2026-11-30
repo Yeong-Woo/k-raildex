@@ -756,3 +756,13 @@ test('지도 편집 [노선] → [정거장] 좌표 고치기: 정거장 표식�
   expect(after.coord_source).toBe('manual');
   expect(after.geom).not.toEqual(before.geom);
 });
+
+test('상세 [지도] 탭: OSM 선로가 없는 노선도 표시 선형(자체 선형·OSM 계획 선로)으로 그린다', async ({ page }) => {
+  // 대체 신선(착공 전)은 도면 추출 선형만 있다 — "지도 없음"이 아니어야 한다
+  await page.goto('/data/line/line-fx-replace?tab=map');
+  await expect(page.getByTestId('entity-focus-map')).toBeVisible();
+  await waitMapReady(page, 'fx-lines');
+  const aside = page.getByTestId('entity-focus-list');
+  await expect(aside).toContainText('시험 2호선 대체 신선');
+  await expect(aside.locator('li', { hasText: '시험 2호선 대체 신선' }).getByText('지도 없음')).toHaveCount(0);
+});

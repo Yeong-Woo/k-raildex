@@ -1,11 +1,10 @@
 // 0008 상위 계획·계획 사업
-import { sql } from 'drizzle-orm';
 import { bigint, boolean, integer, numeric, pgTable, primaryKey, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { entityPk, fuzzy, meta, names, rec } from './columns';
-import { line, lineStation, station } from './network';
+import { line, lineStation } from './network';
 import { refRegion } from './reference';
 import { source } from './source';
-import { geometryMultiLineString, numericArray } from './types';
+import { geometryMultiLineString } from './types';
 
 const id = () => bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 const sourceIdRequired = () =>
@@ -155,18 +154,6 @@ export const planLine = pgTable(
   (t) => [primaryKey({ columns: [t.planId, t.lineId, t.role] })],
 );
 
-export const planStation = pgTable(
-  'plan_station',
-  {
-    planId: planIdCascade(),
-    stationId: text('station_id')
-      .notNull()
-      .references(() => station.id, { onUpdate: 'cascade' }),
-    role: text('role').notNull().default('new'),
-  },
-  (t) => [primaryKey({ columns: [t.planId, t.stationId] })],
-);
-
 export const planRegion = pgTable(
   'plan_region',
   {
@@ -189,20 +176,7 @@ export const planRelation = pgTable('plan_relation', {
   sourceId: sourceIdRequired(),
 });
 
-export const planGeometry = pgTable('plan_geometry', {
-  id: id(),
-  planId: planIdCascade(),
-  kind: text('kind').notNull(),
-  viaStationIds: text('via_station_ids').array(),
-  geom: geometryMultiLineString('geom'),
-  accuracyM: integer('accuracy_m'),
-  methodNote: text('method_note'),
-  sourceId: sourceIdRequired(),
-  note: text('note'),
-  ...meta(),
-});
-
-/** 노선 자체 선형(0063 LG — plan_geometry 와 같은 열, 계획 선형을 노선으로 옮긴다) */
+/** 노선 자체 선형(0063 LG — 옛 계획 선형 plan_geometry 를 옮겨 받음, 0068 에서 옛 표 삭제) */
 export const lineGeometry = pgTable('line_geometry', {
   id: id(),
   lineId: text('line_id')
@@ -216,34 +190,6 @@ export const lineGeometry = pgTable('line_geometry', {
   sourceId: sourceIdRequired(),
   note: text('note'),
   ...meta(),
-});
-
-/** 계획 OSM 계획 선로 대응(0056): OSM way 이름·id 만 보관(C-5). 선형은 뷰 osm.v_plan_proposed_way */
-export const planOsmMap = pgTable('plan_osm_map', {
-  planId: text('plan_id')
-    .primaryKey()
-    .references(() => plan.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
-  wayNames: text('way_names')
-    .array()
-    .notNull()
-    .default(sql`'{}'`),
-  wayIds: bigint('way_ids', { mode: 'number' })
-    .array()
-    .notNull()
-    .default(sql`'{}'`),
-  note: text('note'),
-  /** 0058: relation·범위 상자·공사 중 포함·제외 way·이름 자동 대응 */
-  relationIds: bigint('relation_ids', { mode: 'number' })
-    .array()
-    .notNull()
-    .default(sql`'{}'`),
-  bbox: numericArray('bbox'),
-  includeConstruction: boolean('include_construction').notNull().default(false),
-  excludeWayIds: bigint('exclude_way_ids', { mode: 'number' })
-    .array()
-    .notNull()
-    .default(sql`'{}'`),
-  auto: boolean('auto').notNull().default(true),
 });
 
 export const planWatchKeyword = pgTable(

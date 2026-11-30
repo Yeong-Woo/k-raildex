@@ -304,7 +304,8 @@ export async function reversePlans(db: Queryable): Promise<Obj[]> {
   const refs = group(await rows(db, `SELECT * FROM plan_ref ORDER BY plan_id, seq`), 'plan_id');
   const ev = group(await rows(db, `SELECT * FROM plan_stage_event ORDER BY plan_id, id`), 'plan_id');
   const pl = group(await rows(db, `SELECT * FROM plan_line ORDER BY plan_id`), 'plan_id');
-  const ps = group(await rows(db, `SELECT * FROM plan_station ORDER BY plan_id`), 'plan_id');
+  // LG(0068): 계획의 역 = 노선 정거장에서 계산(v_plan_station)
+  const ps = group(await rows(db, `SELECT * FROM v_plan_station ORDER BY plan_id`), 'plan_id');
   const pr = group(await rows(db, `SELECT * FROM plan_region ORDER BY plan_id`), 'plan_id');
   const rel = group(await rows(db, `SELECT * FROM plan_relation ORDER BY plan_id, id`), 'plan_id');
   return plans.map((p) => {
@@ -635,7 +636,7 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
   for (const r of await rows<{ k: string; n: string }>(
     db,
     `SELECT 'plan_line.' || role AS k, count(*) AS n FROM plan_line GROUP BY role
-     UNION ALL SELECT 'plan_station.' || role, count(*) FROM plan_station GROUP BY role`,
+     UNION ALL SELECT 'plan_station.' || role, count(*) FROM v_plan_station GROUP BY role`,
   ))
     roleStats[r.k] = Number(r.n);
 

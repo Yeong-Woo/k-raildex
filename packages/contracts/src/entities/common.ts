@@ -301,7 +301,7 @@ export interface ContractSet {
 
 /**
  * 자체 선형(plan_geometry·line_geometry 같은 모양, Q89 A·LG 0063). schematic = 경유역 ≥ 2, 그 밖 = geom 필수.
- * LG 재설계로 노선 선형(line_geometry)이 원천이 되고 plan_geometry 는 이관 뒤 폐지한다.
+ * LG 재설계로 노선 선형(line_geometry)이 원천이다(옛 계획 선형 plan_geometry 는 0068 에서 지움).
  */
 export const ownGeometrySchema = z
   .object({

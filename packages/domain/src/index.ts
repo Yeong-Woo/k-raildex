@@ -33,4 +33,3 @@ export * from './public';
 export * from './schema-graph';
 export * from './stops';
 export * from './address';
-export * from './lg-migrate';

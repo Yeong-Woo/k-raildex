@@ -11,8 +11,7 @@
   "scripts": {
     "check": "tsc -p tsconfig.json",
     "fixtures:load": "tsx src/cli-fixtures.ts",
-    "api-catalog:seed": "tsx src/cli-api-catalog.ts",
-    "lg:migrate": "tsx src/cli-lg-migrate.ts"
+    "api-catalog:seed": "tsx src/cli-api-catalog.ts"
   },
   "dependencies": {
     "@k-raildex/contracts": "workspace:*",

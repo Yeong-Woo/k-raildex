@@ -501,7 +501,7 @@ ALTER TABLE plan_line
   ADD COLUMN FUZZY(dropped),             -- 안 탈락(사실, LG-2): 날짜·출처
   ADD COLUMN dropped_source_id text REFERENCES source(id);
 -- 폐지: plan_geometry → line_geometry, plan_osm_map → line_osm_map, plan_station → line_station(LG-8).
---   0066 부터 계약·적용기 밖(이관 도구 lg-migrate 의 입력으로만 남음), 운영 이관을 적용한 뒤 0068 에서 DROP
+--   0066 부터 계약·적용기 밖(이관 도구 입력으로만 남음) → 운영 이관 적용 뒤 0068 에서 지움(2026-11-30, 옛 계산 뷰 포함)
 ```
 
 **파생 뷰(저장하지 않음).**

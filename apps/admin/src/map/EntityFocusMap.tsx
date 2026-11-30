@@ -193,10 +193,32 @@ export function EntityFocusMap({ type, id }: { type: EntityType; id: string }) {
     queryFn: () => api<MapFocus>(`/v1/admin/map/focus/${encodeURIComponent(type)}/${encodeURIComponent(id)}`),
   });
   // 다른 지도 화면과 같은 캐시 키
-  const lines = useQuery({
+  const osmLines = useQuery({
     queryKey: ['map', 'current-lines'],
     queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
   });
+  // OSM 완공·공사 선로가 없는 노선의 표시 선형(v_line_shape — 자체 선형·OSM 계획 선로, 2026-11-30: 포승~평택 철도처럼
+  // OSM 계획 선로만 있는 노선이 "지도 없음"이던 것). 공사 중처럼 점선으로 그린다
+  const planLines = useQuery({
+    queryKey: ['map', 'plan-lines'],
+    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/plan-lines'),
+  });
+  const lines = useMemo(() => {
+    if (osmLines.data === undefined || planLines.data === undefined) return { data: undefined };
+    const plan = (planLines.data?.features ?? []).map((x) => ({
+      ...x,
+      properties: { ...x.properties, is_construction: true },
+    }));
+    return {
+      data:
+        osmLines.data || plan.length
+          ? ({
+              ...(osmLines.data ?? { type: 'FeatureCollection' }),
+              features: [...(osmLines.data?.features ?? []), ...plan],
+            } as FeatureCollection)
+          : osmLines.data,
+    };
+  }, [osmLines.data, planLines.data]);
   const stations = useQuery({
     queryKey: ['map', 'current-stations'],
     queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),

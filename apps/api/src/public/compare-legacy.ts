@@ -128,7 +128,7 @@ const EXPLAIN: Record<string, string> = {
     '개통 예정 = 가장 최근에 발표된 opened 기대 일정(plan_milestone, Q88·Q94 A: 공식·보도 근거만). 기존 target_open 에 근거 없는 값이 있었으면 이관 때 빠졌다(목표 미정).',
   'plan.areas': '계획 권역 = plan_region 권역 + 전국 사업(is_national·고속 철도 반영)이면 national(v_plan_area).',
   'plan.line_ids': '계획 ↔ 노선 = plan_line(역할 포함). 역할 판정 때 대상에서 빠진 노선이 있으면 차이.',
-  'plan.station_ids': '계획 ↔ 역 = plan_station(역할 포함).',
+  'plan.station_ids': '계획 ↔ 역 = 노선 정거장에서 계산(v_plan_station, LG — 옛 plan_station 은 0068 에서 지움).',
   'plan.programs': '상위 계획 id 는 pp- 접두사로 바뀌었다(Q69 A) — id_redirect 로 옛 id 를 새 id 로 바꿔 비교한다.',
   'plan.stage_history_count': '단계 이력 행 수(plan_stage_event). 이관 뒤 이력 보강·정리.',
 };

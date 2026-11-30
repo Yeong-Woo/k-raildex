@@ -72,8 +72,8 @@ export interface SchemaSearch {
 
 /** 핵심 흐름 관계도(사용자 요청: 계획·노선·정거장·역 그룹·시설·지도 선형·OSM relation) */
 const CORE_LAYERS: string[][] = [
-  ['plan', 'plan_geometry'],
-  ['plan_line', 'plan_station'],
+  ['plan', 'plan_line'],
+  ['line_geometry'],
   ['line', 'line_operator'],
   ['line_station', 'facility_line'],
   ['station', 'facility'],

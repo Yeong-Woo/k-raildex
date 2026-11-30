@@ -629,13 +629,12 @@ async function renameId(
     newId,
     reason ?? null,
   ]);
-  // 배열 열(노선 개략 선형 경유역)은 FK 가 아니라 직접 바꾼다. 옛 계획 선형(plan_geometry)은 LG 이관 입력이라 함께 맞춘다(0068 에서 지움)
+  // 배열 열(노선 개략 선형 경유역)은 FK 가 아니라 직접 바꾼다
   if (type === 'station') {
-    for (const t of ['line_geometry', 'plan_geometry'])
-      await ctx.db.query(
-        `UPDATE ${t} SET via_station_ids = array_replace(via_station_ids, $1, $2) WHERE $1 = ANY (via_station_ids)`,
-        [id, newId],
-      );
+    await ctx.db.query(
+      `UPDATE line_geometry SET via_station_ids = array_replace(via_station_ids, $1, $2) WHERE $1 = ANY (via_station_ids)`,
+      [id, newId],
+    );
   }
   const table = ENTITY_SPECS[type].table;
   await ctx.db.query(`UPDATE "${table}" SET last_changeset_id = $2, updated_by = $3 WHERE id = $1`, [
@@ -709,7 +708,6 @@ async function mergeStation(
   }
   // from 을 가리키는 행 → into (PK 충돌이면 from 쪽 행을 지움)
   for (const [table, col, keyCols] of [
-    ['plan_station', 'station_id', ['plan_id']],
     ['transfer_center_station', 'station_id', ['center_id']],
     ['event_target', 'entity_id', ['event_id']],
   ] as const) {
@@ -726,11 +724,10 @@ async function mergeStation(
   await db.query(`UPDATE station SET coord_same_as_id = $2 WHERE coord_same_as_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE line SET start_station_id = $2 WHERE start_station_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE line SET end_station_id = $2 WHERE end_station_id = $1`, [fromId, intoId]);
-  for (const t of ['line_geometry', 'plan_geometry'])
-    await db.query(
-      `UPDATE ${t} SET via_station_ids = array_replace(via_station_ids, $1, $2) WHERE $1 = ANY (via_station_ids)`,
-      [fromId, intoId],
-    );
+  await db.query(
+    `UPDATE line_geometry SET via_station_ids = array_replace(via_station_ids, $1, $2) WHERE $1 = ANY (via_station_ids)`,
+    [fromId, intoId],
+  );
   await moveCommon(db, fromId, intoId, { keepSources: true });
   if (from.name_ko !== intoBefore.name_ko) {
     await db.query(
