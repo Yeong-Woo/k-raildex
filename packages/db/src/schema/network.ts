@@ -57,8 +57,9 @@ export const station = pgTable('station', {
 export const line = pgTable('line', {
   id: entityPk(),
   ...names({ hanja: true }),
-  category: text('category').notNull(),
-  railClass: text('rail_class').notNull(),
+  /** 착공 전 노선은 비울 수 있다(0065 — 모르면 미확인) */
+  category: text('category'),
+  railClass: text('rail_class'),
   isWideArea: boolean('is_wide_area'),
   wideAreaNote: text('wide_area_note'),
   passengerService: boolean('passenger_service').notNull().default(true),

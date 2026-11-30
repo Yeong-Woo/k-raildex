@@ -69,7 +69,7 @@ SELECT o.line_id, o.way_id, o.is_construction, o.geom
   JOIN owner ow ON ow.way_id = o.way_id AND ow.line_id <> o.line_id
   JOIN line_osm_map m ON m.line_id = o.line_id AND ow.line_id = ANY (m.share_with);
 
--- 3) 착공 전 노선의 OSM 계획 선로(LG-5) — osm.v_plan_proposed_way(0060)와 같은 규칙을 노선 단위로.
+-- 3) 개통 전 노선의 OSM 계획 선로(LG-5) — osm.v_plan_proposed_way(0060)와 같은 규칙을 노선 단위로.
 --    지정(relation 구성 way · 선로 이름 · 선로 id) ∪ 자동(노선 이름 = 선로 이름, osm.norm_name). 안끼리 같은 선로를 가질 수 있다(공유).
 CREATE VIEW osm.v_line_proposed_way AS
 WITH pw AS (
@@ -77,8 +77,8 @@ WITH pw AS (
          osm.norm_name(w.tags->>'name') AS n1, osm.norm_name(w.tags->>'name:ko') AS n2
     FROM osm.way w
    WHERE osm.is_proposed_way(w.tags)
-), pre AS (   -- 착공 전 노선(상태 비움)
-  SELECT l.id, l.name_ko FROM line l WHERE l.deleted_at IS NULL AND l.status IS NULL
+), pre AS (   -- 개통 전 노선(착공 전 + 공사 중 — OSM 이 공사 시작 뒤에도 계획 선로로 두는 경우가 있다)
+  SELECT l.id, l.name_ko FROM line l WHERE l.deleted_at IS NULL AND (l.status IS NULL OR l.status = 'under_construction')
 ), m AS (
   SELECT m.* FROM line_osm_map m JOIN pre ON pre.id = m.line_id
 ), cand AS (
@@ -114,21 +114,31 @@ SELECT g.line_id, g.kind,
  GROUP BY g.line_id, g.kind;
 
 -- 5) OSM 공사 선형 ∪ 자체 선형(0055 를 노선 단위로): 착공 전·공사 중 노선의 자체 선형(official 우선, 없으면 traced) 중
---    그 노선 OSM 선형에서 300m 밖 부분(500m 이상 조각). 계산이 무거워 물리화(refresh_derived)
+--    그 노선 OSM 선형과 그 노선을 만드는 계획의 기존 노선 구간(0052)에서 300m 밖 부분(500m 이상 조각).
+--    계산이 무거워 물리화(refresh_derived)
 CREATE MATERIALIZED VIEW mv_line_own_gap AS
 WITH osm_pre AS (   -- 개통 전 노선의 OSM 선형(완공·공사 모두)
   SELECT g.line_id, ST_Collect(g.geom) AS geom
     FROM osm.v_line_geometry g JOIN line l ON l.id = g.line_id AND l.deleted_at IS NULL
    WHERE l.status IS NULL OR l.status = 'under_construction'
    GROUP BY g.line_id
+), sec AS (   -- 이 노선을 만드는(대표·미탈락) 계획의 기존 노선 구간 — 공용 구간을 자체 선형으로 다시 그리지 않게(0055 와 같음)
+  SELECT pl.line_id, ST_Collect(v.geom) AS geom
+    FROM plan_line pl JOIN v_plan_line_section v ON v.plan_id = pl.plan_id
+   WHERE pl.role IN ('new', 'extends') AND pl.is_representative AND pl.dropped_precision IS NULL
+   GROUP BY pl.line_id
 ), own AS (
   SELECT DISTINCT ON (o.line_id) o.line_id, o.kind, o.geom
     FROM v_line_own_geometry o WHERE o.kind IN ('official', 'traced')
    ORDER BY o.line_id, CASE o.kind WHEN 'official' THEN 0 ELSE 1 END
 ), d AS (
   SELECT own.line_id, own.kind,
-         ST_Difference(own.geom, ST_Buffer(ST_ClipByBox2D(o.geom, ST_Expand(own.geom, 0.01))::geography, 300)::geometry) AS geom
+         ST_Difference(
+           ST_Difference(own.geom, ST_Buffer(ST_ClipByBox2D(o.geom, ST_Expand(own.geom, 0.01))::geography, 300)::geometry),
+           coalesce(ST_Buffer(ST_ClipByBox2D(sec.geom, ST_Expand(own.geom, 0.01))::geography, 300)::geometry,
+                    ST_SetSRID('GEOMETRYCOLLECTION EMPTY'::geometry, 4326))) AS geom
     FROM own JOIN osm_pre o ON o.line_id = own.line_id
+    LEFT JOIN sec ON sec.line_id = own.line_id
 ), pieces AS (
   SELECT d.line_id, d.kind, (ST_Dump(ST_CollectionExtract(d.geom, 2))).geom AS geom FROM d
 )
@@ -173,7 +183,7 @@ SELECT p.line_id, p.source AS quality, p.manual,
   FROM pick p LEFT JOIN mv_line_own_gap gap ON gap.line_id = p.line_id;
 
 -- 7) 계획 표시 선형(LG — 저장하지 않는 계산값): 대표·미탈락 만드는 노선(new·extends)의 노선 선형 합
---    + 공사 단계 개량 계획의 대상 노선 OSM 공사 선형(구간 지정이 없을 때, 0049 유지) + 영향 노선 구간(0052).
+--    + 공사 단계 개량 계획의 대상 노선 OSM 공사 선형(0049 유지) + 영향 노선 구간(0052).
 --    품질 = 만드는 노선 중 가장 낮은 품질, 만드는 노선 선형이 없으면 구간·개량 공사로(osm_existing·osm_construction).
 CREATE VIEW v_plan_shape_lg AS
 WITH q(quality, rk) AS (
@@ -192,7 +202,7 @@ WITH q(quality, rk) AS (
     FROM plan_line pl
     JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
     JOIN osm.v_line_geometry g ON g.line_id = pl.line_id AND g.is_construction
-   WHERE pl.role = 'upgrades' AND pl.from_line_station_id IS NULL
+   WHERE pl.role = 'upgrades'
      AND EXISTS (SELECT 1 FROM v_plan_stage st WHERE st.plan_id = pl.plan_id AND st.stage = 'construction')
    GROUP BY pl.plan_id
 ), sec AS (

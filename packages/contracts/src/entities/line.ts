@@ -57,8 +57,9 @@ export type LineOsmMap = z.infer<typeof lineOsmMapSchema>;
 const shape = {
   id: idSchema('line'),
   ...nameFields,
-  category: z.enum(codes.lineCategory.values),
-  rail_class: z.enum(codes.railClass.values),
+  /** 착공 전 노선(상태 비움)은 모르면 비운다(0065) */
+  category: nullish(z.enum(codes.lineCategory.values)),
+  rail_class: nullish(z.enum(codes.railClass.values)),
   is_wide_area: optBool(),
   wide_area_note: optText(),
   passenger_service: z.boolean().default(true),
@@ -99,7 +100,14 @@ const contract = defineContract(shape, recReadFields, (row, ctx) => {
   checkNotSelf(row, ctx, 'branch_of_id');
   checkUnique(row, ctx, 'regions');
   checkUnique(row, ctx, 'operators', keyBy('operator_id', 'role'));
-  if (row.geometry_source && !(typeof row.geometry_source_note === 'string' && row.geometry_source_note.trim()))
+  // 부분 수정은 보낸 필드만 있으므로 함께 보낼 때만 검사한다(최종 상태는 DB CHECK 0063·0065)
+  if (row.status && 'category' in row && 'rail_class' in row && (!row.category || !row.rail_class))
+    issue(ctx, [row.category ? 'rail_class' : 'category'], '착공 이후 노선(상태가 있음)은 범주·법적 분류가 필요함');
+  if (
+    row.geometry_source &&
+    'geometry_source_note' in row &&
+    !(typeof row.geometry_source_note === 'string' && row.geometry_source_note.trim())
+  )
     issue(ctx, ['geometry_source_note'], '선형 출처를 직접 지정하면 근거가 필요함');
 });
 

@@ -98,7 +98,11 @@ export function newChangesetId(slug?: string): string {
 export async function applyChangeset(
   db: Queryable,
   input: ChangesetInput,
-  opts: { dryRun?: boolean } = {},
+  opts: {
+    dryRun?: boolean;
+    /** 적용 직후·커밋(또는 dryRun 되돌리기) 전 같은 트랜잭션에서 상태를 살핀다(이관 미리 보기 리포트 등) */
+    inspect?: (db: Queryable) => Promise<void>;
+  } = {},
 ): Promise<ApplyResult> {
   const id = input.id ?? newChangesetId();
   await db.query('BEGIN');
@@ -119,6 +123,7 @@ export async function applyChangeset(
     );
     const result = await executeOps(db, id, input.author_id, input.ops);
     await db.query(`UPDATE changeset SET status = 'applied', applied_at = now() WHERE id = $1`, [id]);
+    if (opts.inspect) await opts.inspect(db);
     if (opts.dryRun) {
       await db.query('ROLLBACK');
       return { ...result, data_version: null };

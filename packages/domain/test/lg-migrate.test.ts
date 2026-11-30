@@ -1,0 +1,87 @@
+/** LG.4 이관(lg-migrate): 분류·미리 보기(되돌림)·적용 — 기존 픽스처(계획이 선형을 가진 옛 모양) 기준 */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { freshDb, type FreshDb } from '@k-raildex/db/testing';
+import { applyChangeset, ensureServiceUser, fixtureOps, readEntity, runLgMigration } from '../src';
+
+let fx: FreshDb;
+let db: pg.Client;
+let author: string;
+const count = async (sql: string) => Number((await db.query(sql)).rows[0].n);
+
+beforeAll(async () => {
+  fx = await freshDb();
+  db = fx.client;
+  author = await ensureServiceUser(db, 'system', 'test');
+  await applyChangeset(db, { title: '픽스처', origin: 'legacy_migration', author_id: author, ops: fixtureOps() });
+  // 시험 1호선 OSM: 공사 중 선로 하나(연장 공사) — 공사 단계 연장 계획(plan-fx-ext)의 구간 노선으로 옮겨져야 한다
+  await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+    (9201, '{"railway":"construction","name":"시험 1호선"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.1, 37.46), ST_MakePoint(127.15, 37.44)), 4326))`);
+  await applyChangeset(db, {
+    title: 'OSM',
+    origin: 'admin_edit',
+    author_id: author,
+    ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { way_ids: [9201] } } }],
+  });
+});
+afterAll(async () => fx?.close());
+
+describe('LG 이관', () => {
+  it('미리 보기는 분류·리포트만 만들고 DB 를 바꾸지 않는다', async () => {
+    const before = await count(`SELECT count(*) AS n FROM line`);
+    const { plan, result } = await runLgMigration(db, author);
+    expect(result?.data_version ?? null).toBeNull();
+    expect(await count(`SELECT count(*) AS n FROM line`)).toBe(before);
+    const by = Object.fromEntries(plan.rows.map((r) => [r.plan_id, r]));
+    expect(by['plan-fx-ext']).toMatchObject({ action: 'segment', line_ids: ['line-fx-ext'] });
+    expect(by['plan-fx-ext']!.done.join(' ')).toContain('본 노선 공사 선로 1개를 옮김');
+    expect(by['plan-fx-replace']).toMatchObject({ action: 'new', line_ids: ['line-fx-replace'] });
+    expect(by['plan-fx-withdrawn']).toMatchObject({ action: 'new' });
+    // 미리 보기 리포트에 이관 전후 계획 선형
+    expect(by['plan-fx-replace']!.before).toMatch(/^traced/);
+    expect(by['plan-fx-replace']!.after).toMatch(/^traced/);
+  });
+
+  it('적용: 연장 구간 노선·계획안 노선을 만들고 선형·역·연결·OSM 공사 선로를 옮긴다', async () => {
+    const { result } = await runLgMigration(db, author, { apply: true });
+    expect(result?.changeset_id).toBeTruthy();
+    const seg = (await readEntity(db, 'line', 'line-fx-ext')) as Record<string, unknown>;
+    expect(seg).toMatchObject({
+      parent_line_id: 'line-fx-one',
+      status: 'under_construction',
+      category: 'metro',
+      rail_class: 'urban',
+    });
+    expect((seg.geometries as unknown[]).length).toBe(1);
+    expect((seg.osm_map as { way_ids: number[] }).way_ids).toEqual([9201]);
+    const parent = (await readEntity(db, 'line', 'line-fx-one')) as { osm_map: { exclude_way_ids: number[] } };
+    expect(parent.osm_map.exclude_way_ids).toEqual([9201]);
+    // 계획 연결: 본 노선 연장 → 구간 노선 연장, 신설 역은 구간 노선 정거장
+    const ext = (await readEntity(db, 'plan', 'plan-fx-ext')) as { lines: { line_id: string; role: string }[] };
+    expect(ext.lines.map((l) => [l.line_id, l.role])).toEqual([['line-fx-ext', 'extends']]);
+    expect((await db.query(`SELECT station_id, role FROM v_plan_station WHERE plan_id = 'plan-fx-ext'`)).rows).toEqual([
+      { station_id: 'stn-fx-d', role: 'new' },
+    ]);
+    // 대체 신선: 신설 노선(상태 비움 → 계획에서 계산)
+    const rep = (await readEntity(db, 'line', 'line-fx-replace')) as Record<string, unknown>;
+    expect(rep).toMatchObject({ status: null, category: null, rail_class: null, parent_line_id: null });
+    expect((await db.query(`SELECT status FROM v_line_status WHERE line_id = 'line-fx-replace'`)).rows[0]).toEqual({
+      status: 'planned',
+    });
+    // 계획 선형이 노선에서 계산된다
+    const shapes = (
+      await db.query(
+        `SELECT plan_id, quality FROM v_plan_shape_lg WHERE plan_id IN ('plan-fx-ext', 'plan-fx-replace') ORDER BY 1`,
+      )
+    ).rows;
+    expect(shapes).toEqual([
+      { plan_id: 'plan-fx-ext', quality: 'osm_construction' },
+      { plan_id: 'plan-fx-replace', quality: 'traced' },
+    ]);
+  });
+
+  it('다시 돌리면 할 일이 없다(멱등)', async () => {
+    const { plan } = await runLgMigration(db, author);
+    expect(plan.ops).toEqual([]);
+  });
+});
