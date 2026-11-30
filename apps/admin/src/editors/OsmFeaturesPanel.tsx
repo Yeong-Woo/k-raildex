@@ -3,11 +3,14 @@
  * [제외](exclude_refs 에 더함)·[지정](feature_refs 에 더함)·[지정 해제] — 개체 PATCH { osm_map }(If-Match).
  * OSM 좌표는 표시·검증만(C-5) — 자체 좌표에 쓰지 않는다.
  */
+import { lazy, Suspense } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button } from '@k-raildex/ui';
 import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, errorText, qs, type EntityResponse } from '../lib/api';
+
+const OsmPointsMiniMap = lazy(() => import('../map/OsmPointsMiniMap'));
 
 interface OsmMapLike {
   feature_refs?: string[];
@@ -165,6 +168,9 @@ export function OsmFeaturesPanel({
           ) : null}
         </td>
         <td className="px-2 py-1.5">{KIND[p.kind] ?? p.kind}</td>
+        <td className="px-2 py-1.5 whitespace-nowrap font-mono text-[11px]" data-testid="osm-feature-coord">
+          {f.geometry.coordinates[1].toFixed(6)}, {f.geometry.coordinates[0].toFixed(6)}
+        </td>
         <td className="px-2 py-1.5">
           {dist == null ? '-' : <Badge tone={dist > 300 ? 'warn' : 'good'}>{dist.toLocaleString()}m</Badge>}
         </td>
@@ -208,6 +214,7 @@ export function OsmFeaturesPanel({
         <th className="px-2 py-1">객체</th>
         <th className="px-2 py-1">이름·태그</th>
         <th className="px-2 py-1">종류</th>
+        <th className="px-2 py-1">좌표(위도, 경도)</th>
         <th className="px-2 py-1">거리</th>
         <th className="px-2 py-1">대응</th>
         <th className="px-2 py-1" />
@@ -221,6 +228,25 @@ export function OsmFeaturesPanel({
         OSM(ODbL) 객체는 표시·검증용입니다 — 좌표를 이 개체에 옮겨 적지 않습니다. 자동 대응 = 이름이 같고{' '}
         {type === 'station' ? '반경(정확 좌표 500m·근사 3000m) 안' : '좌표를 품은 철도 부지이거나 이름이 같고 반경 안'}.
       </p>
+      <section className="flex flex-col gap-1">
+        <div className="text-fg-muted">
+          우리 좌표:{' '}
+          {geom ? (
+            <span className="font-mono" data-testid="osm-own-coord">
+              {geom.lat.toFixed(6)}, {geom.lng.toFixed(6)}
+            </span>
+          ) : (
+            '없음'
+          )}
+        </div>
+        <Suspense fallback={<p className="text-fg-muted">지도 불러오는 중…</p>}>
+          <OsmPointsMiniMap
+            own={geom}
+            matched={mine.map((f) => f.geometry.coordinates)}
+            others={others.map((f) => f.geometry.coordinates)}
+          />
+        </Suspense>
+      </section>
       <section>
         <h4 className="mb-1 font-semibold">대응한 OSM 객체 {mine.length}</h4>
         {matched.isLoading ? (

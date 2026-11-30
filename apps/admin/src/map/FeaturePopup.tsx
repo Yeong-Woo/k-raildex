@@ -12,6 +12,7 @@ import { NO_COLOR_LINE, STAGE_FALLBACK_COLOR } from '@k-raildex/map';
 import { api } from '../lib/api';
 import { router } from '../router';
 import { keyOf, pickTargets, type PopupTarget } from './targets';
+import { clickBox, hitsOsmFeature } from './pick';
 
 const label = (
   domain: 'status' | 'railClass' | 'lineCategory' | 'planStage' | 'coordSource' | 'stationKind',
@@ -429,7 +430,10 @@ export function useFeaturePopup(map: MlMap | null, layers: string[], enabled = t
         { layers: present },
       );
       const picked = pickTargets(feats, present);
-      if (picked.length) showFeaturePopup(map, qc, [e.lngLat.lng, e.lngLat.lat], picked, present);
+      // 노선·계획 선 위의 OSM 객체 점을 누르면 그 점 팝업(OsmFeatureLayer)에 맡긴다
+      if (picked.length && picked.every((t) => t.kind !== 'station') && hitsOsmFeature(map, clickBox(e.point)))
+        open?.popup.remove();
+      else if (picked.length) showFeaturePopup(map, qc, [e.lngLat.lng, e.lngLat.lat], picked, present);
       else open?.popup.remove();
     };
     const enter = () => (map.getCanvas().style.cursor = 'pointer');

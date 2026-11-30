@@ -22,7 +22,7 @@ import { kmRegressions, type LsRow } from '../lib/line-stations';
 import { useLabel } from '../form/widgets/RefInput';
 import { newLineStationRow, useLineStations } from '../editors/useLineStations';
 import { bestInsertIndex, round6, type Coord } from './geo';
-import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapClickOnce, type FeatureCollection } from './useMap';
+import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapBusy, useMapClickOnce, type FeatureCollection } from './useMap';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, OVERLAY_BEFORE, useMapPick } from './pick';
@@ -92,6 +92,8 @@ export function LineMapEditor({
   const [pendingCoord, setPendingCoord] = useState<Coord | null>(null);
   const [placed, setPlaced] = useState<Map<string, Coord>>(() => new Map());
   const busy = adding || !!placingId;
+  // 역 그룹 추가·좌표 찍기 중에는 OSM 객체 팝업도 끈다
+  useMapBusy(map, busy);
 
   const stations = useQuery({
     queryKey: ['map', 'current-stations'],

@@ -2,6 +2,7 @@
  * 역·시설·노선 편집(2026-11-28 통합): 지도 하나를 세 편집 목록이 함께 쓴다.
  * 대상(역 그룹·시설·노선)은 왼쪽 목록의 필터일 뿐이다(사용자 지시) — 지도 레이어(노선 선·시설 선로·역 그룹 점·시설 점)는
  * 여기서 한 번만 그려 어느 대상이든 똑같다. 목록은 고른 것의 표시(표식·고른 노선 강조·순서 번호)만 더한다.
+ * OSM 역·시설 객체(참고, ODbL)도 여기서 그린다(OsmFeatureLayer — 켜고 끌 수 있음, 표시만).
  */
 import { useRef, useState, type ReactNode } from 'react';
 import type { Map as MlMap } from 'maplibre-gl';
@@ -18,6 +19,7 @@ import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 import { EditMap } from './EditMap';
 import { FacilityEditMap } from './FacilityEditMap';
 import { LineMapEditor } from './LineMapEditor';
+import { OsmFeatureToggle, useOsmFeatureLayer, useOsmFeatureToggle } from './OsmFeatureLayer';
 import type { PickKind } from './pick';
 
 const fetchFc = (path: string) => () => apiOptional<FeatureCollection>(path);
@@ -63,6 +65,9 @@ export function EditWorkspace({
   const switched = useRef(false);
   if (target !== first.current) switched.current = true;
   const common: MapPanelProps = { map, overlay, keepView: switched.current, onPick };
+  // OSM 객체 점 — 부모 효과는 자식(BaseLayers) 뒤에 돌므로 역 그룹 점 아래에 끼울 수 있다
+  const [osmOn, setOsmOn] = useOsmFeatureToggle();
+  const osm = useOsmFeatureLayer(map, osmOn, onPick);
 
   let panel: ReactNode;
   if (target === 'facility') panel = <FacilityEditMap {...common} facilityId={facilityId} onSelect={onFacility} />;
@@ -78,6 +83,7 @@ export function EditWorkspace({
         <div className="absolute inset-0">
           <div ref={container} className="h-full w-full" data-testid={MAP_TESTID[target]} />
         </div>
+        {map ? <OsmFeatureToggle on={osmOn} onChange={setOsmOn} state={osm} /> : null}
         <div ref={setOverlay} className="contents" />
       </div>
     </div>

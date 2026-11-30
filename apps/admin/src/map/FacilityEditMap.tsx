@@ -1,7 +1,7 @@
 /**
  * 역·시설 편집 — [시설] (2026-11-27 사용자 지시): 시설(차량기지) 목록(검수 태그·좌표 없음 필터)에서 고르고
  * 지도에서 찍거나 표식을 끌어 대표 좌표를 저장한다(coord_source manual). 배경·현재 노선·시설 OSM 선로는 참고로만 그린다 —
- * OSM 좌표를 자체 데이터로 옮기지 않는다(C-5).
+ * OSM 좌표를 자체 데이터로 옮기지 않는다(C-5). 고른 시설에 대응한 OSM 객체는 빨강 "OSM" 표식과 거리로 보여 준다(참고).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -16,6 +16,7 @@ import type { MapPanelProps } from './EditWorkspace';
 import { round6 as round } from './geo';
 import { BASE, useMapPick } from './pick';
 import { useLayerClick, useMapClickOnce } from './useMap';
+import { OsmMatchRows, useOsmMatchMarkers } from './OsmFeatureLayer';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 
 interface FacilityData {
@@ -59,6 +60,7 @@ export function FacilityEditMap({
     queryFn: () => api<EntityResponse<FacilityData>>(`/v1/admin/facility/${encodeURIComponent(facilityId!)}`),
   });
   const data = fac.data?.data;
+  const osm = useOsmMatchMarkers(map, 'facility', facilityId, data?.id === facilityId && data?.geom ? data.geom : null);
 
   const select = (id: string | null) => {
     flyWanted.current = true;
@@ -105,13 +107,16 @@ export function FacilityEditMap({
   }, [map, shown?.lng, shown?.lat, data]);
   useEffect(() => () => void marker.current?.remove(), []);
 
-  // 고르면 그리로(좌표 없으면 담당 노선 쪽은 모르므로 그대로)
+  // 고르면 그리로(좌표가 없으면 대응한 OSM 객체 쪽으로 — 찍을 자리 참고, 그것도 없으면 그대로)
   const flown = useRef<string | null>(null);
+  const osmFirst = osm.matches?.[0]?.coord ?? null;
   useEffect(() => {
-    if (!map || !data?.geom || !flyWanted.current || flown.current === data.id) return;
+    if (!map || !data || data.id !== facilityId || !flyWanted.current || flown.current === data.id) return;
+    const center: [number, number] | null = data.geom ? [data.geom.lng, data.geom.lat] : osmFirst;
+    if (!center) return;
     flown.current = data.id;
-    map.flyTo({ center: [data.geom.lng, data.geom.lat], zoom: Math.max(map.getZoom(), 14) });
-  }, [map, data?.id]);
+    map.flyTo({ center, zoom: Math.max(map.getZoom(), 14) });
+  }, [map, data?.id, osmFirst?.[0], osmFirst?.[1]]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -175,6 +180,7 @@ export function FacilityEditMap({
                 <dd>{data.address_jibun ?? '미확인'}</dd>
                 <dt className="text-fg-muted">좌표</dt>
                 <dd>{data.geom ? `${data.geom.lat}, ${data.geom.lng}` : '없음'}</dd>
+                <OsmMatchRows matches={osm.matches} loading={osm.loading} hasCoord={!!data.geom} pending={pending} />
                 {pending ? (
                   <>
                     <dt className="font-semibold text-primary">새 좌표</dt>
@@ -205,8 +211,8 @@ export function FacilityEditMap({
               </Button>
             </div>
             <p className="mt-2 text-[11px] text-fg-muted">
-              위성·VWorld 배경과 보라색 시설 선로(OSM, 참고)를 보고 기지 가운데를 찍습니다. OSM 좌표를 옮겨 적지
-              않습니다.
+              위성·VWorld 배경과 보라색 시설 선로(OSM, 참고)를 보고 기지 가운데를 찍습니다. 파랑 고리 = 저장된 우리
+              좌표, 빨강 = 대응한 OSM 객체(참고). OSM 좌표를 옮겨 적지 않습니다.
             </p>
           </Card>
         ) : (

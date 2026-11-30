@@ -41,18 +41,25 @@ export function FormEngine({
   onChange,
   errors,
   mode,
+  only,
+  skip,
 }: {
   type: EntityType;
   value: Obj;
   onChange: (v: Obj) => void;
   errors: Record<string, string>;
   mode: 'create' | 'edit';
+  /** 이 묶음만 그린다(다른 탭에서 한 묶음만 — 노선 [OSM] 탭) */
+  only?: string[];
+  /** 이 묶음은 그리지 않는다 */
+  skip?: string[];
 }) {
   const meta = entityUiMeta[type];
   const shape = contractShape(type);
   return (
     <div className="flex flex-col gap-4">
       {meta.groups.map((g) => {
+        if ((only && !only.includes(g.key)) || skip?.includes(g.key)) return null;
         const fields = Object.entries(meta.fields).filter(([, f]) => f.group === g.key);
         if (fields.length === 0) return null;
         return (

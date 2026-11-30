@@ -3,6 +3,7 @@
  * 역 고르기 목록(ReviewPicker: 노선명 병기, 검수 필요 빨강·정상 초록 태그와 필터, 좌표 없음 필터) → 지도에서 찍어 입력,
  * 또는 다른 역을 골라 그 좌표를 가져온다
  * (coord_source derived · coord_basis existing_station · coord_same_as_id = 그 역). OSM 선형은 그리기만 한다(저장 안 함).
+ * 고른 역 그룹에 대응한 OSM 객체는 빨강 "OSM" 표식과 거리로 보여 준다(참고 — OSM 좌표를 저장하지 않음, C-5).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
@@ -17,7 +18,8 @@ import { Copy, Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
 import { round6 as round } from './geo';
-import { useLayerClick, useMapClickOnce, type FeatureCollection } from './useMap';
+import { useLayerClick, useMapBusy, useMapClickOnce, type FeatureCollection } from './useMap';
+import { OsmMatchRows, useOsmMatchMarkers } from './OsmFeatureLayer';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, useMapPick } from './pick';
@@ -72,6 +74,8 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   // 역 클릭 → 정보 팝업 + 옆 패널 선택(좌표 찍기 중에는 끔). 노선·시설 클릭 → 그 편집으로(useMapPick)
   useFeaturePopup(map, ['current-station'], !placing && !picking);
   useMapPick(map, BASE, 'station', onPick, !placing && !picking);
+  // 다른 역 좌표 고르기 중에는 OSM 객체 팝업도 끈다(찍기는 useMapClickOnce 가 표시)
+  useMapBusy(map, picking);
 
   const select = (id: string | null) => {
     flyWanted.current = true;
@@ -112,6 +116,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   };
   // 선택한 역 표식(끌 수 있음)
   const data = station.data?.data;
+  const osm = useOsmMatchMarkers(map, 'station', stationId, data?.id === stationId && data?.geom ? data.geom : null);
   const shown: LngLat | null = pending ?? (data?.geom ? { lng: data.geom.lng, lat: data.geom.lat } : null);
   useEffect(() => {
     if (!map) return;
@@ -121,7 +126,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
       return;
     }
     if (!marker.current) {
-      marker.current = new Marker({ draggable: true, color: '#DC2626' }).setLngLat(shown).addTo(map);
+      marker.current = new Marker({ draggable: true, color: '#2563EB' }).setLngLat(shown).addTo(map);
       marker.current.on('dragend', () => {
         const p = marker.current!.getLngLat();
         setPending({ lng: round(p.lng), lat: round(p.lat) });
@@ -136,13 +141,17 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
     [],
   );
 
-  // 역을 고르면 그리로 이동. 대상을 바꿔 들어왔으면(keepView) 이 목록에서 새로 고를 때까지 지도를 옮기지 않는다
+  // 역을 고르면 그리로 이동(좌표가 없으면 대응한 OSM 객체 쪽으로 — 찍을 자리 참고). 대상을 바꿔 들어왔으면(keepView)
+  // 이 목록에서 새로 고를 때까지 지도를 옮기지 않는다
   const flown = useRef<string | null>(null);
+  const osmFirst = osm.matches?.[0]?.coord ?? null;
   useEffect(() => {
-    if (!map || !data?.geom || !flyWanted.current || flown.current === data.id) return;
+    if (!map || !data || data.id !== stationId || !flyWanted.current || flown.current === data.id) return;
+    const center: [number, number] | null = data.geom ? [data.geom.lng, data.geom.lat] : osmFirst;
+    if (!center) return;
     flown.current = data.id;
-    map.flyTo({ center: [data.geom.lng, data.geom.lat], zoom: Math.max(map.getZoom(), 14) });
-  }, [map, data?.id]);
+    map.flyTo({ center, zoom: Math.max(map.getZoom(), 14) });
+  }, [map, data?.id, osmFirst?.[0], osmFirst?.[1]]);
 
   const save = useMutation({
     mutationFn: () =>
@@ -176,7 +185,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
         {stationId ? (
           <Card className="p-3 text-sm" data-testid="map-selected-station">
             <div className="flex items-center gap-2">
-              <MapPin className="size-4 text-danger" />
+              <MapPin className="size-4 text-[#2563EB]" />
               <strong className="min-w-0 truncate">{data?.name_ko ?? stationId}</strong>
               {selectedItem ? <ReviewTag issues={selectedItem.issues} /> : null}
               <Link
@@ -213,6 +222,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
                     ? ` · ${codeLabel('coordBasis', data.coord_basis)}(근사)`
                     : ''}
                 </dd>
+                <OsmMatchRows matches={osm.matches} loading={osm.loading} hasCoord={!!data.geom} pending={pending} />
                 {pending ? (
                   <>
                     <dt className="font-semibold text-primary">새 좌표</dt>
@@ -274,7 +284,8 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
               <summary className="cursor-pointer select-none">도움말</summary>
               표식을 끌거나 [지도에서 찍기] 뒤 지도를 클릭하면 새 좌표가 됩니다(저장하면 좌표 출처 = 수기 확인). [다른
               역 좌표 쓰기] 뒤 지도의 역 점을 클릭하거나 위 칸에서 찾으면 그 역 좌표를 덮어씁니다(좌표 출처 = 추정 ·
-              기존 역 좌표, 좌표를 빌려 올 역 = 그 역). 덮어쓴 뒤 표식을 끌면 수기 확인으로 바뀝니다.
+              기존 역 좌표, 좌표를 빌려 올 역 = 그 역). 덮어쓴 뒤 표식을 끌면 수기 확인으로 바뀝니다. 파랑 고리 = 저장된
+              우리 좌표, 빨강 = 대응한 OSM 객체(참고 — 저장하지 않음).
             </details>
           </Card>
         ) : (

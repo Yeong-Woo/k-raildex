@@ -133,6 +133,46 @@ test('OSM 객체: 역 목록 → 세부·지도, 노선 → 구성 선로', asyn
   await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-proposed.png' });
 });
 
+test('역·시설·노선 편집: 고른 역 그룹의 OSM 대응 표식·거리, OSM 객체 점 팝업·켜고 끄기', async ({ page }) => {
+  await page.goto('/map?tab=edit&station=stn-fx-a');
+  await expect(page.getByTestId('map-selected-station')).toContainText('가');
+  await expect(page.getByTestId('edit-osm-toggle')).toBeChecked();
+  // 대응한 OSM 객체(가역, 이름 자동) — 빨강 표식 하나 + 우리 좌표 고리, 거리(약 44 m)
+  await expect(page.getByTestId('osm-match-list')).toContainText('n880001');
+  await expect(page.getByTestId('osm-match-distance')).toContainText(/우리 좌표에서 \d+ m/);
+  await expect(page.getByTestId('osm-match-marker')).toHaveCount(1);
+  await expect(page.getByTestId('our-coord-marker')).toHaveCount(1);
+  // 범위 안 OSM 객체 점(줌 12 이상) + ODbL 표시
+  await expect(page.getByTestId('edit-osm-count')).toContainText(/\d+개/);
+  await expect(page.getByTestId('odbl-attribution')).toContainText('OpenStreetMap contributors, ODbL');
+  await waitSource(page, 'osm-features');
+  // 우리 역 점과 떨어지게 크게 확대한 뒤 OSM 점을 누르면 팝업(대응한 역 그룹 표시)
+  await page.evaluate(() =>
+    (
+      window as unknown as { __kraildexMap: { jumpTo(o: { center: [number, number]; zoom: number }): void } }
+    ).__kraildexMap.jumpTo({ center: [127.0005, 37.5], zoom: 18 }),
+  );
+  await waitSource(page, 'osm-features');
+  const box = (await page.getByTestId('edit-map').boundingBox())!;
+  const p = await page.evaluate(() =>
+    (
+      window as unknown as { __kraildexMap: { project(c: [number, number]): { x: number; y: number } } }
+    ).__kraildexMap.project([127.0005, 37.5]),
+  );
+  await page.mouse.click(box.x + p.x, box.y + p.y);
+  const pop = page.getByTestId('osm-feature-popup');
+  await expect(pop).toContainText('가역');
+  await expect(pop).toContainText('역 그룹');
+  await expect(pop.getByRole('link', { name: 'n880001' })).toHaveAttribute(
+    'href',
+    'https://www.openstreetmap.org/node/880001',
+  );
+  // 끄면 점·ODbL 표시가 사라진다(고른 역 그룹 대응 표식은 그대로)
+  await page.getByTestId('edit-osm-toggle').uncheck();
+  await expect(page.getByTestId('odbl-attribution')).toHaveCount(0);
+  await expect(page.getByTestId('osm-match-marker')).toHaveCount(1);
+});
+
 /** 개체 osm_map 읽기·되돌리기(API — 쓰기는 도메인 적용기) */
 async function osmMap(page: Page, type: string, id: string) {
   const r = await page.request.get(`${process.env.E2E_API_URL}/v1/admin/${type}/${id}`);
@@ -217,4 +257,24 @@ test('미래 노선 편집: 노선에 연결된 OSM 계획 선로를 참고로 �
   } finally {
     await restoreOsmMap(page, 'line', 'line-fx-ext', before);
   }
+});
+
+test('OSM 탭: 노선 [OSM](위치에서 분리)·역 그룹 [OSM] 좌표·OSM 객체 지도 범위 객체', async ({ page }) => {
+  await page.goto('/data/line/line-fx-one?tab=osm');
+  await expect(page.getByTestId('line-osm-panel')).toBeVisible();
+  await expect(page.getByText('OSM 선형 대응').first()).toBeVisible();
+  await expect(page.getByTestId('line-osm-mapping-link')).toHaveAttribute(
+    'href',
+    /\/osm\?view=mapping&line=line-fx-one/,
+  );
+  // 정보 탭에는 OSM 대응이 없다
+  await page.goto('/data/line/line-fx-one');
+  await expect(page.getByText('OSM 선형 대응')).toHaveCount(0);
+
+  await page.goto('/data/station/stn-fx-b?tab=osm');
+  await expect(page.getByTestId('osm-own-coord')).toContainText('37.48');
+  await expect(page.getByTestId('osm-mini-map')).toBeVisible();
+
+  await page.goto('/osm?view=objects&cat=way');
+  await expect(page.getByTestId('osm-object-view-legend')).toContainText('지도 범위의 OSM 선로');
 });

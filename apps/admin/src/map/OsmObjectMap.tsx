@@ -1,11 +1,63 @@
 /**
  * [OSM 객체] 지도(2026-11-30): 목록 쪽의 객체 점(회색 맥락), 고른 객체의 OSM 모양(점·영역·구성 선로 — 공사 중 주황 점선·계획 초록 점선·폐선 회색 점선)과
  * 연결된 우리 역 그룹·시설의 자체 좌표(보라 — OSM 아님)를 함께 그려 OSM 에서 어떻게 표시되는지 본다. OSM(ODbL) — 표시만.
+ * 지도 범위의 OSM 객체(역·시설 = 점, 노선·선로 묶음·계획 선로 = 선로)도 옅게 그리고 눌러서 고른다(2026-11-30 사용자 지시).
  */
-import { useEffect } from 'react';
-import type { MapLayerMouseEvent } from 'maplibre-gl';
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { MapLayerMouseEvent, MapMouseEvent } from 'maplibre-gl';
 import type { LayerSpec } from '@k-raildex/map';
+import { api, qs } from '../lib/api';
+import { bboxParam } from './geo';
 import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
+
+/** 지도 범위 객체: points = osm/features(역·시설), ways = osm/ways(노선·선로 묶음·계획 선로) */
+export interface ViewSpec {
+  kind: 'points' | 'ways';
+  /** 점: 이 종류만(역 / 시설) · 선로: 계획 선로만(true) / 계획 선로 빼고(false) / 모두(null) */
+  pointKinds?: string[];
+  pointKindsExclude?: boolean;
+  proposed?: boolean | null;
+  /** 범위 객체를 눌렀을 때 — 점 = ref, 선로 = 그 선로 속성(way_id·relation_ids·name) */
+  onPick: (p: Record<string, unknown>) => void;
+}
+const VIEW = '#64748B';
+const HIT_PX = 7;
+const VIEW_LAYERS: LayerSpec[] = [
+  {
+    id: 'osmobj-view-way',
+    type: 'line',
+    source: 'osm-objects-view',
+    filter: ['==', ['geometry-type'], 'LineString'],
+    layout: { 'line-cap': 'round' },
+    paint: {
+      'line-color': [
+        'case',
+        ['==', ['get', 'proposed'], true],
+        '#0E9F6E',
+        ['==', ['get', 'is_construction'], true],
+        '#E07B00',
+        VIEW,
+      ],
+      'line-width': 2,
+      'line-opacity': 0.55,
+    },
+  },
+  {
+    id: 'osmobj-view-pt',
+    type: 'circle',
+    source: 'osm-objects-view',
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: {
+      'circle-radius': 3.5,
+      'circle-color': VIEW,
+      'circle-opacity': 0.55,
+      'circle-stroke-color': '#FFFFFF',
+      'circle-stroke-width': 1,
+    },
+  },
+];
+const VIEW_IDS = ['osmobj-view-pt', 'osmobj-view-way'];
 
 const OSM = '#2563EB';
 const OSM_CONS = '#E07B00';
@@ -107,6 +159,7 @@ export default function OsmObjectMap({
   highlightWay,
   onSelect,
   onWay,
+  view,
 }: {
   /** 목록 쪽 객체 점(properties.ref) */
   context: FeatureCollection | undefined;
@@ -116,8 +169,46 @@ export default function OsmObjectMap({
   highlightWay: number | null;
   onSelect: (ref: string) => void;
   onWay?: (wayId: number) => void;
+  /** 지도 범위의 OSM 객체(분류별) */
+  view?: ViewSpec;
 }) {
   const { container, map } = useMapLibre();
+  // 지도 범위(점 줌 12 이상, 선로 줌 10 이상 — 넓으면 상한에 걸린다)
+  const [bbox, setBbox] = useState<string | null>(null);
+  const minZoom = view?.kind === 'points' ? 12 : 10;
+  useEffect(() => {
+    if (!map) return;
+    const onMove = () => setBbox(map.getZoom() >= minZoom ? bboxParam(map.getBounds()) : null);
+    onMove();
+    map.on('moveend', onMove);
+    return () => {
+      map.off('moveend', onMove);
+    };
+  }, [map, minZoom]);
+  const viewQ = useQuery({
+    queryKey: ['osm-objects-view', view?.kind, bbox],
+    enabled: !!view && !!bbox,
+    queryFn: () =>
+      api<FeatureCollection>(
+        `/v1/admin/map/${view!.kind === 'points' ? 'osm-features' : 'osm-ways'}${qs({ bbox: bbox! })}`,
+      ),
+    staleTime: 60_000,
+  });
+  const viewFc: FeatureCollection = (() => {
+    const fc = viewQ.data;
+    if (!view || !fc) return EMPTY_FC;
+    const features = fc.features.filter((f) => {
+      const p = f.properties ?? {};
+      if (view.kind === 'points' && view.pointKinds) {
+        const inKinds = view.pointKinds.includes(String(p.kind));
+        return view.pointKindsExclude ? !inKinds : inKinds;
+      }
+      if (view.kind === 'ways' && view.proposed != null) return Boolean(p.proposed) === view.proposed;
+      return true;
+    });
+    return { type: 'FeatureCollection', features };
+  })();
+  useGeoJsonLayer(map, 'osm-objects-view', viewFc, VIEW_LAYERS);
   const sel: FeatureCollection | undefined = selected && {
     ...selected,
     features: selected.features.map((f) =>
@@ -146,6 +237,34 @@ export default function OsmObjectMap({
     const b = f.length ? boundsOf({ type: 'FeatureCollection', features: f }) : null;
     if (b) map.fitBounds(b, { padding: 80, maxZoom: 16, duration: 400 });
   }, [map, highlightWay]);
+
+  // 범위 객체 고르기(선이 가늘어 누른 점 둘레 HIT_PX 안에서 찾는다). 고른 객체·목록 점이 위에 있으면 그쪽이 먼저(아래 핸들러)
+  useEffect(() => {
+    if (!map || !view) return;
+    const near = (p: { x: number; y: number }) => {
+      const own = ['osmobj-ctx', ...WAY_LAYERS, 'osmobj-point'].filter((l) => map.getLayer(l));
+      const box: [[number, number], [number, number]] = [
+        [p.x - HIT_PX, p.y - HIT_PX],
+        [p.x + HIT_PX, p.y + HIT_PX],
+      ];
+      if (own.length && map.queryRenderedFeatures(box, { layers: own }).length) return [];
+      const layers = VIEW_IDS.filter((l) => map.getLayer(l));
+      return layers.length ? map.queryRenderedFeatures(box, { layers }) : [];
+    };
+    const click = (e: MapMouseEvent) => {
+      const f = near(e.point)[0];
+      if (f?.properties) view.onPick(f.properties as Record<string, unknown>);
+    };
+    const move = (e: MapMouseEvent) => {
+      if (near(e.point).length) map.getCanvas().style.cursor = 'pointer';
+    };
+    map.on('click', click);
+    map.on('mousemove', move);
+    return () => {
+      map.off('click', click);
+      map.off('mousemove', move);
+    };
+  }, [map, view]);
 
   useEffect(() => {
     if (!map) return;
@@ -197,6 +316,13 @@ export default function OsmObjectMap({
           <span className="inline-block size-2.5 rounded-full" style={{ background: CONTEXT, opacity: 0.6 }} /> 목록의
           다른 객체
         </span>
+        {view ? (
+          <span className="flex items-center gap-1.5" data-testid="osm-object-view-legend">
+            <span className="inline-block size-2.5 rounded-full" style={{ background: VIEW, opacity: 0.55 }} /> 지도
+            범위의 OSM {view.kind === 'points' ? '객체' : '선로'}(눌러서 고르기
+            {bbox ? '' : view.kind === 'points' ? ' — 줌 12 이상' : ' — 줌 10 이상'})
+          </span>
+        ) : null}
         <span className="text-fg-muted">© OpenStreetMap 기여자(ODbL)</span>
       </div>
     </div>

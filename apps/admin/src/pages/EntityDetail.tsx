@@ -34,6 +34,7 @@ import { RenameIdButton } from '../editors/RenameId';
 
 // 지도 강조 탭(MapLibre 는 무거우므로 탭을 열 때만 불러온다)
 const FOCUS_MAP_TYPES: readonly EntityType[] = ['station', 'line_station', 'line', 'service', 'facility'];
+const LineOsmPanel = lazy(() => import('../editors/LineOsmPanel').then((m) => ({ default: m.LineOsmPanel })));
 const EntityFocusMap = lazy(() => import('../map/EntityFocusMap').then((m) => ({ default: m.EntityFocusMap })));
 
 type Obj = Record<string, unknown>;
@@ -319,7 +320,9 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           {!isNew && type === 'station' ? <TabsTrigger value="neighbors">앞뒤 정거장</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="line-stations">노선별</TabsTrigger> : null}
           {!isNew && type === 'line_station' ? <TabsTrigger value="managed">관리역</TabsTrigger> : null}
-          {!isNew && (type === 'station' || type === 'facility') ? <TabsTrigger value="osm">OSM</TabsTrigger> : null}
+          {!isNew && (type === 'station' || type === 'facility' || type === 'line') ? (
+            <TabsTrigger value="osm">OSM</TabsTrigger>
+          ) : null}
           {!isNew && FOCUS_MAP_TYPES.includes(type) ? <TabsTrigger value="map">지도</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="attachments">첨부</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="derived">파생 값</TabsTrigger> : null}
@@ -333,7 +336,14 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
         </TabsList>
         <TabsContent value="info" className="pt-4">
           {errors._ ? <p className="mb-2 text-sm text-danger">{errors._}</p> : null}
-          <FormEngine type={type} value={draft} onChange={setDraft} errors={errors} mode={isNew ? 'create' : 'edit'} />
+          <FormEngine
+            type={type}
+            value={draft}
+            onChange={setDraft}
+            errors={errors}
+            mode={isNew ? 'create' : 'edit'}
+            skip={type === 'line' && !isNew ? ['osm'] : undefined}
+          />
         </TabsContent>
         {!isNew && q.data ? (
           <>
@@ -367,6 +377,14 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
                   id={id}
                   geom={(q.data.data.geom as { lat: number; lng: number } | null | undefined) ?? null}
                 />
+              </TabsContent>
+            ) : null}
+            {type === 'line' && draft ? (
+              <TabsContent value="osm" className="flex flex-col gap-4 pt-4">
+                <Suspense fallback={<Empty>불러오는 중…</Empty>}>
+                  <LineOsmPanel lineId={id} />
+                </Suspense>
+                <FormEngine type={type} value={draft} onChange={setDraft} errors={errors} mode="edit" only={['osm']} />
               </TabsContent>
             ) : null}
             {FOCUS_MAP_TYPES.includes(type) ? (

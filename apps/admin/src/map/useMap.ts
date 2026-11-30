@@ -139,10 +139,24 @@ export function boundsOf(fc: FeatureCollection): [[number, number], [number, num
     : null;
 }
 
+/** 지도 클릭이 다른 뜻인 모드(좌표 찍기·다른 역 좌표 고르기 등)가 켜진 수 — 참고 레이어 팝업이 클릭을 가로채지 않게 */
+const busyMaps = new WeakMap<MlMap, number>();
+/** 지금 지도 클릭이 찍기·고르기에 쓰이는가 */
+export const isMapBusy = (map: MlMap) => (busyMaps.get(map) ?? 0) > 0;
+/** active 동안 지도를 "찍기·고르기 중"으로 표시한다(isMapBusy) */
+export function useMapBusy(map: MlMap | null, active: boolean) {
+  useEffect(() => {
+    if (!map || !active) return;
+    busyMaps.set(map, (busyMaps.get(map) ?? 0) + 1);
+    return () => void busyMaps.set(map, Math.max(0, (busyMaps.get(map) ?? 1) - 1));
+  }, [map, active]);
+}
+
 /** 찍기 모드: active 동안 커서를 십자로 바꾸고 지도 클릭 한 번 → onPick(경도, 위도 — 소수 6자리) */
 export function useMapClickOnce(map: MlMap | null, active: boolean, onPick: (lng: number, lat: number) => void) {
   const cb = useRef(onPick);
   cb.current = onPick;
+  useMapBusy(map, active);
   useEffect(() => {
     if (!map || !active) return;
     map.getCanvas().style.cursor = 'crosshair';

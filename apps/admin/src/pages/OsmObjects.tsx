@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { ExternalLink } from 'lucide-react';
+import { toast } from 'sonner';
 import type { OsmObjectDetail, OsmObjectItem, OsmObjectMatch, OsmObjectsResult } from '@k-raildex/domain';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { api, qs } from '../lib/api';
@@ -17,7 +18,17 @@ import type { FeatureCollection } from '../map/useMap';
 import type { OsmSearch } from '../router';
 import { LinkPanel, unlinkPlan, useOsmMapWrite } from './OsmObjectLink';
 
+import type { ViewSpec } from '../map/OsmObjectMap';
 const OsmObjectMap = lazy(() => import('../map/OsmObjectMap'));
+/** OSM 역 객체 종류(osm.feature.kind — 나머지는 시설 분류) */
+const STATION_FEATURE_KINDS = [
+  'station',
+  'halt',
+  'tram_stop',
+  'station_construction',
+  'station_proposed',
+  'station_disused',
+];
 
 type Category = 'station' | 'line' | 'way' | 'proposed' | 'facility';
 const CATEGORIES: [Category, string][] = [
@@ -493,6 +504,35 @@ export function OsmObjects() {
     },
     [set],
   );
+  // 지도 범위 객체(2026-11-30): 역·시설 = OSM 점(분류 종류만), 노선 = 선로를 누르면 그 선로의 relation,
+  // 선로 묶음·계획 선로 = 그 선로가 든 묶음(세부 조회가 묶음으로 찾아 준다)
+  const mapView = useMemo<ViewSpec>(
+    () =>
+      cat === 'station' || cat === 'facility'
+        ? {
+            kind: 'points',
+            pointKinds: STATION_FEATURE_KINDS,
+            pointKindsExclude: cat === 'facility',
+            onPick: (p) => typeof p.ref === 'string' && select(p.ref),
+          }
+        : {
+            kind: 'ways',
+            proposed: cat === 'proposed' ? true : cat === 'way' ? false : null,
+            onPick: (p) => {
+              const way = Number(p.way_id);
+              if (!Number.isFinite(way)) return;
+              if (cat === 'line') {
+                const rel = (typeof p.relation_ids === 'string' ? JSON.parse(p.relation_ids) : p.relation_ids) as
+                  number[] | null;
+                if (rel?.length) select(`r${rel[0]}`);
+                else toast.info(`way ${way} 는 relation 에 들지 않습니다 — [선로 묶음]에서 찾으세요`);
+              } else if (cat === 'way' && !p.name && !p.name_ko) {
+                toast.info(`way ${way} 는 이름이 없어 선로 묶음에 없습니다`);
+              } else select(`w${way}`);
+            },
+          },
+    [cat, select],
+  );
   const total = list.data?.total ?? 0;
 
   return (
@@ -670,6 +710,7 @@ export function OsmObjects() {
                 highlightWay={highlightWay}
                 onSelect={select}
                 onWay={setHighlightWay}
+                view={mapView}
               />
             </Suspense>
           </div>

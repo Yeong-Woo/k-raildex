@@ -25,6 +25,20 @@ export const BASE: PickLayers = {
   facility: ['depots-depot'],
   line: ['current-line', 'current-line-construction', 'current-line-closed', 'plan-lines-line'],
 };
+/** OSM 역·시설 객체 점(참고, EditWorkspace 의 OsmFeatureLayer). 누름 우선순위: 역 그룹 > 시설 > OSM 객체 > 노선 */
+export const OSM_FEATURE_LAYER = 'osm-features-point';
+type Box = [[number, number], [number, number]];
+/** 클릭 지점 둘레 상자(가는 선·작은 점도 잡히게) */
+export const clickBox = (p: { x: number; y: number }, pad = 5): Box => [
+  [p.x - pad, p.y - pad],
+  [p.x + pad, p.y + pad],
+];
+/** 그 상자에 OSM 객체 점이 있는가(레이어가 없으면 false) — 노선 팝업이 그 점의 팝업을 가리지 않게 */
+export function hitsOsmFeature(map: MlMap, box: Box): boolean {
+  return (
+    !!map.getLayer(OSM_FEATURE_LAYER) && map.queryRenderedFeatures(box, { layers: [OSM_FEATURE_LAYER] }).length > 0
+  );
+}
 /** 목록의 강조 레이어는 이 아래에 넣는다(시설 선로·역 그룹 점·시설 점이 늘 위) */
 export const OVERLAY_BEFORE = 'facility-tracks-track';
 const ORDER: PickKind[] = ['station', 'facility', 'line'];
@@ -33,12 +47,10 @@ const PICK_KIND_LABEL: Record<PickKind, string> = { station: '역 그룹', facil
 
 /** 클릭 지점의 맨 위 대상(순서: 역 그룹 > 시설 > 노선) */
 function pickAt(map: MlMap, e: MapMouseEvent, layers: PickLayers): PickHit | null {
-  const pad = 5;
-  const box: [[number, number], [number, number]] = [
-    [e.point.x - pad, e.point.y - pad],
-    [e.point.x + pad, e.point.y + pad],
-  ];
+  const box = clickBox(e.point);
   for (const kind of ORDER) {
+    // OSM 객체 점은 노선보다 위(그 점 팝업은 OsmFeatureLayer 가 띄운다)
+    if (kind === 'line' && hitsOsmFeature(map, box)) return null;
     const present = (layers[kind] ?? []).filter((l) => map.getLayer(l));
     if (!present.length) continue;
     for (const f of map.queryRenderedFeatures(box, { layers: present })) {

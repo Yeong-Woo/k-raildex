@@ -67,6 +67,8 @@ const GROUPS = {
   basic: { key: 'basic', label: '기본 정보' },
   class: { key: 'class', label: '분류' },
   location: { key: 'location', label: '위치' },
+  /** 노선 상세 [OSM] 탭에서 그린다(2026-11-30 — 위치에서 분리) */
+  osm: { key: 'osm', label: 'OSM 대응' },
   dates: { key: 'dates', label: '날짜' },
   relations: { key: 'relations', label: '관계' },
   detail: { key: 'detail', label: '상세' },
@@ -289,7 +291,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
     label: '노선',
     titleField: 'name_ko',
     listColumns: ['id', 'name_ko', 'rail_class', 'category', 'status', 'is_wide_area', 'review_status'],
-    groups: STD_GROUPS,
+    groups: groups('basic', 'class', 'location', 'osm', 'dates', 'relations', 'detail', 'names', 'provenance', 'memo'),
     fields: {
       ...idField('line-<슬러그>'),
       ...nameFields(true),
@@ -323,7 +325,9 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       }),
       regions: f('지나는 시·도', W.regions, 'location'),
       operators: f('운영기관', editor('line_operators'), 'relations'),
-      osm_map: f('OSM 선형 대응', editor('line_osm_map'), 'location'),
+      osm_map: f('OSM 선형 대응', editor('line_osm_map'), 'osm', {
+        help: 'relation id · 선로 이름 · 선로 id(relation 없이 way 몇 개로 된 노선은 [OSM 수집] → 선로 묶음에서) · 제외 선로 · 범위 상자 · 공사 중 포함. OSM 좌표는 표시만(ODbL)',
+      }),
       geometries: f('자체 선형', editor('line_geometries'), 'location', {
         help: '개략(경유역)·도면 추출·공식 좌표. OSM 선형이 없거나 덜 정확할 때(LG)',
       }),

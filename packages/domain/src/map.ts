@@ -288,6 +288,7 @@ export async function osmWays(db: Queryable, q: OsmWaysQuery): Promise<FeatureCo
      SELECT w.id::text AS id, ST_AsGeoJSON(w.geom, 6)::json AS geometry,
             json_build_object('way_id', w.id, 'name', coalesce(w.tags->>'name', w.tags->>'name:ko'), 'ref', w.tags->>'ref',
               'railway', w.tags->>'railway', 'construction', w.tags->>'construction', 'is_construction', w.is_construction,
+              'proposed', osm.is_proposed_way(w.tags), 'name_ko', w.tags->>'name:ko',
               'assigned_line_id', w.line_id,
               'relation_ids', coalesce(rel.ids, '[]'::json)
             ) AS properties
