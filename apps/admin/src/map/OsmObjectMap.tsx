@@ -1,6 +1,6 @@
 /**
- * [OSM 객체] 지도(2026-11-30): 목록 쪽의 객체 점(회색 맥락), 고른 객체의 OSM 모양(점·영역·구성 선로, 공사 중은 점선)과
- * 대응한 자체 역 그룹·시설의 자체 좌표(보라 — OSM 아님)를 함께 그려 OSM 에서 어떻게 표시되는지 본다. OSM(ODbL) — 표시만.
+ * [OSM 객체] 지도(2026-11-30): 목록 쪽의 객체 점(회색 맥락), 고른 객체의 OSM 모양(점·영역·구성 선로 — 공사 중 주황 점선·계획 초록 점선·폐선 회색 점선)과
+ * 연결된 우리 역 그룹·시설의 자체 좌표(보라 — OSM 아님)를 함께 그려 OSM 에서 어떻게 표시되는지 본다. OSM(ODbL) — 표시만.
  */
 import { useEffect } from 'react';
 import type { MapLayerMouseEvent } from 'maplibre-gl';
@@ -9,6 +9,8 @@ import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapLibre, type FeatureCollectio
 
 const OSM = '#2563EB';
 const OSM_CONS = '#E07B00';
+const OSM_PROP = '#0E9F6E';
+const OSM_OLD = '#9CA3AF';
 const OWN = '#8B3FD9';
 const CONTEXT = '#6B7280';
 const role = (r: string) => ['==', ['get', 'role'], r];
@@ -57,12 +59,26 @@ const SEL_LAYERS: LayerSpec[] = [
     paint: { 'line-color': OSM_CONS, 'line-width': 3.5, 'line-dasharray': [2, 1.2], 'line-opacity': 0.9 },
   },
   {
+    id: 'osmobj-way-prop',
+    type: 'line',
+    source: 'osm-object',
+    filter: role('osm_way_proposed'),
+    paint: { 'line-color': OSM_PROP, 'line-width': 3, 'line-dasharray': [1, 1.5], 'line-opacity': 0.9 },
+  },
+  {
+    id: 'osmobj-way-old',
+    type: 'line',
+    source: 'osm-object',
+    filter: role('osm_way_old'),
+    paint: { 'line-color': OSM_OLD, 'line-width': 3, 'line-dasharray': [0.6, 1.4], 'line-opacity': 0.9 },
+  },
+  {
     id: 'osmobj-way-hi',
     type: 'line',
     source: 'osm-object',
     filter: [
       'all',
-      ['in', ['get', 'role'], ['literal', ['osm_way', 'osm_way_construction']]],
+      ['in', ['get', 'role'], ['literal', ['osm_way', 'osm_way_construction', 'osm_way_proposed', 'osm_way_old']]],
       ['==', ['get', 'hi'], true],
     ],
     paint: { 'line-color': '#F2B705', 'line-width': 8, 'line-opacity': 0.6 },
@@ -82,6 +98,8 @@ const SEL_LAYERS: LayerSpec[] = [
     paint: { 'circle-radius': 4.5, 'circle-color': OWN, 'circle-stroke-color': '#FFFFFF', 'circle-stroke-width': 2 },
   },
 ];
+
+const WAY_LAYERS = ['osmobj-way', 'osmobj-way-cons', 'osmobj-way-prop', 'osmobj-way-old'];
 
 export default function OsmObjectMap({
   context,
@@ -142,15 +160,15 @@ export default function OsmObjectMap({
     const enter = () => (map.getCanvas().style.cursor = 'pointer');
     const leave = () => (map.getCanvas().style.cursor = '');
     map.on('click', 'osmobj-ctx', click);
-    for (const l of ['osmobj-way', 'osmobj-way-cons']) map.on('click', l, wayClick);
-    for (const l of ['osmobj-ctx', 'osmobj-way', 'osmobj-way-cons']) {
+    for (const l of WAY_LAYERS) map.on('click', l, wayClick);
+    for (const l of ['osmobj-ctx', ...WAY_LAYERS]) {
       map.on('mouseenter', l, enter);
       map.on('mouseleave', l, leave);
     }
     return () => {
       map.off('click', 'osmobj-ctx', click);
-      for (const l of ['osmobj-way', 'osmobj-way-cons']) map.off('click', l, wayClick);
-      for (const l of ['osmobj-ctx', 'osmobj-way', 'osmobj-way-cons']) {
+      for (const l of WAY_LAYERS) map.off('click', l, wayClick);
+      for (const l of ['osmobj-ctx', ...WAY_LAYERS]) {
         map.off('mouseenter', l, enter);
         map.off('mouseleave', l, leave);
       }
@@ -169,7 +187,11 @@ export default function OsmObjectMap({
           선로
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="inline-block size-2.5 rounded-full" style={{ background: OWN }} /> 대응 개체의 자체 좌표
+          <span className="inline-block h-0 w-5 border-t-2 border-dotted" style={{ borderColor: OSM_PROP }} /> 계획 선로
+          · <span className="inline-block h-0 w-5 border-t-2 border-dotted" style={{ borderColor: OSM_OLD }} /> 폐선
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rounded-full" style={{ background: OWN }} /> 연결된 우리 데이터의 좌표
         </span>
         <span className="flex items-center gap-1.5">
           <span className="inline-block size-2.5 rounded-full" style={{ background: CONTEXT, opacity: 0.6 }} /> 목록의

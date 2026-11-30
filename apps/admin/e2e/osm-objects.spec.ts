@@ -38,10 +38,12 @@ test.beforeAll(async () => {
     // 픽스처 역 "가"(127.0, 37.5) 옆 "가역"(이름 자동 대응), 대응 없는 역 하나
     await c.query(`INSERT INTO osm.feature (osm_type, osm_id, kind, tags, geom) VALUES
       ('n', 880001, 'station', '{"railway":"station","name":"가역","name:en":"Ga","operator":"시험공사"}', ST_SetSRID(ST_MakePoint(127.0005, 37.5), 4326)),
+      ('n', 880003, 'station', '{"railway":"station","name":"엉뚱이름역"}', ST_SetSRID(ST_MakePoint(127.0502, 37.4801), 4326)),
       ('n', 880002, 'station', '{"railway":"station","name":"외딴역"}', ST_SetSRID(ST_MakePoint(128.5, 36.0), 4326))`);
     await c.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
       (880201, '{"railway":"rail","name":"객체시험선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.0, 37.5), ST_MakePoint(127.05, 37.48)), 4326)),
-      (880202, '{"railway":"construction","name":"객체시험선 연장"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.05, 37.48), ST_MakePoint(127.1, 37.46)), 4326))`);
+      (880202, '{"railway":"construction","name":"객체시험선 연장"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.05, 37.48), ST_MakePoint(127.1, 37.46)), 4326)),
+      (880203, '{"railway":"proposed","proposed:railway":"subway","name":"객체계획선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.0, 37.55), ST_MakePoint(127.05, 37.56)), 4326))`);
     await c.query(
       `INSERT INTO osm.relation (id, tags) VALUES (880100, '{"type":"route","route":"train","name":"객체시험선","ref":"X9"}')`,
     );
@@ -84,21 +86,33 @@ test('OSM 객체: 역 목록 → 세부·지도, 노선 → 구성 선로', asyn
   const detail = page.getByTestId('osm-object-detail');
   await expect(detail).toContainText('시험공사');
   await expect(detail.getByTestId('osm-object-tags')).toContainText('railway');
-  await expect(detail.getByRole('link', { name: /^가$/ })).toBeVisible();
+  await expect(detail.getByTestId('osm-object-links').getByRole('link', { name: /^가$/ })).toBeVisible();
+  // 연결된 우리 데이터: 종류·id·연결 방식
+  const link = detail.getByTestId('osm-object-link-row');
+  await expect(link).toHaveCount(1);
+  await expect(link).toContainText('역 그룹');
+  await expect(link).toContainText('stn-fx-a');
+  await expect(link).toContainText('이름 자동');
   await waitSource(page, 'osm-object');
   await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-station.png' });
 
   // 대응 없음 필터
   await page.getByTestId('osm-object-q').fill('');
   await page.getByTestId('osm-object-q').press('Enter');
-  await page.getByLabel('대응').selectOption('unmatched');
+  await page.getByLabel('연결').selectOption('unmatched');
   await expect(page.getByTestId('osm-object-row').filter({ hasText: '외딴역' })).toHaveCount(1);
   await expect(page.getByTestId('osm-object-row').filter({ hasText: '가역' })).toHaveCount(0);
 
   // 노선: relation → 구성 선로 2(공사 중 하나)
   await page.getByTestId('osm-object-cat-line').click();
+  await expect(page.getByTestId('osm-object-match-help')).toContainText('relation id 를 지정');
+  // 상태: 공사 중(일부 포함)엔 있고 폐선엔 없다
+  await page.getByLabel('상태').selectOption('disused');
+  await expect(page.getByTestId('osm-object-row').filter({ hasText: '객체시험선' })).toHaveCount(0);
+  await page.getByLabel('상태').selectOption('construction');
   const lrow = page.getByTestId('osm-object-row').filter({ hasText: '객체시험선' });
   await expect(lrow).toHaveCount(1);
+  await expect(lrow).toContainText('일부 공사 중');
   await lrow.click();
   await expect(page.getByTestId('osm-object-member')).toHaveCount(2);
   await expect(page.getByTestId('osm-object-member').nth(1)).toContainText('공사 중');
@@ -106,4 +120,81 @@ test('OSM 객체: 역 목록 → 세부·지도, 노선 → 구성 선로', asyn
   await page.waitForTimeout(800);
   await waitSource(page, 'osm-object');
   await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-line.png' });
+
+  // 계획 선로: 이름 묶음 → 연결 없음 안내, 지도에 계획 선로
+  await page.getByTestId('osm-object-cat-proposed').click();
+  const prow = page.getByTestId('osm-object-row').filter({ hasText: '객체계획선' });
+  await expect(prow).toHaveCount(1);
+  await prow.click();
+  await expect(page.getByTestId('osm-object-links')).toContainText('연결된 우리 데이터가 없습니다');
+  await expect(page.getByTestId('osm-object-member')).toHaveCount(1);
+  await page.waitForTimeout(800);
+  await waitSource(page, 'osm-object');
+  await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-proposed.png' });
+});
+
+/** 개체 osm_map 읽기·되돌리기(API — 쓰기는 도메인 적용기) */
+async function osmMap(page: Page, type: string, id: string) {
+  const r = await page.request.get(`${process.env.E2E_API_URL}/v1/admin/${type}/${id}`);
+  return (await r.json()) as { version: number; data: { osm_map: Record<string, unknown> | null } };
+}
+async function restoreOsmMap(page: Page, type: string, id: string, value: Record<string, unknown> | null) {
+  const cur = await osmMap(page, type, id);
+  const r = await page.request.patch(`${process.env.E2E_API_URL}/v1/admin/${type}/${id}`, {
+    headers: { 'If-Match': String(cur.version) },
+    data: { osm_map: value },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+}
+
+test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, 계획 선로 → 계획 사업', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  const stationBefore = (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map;
+  const planBefore = (await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map;
+  try {
+    // 역: 이름이 다른 OSM 역 → 둘레 추천에 "나"(약 15m) → 연결
+    await page.goto('/osm?view=objects&cat=station&ref=n880003');
+    const panel = page.getByTestId('osm-link-panel');
+    const cand = panel.getByTestId('osm-link-candidate').filter({ hasText: 'stn-fx-b' });
+    await expect(cand).toContainText('m');
+    await cand.getByTestId('osm-link-add').click();
+    await expect
+      .poll(async () => (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map?.feature_refs)
+      .toEqual(['n880003']);
+    // 역 그룹 대응은 물리화 뷰 — E2E 에는 worker 가 없어 직접 갱신
+    await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
+    await page.reload();
+    const row = page.getByTestId('osm-object-link-row');
+    await expect(row).toContainText('stn-fx-b');
+    await expect(row).toContainText('지정');
+    await panel.getByTestId('osm-link-candidate').filter({ hasText: 'stn-fx-b' }).getByText('연결됨').waitFor();
+    // 끊기 → 지정 해제 + 제외
+    await row.getByTestId('osm-link-remove').click();
+    await expect
+      .poll(async () => (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map)
+      .toMatchObject({
+        feature_refs: [],
+        exclude_refs: ['n880003'],
+      });
+
+    // 계획 선로 → 계획 사업(id 검색) → 연결(선로 id 지정) → 끊기
+    await page.goto('/osm?view=objects&cat=proposed&ref=w880203');
+    await page.getByTestId('osm-link-q').fill('plan-fx-ext');
+    const pc = panel.getByTestId('osm-link-candidate').filter({ hasText: 'plan-fx-ext' });
+    await pc.getByTestId('osm-link-add').click();
+    const prow = page.getByTestId('osm-object-link-row').filter({ hasText: 'plan-fx-ext' });
+    await expect(prow).toContainText('선로 id 지정');
+    expect((await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map?.way_ids).toEqual([880203]);
+    await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-link.png', fullPage: true });
+    await prow.getByTestId('osm-link-remove').click();
+    await expect(page.getByTestId('osm-object-links')).toContainText('연결된 우리 데이터가 없습니다');
+    expect((await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map).toMatchObject({
+      way_ids: [],
+      exclude_way_ids: [880203],
+    });
+  } finally {
+    await restoreOsmMap(page, 'station', 'stn-fx-b', stationBefore);
+    await restoreOsmMap(page, 'plan', 'plan-fx-ext', planBefore);
+    await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
+  }
 });

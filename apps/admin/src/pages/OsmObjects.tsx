@@ -1,6 +1,7 @@
 /**
  * [OSM 수집] → [OSM 객체](2026-11-30 사용자 지시): 받아 둔 OSM 객체를 역·노선·시설별로 목록·세부 정보·지도로 본다(읽기 전용).
- * 역·시설 = osm.feature, 노선 = osm.relation. 대응을 고치려면 대응 개체의 [OSM] 탭(역 그룹·시설) 또는 노선 OSM 대응으로 간다.
+ * 역·시설 = osm.feature, 노선 = osm.relation, 계획 선로 = OSM 계획 선로(이름별 묶음). 세부에 연결된 우리 데이터(역 그룹·시설·노선·계획 사업)와
+ * 연결 방식을 표로 보인다. 연결을 고치려면 그 개체의 [OSM] 탭(역 그룹·시설)·노선·계획 OSM 대응으로 간다.
  * OSM(ODbL) — 표시만(C-5).
  */
 import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
@@ -8,18 +9,21 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { ExternalLink } from 'lucide-react';
-import type { OsmObjectDetail, OsmObjectItem, OsmObjectsResult } from '@k-raildex/domain';
+import type { OsmObjectDetail, OsmObjectItem, OsmObjectMatch, OsmObjectsResult } from '@k-raildex/domain';
+import { codeLabel, isCode } from '@k-raildex/contracts';
 import { api, qs } from '../lib/api';
 import { KIND as FEATURE_KIND, SOURCE as FEATURE_SOURCE } from '../editors/OsmFeaturesPanel';
 import type { FeatureCollection } from '../map/useMap';
 import type { OsmSearch } from '../router';
+import { LinkPanel, unlinkPlan, useOsmMapWrite } from './OsmObjectLink';
 
 const OsmObjectMap = lazy(() => import('../map/OsmObjectMap'));
 
-type Category = 'station' | 'line' | 'facility';
+type Category = 'station' | 'line' | 'proposed' | 'facility';
 const CATEGORIES: [Category, string][] = [
   ['station', '역'],
   ['line', '노선'],
+  ['proposed', '계획 선로'],
   ['facility', '시설'],
 ];
 const LIMIT = 100;
@@ -30,42 +34,232 @@ const ROUTE_KIND: Record<string, string> = {
   light_rail: '경전철 노선',
   tracks: '선로(물리 노선)',
 };
-const LINE_SOURCE: Record<string, string> = { relation: '지정 relation', way: '선로 공유' };
+/** 계획 선로의 proposed:railway 태그 */
+const PROPOSED_KIND: Record<string, string> = {
+  rail: '철도',
+  subway: '지하철',
+  light_rail: '경전철',
+  tram: '트램',
+  monorail: '모노레일',
+};
+/** 노선(relation) 상태 — 구성 선로 태그로 정한다(운영 선로가 하나라도 있으면 운영 중) */
+const STATE: Record<string, [string, 'neutral' | 'good' | 'warn' | 'info']> = {
+  operating: ['운영 중', 'good'],
+  construction: ['공사 중', 'warn'],
+  proposed: ['계획', 'info'],
+  disused: ['폐선', 'neutral'],
+  none: ['선로 없음', 'neutral'],
+};
+/** 상태 필터: 공사 중·계획은 일부 구간만 그런 노선도 포함 */
+const STATE_FILTER: [string, string][] = [
+  ['operating', '운영 중'],
+  ['construction', '공사 중(일부 구간 포함)'],
+  ['proposed', '계획(일부 구간 포함)'],
+  ['disused', '폐선'],
+];
+const WAY_STATE: Record<string, [string, string]> = {
+  construction: ['공사 중', 'text-warn'],
+  proposed: ['계획', 'text-info'],
+  old: ['폐선', 'text-fg-muted'],
+};
+/** 연결된 우리 데이터의 종류 */
+const ENTITY_LABEL: Record<string, string> = { station: '역 그룹', facility: '시설', line: '노선', plan: '계획 사업' };
+/** 연결 방식(종류 → source → [이름, 설명]) */
+const LINK_SOURCE: Record<string, Record<string, [string, string]>> = {
+  station: {
+    map_ref: ['지정', '역 그룹 [OSM] 탭에서 이 객체를 지정함'],
+    auto_name: ['이름 자동', '이름("역" 떼고)이 같고 역 그룹 좌표에서 반경(기본 500m) 안이라 자동으로 이어짐'],
+  },
+  facility: {
+    map_ref: ['지정', '시설 [OSM] 탭에서 이 객체를 지정함'],
+    auto_name: ['이름 자동', '이름이 같고 시설 좌표에서 반경 안이라 자동으로 이어짐'],
+    auto_area: ['영역 안 자동', '시설 좌표가 이 객체 영역(다각형) 안이라 자동으로 이어짐'],
+  },
+  line: {
+    relation: ['relation 지정', '노선 OSM 대응(relation_ids)에 이 relation 이 들어 있음'],
+    way: ['선로 공유', '이 OSM 객체의 선로가 노선 OSM 선형에 배정됨'],
+  },
+  plan: {
+    relation: ['relation 지정', '계획 OSM 대응(relation_ids)에 이 relation 이 들어 있음'],
+    way: ['선로 공유', '이 OSM 객체의 선로가 계획 선형(OSM 계획·공사 선로)에 쓰임'],
+    map_relation: ['relation 지정', '계획 OSM 대응에 지정한 relation 의 선로'],
+    map_name: ['선로 이름 지정', '계획 OSM 대응(way_names)에 이 선로 이름을 지정함'],
+    map_way: ['선로 id 지정', '계획 OSM 대응(way_ids)에 이 선로 id 를 지정함'],
+    auto_name: ['계획 이름 자동', '선로 이름이 계획 사업 이름·별칭과 같아 자동으로 이어짐'],
+  },
+};
+/** 연결이 없을 때 어디서 잇는지 */
+const LINK_HOW: Record<Category, string> = {
+  station: '역 그룹 상세 [OSM] 탭에서 지정하면 이어집니다',
+  facility: '시설 상세 [OSM] 탭에서 지정하면 이어집니다',
+  line: '노선 OSM 대응에 relation id 를 넣거나(지도 → OSM 매핑 점검), 계획 OSM 대응에 넣으면 이어집니다',
+  proposed: '계획 사업의 OSM 대응에 선로 이름(way_names)이나 선로 id(way_ids)를 넣으면 이어집니다',
+};
+/** 필터 줄 아래 설명: "연결 있음"의 뜻 */
+const MATCH_HELP: Record<Category, string> = {
+  station:
+    '연결 = 우리 역 그룹과 이어진 OSM 역 — 역 그룹 [OSM] 탭에서 지정했거나, 이름("역" 떼고)이 같고 반경(기본 500m) 안이라 자동으로 이어진 것',
+  facility:
+    '연결 = 우리 시설과 이어진 OSM 객체 — 시설 [OSM] 탭에서 지정했거나, 시설 좌표가 객체 영역 안이거나, 이름이 같고 반경 안인 것',
+  line: '연결 = 우리 노선·계획 사업과 이어진 relation — OSM 대응에 relation id 를 지정했거나, 구성 선로가 그 노선·계획 선형에 쓰인 것(선로 공유)',
+  proposed:
+    '계획 선로 = OSM 계획(proposed) 선로를 이름별로 묶은 것(이름 없는 선로는 하나씩). 연결 = 계획 사업 OSM 대응에 지정(relation·선로 이름·선로 id)했거나 계획 이름과 같아 자동으로 이어진 것',
+};
+function StateBadge({ it }: { it: OsmObjectItem }) {
+  const [label, tone] = STATE[it.state ?? 'none'] ?? [it.state ?? '', 'neutral'];
+  const partial = it.state === 'operating' && (it.ways_construction ?? 0) > 0;
+  return (
+    <span className="inline-flex flex-wrap gap-1">
+      <Badge tone={tone}>{label}</Badge>
+      {partial ? <Badge tone="warn">일부 공사 중</Badge> : null}
+    </span>
+  );
+}
 const OSM_URL: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
 
-const kindLabel = (cat: Category, k: string) => (cat === 'line' ? ROUTE_KIND[k] : FEATURE_KIND[k]) ?? k;
-const sourceLabel = (cat: Category, s: string) => (cat === 'line' ? LINE_SOURCE[s] : FEATURE_SOURCE[s]) ?? s;
-const entitySlug = (t: string) => (t === 'station' ? 'station' : t === 'facility' ? 'facility' : 'line');
+const kindLabel = (cat: Category, k: string) =>
+  (cat === 'line' ? ROUTE_KIND[k] : cat === 'proposed' ? PROPOSED_KIND[k] : FEATURE_KIND[k]) ?? k;
+const linkSource = (m: OsmObjectMatch): [string, string] =>
+  LINK_SOURCE[m.type]?.[m.source] ??
+  (m.type === 'station' || m.type === 'facility' ? [FEATURE_SOURCE[m.source] ?? m.source, ''] : [m.source, '']);
+const statusText = (m: OsmObjectMatch) =>
+  !m.status
+    ? null
+    : m.type === 'plan'
+      ? isCode('planStage', m.status)
+        ? codeLabel('planStage', m.status)
+        : m.status
+      : isCode('status', m.status)
+        ? codeLabel('status', m.status)
+        : m.status;
 
-function MatchLinks({ cat, item, full }: { cat: Category; item: OsmObjectItem; full?: boolean }) {
-  if (!item.matches.length) return <span className="text-fg-muted">대응 없음</span>;
-  const shown = full ? item.matches : item.matches.slice(0, 3);
+function EntityLink({
+  m,
+  className,
+}: {
+  m: { type: string; id: string; name_ko?: string | null };
+  className?: string;
+}) {
   return (
-    <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+    <Link
+      to="/data/$type/$id"
+      params={{ type: m.type, id: m.id }}
+      search={m.type === 'station' || m.type === 'facility' ? { tab: 'osm' } : {}}
+      className={className ?? 'font-medium hover:underline'}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {m.name_ko ?? m.id}
+    </Link>
+  );
+}
+
+/** 목록 칸: 종류 + 이름(최대 3) */
+function MatchLinks({ item }: { item: OsmObjectItem }) {
+  if (!item.matches.length) return <span className="text-fg-muted">연결 없음</span>;
+  const shown = item.matches.slice(0, 3);
+  return (
+    <span className="flex flex-col gap-0.5">
       {shown.map((m) => (
-        <span key={`${m.type}-${m.id}`}>
-          <Link
-            to="/data/$type/$id"
-            params={{ type: entitySlug(m.type), id: m.id }}
-            search={m.type === 'line' ? {} : { tab: 'osm' }}
-            className="font-medium hover:underline"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {m.name_ko}
-          </Link>
-          {full ? (
-            <span className="ml-1 text-fg-muted">
-              {sourceLabel(cat, m.source)}
-              {m.distance_m != null ? ` · ${m.distance_m.toLocaleString()}m` : ''}
-              {m.ways != null ? ` · 선로 ${m.ways}` : ''}
-            </span>
-          ) : null}
+        <span key={`${m.type}-${m.id}`} data-testid="osm-object-link">
+          <span className="mr-1 text-fg-muted">{ENTITY_LABEL[m.type] ?? m.type}</span>
+          <EntityLink m={m} />
         </span>
       ))}
-      {!full && item.matches.length > shown.length ? (
+      {item.matches.length > shown.length ? (
         <span className="text-fg-muted">외 {item.matches.length - shown.length}</span>
       ) : null}
     </span>
+  );
+}
+
+/** 세부: 연결된 우리 데이터 표 */
+function LinkedTable({ cat, detail }: { cat: Category; detail: OsmObjectDetail }) {
+  const item = detail.item;
+  const write = useOsmMapWrite();
+  if (!item.matches.length)
+    return (
+      <p className="rounded border border-dashed border-border px-2 py-2 text-fg-muted" data-testid="osm-object-links">
+        연결된 우리 데이터가 없습니다. 아래 [우리 데이터와 연결]에서 고르거나, {LINK_HOW[cat]}.
+      </p>
+    );
+  return (
+    <table className="w-full rounded border border-border" data-testid="osm-object-links">
+      <thead className="text-left text-fg-muted">
+        <tr>
+          <th className="px-2 py-1 font-normal">종류</th>
+          <th className="px-2 py-1 font-normal">우리 데이터</th>
+          <th className="px-2 py-1 font-normal">연결 방식</th>
+          <th className="px-2 py-1 text-right font-normal">비고</th>
+          <th className="px-2 py-1" />
+        </tr>
+      </thead>
+      <tbody>
+        {item.matches.map((m) => {
+          const [label, why] = linkSource(m);
+          const st = statusText(m);
+          return (
+            <tr
+              key={`${m.type}-${m.id}`}
+              className="border-t border-border align-top"
+              data-testid="osm-object-link-row"
+            >
+              <td className="px-2 py-1">
+                <Badge tone={m.type === 'plan' ? 'info' : 'neutral'}>{ENTITY_LABEL[m.type] ?? m.type}</Badge>
+              </td>
+              <td className="px-2 py-1">
+                <EntityLink m={m} />
+                <div className="font-mono text-[11px] text-fg-muted">{m.id}</div>
+              </td>
+              <td className="px-2 py-1">
+                <div>{label}</div>
+                {why ? <div className="text-fg-muted">{why}</div> : null}
+              </td>
+              <td className="px-2 py-1 text-right text-fg-muted">
+                {[
+                  st,
+                  m.distance_m != null ? `${m.distance_m.toLocaleString()}m` : null,
+                  m.ways != null ? `선로 ${m.ways}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </td>
+              <td className="w-16 px-2 py-1 text-right">
+                {(() => {
+                  const u = unlinkPlan(cat, detail, m);
+                  if (!u.fn)
+                    return (
+                      <span className="cursor-help text-fg-muted" title={u.note}>
+                        끊기 안내
+                      </span>
+                    );
+                  const fn = u.fn;
+                  return (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-xs text-danger"
+                      data-testid="osm-link-remove"
+                      disabled={write.isPending}
+                      onClick={() => {
+                        if (window.confirm(`연결을 끊을까요?\n${u.note}`))
+                          write.mutate({
+                            type: m.type,
+                            id: m.id,
+                            fn,
+                            done: `${m.name_ko} 와의 연결을 끊었습니다`,
+                          });
+                      }}
+                    >
+                      끊기
+                    </Button>
+                  );
+                })()}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
 
@@ -121,12 +315,23 @@ function Detail({
             <dd>{it.operator}</dd>
           </>
         ) : null}
-        {cat === 'line' ? (
+        {cat === 'line' || cat === 'proposed' ? (
           <>
-            <dt className="text-fg-muted">구성 선로</dt>
+            <dt className="text-fg-muted">상태</dt>
+            <dd>
+              <StateBadge it={it} />
+            </dd>
+            <dt className="text-fg-muted">{cat === 'proposed' ? '선로' : '구성 선로'}</dt>
             <dd>
               way {it.ways ?? 0}
-              {it.ways_construction ? ` (공사 중 ${it.ways_construction})` : ''}
+              {[
+                it.ways_construction ? `공사 중 ${it.ways_construction}` : '',
+                it.ways_proposed ? `계획 ${it.ways_proposed}` : '',
+                it.ways_old ? `폐선 ${it.ways_old}` : '',
+              ]
+                .filter(Boolean)
+                .map((x) => ` · ${x}`)
+                .join('')}
               {it.length_km != null ? ` · ${it.length_km.toLocaleString()}km` : ''}
             </dd>
           </>
@@ -136,15 +341,20 @@ function Detail({
             <dd>{it.has_area ? '대표점 + 영역' : '점'}</dd>
           </>
         )}
-        <dt className="text-fg-muted">대응 개체</dt>
-        <dd>
-          <MatchLinks cat={cat} item={it} full />
-        </dd>
       </dl>
+
+      <div>
+        <div className="mb-1 font-semibold">연결된 우리 데이터 {it.matches.length}</div>
+        <LinkedTable cat={cat} detail={detail} />
+      </div>
+      <LinkPanel cat={cat} detail={detail} />
 
       {detail.members ? (
         <div>
-          <div className="mb-1 font-semibold">구성 선로 {detail.members.length}</div>
+          <div className="mb-1 font-semibold">
+            {cat === 'proposed' ? '선로' : '구성 선로'} {detail.members.length}
+            <span className="ml-2 font-normal text-fg-muted">행을 누르면 지도에서 그 선로를 강조</span>
+          </div>
           <div className="max-h-56 overflow-auto rounded border border-border">
             <table className="w-full">
               <tbody>
@@ -160,10 +370,31 @@ function Detail({
                     <td className="px-2 py-1 text-fg-muted">w{w.way_id}</td>
                     <td className="px-2 py-1">
                       {w.name ?? ''}
-                      {w.is_construction ? <span className="ml-1 text-warn">공사 중</span> : null}
+                      {WAY_STATE[w.state] ? (
+                        <span className={`ml-1 ${WAY_STATE[w.state]![1]}`}>{WAY_STATE[w.state]![0]}</span>
+                      ) : null}
                       {w.role ? <span className="ml-1 text-fg-muted">({w.role})</span> : null}
                     </td>
-                    <td className="px-2 py-1 text-fg-muted">{w.line_ids.join(', ') || '배정 없음'}</td>
+                    <td className="px-2 py-1">
+                      {w.line_ids.length || w.plan_ids.length ? (
+                        <span className="flex flex-col">
+                          {w.line_ids.map((id) => (
+                            <span key={id}>
+                              <span className="mr-1 text-fg-muted">노선</span>
+                              <EntityLink m={{ type: 'line', id }} className="hover:underline" />
+                            </span>
+                          ))}
+                          {w.plan_ids.map((id) => (
+                            <span key={id}>
+                              <span className="mr-1 text-fg-muted">계획</span>
+                              <EntityLink m={{ type: 'plan', id }} className="hover:underline" />
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span className="text-fg-muted">쓰인 곳 없음</span>
+                      )}
+                    </td>
                     <td className="px-2 py-1 text-right text-fg-muted">{w.length_km ?? ''}km</td>
                   </tr>
                 ))}
@@ -203,10 +434,17 @@ export function OsmObjects() {
   );
 
   const list = useQuery({
-    queryKey: ['osm-objects', cat, search.q, search.kind, search.match, offset],
+    queryKey: ['osm-objects', cat, search.q, search.kind, search.match, search.state, offset],
     queryFn: () =>
       api<OsmObjectsResult>(
-        `/v1/admin/osm/objects/${cat}${qs({ q: search.q, kind: search.kind, match: search.match, limit: LIMIT, offset })}`,
+        `/v1/admin/osm/objects/${cat}${qs({
+          q: search.q,
+          kind: search.kind,
+          match: search.match,
+          state: cat === 'line' ? search.state : undefined,
+          limit: LIMIT,
+          offset,
+        })}`,
       ),
     placeholderData: (prev) => prev,
   });
@@ -248,7 +486,15 @@ export function OsmObjects() {
             onClick={() => {
               setQ('');
               setHighlightWay(null);
-              set({ cat: c, ref: undefined, q: undefined, kind: undefined, match: undefined, offset: undefined });
+              set({
+                cat: c,
+                ref: undefined,
+                q: undefined,
+                kind: undefined,
+                match: undefined,
+                state: undefined,
+                offset: undefined,
+              });
             }}
           >
             {label}
@@ -284,16 +530,35 @@ export function OsmObjects() {
         </Select>
         <Select
           className="w-36"
-          aria-label="대응"
+          aria-label="연결"
           value={search.match ?? ''}
           onChange={(e) => set({ match: (e.target.value || undefined) as OsmSearch['match'], offset: undefined })}
         >
-          <option value="">대응 전체</option>
-          <option value="matched">대응 있음</option>
-          <option value="unmatched">대응 없음</option>
+          <option value="">연결 전체</option>
+          <option value="matched">연결 있음</option>
+          <option value="unmatched">연결 없음</option>
         </Select>
+        {cat === 'line' ? (
+          <Select
+            className="w-52"
+            aria-label="상태"
+            value={search.state ?? ''}
+            onChange={(e) => set({ state: (e.target.value || undefined) as OsmSearch['state'], offset: undefined })}
+          >
+            <option value="">모든 상태</option>
+            {STATE_FILTER.map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+                {list.data?.states ? ` (${list.data.states[v as keyof typeof list.data.states].toLocaleString()})` : ''}
+              </option>
+            ))}
+          </Select>
+        ) : null}
         <span className="text-sm text-fg-muted">{total.toLocaleString()}건</span>
       </div>
+      <p className="-mt-1 text-xs text-fg-muted" data-testid="osm-object-match-help">
+        {MATCH_HELP[cat]}
+      </p>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <Card className="p-0">
@@ -308,8 +573,8 @@ export function OsmObjects() {
                   <tr>
                     <th className="px-3 py-1.5 font-normal">이름</th>
                     <th className="px-2 py-1.5 font-normal">종류</th>
-                    <th className="px-2 py-1.5 font-normal">대응 개체</th>
-                    <th className="px-2 py-1.5 text-right font-normal">{cat === 'line' ? '선로' : 'OSM'}</th>
+                    <th className="px-2 py-1.5 font-normal">연결된 우리 데이터</th>
+                    <th className="px-2 py-1.5 text-right font-normal">OSM</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -328,14 +593,21 @@ export function OsmObjects() {
                           <div className="text-fg-muted">{[it.ref_tag, it.operator].filter(Boolean).join(' · ')}</div>
                         ) : null}
                       </td>
-                      <td className="px-2 py-1.5">{kindLabel(cat, it.kind)}</td>
                       <td className="px-2 py-1.5">
-                        <MatchLinks cat={cat} item={it} />
+                        <div>{kindLabel(cat, it.kind)}</div>
+                        {cat === 'line' ? <StateBadge it={it} /> : null}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <MatchLinks item={it} />
                       </td>
                       <td className="px-2 py-1.5 text-right text-fg-muted">
-                        {cat === 'line'
-                          ? `${it.ways ?? 0}${it.length_km != null ? ` · ${it.length_km}km` : ''}`
-                          : it.ref}
+                        <div>{it.ref}</div>
+                        {it.ways != null ? (
+                          <div>
+                            선로 {it.ways}
+                            {it.length_km != null ? ` · ${it.length_km}km` : ''}
+                          </div>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

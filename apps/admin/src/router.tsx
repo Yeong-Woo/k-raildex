@@ -98,11 +98,13 @@ const jobs = createRoute({ getParentRoute: () => rootRoute, path: '/jobs', compo
 /** [OSM 수집] 화면: view = runs(실행·바뀐 점, 기본) · objects(OSM 객체 둘러보기 — cat·ref·q·kind·match·offset) */
 export interface OsmSearch {
   view?: 'objects';
-  cat?: 'station' | 'line' | 'facility';
+  cat?: 'station' | 'line' | 'proposed' | 'facility';
   ref?: string;
   q?: string;
   kind?: string;
   match?: 'matched' | 'unmatched';
+  /** 노선만: OSM 구성 선로 상태 */
+  state?: 'operating' | 'construction' | 'proposed' | 'disused';
   offset?: number;
 }
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
@@ -111,11 +113,15 @@ const osmRuns = createRoute({
   path: '/osm',
   validateSearch: (s: Record<string, unknown>): OsmSearch => ({
     view: s.view === 'objects' ? 'objects' : undefined,
-    cat: s.cat === 'station' || s.cat === 'line' || s.cat === 'facility' ? s.cat : undefined,
+    cat: s.cat === 'station' || s.cat === 'line' || s.cat === 'proposed' || s.cat === 'facility' ? s.cat : undefined,
     ref: str(s.ref),
     q: str(s.q),
     kind: str(s.kind),
     match: s.match === 'matched' || s.match === 'unmatched' ? s.match : undefined,
+    state:
+      s.state === 'operating' || s.state === 'construction' || s.state === 'proposed' || s.state === 'disused'
+        ? s.state
+        : undefined,
     offset: typeof s.offset === 'number' && s.offset > 0 ? s.offset : undefined,
   }),
   component: OsmRuns,

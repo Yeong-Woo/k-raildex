@@ -2,7 +2,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, DomainError, ensureServiceUser, fixtureOps, osmObject, osmObjects } from '../src';
+import {
+  applyChangeset,
+  DomainError,
+  ensureServiceUser,
+  fixtureOps,
+  osmLinkCandidates,
+  osmObject,
+  osmObjects,
+} from '../src';
 
 let fx: FreshDb;
 let db: pg.Client;
@@ -22,17 +30,31 @@ beforeAll(async () => {
   await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
     (901, '{"railway":"rail","name":"시험선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.0, 37.5), ST_MakePoint(127.05, 37.48)), 4326)),
     (902, '{"railway":"construction","name":"시험선"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.05, 37.48), ST_MakePoint(127.1, 37.46)), 4326)),
-    (903, '{"railway":"rail","name":"딴선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(128.0, 36.0), ST_MakePoint(128.1, 36.0)), 4326))`);
+    (903, '{"railway":"rail","name":"딴선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(128.0, 36.0), ST_MakePoint(128.1, 36.0)), 4326)),
+    (904, '{"railway":"abandoned","name":"옛선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(129.0, 35.0), ST_MakePoint(129.1, 35.0)), 4326)),
+    (905, '{"railway":"construction","name":"새선"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(129.0, 35.5), ST_MakePoint(129.1, 35.5)), 4326)),
+    (906, '{"railway":"proposed","name":"꿈선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(129.0, 36.5), ST_MakePoint(129.1, 36.5)), 4326)),
+    (907, '{"railway":"proposed","proposed:railway":"subway","name":"시험신선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.2, 37.2), ST_MakePoint(127.25, 37.2)), 4326)),
+    (908, '{"railway":"proposed","proposed:railway":"subway","name":"시험신선"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.25, 37.2), ST_MakePoint(127.3, 37.2)), 4326)),
+    (909, '{"railway":"proposed"}', false, ST_SetSRID(ST_MakeLine(ST_MakePoint(127.4, 37.2), ST_MakePoint(127.45, 37.2)), 4326))`);
   await db.query(`INSERT INTO osm.relation (id, tags) VALUES
     (9901, '{"type":"route","route":"train","name":"시험선","ref":"101"}'),
-    (9902, '{"type":"route","route":"subway","name":"딴선"}')`);
+    (9902, '{"type":"route","route":"subway","name":"딴선"}'),
+    (9903, '{"type":"route","route":"tracks","name":"옛선"}'),
+    (9904, '{"type":"route","route":"tracks","name":"새선"}'),
+    (9905, '{"type":"route","route":"tracks","name":"꿈선"}')`);
   await db.query(`INSERT INTO osm.relation_member (relation_id, way_id, role, seq) VALUES
-    (9901, 901, NULL, 1), (9901, 902, NULL, 2), (9902, 903, NULL, 1)`);
+    (9901, 901, NULL, 1), (9901, 902, NULL, 2), (9902, 903, NULL, 1),
+    (9903, 904, NULL, 1), (9904, 905, NULL, 1), (9905, 906, NULL, 1)`);
   await applyChangeset(db, {
     title: '노선 OSM 대응',
     origin: 'admin_edit',
     author_id: author,
-    ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9901] } } }],
+    ops: [
+      { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9901] } } },
+      { op: 'update', entity_type: 'plan', id: 'plan-fx-ext', data: { osm_map: { way_names: ['시험신선'] } } },
+      { op: 'update', entity_type: 'plan', id: 'plan-fx-replace', data: { osm_map: { relation_ids: [9902] } } },
+    ],
   });
   await db.query('SELECT refresh_derived()');
 });
@@ -66,12 +88,67 @@ describe('osmObjects', () => {
 
   it('노선: relation, 지정·선로 공유 대응과 구성 선로 수', async () => {
     const r = await osmObjects(db, { category: 'line' });
-    expect(r.kinds).toEqual({ train: 1, subway: 1 });
+    expect(r.kinds).toEqual({ tracks: 3, train: 1, subway: 1 });
     const test = r.items.find((i) => i.ref === 'r9901')!;
-    expect(test).toMatchObject({ kind: 'train', ref_tag: '101', ways: 2, ways_construction: 1 });
+    expect(test).toMatchObject({ kind: 'train', ref_tag: '101', ways: 2, ways_construction: 1, state: 'operating' });
     expect(test.length_km).toBeGreaterThan(5);
     expect(test.matches).toEqual([expect.objectContaining({ type: 'line', id: 'line-fx-one', source: 'relation' })]);
-    expect((await osmObjects(db, { category: 'line', match: 'unmatched' })).items.map((i) => i.ref)).toEqual(['r9902']);
+    expect((await osmObjects(db, { category: 'line', match: 'unmatched' })).items.map((i) => i.ref).sort()).toEqual([
+      'r9903',
+      'r9904',
+      'r9905',
+    ]);
+  });
+
+  it('노선 상태: 운영 중·공사 중(일부 포함)·계획·폐선', async () => {
+    const refs = async (state: 'operating' | 'construction' | 'proposed' | 'disused') =>
+      (await osmObjects(db, { category: 'line', state })).items.map((i) => i.ref).sort();
+    expect(await refs('operating')).toEqual(['r9901', 'r9902']);
+    expect(await refs('construction')).toEqual(['r9901', 'r9904']);
+    expect(await refs('proposed')).toEqual(['r9905']);
+    expect(await refs('disused')).toEqual(['r9903']);
+    const r = await osmObjects(db, { category: 'line' });
+    expect(r.states).toEqual({ operating: 2, construction: 2, proposed: 1, disused: 1 });
+    expect(Object.fromEntries(r.items.map((i) => [i.ref, i.state]))).toMatchObject({
+      r9903: 'disused',
+      r9904: 'construction',
+      r9905: 'proposed',
+    });
+    await expect(osmObjects(db, { category: 'line', state: 'bad' as 'operating' })).rejects.toBeInstanceOf(DomainError);
+    const d = await osmObject(db, 'line', 'r9905');
+    expect(d.members?.[0]?.state).toBe('proposed');
+    expect(d.geojson.features[0]?.properties?.role).toBe('osm_way_proposed');
+  });
+
+  it('노선 relation 의 계획 사업 연결(계획 OSM 대응에 relation 지정)', async () => {
+    const r = await osmObjects(db, { category: 'line', q: '딴선' });
+    expect(r.items[0]!.matches).toEqual([
+      expect.objectContaining({ type: 'plan', id: 'plan-fx-replace', source: 'relation', status: expect.any(String) }),
+    ]);
+  });
+
+  it('계획 선로: 이름별 묶음, 연결된 계획 사업(선로 이름 지정), 이름 없는 선로는 하나씩', async () => {
+    const r = await osmObjects(db, { category: 'proposed' });
+    expect(r.kinds).toEqual({ rail: 2, subway: 1 });
+    const g = r.items.find((i) => i.name === '시험신선')!;
+    expect(g).toMatchObject({ ref: 'w907', osm_type: 'w', kind: 'subway', ways: 2, state: 'proposed' });
+    expect(g.matches).toEqual([
+      expect.objectContaining({ type: 'plan', id: 'plan-fx-ext', source: 'map_name', ways: 2 }),
+    ]);
+    expect(r.items.find((i) => i.ref === 'w909')).toMatchObject({ name: null, ways: 1, matches: [] });
+    expect((await osmObjects(db, { category: 'proposed', match: 'matched' })).items.map((i) => i.ref)).toEqual([
+      'w907',
+    ]);
+    expect((await osmObjects(db, { category: 'proposed', q: '908' })).items.map((i) => i.ref)).toEqual(['w907']);
+    // 묶음의 어느 선로 id 로도 세부를 연다
+    const d = await osmObject(db, 'proposed', 'w908');
+    expect(d.item.ref).toBe('w907');
+    expect(d.members?.map((m) => [m.way_id, m.plan_ids])).toEqual([
+      [907, ['plan-fx-ext']],
+      [908, ['plan-fx-ext']],
+    ]);
+    expect(d.geojson.features.map((f) => f.properties?.role)).toEqual(['osm_way_proposed', 'osm_way_proposed']);
+    await expect(osmObject(db, 'proposed', 'w901')).rejects.toMatchObject({ code: 'not_found' });
   });
 
   it('잘못된 질의는 거부', async () => {
@@ -101,7 +178,7 @@ describe('osmObject', () => {
     const d = await osmObject(db, 'line', 'r9901');
     expect(d.members).toEqual([
       expect.objectContaining({ way_id: 901, is_construction: false, line_ids: ['line-fx-one'] }),
-      expect.objectContaining({ way_id: 902, is_construction: true }),
+      expect.objectContaining({ way_id: 902, is_construction: true, state: 'construction' }),
     ]);
     expect(d.geojson.features.map((f) => f.properties?.role)).toEqual(['osm_way', 'osm_way_construction']);
   });
@@ -110,5 +187,31 @@ describe('osmObject', () => {
     await expect(osmObject(db, 'station', 'n999')).rejects.toMatchObject({ code: 'not_found' });
     await expect(osmObject(db, 'line', 'n1')).rejects.toMatchObject({ code: 'not_found' });
     await expect(osmObject(db, 'station', 'x1')).rejects.toBeInstanceOf(DomainError);
+  });
+});
+
+describe('osmLinkCandidates', () => {
+  it('역: 둘레 5km 역 그룹, 이름 같은 것 먼저, 이미 연결된 것 표시', async () => {
+    const r = await osmLinkCandidates(db, 'station', 'n1');
+    expect(r.items[0]).toMatchObject({ type: 'station', id: 'stn-fx-a', name_match: true, linked: true });
+    expect(r.items[0]!.distance_m).toBeLessThan(100);
+    // 둘레에 역 그룹이 없으면 추천 없음, 이름 검색은 거리와 무관
+    expect((await osmLinkCandidates(db, 'station', 'n2')).items).toEqual([]);
+    const q = await osmLinkCandidates(db, 'station', 'n2', { q: '가' });
+    expect(q.items.map((i) => i.id)).toContain('stn-fx-a');
+  });
+
+  it('노선 relation: 노선·계획 사업 후보(이름 유사도), 연결 종류 제한', async () => {
+    const lines = await osmLinkCandidates(db, 'line', 'r9901');
+    expect(lines.items.find((i) => i.id === 'line-fx-one')).toMatchObject({ type: 'line', linked: true });
+    const plans = await osmLinkCandidates(db, 'line', 'r9902', { type: 'plan' });
+    expect(plans.items.find((i) => i.id === 'plan-fx-replace')).toMatchObject({ type: 'plan', linked: true });
+    await expect(osmLinkCandidates(db, 'line', 'r9901', { type: 'station' })).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it('계획 선로: 계획 사업 후보', async () => {
+    const r = await osmLinkCandidates(db, 'proposed', 'w907');
+    expect(r.items.every((i) => i.type === 'plan')).toBe(true);
+    expect(r.items.find((i) => i.id === 'plan-fx-ext')).toMatchObject({ linked: true });
   });
 });

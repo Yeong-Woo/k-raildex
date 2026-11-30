@@ -200,11 +200,20 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/osm/runs', 'OSM 수집 실행 목록(진행 상황·요약·바뀐 점 수·대기 작업)'],
     ['post', '/v1/admin/osm/runs', 'OSM 다시 받기(Overpass, importer.run osm-rail live)'],
     ['get', '/v1/admin/osm/runs/{id}/changes', 'OSM 수집 바뀐 점(표 + 전·후 GeoJSON, kind)'],
-    ['get', '/v1/admin/osm/objects/{category}', 'OSM 객체 목록(역·노선·시설 — q·kind·match·limit·offset, 종류별 건수)'],
+    [
+      'get',
+      '/v1/admin/osm/objects/{category}',
+      'OSM 객체 목록(역·노선·계획 선로·시설 — q·kind·match·state·limit·offset, 종류별 건수)',
+    ],
     [
       'get',
       '/v1/admin/osm/objects/{category}/{ref}',
       'OSM 객체 세부(태그·대응 개체·노선 구성 선로 + 지도 GeoJSON, ODbL)',
+    ],
+    [
+      'get',
+      '/v1/admin/osm/objects/{category}/{ref}/candidates',
+      'OSM 객체와 연결할 우리 개체 후보(역·시설 = 둘레 이름·거리순, 노선·계획 = 이름 유사도, type·q)',
     ],
     ['get', '/v1/admin/map/osm-features', 'OSM 역·시설 객체(bbox·station_id·facility_id)'],
     ['get', '/v1/admin/plans/{id}/osm-transfer-preview', '계획 OSM 계획 선로 → 노선 OSM 대응 이관 미리 보기(line_id)'],

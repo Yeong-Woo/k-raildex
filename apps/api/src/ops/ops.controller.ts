@@ -15,8 +15,10 @@ import {
   listSettings,
   opsStatus,
   OSM_OBJECT_CATEGORIES,
+  OSM_RELATION_STATE_FILTERS,
   osmObject,
   osmObjects,
+  osmLinkCandidates,
   osmRunChanges,
   osmRuns,
   type OsmObjectCategory,
@@ -40,9 +42,15 @@ const osmObjectsQuery = z.object({
   q: z.string().optional(),
   kind: z.string().optional(),
   match: z.enum(['matched', 'unmatched']).optional(),
+  state: z.enum(OSM_RELATION_STATE_FILTERS).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
   offset: offsetParam,
 }) satisfies z.ZodType<{ category: OsmObjectCategory }>;
+const osmCandidatesQuery = z.object({
+  type: z.enum(['station', 'facility', 'line', 'plan']).optional(),
+  q: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(30).optional(),
+});
 
 type Q = Record<string, string | undefined>;
 
@@ -139,12 +147,20 @@ export class OpsController {
     return osmRunChanges(this.dbs.db, n, q.kind || null);
   }
 
-  /** OSM 객체 둘러보기(역·노선·시설, 읽기 전용): q·kind·match(matched·unmatched)·limit(≤200)·offset */
+  /** OSM 객체 둘러보기(역·노선·시설, 읽기 전용): q·kind·match(matched·unmatched)·state(노선만)·limit(≤200)·offset */
   @Get('osm/objects/:category')
   @RequireScope('admin:read')
   async osmObjects(@Param('category') category: string, @Query() query: Q) {
     const q = osmObjectsQuery.parse({ ...query, category });
     return osmObjects(this.dbs.db, q);
+  }
+
+  /** OSM 객체와 연결할 우리 개체 후보(type = station·facility·line·plan, q = 이름 검색). 쓰기는 개체 PATCH { osm_map } */
+  @Get('osm/objects/:category/:ref/candidates')
+  @RequireScope('admin:read')
+  async osmLinkCandidates(@Param('category') category: string, @Param('ref') ref: string, @Query() query: Q) {
+    const q = osmCandidatesQuery.parse(query);
+    return osmLinkCandidates(this.dbs.db, z.enum(OSM_OBJECT_CATEGORIES).parse(category), ref, q);
   }
 
   /** OSM 객체 하나: 태그·대응 개체·노선 구성 선로 + 지도 GeoJSON(ODbL) */
