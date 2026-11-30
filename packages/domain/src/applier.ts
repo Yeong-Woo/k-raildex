@@ -38,6 +38,18 @@ export type Op =
       reason?: string;
       /** 같은 역임을 확인한 근거 출처 — 옮겨진 정거장의 station_id 출처로 붙는다(C-1, Q73 A) */
       source_id?: string;
+    }
+  | {
+      /** 노선 흡수(LG.7, 11 문서 8-1절): 연장 구간 노선 id 를 받을 노선 into_id 에 합친다 — 개통 때 */
+      op: 'merge_line';
+      entity_type: 'line';
+      id: string;
+      into_id: string;
+      /** 흡수한 정거장을 넣을 위치: 받을 노선의 이 정거장 뒤(없으면 같은 역 그룹 정거장 중 마지막, 그것도 없으면 본선 끝) */
+      after_line_station_id?: string | null;
+      /** 계획 연결 역할: extends(신설 → 연장으로 바꿈, 기본) · keep(그대로) */
+      link_role?: 'extends' | 'keep';
+      reason?: string;
     };
 
 export interface ChangesetInput {
@@ -295,7 +307,7 @@ async function checkBaseConflicts(db: Queryable, base: number, ops: Op[]): Promi
   for (const op of ops) {
     const id = opTargetId(op);
     if (id) targets.add(id);
-    if (op.op === 'merge_station') targets.add(op.into_id);
+    if (op.op === 'merge_station' || op.op === 'merge_line') targets.add(op.into_id);
   }
   if (!targets.size) return;
   const { rows } = await db.query<{ version: string; changeset_id: string | null; ids: string[] }>(
@@ -456,6 +468,8 @@ async function runOp(ctx: Ctx, op: Op): Promise<Omit<OpResult, 'seq' | 'op'>> {
       return renameId(ctx, op.entity_type, op.id, op.new_id, op.reason, op.reclaim);
     case 'merge_station':
       return mergeStation(ctx, op.id, op.into_id, op.reason, op.source_id);
+    case 'merge_line':
+      return mergeLine(ctx, op);
   }
 }
 
@@ -744,6 +758,194 @@ async function mergeStation(
   ctx.affected.add(intoId);
   for (const ls of fromLs.rows) ctx.affected.add(ls.id);
   return { entity_type: 'station', entity_id: intoId, before: { from, into: intoBefore }, after, changed: true };
+}
+
+/** 정거장 참조를 다른 정거장으로(같은 역 그룹 정거장 합치기) */
+async function repointStop(db: Queryable, fromLs: string, toLs: string): Promise<void> {
+  await db.query(`UPDATE stop_pattern_stop SET line_station_id = $2 WHERE line_station_id = $1`, [fromLs, toLs]);
+  await db.query(`UPDATE timetable_set SET line_station_id = $2 WHERE line_station_id = $1`, [fromLs, toLs]);
+  await db.query(`UPDATE plan_line SET from_line_station_id = $2 WHERE from_line_station_id = $1`, [fromLs, toLs]);
+  await db.query(`UPDATE plan_line SET to_line_station_id = $2 WHERE to_line_station_id = $1`, [fromLs, toLs]);
+  await db.query(`UPDATE line_station SET managed_by_id = $2 WHERE managed_by_id = $1 AND id <> $2`, [fromLs, toLs]);
+  await db.query(`UPDATE line_station SET branch_from_id = $2 WHERE branch_from_id = $1 AND id <> $2`, [fromLs, toLs]);
+  await moveCommon(db, fromLs, toLs, { keepSources: true });
+}
+
+/**
+ * 노선 흡수(LG.7 — 11 문서 8-1절 "노선 흡수 merge_line"): A(연장 구간 노선 등)를 B 에 합친다. 개통 때 쓴다.
+ * 1) A 의 정거장을 B 정거장 순서의 위치(after_line_station_id 뒤)에 붙인다. 같은 역 그룹이 B 에 이미 있으면 하나로 합치고
+ *    A 쪽 값은 B 쪽 빈칸만 채운다(참조는 B 정거장으로). 새 정거장 id 는 B 규칙(ls-<B>--<역>)으로 바꾼다(id_redirect).
+ * 2) A 를 가리키는 행을 B 로: 계획 연결(역할 new → extends, link_role), 운행 계통·시설·운영기관·시·도·번호대(합집합),
+ *    OSM 대응(목록 합침 — B 의 제외 way 에서 A 가 가진 way 를 뺀다), 자체 선형, 다른 노선의 합칠 노선·본선.
+ * 3) A 의 별칭·외부 코드·출처·첨부를 B 로, A 이름은 B 의 옛 이름(former). id_redirect A → B, A 는 소프트 삭제(id 영구 예약).
+ * 되돌리기는 역 병합처럼 불가(409).
+ */
+async function mergeLine(ctx: Ctx, op: Extract<Op, { op: 'merge_line' }>): Promise<Omit<OpResult, 'seq' | 'op'>> {
+  const { id: aId, into_id: bId } = op;
+  if (aId === bId) throw new DomainError('validation', '같은 노선으로 합칠 수 없음');
+  const db = ctx.db;
+  const a = await requireEntity(db, 'line', aId, { forUpdate: true });
+  const bBefore = await requireEntity(db, 'line', bId, { forUpdate: true });
+  type Stop = { id: string; station_id: string; seq: number; branch: string | null };
+  const stopsOf = async (lineId: string) =>
+    (
+      await db.query<Stop>(
+        `SELECT id, station_id, seq, branch FROM line_station WHERE line_id = $1 AND deleted_at IS NULL ORDER BY seq`,
+        [lineId],
+      )
+    ).rows;
+  const aStops = await stopsOf(aId);
+  const bStops = await stopsOf(bId);
+  const bByStation = new Map(bStops.map((x) => [x.station_id, x]));
+  // 넣을 위치: 지정 → A 와 같은 역 그룹인 B 정거장 중 마지막 → B 본선 끝
+  let after: Stop | undefined;
+  if (op.after_line_station_id) {
+    after = bStops.find((x) => x.id === op.after_line_station_id);
+    if (!after)
+      throw new DomainError('validation', `${op.after_line_station_id} 는 ${bId} 의 정거장이 아님`, {
+        violations: [{ rule: 'schema', path: 'after_line_station_id', message: '받을 노선의 정거장' }],
+      });
+  } else {
+    const twins = aStops.map((x) => bByStation.get(x.station_id)).filter((x): x is Stop => !!x);
+    after = twins.length ? twins[twins.length - 1] : [...bStops].reverse().find((x) => !x.branch);
+  }
+  const moving = aStops.filter((x) => !bByStation.has(x.station_id));
+  const insertAt = after ? after.seq : 0;
+  // B 의 뒤쪽 정거장 seq 를 밀어 자리를 만든다(seq 유일 제약은 지연)
+  if (moving.length)
+    await db.query(`UPDATE line_station SET seq = seq + $3 WHERE line_id = $1 AND seq > $2`, [
+      bId,
+      insertAt,
+      moving.length,
+    ]);
+  const bSuffix = bId.replace(/^line-/, '');
+  let n = 0;
+  for (const x of aStops) {
+    const twin = bByStation.get(x.station_id);
+    if (twin) {
+      // 같은 역 그룹: B 쪽 빈칸만 A 값으로, 참조를 B 정거장으로, A 정거장은 지우고 리다이렉트
+      await db.query(
+        `UPDATE line_station b SET station_code = coalesce(b.station_code, a.station_code), km = coalesce(b.km, a.km),
+                name_ko = coalesce(b.name_ko, a.name_ko), name_en = coalesce(b.name_en, a.name_en),
+                opened_value = coalesce(b.opened_value, a.opened_value),
+                opened_precision = coalesce(b.opened_precision, a.opened_precision),
+                korail_class = coalesce(b.korail_class, a.korail_class), last_changeset_id = $3
+           FROM line_station a WHERE a.id = $1 AND b.id = $2`,
+        [x.id, twin.id, ctx.changesetId],
+      );
+      await repointStop(db, x.id, twin.id);
+      await db.query(
+        `UPDATE line_station SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4 WHERE id = $1`,
+        [x.id, ctx.authorId, `노선 흡수(${aId} → ${bId})`, ctx.changesetId],
+      );
+      await db.query(`UPDATE id_redirect SET new_id = $2 WHERE new_id = $1`, [x.id, twin.id]);
+      await db.query(`INSERT INTO id_redirect (old_id, new_id, reason) VALUES ($1, $2, $3)`, [
+        x.id,
+        twin.id,
+        `노선 흡수(${aId} → ${bId})`,
+      ]);
+      ctx.affected.add(x.id);
+      ctx.affected.add(twin.id);
+      continue;
+    }
+    n += 1;
+    await db.query(`UPDATE line_station SET line_id = $2, seq = $3, last_changeset_id = $4 WHERE id = $1`, [
+      x.id,
+      bId,
+      insertAt + n,
+      ctx.changesetId,
+    ]);
+    const base = `ls-${bSuffix}--${x.station_id.replace(/^stn-/, '')}`;
+    let newId = base;
+    for (let k = 2; ; k++) {
+      const t = await db.query(
+        `SELECT 1 FROM entity WHERE id = $1 UNION ALL SELECT 1 FROM id_redirect WHERE old_id = $1`,
+        [newId],
+      );
+      if (!t.rowCount || newId === x.id) break;
+      newId = `${base}-${k}`;
+    }
+    if (newId !== x.id) await renameId(ctx, 'line_station', x.id, newId, `노선 흡수(${aId} → ${bId})`);
+    ctx.affected.add(newId);
+  }
+  // A 를 가리키는 행 → B(PK 가 겹치면 A 쪽 행을 지움)
+  const linkRole = op.link_role ?? 'extends';
+  if (linkRole === 'extends')
+    await db.query(
+      `UPDATE plan_line SET role = 'extends' WHERE line_id = $1 AND role = 'new'
+          AND NOT EXISTS (SELECT 1 FROM plan_line x WHERE x.plan_id = plan_line.plan_id AND x.line_id = $1 AND x.role = 'extends')`,
+      [aId],
+    );
+  for (const [table, keyCols] of [
+    ['plan_line', ['plan_id', 'role']],
+    ['service_line', ['service_id']],
+    ['facility_line', ['facility_id', 'role']],
+    ['line_operator', ['operator_id', 'role']],
+    ['line_region', ['region_code']],
+    ['train_number_range_line', ['range_id']],
+    ['rolling_stock_range_line', ['range_id']],
+  ] as const) {
+    await db.query(
+      `DELETE FROM ${table} a USING ${table} b WHERE a.line_id = $1 AND b.line_id = $2 AND ${keyCols.map((k) => `a.${k} = b.${k}`).join(' AND ')}`,
+      [aId, bId],
+    );
+    await db.query(`UPDATE ${table} SET line_id = $2 WHERE line_id = $1`, [aId, bId]);
+  }
+  // 운행 계통 노선 순서(seq)가 겹치지 않게 — 옮긴 행은 그 계통의 끝으로
+  await db.query(
+    `UPDATE service_line sl SET seq = m.mx + 1
+       FROM (SELECT service_id, max(seq) AS mx FROM service_line GROUP BY service_id) m
+      WHERE sl.service_id = m.service_id AND sl.line_id = $1
+        AND EXISTS (SELECT 1 FROM service_line o WHERE o.service_id = sl.service_id AND o.line_id <> sl.line_id AND o.seq = sl.seq)`,
+    [bId],
+  );
+  // OSM 대응: 목록 합침, B 의 제외 way 에서 A 가 가진 way 를 뺀다(연장 구간으로 옮겼던 공사 선로를 되돌림)
+  await db.query(
+    `INSERT INTO line_osm_map (line_id) SELECT $2 WHERE EXISTS (SELECT 1 FROM line_osm_map WHERE line_id = $1)
+       ON CONFLICT (line_id) DO NOTHING`,
+    [aId, bId],
+  );
+  await db.query(
+    `UPDATE line_osm_map b SET
+        relation_ids = ARRAY(SELECT DISTINCT unnest(b.relation_ids || a.relation_ids)),
+        way_names = ARRAY(SELECT DISTINCT unnest(b.way_names || a.way_names)),
+        way_ids = ARRAY(SELECT DISTINCT unnest(b.way_ids || a.way_ids)),
+        exclude_way_ids = ARRAY(SELECT unnest(b.exclude_way_ids) EXCEPT SELECT unnest(a.way_ids)
+                                UNION SELECT unnest(a.exclude_way_ids) EXCEPT SELECT unnest(b.way_ids)),
+        include_construction = b.include_construction OR a.include_construction
+       FROM line_osm_map a WHERE a.line_id = $1 AND b.line_id = $2`,
+    [aId, bId],
+  );
+  await db.query(`DELETE FROM line_osm_map WHERE line_id = $1`, [aId]);
+  await db.query(`UPDATE line_geometry SET line_id = $2 WHERE line_id = $1`, [aId, bId]);
+  await db.query(`UPDATE line SET parent_line_id = $2 WHERE parent_line_id = $1 AND id <> $2`, [aId, bId]);
+  await db.query(`UPDATE line SET branch_of_id = $2 WHERE branch_of_id = $1 AND id <> $2`, [aId, bId]);
+  await db.query(`UPDATE line SET parent_line_id = NULL WHERE id = $1 AND parent_line_id = $1`, [bId]);
+  await moveCommon(db, aId, bId, { keepSources: true });
+  if (a.name_ko !== bBefore.name_ko)
+    await db.query(
+      `INSERT INTO entity_name (entity_id, name, kind, note, ord) VALUES ($1, $2, 'former', $3, 1000) ON CONFLICT DO NOTHING`,
+      [bId, a.name_ko, `노선 흡수(${aId})`],
+    );
+  await db.query(`UPDATE id_redirect SET new_id = $2 WHERE new_id = $1`, [aId, bId]);
+  await db.query(`INSERT INTO id_redirect (old_id, new_id, reason) VALUES ($1, $2, $3)`, [
+    aId,
+    bId,
+    op.reason ?? '노선 흡수',
+  ]);
+  await db.query(
+    `UPDATE line SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4 WHERE id = $1`,
+    [aId, ctx.authorId, `노선 흡수 → ${bId}`, ctx.changesetId],
+  );
+  await db.query(`UPDATE line SET last_changeset_id = $2, updated_by = $3 WHERE id = $1`, [
+    bId,
+    ctx.changesetId,
+    ctx.authorId,
+  ]);
+  const after2 = await requireEntity(db, 'line', bId);
+  ctx.affected.add(aId);
+  ctx.affected.add(bId);
+  return { entity_type: 'line', entity_id: bId, before: { from: a, into: bBefore }, after: after2, changed: true };
 }
 
 /** 별칭·외부 코드·출처·첨부를 다른 개체로 옮긴다(중복은 버림) */

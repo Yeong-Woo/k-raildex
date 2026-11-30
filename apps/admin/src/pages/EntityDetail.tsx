@@ -27,6 +27,7 @@ import { StopNeighbors } from '../editors/StopNeighbors';
 import { StationLineStations } from '../editors/StationLineStations';
 import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
+import { MergeLineButton } from '../editors/MergeLine';
 import { MergeStationButton } from '../editors/MergeStation';
 import { OsmFeaturesPanel } from '../editors/OsmFeaturesPanel';
 import { RenameIdButton } from '../editors/RenameId';
@@ -254,6 +255,15 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
             >
               선형 편집
             </Link>
+          ) : null}
+          {type === 'line' && !isNew && !deleted && q.data?.data.parent_line_id ? (
+            <MergeLineButton
+              fromId={id}
+              intoId={(q.data.data.parent_line_id as string | null) ?? null}
+              onDone={(into) =>
+                void navigate({ to: '/data/$type/$id', params: { type: 'line', id: into }, search: {} })
+              }
+            />
           ) : null}
           {type === 'station' && !isNew && !deleted ? (
             <MergeStationButton

@@ -10,7 +10,7 @@
  * | restore       | delete                                                                |
  * | rename_id     | rename_id 새 id → 옛 id(리다이렉트를 걷어 낸다)                       |
  * | 첨부 변경     | 그 첨부 하나를 op 전 상태로(attachments.ts)                           |
- * | merge_station·purge | 되돌릴 수 없음(409)                                             |
+ * | merge_station·merge_line·purge | 되돌릴 수 없음(409)                                             |
  *
  * 충돌: update 는 그 op 가 바꾼 필드가 지금 after 값과 다르면(그 뒤에 다시 바뀜) 409.
  */
@@ -118,6 +118,7 @@ async function inverseOp(db: Queryable, o: OpRow): Promise<Op | null> {
       return { op: 'update', entity_type: type, id, data };
     }
     case 'merge_station':
+    case 'merge_line':
     case 'purge':
     case 'replace_children':
     default:

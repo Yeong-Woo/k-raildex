@@ -53,3 +53,60 @@ test('참조가 있는 노선은 삭제가 거부되고 오류 토스트가 뜬�
   await page.reload();
   await expect(page.locator('button').filter({ hasText: /^삭제$/ })).toBeVisible();
 });
+
+test('노선 흡수(LG.7): 연장 구간 노선 상세 [본 노선에 합치기] → 미리 보기 → 사유 → 합치면 정거장이 본 노선 규칙의 id 로 옮겨진다', async ({
+  page,
+}) => {
+  const api = process.env.E2E_API_URL;
+  const SRC = [{ source_id: 'src-fixture-notice' }];
+  const ok = async (r: { ok(): boolean; text(): Promise<string> }) => expect(r.ok(), await r.text()).toBe(true);
+  await ok(
+    await page.request.post(`${api}/v1/admin/plan`, {
+      data: {
+        id: 'plan-e2e-merge',
+        name_ko: '시험 2호선 연장',
+        refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
+        stage_events: [
+          { stage: 'construction', date: { value: '2024', precision: 'year' }, source_id: 'src-fixture-notice' },
+        ],
+        checked_at: '2026-11-30',
+        sources: SRC,
+      },
+    }),
+  );
+  const plan = await (await page.request.get(`${api}/v1/admin/plan/plan-e2e-merge`)).json();
+  await ok(
+    await page.request.post(`${api}/v1/admin/plans/plan-e2e-merge/lines`, {
+      data: {
+        plan_version: plan.version,
+        line: {
+          id: 'line-e2e-seg',
+          name_ko: '시험 2호선 연장',
+          category: 'conventional',
+          rail_class: 'conventional',
+          status: 'under_construction',
+          parent_line_id: 'line-fx-two',
+        },
+        link: { role: 'extends' },
+      },
+    }),
+  );
+  await ok(
+    await page.request.put(`${api}/v1/admin/lines/line-e2e-seg/stations`, {
+      data: { items: [{ station_id: 'stn-fx-c', status: 'under_construction' }] },
+    }),
+  );
+
+  await page.goto('/data/line/line-e2e-seg');
+  await page.getByTestId('merge-line-open').click();
+  const pv = page.getByTestId('merge-line-preview');
+  await expect(pv).toContainText('ls-fx-two--fx-c');
+  await expect(page.getByTestId('merge-line-apply')).toBeDisabled();
+  await page.getByLabel(/^사유/).fill('시험: 개통으로 본선에 합침');
+  await page.getByTestId('merge-line-apply').click();
+  await expect(page).toHaveURL(/\/data\/line\/line-fx-two/);
+  const ls = await (await page.request.get(`${api}/v1/admin/line_station/ls-fx-two--fx-c`)).json();
+  expect(ls.data).toMatchObject({ line_id: 'line-fx-two', station_id: 'stn-fx-c' });
+  const p2 = await (await page.request.get(`${api}/v1/admin/plan/plan-e2e-merge`)).json();
+  expect(p2.data.lines).toEqual([expect.objectContaining({ line_id: 'line-fx-two', role: 'extends' })]);
+});

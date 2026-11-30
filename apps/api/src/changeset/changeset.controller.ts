@@ -63,6 +63,17 @@ const opSchema = z.discriminatedUnion('op', [
       source_id: z.string().min(1).optional(),
     })
     .strict(),
+  z
+    .object({
+      op: z.literal('merge_line'),
+      entity_type: z.literal('line'),
+      id: z.string().min(1),
+      into_id: z.string().min(1),
+      after_line_station_id: z.string().min(1).nullish(),
+      link_role: z.enum(['extends', 'keep']).optional(),
+      reason: z.string().optional(),
+    })
+    .strict(),
 ]);
 
 const submitSchema = z

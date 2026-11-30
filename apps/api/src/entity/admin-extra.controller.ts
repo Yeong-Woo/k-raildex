@@ -11,6 +11,7 @@ import {
   schemaGraph,
   schemaTrace,
   lineStopTable,
+  mergeLinePreview,
   planAddLineOps,
   stopNeighbors,
   TRACE_ROOT_TYPES,
@@ -27,6 +28,14 @@ const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
+const mergeLineSchema = z
+  .object({
+    into_id: idSchema('line'),
+    after_line_station_id: idSchema('line_station').nullish(),
+    link_role: z.enum(['extends', 'keep']).optional(),
+    reason: z.string().optional(),
+  })
+  .strict();
 const planAddLineSchema = z
   .object({
     plan_version: z.number().int().positive(),
@@ -188,6 +197,44 @@ export class AdminExtraController {
       ],
       opts,
       `역 병합 ${id} → ${input.into_id}`,
+    );
+    return { ...this.svc.toWriteResponse(r, opts.dry_run), merged_id: id };
+  }
+
+  /** 노선 흡수 미리 보기(LG.7, 저장 없음): 붙일 위치·옮길 정거장(새 id)·합칠 같은 역 그룹 정거장·참조 수 */
+  @Get('lines/:id/merge-preview')
+  @RequireScope('admin:read')
+  async mergeLinePreview(@Param('id') id: string, @Query() q: Q) {
+    return mergeLinePreview(
+      this.svc.db,
+      id,
+      idSchema('line').parse(q.into_id),
+      q.after_line_station_id ? idSchema('line_station').parse(q.after_line_station_id) : null,
+    );
+  }
+
+  /** 노선 흡수(LG.7, dry_run 지원): 연장 구간 노선을 본 노선에 합친다 — 되돌리기 불가 */
+  @Post('lines/:id/merge')
+  @HttpCode(200)
+  @RequireScope('admin:write')
+  async mergeLine(@Param('id') id: string, @Body() body: unknown, @Query() query: Q, @CurrentPrincipal() p: Principal) {
+    const input = mergeLineSchema.parse(body ?? {});
+    const opts = writeOptionsSchema.parse(query);
+    const r = await this.svc.apply(
+      p,
+      [
+        {
+          op: 'merge_line',
+          entity_type: 'line',
+          id,
+          into_id: input.into_id,
+          after_line_station_id: input.after_line_station_id ?? null,
+          link_role: input.link_role,
+          reason: input.reason,
+        },
+      ],
+      opts,
+      `노선 흡수 ${id} → ${input.into_id}`,
     );
     return { ...this.svc.toWriteResponse(r, opts.dry_run), merged_id: id };
   }

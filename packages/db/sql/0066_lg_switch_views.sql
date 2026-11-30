@@ -290,3 +290,8 @@ BEGIN
   REFRESH MATERIALIZED VIEW CONCURRENTLY mv_plan_shape_quality;
   REFRESH MATERIALIZED VIEW CONCURRENTLY osm.mv_line_geometry_kind;
 END $$;
+
+-- 9) 노선 흡수 연산(LG.7 merge_line — 연장 구간 노선을 개통 때 본 노선에 합친다)을 변경 이력에 남길 수 있게
+ALTER TABLE change_op DROP CONSTRAINT change_op_op_chk;
+ALTER TABLE change_op ADD CONSTRAINT change_op_op_chk
+  CHECK (op IN ('create', 'update', 'delete', 'restore', 'purge', 'merge_station', 'merge_line', 'rename_id', 'replace_children'));
