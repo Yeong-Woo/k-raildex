@@ -38,6 +38,8 @@ export interface ListQuery {
   address?: string;
   /** 선형(노선: osm·osm_construction·plan·none, 운행 계통: osm·approx·none) */
   geometry?: string;
+  /** OSM 객체 대응(역 그룹·시설, 0058): matched·far·none */
+  osm?: string;
   include_deleted?: boolean;
   /** 휴지통: 삭제된 것만 */
   deleted_only?: boolean;
@@ -81,6 +83,24 @@ const COORD_STATE = (t: string, borrow: boolean) => `CASE
 const ADDRESS_STATE = (t: string) => `CASE
   WHEN ${t}.address_road IS NOT NULL AND ${t}.address_jibun IS NOT NULL THEN 'both'
   WHEN ${t}.address_road IS NOT NULL THEN 'road' WHEN ${t}.address_jibun IS NOT NULL THEN 'jibun' ELSE 'none' END`;
+
+/** OSM 객체 대응 상태(0058): matched(가장 가까운 객체 300m 이내 또는 좌표 없음) · far(300m 넘음) · none */
+const OSM_FAR_M = 300;
+const OSM_VIEW: Partial<Record<EntityType, [string, string]>> = {
+  station: ['osm.v_station_feature', 'station_id'],
+  facility: ['osm.v_facility_feature', 'facility_id'],
+};
+const OSM_STATE = (type: EntityType) => {
+  const [view, col] = OSM_VIEW[type]!;
+  return `(SELECT CASE WHEN count(*) = 0 THEN 'none' WHEN min(o.distance_m) > ${OSM_FAR_M} THEN 'far' ELSE 'matched' END
+             FROM ${view} o WHERE o.${col} = t.id)`;
+};
+const OSM_REFS = (type: EntityType) => {
+  const [view, col] = OSM_VIEW[type]!;
+  return `coalesce((SELECT json_agg(json_build_object('ref', o.ref, 'name', o.name, 'kind', o.kind, 'source', o.source,
+                                     'distance_m', o.distance_m) ORDER BY o.distance_m NULLS LAST, o.ref)
+                      FROM ${view} o WHERE o.${col} = t.id), '[]'::json)`;
+};
 
 const NAMES = (sql: string) => `coalesce((${sql}), '[]'::json)`;
 
@@ -285,7 +305,8 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
     'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'status', x.status) ORDER BY l.name_ko, x.id)
                 FROM line_station x JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL WHERE x.station_id = t.id AND x.deleted_at IS NULL`)},
     'operators', ${NAMES(`SELECT json_agg(DISTINCT o.name_ko) FROM v_line_station_operator vo JOIN operator o ON o.id = vo.operator_id
-                    WHERE vo.station_id = t.id`)})`,
+                    WHERE vo.station_id = t.id`)},
+    'osm', ${OSM_STATE('station')}, 'osm_refs', ${OSM_REFS('station')})`,
   line_station: `json_build_object(
     'line', (SELECT json_build_object('id', l.id, 'name_ko', l.name_ko) FROM line l WHERE l.id = t.line_id),
     'station', json_build_object('id', ls_s.id, 'name_ko', ls_s.name_ko, 'kind', ls_s.kind),
@@ -323,7 +344,8 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
     'coord', ${COORD_STATE('t', false)}, 'coord_source', t.coord_source, 'coord_basis', t.coord_basis,
     'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', fl.role) ORDER BY fl.role DESC, fl.ord, l.id)
                 FROM facility_line fl JOIN line l ON l.id = fl.line_id AND l.deleted_at IS NULL WHERE fl.facility_id = t.id`)},
-    'operators', ${NAMES(`SELECT json_agg(o.name_ko) FROM operator o WHERE o.id = t.operator_id`)})`,
+    'operators', ${NAMES(`SELECT json_agg(o.name_ko) FROM operator o WHERE o.id = t.operator_id`)},
+    'osm', ${OSM_STATE('facility')}, 'osm_refs', ${OSM_REFS('facility')})`,
   plan: `json_build_object(
   'roles', coalesce((SELECT array_agg(DISTINCT pl.role ORDER BY pl.role) FROM plan_line pl WHERE pl.plan_id = t.id), '{}'),
   'lines', coalesce((SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', pl.role) ORDER BY pl.role, l.name_ko)
@@ -403,6 +425,12 @@ export async function listEntities(
   if (query.geometry) {
     if (type !== 'line' && type !== 'service') throw badQuery('geometry', `${type} 는 geometry 필터를 지원하지 않음`);
     where.push(`(${LIST_INFO_SQL[type]})->>'geometry' = ${p.add(query.geometry)}`);
+  }
+  if (query.osm) {
+    if (!OSM_VIEW[type]) throw badQuery('osm', `${type} 는 osm 필터를 지원하지 않음`);
+    const ok = ['matched', 'far', 'none'];
+    if (!ok.includes(query.osm)) throw badQuery('osm', `osm 은 ${ok.join('·')}`);
+    where.push(`${OSM_STATE(type)} = ${p.add(query.osm)}`);
   }
   if (query.updated_since) {
     const d = new Date(query.updated_since);

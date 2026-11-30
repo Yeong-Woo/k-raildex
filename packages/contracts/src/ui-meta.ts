@@ -234,6 +234,9 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       coord_query: f('근사 위치 질의', W.text, 'location', { help: '고시 지번·법정동 — 지오코더 입력' }),
       coord_same_as_id: f('좌표를 빌려 올 역', ref('station'), 'location'),
       coord_note: f('좌표 메모', W.textarea, 'location'),
+      osm_map: f('OSM 역 대응', editor('station_osm_map'), 'location', {
+        help: 'OSM 역 객체(n123·w45). 이름이 같고 반경(정확 좌표 500m·근사 3000m) 안이면 자동, 틀린 자동 대응은 제외에. 표시·검증만(ODbL)',
+      }),
       grade: f('역등급(KRIC 철도역 정보 원문)', W.text, 'detail', { help: '코레일 정거장 등급과 다른 체계(0~3)' }),
       history_text: f('역연혁(원문)', W.textarea, 'detail'),
       intro_text: f('역소개(원문)', W.textarea, 'detail'),
@@ -411,7 +414,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       relations: f('관련 계획', editor('plan_relations'), 'relations'),
       geometries: f('선형', editor('plan_geometries'), 'location'),
       osm_map: f('OSM 계획 선로', editor('plan_osm_map'), 'location', {
-        help: 'OSM 계획 선로(railway=proposed) way 이름·id(예: 동탄트램 1호선). 계획 이름과 같은 이름은 자동. 지도 표시만(ODbL)',
+        help: 'OSM 계획 선로(railway=proposed) way 이름·id·relation(예: 동탄트램 1호선). 계획 이름과 같은 이름은 자동(auto). 공사 중 포함이면 공사 선로도, bbox 로 범위를 좁히고 제외 way 로 뺀다. 지도 표시만(ODbL)',
       }),
       watch_keywords: f('관보 감시 키워드', W.strings, 'detail'),
       ...recFields,
@@ -566,7 +569,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
         help: '담당 노선 = 차량을 맡는 노선, 붙은 선로 = 시설이 이어진 기지선 등',
       }),
       osm_map: f('OSM 시설 선로', editor('facility_osm_map'), 'location', {
-        help: 'OSM way 이름·id(예: 울산기지선). 좌표가 있으면 둘레 반경(m) 안 기지 선로(service=yard)는 자동. 지도 표시만',
+        help: 'OSM way 이름·id(예: 울산기지선) + OSM 시설 객체(w123 — 철도 부지·조차장). 좌표가 있으면 둘레 반경(m) 안 기지 선로와 좌표를 품은 철도 부지는 자동. 지도 표시만',
       }),
       ...recFields,
     },

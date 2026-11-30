@@ -28,6 +28,7 @@ import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
 import { MergeStationButton } from '../editors/MergeStation';
 import { PlanOsmTransferButton } from '../editors/PlanOsmTransfer';
+import { OsmFeaturesPanel } from '../editors/OsmFeaturesPanel';
 import { RenameIdButton } from '../editors/RenameId';
 
 // 지도 강조 탭(MapLibre 는 무거우므로 탭을 열 때만 불러온다)
@@ -299,6 +300,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           {!isNew && type === 'station' ? <TabsTrigger value="neighbors">앞뒤 정거장</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="line-stations">노선별</TabsTrigger> : null}
           {!isNew && type === 'line_station' ? <TabsTrigger value="managed">관리역</TabsTrigger> : null}
+          {!isNew && (type === 'station' || type === 'facility') ? <TabsTrigger value="osm">OSM</TabsTrigger> : null}
           {!isNew && FOCUS_MAP_TYPES.includes(type) ? <TabsTrigger value="map">지도</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="attachments">첨부</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="derived">파생 값</TabsTrigger> : null}
@@ -336,6 +338,15 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
                 <ManagedStations
                   ls={q.data.data as { id: string }}
                   operatorId={(q.data.derived.operator_id as string | null | undefined) ?? null}
+                />
+              </TabsContent>
+            ) : null}
+            {type === 'station' || type === 'facility' ? (
+              <TabsContent value="osm" className="pt-4">
+                <OsmFeaturesPanel
+                  type={type}
+                  id={id}
+                  geom={(q.data.data.geom as { lat: number; lng: number } | null | undefined) ?? null}
                 />
               </TabsContent>
             ) : null}

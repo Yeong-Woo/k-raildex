@@ -57,6 +57,10 @@ export const geometryMultiLineString = geometryType('MultiLineString');
 /** geometry(LineString, 4326) — osm.way */
 export const geometryLineString = geometryType('LineString');
 
+export const geometryPoint = geometryType('Point');
+
+export const geometryMultiPolygon = geometryType('MultiPolygon');
+
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
     return 'bytea';

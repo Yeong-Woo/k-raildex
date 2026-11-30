@@ -1,7 +1,7 @@
 // 0011 OSM(ODbL) — 자체 데이터와 분리된 osm 스키마
-import { bigint, boolean, integer, jsonb, pgSchema, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, char, integer, jsonb, pgSchema, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { tstz } from './columns';
-import { geometryLineString, numericArray } from './types';
+import { geometryLineString, geometryMultiPolygon, geometryPoint, numericArray } from './types';
 
 export const osmSchema = pgSchema('osm');
 
@@ -22,6 +22,21 @@ export const osmWay = osmSchema.table('way', {
   isConstruction: boolean('is_construction').notNull(),
   geom: geometryLineString('geom').notNull(),
 });
+
+/** 역·시설 객체(0058): 노드·way·relation 대표점과 닫힌 way 영역 */
+export const osmFeature = osmSchema.table(
+  'feature',
+  {
+    osmType: char('osm_type', { length: 1 }).notNull(),
+    osmId: bigint('osm_id', { mode: 'number' }).notNull(),
+    extractId: bigint('extract_id', { mode: 'number' }).references(() => osmExtract.id),
+    kind: text('kind').notNull(),
+    tags: jsonb('tags').$type<Record<string, string>>().notNull(),
+    geom: geometryPoint('geom').notNull(),
+    area: geometryMultiPolygon('area'),
+  },
+  (t) => [primaryKey({ columns: [t.osmType, t.osmId] })],
+);
 
 export const osmRelation = osmSchema.table('relation', {
   id: bigint('id', { mode: 'number' }).primaryKey(),

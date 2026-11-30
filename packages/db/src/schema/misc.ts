@@ -1,5 +1,5 @@
 // 0009 연표·열차번호대·차량번호대·환승센터·노선도·용어
-import { bigint, integer, numeric, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, integer, numeric, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import { entityPk, fuzzy, meta, names, rec } from './columns';
 import { geographyPoint } from './types';
@@ -312,5 +312,37 @@ export const facilityOsmMap = pgTable('facility_osm_map', {
     .notNull()
     .default(sql`'{}'`),
   radiusM: integer('radius_m').notNull().default(800),
+  note: text('note'),
+  /** OSM 시설 객체(0058) 지정·제외('n123'·'w45'·'r6'), 자동 대응(영역 안·이름) 켜기 */
+  featureRefs: text('feature_refs')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  excludeRefs: text('exclude_refs')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  featureAuto: boolean('feature_auto').notNull().default(true),
+});
+
+/** 역 그룹 OSM 역 대응(0058): 지정·제외 객체, 자동 대응 이름·반경 */
+export const stationOsmMap = pgTable('station_osm_map', {
+  stationId: text('station_id')
+    .primaryKey()
+    .references(() => station.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+  featureRefs: text('feature_refs')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  names: text('names')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  excludeRefs: text('exclude_refs')
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  radiusM: integer('radius_m'),
+  auto: boolean('auto').notNull().default(true),
   note: text('note'),
 });

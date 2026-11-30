@@ -208,6 +208,63 @@ export interface OsmRelationInfo {
 }
 
 /** OSM way GeoJSON(bbox·노선·미배정 필터). 속성: way_id·name·ref·railway·is_construction·assigned_line_id·relation_ids */
+export interface OsmFeaturesQuery {
+  bbox: MapBbox | null;
+  station_id: string | null;
+  facility_id: string | null;
+  limit?: number;
+}
+
+/**
+ * OSM 역·시설 객체 GeoJSON(0058, 참고·검증용 ODbL): bbox · station_id(그 역 그룹에 대응한 객체) · facility_id.
+ * 속성: ref·osm_type·osm_id·kind·name·tags·stations[{id, name_ko, source, distance_m}]·facilities[…]. 점(대표점)만 — 영역은 area 속성(GeoJSON)
+ */
+export async function osmFeatures(db: Queryable, q: OsmFeaturesQuery): Promise<FeatureCollection> {
+  const limit = Math.min(q.limit ?? OSM_WAYS_LIMIT, OSM_WAYS_LIMIT);
+  const { rows } = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `WITH f AS (
+       SELECT f.* FROM osm.feature f
+        WHERE ($1::float8 IS NULL OR f.geom && ST_MakeEnvelope($1, $2, $3, $4, 4326))
+          AND ($5::text IS NULL OR EXISTS (SELECT 1 FROM osm.v_station_feature v
+                                            WHERE v.station_id = $5 AND v.osm_type = f.osm_type AND v.osm_id = f.osm_id))
+          AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM osm.v_facility_feature v
+                                            WHERE v.facility_id = $6 AND v.osm_type = f.osm_type AND v.osm_id = f.osm_id))
+        ORDER BY f.osm_type, f.osm_id
+        LIMIT $7
+     )
+     SELECT osm.feature_ref(f.osm_type, f.osm_id) AS id, ST_AsGeoJSON(f.geom, 6)::json AS geometry,
+            json_build_object(
+              'ref', osm.feature_ref(f.osm_type, f.osm_id), 'osm_type', f.osm_type, 'osm_id', f.osm_id, 'kind', f.kind,
+              'name', coalesce(f.tags->>'name', f.tags->>'name:ko'), 'tags', f.tags,
+              'area', CASE WHEN f.area IS NULL THEN NULL ELSE ST_AsGeoJSON(f.area, 6)::json END,
+              'stations', coalesce((SELECT json_agg(json_build_object('id', v.station_id, 'name_ko', s.name_ko, 'source', v.source,
+                                                                      'distance_m', v.distance_m) ORDER BY v.station_id)
+                                      FROM osm.v_station_feature v JOIN station s ON s.id = v.station_id
+                                     WHERE v.osm_type = f.osm_type AND v.osm_id = f.osm_id), '[]'::json),
+              'facilities', coalesce((SELECT json_agg(json_build_object('id', v.facility_id, 'name_ko', x.name_ko, 'source', v.source,
+                                                                        'distance_m', v.distance_m) ORDER BY v.facility_id)
+                                        FROM osm.v_facility_feature v JOIN facility x ON x.id = v.facility_id
+                                       WHERE v.osm_type = f.osm_type AND v.osm_id = f.osm_id), '[]'::json)
+            ) AS properties
+       FROM f`,
+    [
+      q.bbox?.[0] ?? null,
+      q.bbox?.[1] ?? null,
+      q.bbox?.[2] ?? null,
+      q.bbox?.[3] ?? null,
+      q.station_id,
+      q.facility_id,
+      limit + 1,
+    ],
+  );
+  const truncated = rows.length > limit;
+  return {
+    type: 'FeatureCollection',
+    features: collect(truncated ? rows.slice(0, limit) : rows),
+    ...(truncated ? { truncated: true } : {}),
+  } as FeatureCollection;
+}
+
 export async function osmWays(db: Queryable, q: OsmWaysQuery): Promise<FeatureCollection> {
   const limit = Math.min(q.limit ?? OSM_WAYS_LIMIT, OSM_WAYS_LIMIT);
   const { rows } = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(

@@ -1,0 +1,157 @@
+/** OSM 역·시설 객체 대응(0058): 역 그룹 자동(이름·반경)·지정·제외, 시설 자동(영역 안·이름), 계획 OSM 대응 확장(relation·bbox·공사 중·제외·자동 끄기) */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { freshDb, type FreshDb } from '@k-raildex/db/testing';
+import { applyChangeset, ensureServiceUser, fixtureOps } from '../src';
+
+let fx: FreshDb;
+let db: pg.Client;
+let author: string;
+const SRC = 'src-fixture-notice';
+const D = '2026-11-30';
+
+const apply = (ops: Parameters<typeof applyChangeset>[1]['ops']) =>
+  applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops });
+const rows = async (sql: string) => (await db.query(sql)).rows;
+/** 역 그룹 대응은 물리화(0059) — 데이터 변경 뒤 갱신 */
+const refresh = () => db.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature');
+
+beforeAll(async () => {
+  fx = await freshDb();
+  db = fx.client;
+  author = await ensureServiceUser(db, 'system', 'test');
+  await applyChangeset(db, { title: '픽스처', origin: 'legacy_migration', author_id: author, ops: fixtureOps() });
+  // 가(127.0, 37.5) 옆 "가역" 노드 50m, 먼 "가역" 노드 5km, 나(127.05, 37.48) 옆 다른 이름 노드
+  await db.query(`INSERT INTO osm.feature (osm_type, osm_id, kind, tags, geom, area) VALUES
+    ('n', 1, 'station', '{"railway":"station","name":"가역"}', ST_SetSRID(ST_MakePoint(127.0005, 37.5), 4326), NULL),
+    ('n', 2, 'station', '{"railway":"station","name":"가"}', ST_SetSRID(ST_MakePoint(127.06, 37.5), 4326), NULL),
+    ('n', 3, 'station', '{"railway":"station","name":"엉뚱역"}', ST_SetSRID(ST_MakePoint(127.0501, 37.48), 4326), NULL),
+    ('w', 4, 'rail_area', '{"landuse":"railway","name":"시험기지 부지"}', ST_SetSRID(ST_MakePoint(127.3, 37.3), 4326),
+       ST_Multi(ST_MakeEnvelope(127.29, 37.29, 127.31, 37.31, 4326))),
+    ('w', 5, 'rail_area', '{"landuse":"railway","name":"시험차량기지"}', ST_SetSRID(ST_MakePoint(127.305, 37.3), 4326), NULL)`);
+  await apply([
+    {
+      op: 'create',
+      entity_type: 'facility',
+      data: {
+        id: 'fac-fx-depot',
+        name_ko: '시험차량기지',
+        kind: 'depot',
+        geom: { lat: 37.3, lng: 127.3 },
+        coord_source: 'manual',
+        checked_at: D,
+        sources: [{ source_id: SRC }],
+      },
+    },
+  ]);
+  await refresh();
+});
+afterAll(async () => fx?.close());
+
+describe('역 그룹 ↔ OSM 역(osm.v_station_feature)', () => {
+  it('자동: 이름("역" 떼고 비교)이 같고 반경 500m 안만', async () => {
+    expect(
+      await rows(`SELECT station_id, ref, source, distance_m FROM osm.v_station_feature ORDER BY station_id, ref`),
+    ).toEqual([{ station_id: 'stn-fx-a', ref: 'n1', source: 'auto_name', distance_m: 44 }]);
+  });
+
+  it('지정·제외·반경·이름 추가', async () => {
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'station',
+        id: 'stn-fx-a',
+        data: { osm_map: { exclude_refs: ['n1'], radius_m: 6000 } },
+      },
+      { op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { osm_map: { feature_refs: ['n3'] } } },
+    ]);
+    await refresh();
+    expect(await rows(`SELECT station_id, ref, source FROM osm.v_station_feature ORDER BY station_id, ref`)).toEqual([
+      { station_id: 'stn-fx-a', ref: 'n2', source: 'auto_name' },
+      { station_id: 'stn-fx-b', ref: 'n3', source: 'map_ref' },
+    ]);
+    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { osm_map: { auto: false } } }]);
+    await refresh();
+    expect(await rows(`SELECT ref FROM osm.v_station_feature WHERE station_id = 'stn-fx-a'`)).toEqual([]);
+  });
+});
+
+describe('시설 ↔ OSM 시설 객체(osm.v_facility_feature)', () => {
+  it('영역 안 + 이름·반경', async () => {
+    expect(
+      await rows(`SELECT ref, source FROM osm.v_facility_feature WHERE facility_id = 'fac-fx-depot' ORDER BY ref`),
+    ).toEqual([
+      { ref: 'w4', source: 'auto_area' },
+      { ref: 'w5', source: 'auto_name' },
+    ]);
+    await apply([
+      { op: 'update', entity_type: 'facility', id: 'fac-fx-depot', data: { osm_map: { exclude_refs: ['w5'] } } },
+    ]);
+    expect(await rows(`SELECT ref FROM osm.v_facility_feature WHERE facility_id = 'fac-fx-depot'`)).toEqual([
+      { ref: 'w4' },
+    ]);
+  });
+});
+
+describe('계획 OSM 대응 확장(0058)', () => {
+  it('relation·공사 중 포함·bbox·제외·자동 끄기', async () => {
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (901, '{"railway":"proposed","name":"확장 시험선"}', false, ST_GeomFromText('LINESTRING(128.0 36.0, 128.01 36.01)', 4326)),
+      (902, '{"railway":"construction","name":"확장 시험선"}', true, ST_GeomFromText('LINESTRING(128.01 36.01, 128.02 36.02)', 4326)),
+      (903, '{"railway":"proposed","name":"확장 시험선"}', false, ST_GeomFromText('LINESTRING(129.0 35.0, 129.01 35.01)', 4326)),
+      (904, '{"railway":"proposed","name":"릴레이션선"}', false, ST_GeomFromText('LINESTRING(128.1 36.1, 128.11 36.11)', 4326))`);
+    await db.query(`INSERT INTO osm.relation (id, tags) VALUES (9901, '{"type":"route","name":"릴레이션선"}')`);
+    await db.query(`INSERT INTO osm.relation_member (relation_id, way_id, seq) VALUES (9901, 904, 1)`);
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'plan',
+        data: {
+          id: 'plan-fx-expand',
+          name_ko: '확장 시험선',
+          refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: SRC }],
+          stage_events: [{ stage: 'basic_plan', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+          checked_at: D,
+          sources: [{ source_id: SRC }],
+        },
+      },
+    ]);
+    const ways = async () =>
+      (
+        await rows(
+          `SELECT way_id::int, source, is_construction FROM osm.v_plan_proposed_way WHERE plan_id = 'plan-fx-expand' ORDER BY way_id`,
+        )
+      ).map((r) => [r.way_id, r.source, r.is_construction]);
+    // 이름 자동: 계획 선로만(901·903)
+    expect(await ways()).toEqual([
+      [901, 'auto_name', false],
+      [903, 'auto_name', false],
+    ]);
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'plan',
+        id: 'plan-fx-expand',
+        data: {
+          osm_map: {
+            way_names: ['확장 시험선'],
+            relation_ids: [9901],
+            include_construction: true,
+            bbox: [127.9, 35.9, 128.2, 36.2],
+            exclude_way_ids: [904],
+            auto: false,
+          },
+        },
+      },
+    ]);
+    // bbox 로 903 빠짐, 제외로 904 빠짐, 공사 중 902 포함
+    expect(await ways()).toEqual([
+      [901, 'map_name', false],
+      [902, 'map_name', true],
+    ]);
+    // 공사 중 선로는 계획의 OSM 공사 선형 → 품질 osm_construction
+    expect(await rows(`SELECT quality FROM v_plan_shape WHERE plan_id = 'plan-fx-expand'`)).toEqual([
+      { quality: 'osm_construction' },
+    ]);
+  });
+});

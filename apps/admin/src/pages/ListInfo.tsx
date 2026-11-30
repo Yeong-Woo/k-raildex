@@ -21,11 +21,11 @@ const td = 'px-3 py-1.5 text-xs align-top';
 
 /** 종류별 열 제목 */
 export const INFO_HEADERS: Partial<Record<EntityType, string[]>> = {
-  station: ['시·도', '주소', '좌표', '노선', '운영기관'],
+  station: ['시·도', '주소', '좌표', 'OSM', '노선', '운영기관'],
   line_station: ['노선', '역 그룹', '번호 · km', '좌표', '운영기관'],
   line: ['범주 · 길이', '시·도', '운영기관', '정거장', '선형'],
   service: ['종류 · 등급', '노선', '운영기관', '정차', '선형'],
-  facility: ['종류 · 시·도', '주소', '좌표', '노선', '운영기관'],
+  facility: ['종류 · 시·도', '주소', '좌표', 'OSM', '노선', '운영기관'],
   plan: ['사업 유형 · 노선', '상위 계획', '표시 선형'],
 };
 
@@ -115,6 +115,41 @@ function Geometry({ v }: { v: unknown }) {
   return <Badge tone={tone}>{text}</Badge>;
 }
 
+interface OsmRef {
+  ref: string;
+  name: string | null;
+  kind: string;
+  source: string;
+  distance_m: number | null;
+}
+const OSM_STATE: Record<string, [Tone, string]> = {
+  matched: ['good', '있음'],
+  far: ['warn', '멀리'],
+  none: ['danger', '없음'],
+};
+const OSM_SOURCE: Record<string, string> = {
+  map_ref: '지정',
+  auto_name: '이름',
+  auto_area: '영역 안',
+};
+/** OSM 객체 대응(0058): 상태 배지 + 마우스를 올리면 객체 목록(참조·이름·종류·거리·대응 방식) */
+function Osm({ i }: { i: Info }) {
+  const [tone, text] = OSM_STATE[String(i.osm)] ?? ['neutral', String(i.osm)];
+  const refs = arr<OsmRef>(i.osm_refs);
+  const title = refs
+    .map(
+      (r) =>
+        `${r.ref} ${r.name ?? '(이름 없음)'} · ${r.kind}${r.distance_m != null ? ` · ${r.distance_m}m` : ''} · ${OSM_SOURCE[r.source] ?? r.source}`,
+    )
+    .join('\n');
+  return (
+    <Badge tone={tone} title={title || undefined}>
+      {text}
+      {refs.length > 1 ? ` ${refs.length}` : ''}
+    </Badge>
+  );
+}
+
 /** 계획 표시 선형 배지 색: OSM·공식 = 초록, 도면 추출·OSM 계획 = 파랑, 개략 = 주황, 없음 = 빨강 */
 const SHAPE_TONE: Record<string, Tone> = {
   osm_construction: 'good',
@@ -140,6 +175,9 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
           </td>
           <td className={td} data-testid="info-coord">
             <Coord i={i} />
+          </td>
+          <td className={td} data-testid="info-osm">
+            <Osm i={i} />
           </td>
           <td className={td}>
             <LineLinks items={arr<Ref>(i.lines)} />
@@ -267,6 +305,9 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
           </td>
           <td className={td} data-testid="info-coord">
             <Coord i={i} />
+          </td>
+          <td className={td} data-testid="info-osm">
+            <Osm i={i} />
           </td>
           <td className={td}>
             <LineLinks items={arr<Ref>(i.lines)} role />

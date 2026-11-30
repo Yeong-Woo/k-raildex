@@ -5,7 +5,7 @@ import { entityPk, fuzzy, meta, names, rec } from './columns';
 import { line, lineStation, station } from './network';
 import { refRegion } from './reference';
 import { source } from './source';
-import { geometryMultiLineString } from './types';
+import { geometryMultiLineString, numericArray } from './types';
 
 const id = () => bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity();
 const sourceIdRequired = () =>
@@ -209,6 +209,18 @@ export const planOsmMap = pgTable('plan_osm_map', {
     .notNull()
     .default(sql`'{}'`),
   note: text('note'),
+  /** 0058: relation·범위 상자·공사 중 포함·제외 way·이름 자동 대응 */
+  relationIds: bigint('relation_ids', { mode: 'number' })
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  bbox: numericArray('bbox'),
+  includeConstruction: boolean('include_construction').notNull().default(false),
+  excludeWayIds: bigint('exclude_way_ids', { mode: 'number' })
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  auto: boolean('auto').notNull().default(true),
 });
 
 export const planWatchKeyword = pgTable(

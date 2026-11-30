@@ -541,6 +541,54 @@ describe('osm-rail 수집기(DB)', () => {
             ],
           }),
         };
+      if (query === OSM_QUERIES.features_points_kr)
+        return {
+          status: 200,
+          text: JSON.stringify({
+            ...base,
+            elements: [
+              {
+                type: 'node',
+                id: 201,
+                lat: 37.45,
+                lon: 127.15,
+                tags: { railway: 'station', name: '시험역', extra: 'x' },
+              },
+              {
+                type: 'way',
+                id: 202,
+                center: { lat: 37.3, lon: 127.2 },
+                tags: { landuse: 'railway', name: '시험차량기지' },
+              },
+              {
+                type: 'node',
+                id: 203,
+                lat: 37.46,
+                lon: 127.16,
+                tags: { 'construction:railway': 'station', name: '새역' },
+              },
+            ],
+          }),
+        };
+      if (query === OSM_QUERIES.features_areas_kr)
+        return {
+          status: 200,
+          text: JSON.stringify({
+            ...base,
+            elements: [
+              {
+                type: 'way',
+                id: 202,
+                geometry: [
+                  { lon: 127.19, lat: 37.29 },
+                  { lon: 127.21, lat: 37.29 },
+                  { lon: 127.21, lat: 37.31 },
+                  { lon: 127.19, lat: 37.29 },
+                ],
+              },
+            ],
+          }),
+        };
       if (query === OSM_QUERIES.ways_construction_kr)
         return {
           status: 200,
@@ -577,7 +625,7 @@ describe('osm-rail 수집기(DB)', () => {
     };
     // 재시도 대기(기본 15초×n)를 줄여 부른다
     const input = await fetchOsmLive({ post, pauseMs: 0, retry: { attempts: 3, waitMs: 1 } });
-    expect(calls.length).toBe(10);
+    expect(calls.length).toBe(12);
     const ds = buildOsmDataset(input);
     expect(ds.ways.map((w) => [w.id, w.is_construction])).toEqual([
       [101, false],
@@ -589,7 +637,18 @@ describe('osm-rail 수집기(DB)', () => {
     ]);
     expect(ds.ways.find((w) => w.id === 106)!.tags).toMatchObject({ railway: 'proposed', proposed: 'subway' });
     expect(ds.relations[0]!.tags).toEqual({ type: 'route', route: 'subway', name: '시험 1호선' });
-    expect(ds.extracts.map((e) => e.overpass_query?.includes('area["ISO3166-1"="KR"]'))).toEqual([true, true, true]);
+    expect(ds.extracts.map((e) => e.overpass_query?.includes('area["ISO3166-1"="KR"]'))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(ds.features.map((f) => [f.type, f.id, f.kind, !!f.area])).toEqual([
+      ['n', 201, 'station', false],
+      ['n', 203, 'station_construction', false],
+      ['w', 202, 'rail_area', true],
+    ]);
+    expect(ds.features[0]!.tags).toEqual({ railway: 'station', name: '시험역' });
     expect(ds.extracts[0]!.note).toContain('2026-11-20T00:00:00Z');
   });
 });

@@ -72,6 +72,9 @@ export type MultiLineString = z.infer<typeof multiLineStringSchema>;
 /** numeric[4] 경계 상자 */
 export const bboxSchema = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 
+/** OSM 객체 참조(0058): 노드 n·way w·relation r + id */
+export const osmFeatureRefSchema = z.string().regex(/^[nwr][0-9]+$/, 'OSM 객체는 n123·w45·r6 형식');
+
 // ---------------------------------------------------------------------------
 // 공통 하위 행(3절)
 // ---------------------------------------------------------------------------

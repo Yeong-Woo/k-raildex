@@ -813,6 +813,9 @@ CREATE TABLE osm.way (id bigint PRIMARY KEY, extract_id bigint REFERENCES osm.ex
 CREATE TABLE osm.relation (id bigint PRIMARY KEY, extract_id bigint, tags jsonb NOT NULL);
 CREATE TABLE osm.relation_member (relation_id bigint REFERENCES osm.relation(id) ON DELETE CASCADE, way_id bigint, role text, seq int, PRIMARY KEY (relation_id, seq));
 CREATE INDEX ON osm.way USING gist (geom);
+-- 0058 역·시설 객체: 노드 n·way w·relation r. geom = 대표점(way·relation 은 중심점), area = 닫힌 way 의 영역
+CREATE TABLE osm.feature (osm_type char(1), osm_id bigint, extract_id bigint REFERENCES osm.extract(id), kind text, tags jsonb,
+  geom geometry(Point,4326) NOT NULL, area geometry(MultiPolygon,4326), PRIMARY KEY (osm_type, osm_id));
 ```
 
 - 노선 선형 = `line_osm_map` 배정 결과(`osm.v_line_geometry`, 공사 중 way 는 `is_construction`). 응답에 ODbL 표기.
@@ -824,8 +827,14 @@ CREATE TABLE plan_osm_map (plan_id text PRIMARY KEY REFERENCES plan(id) ON DELET
   way_names text[] NOT NULL DEFAULT '{}', way_ids bigint[] NOT NULL DEFAULT '{}', note text);  -- 계약 plan.osm_map
 ```
 
+- **계획 OSM 대응 확장(0058)**: `plan_osm_map` 에 `relation_ids`(relation 구성 way) · `bbox`(relation·이름·자동 후보를 가운데 꼭짓점으로 좁힘) · `include_construction`(지정 relation·이름의 공사 중 선로도 받음 — 노선 레코드가 없는 계획이 착공했을 때, 그 선로는 계획 OSM 공사 선형 `v_plan_osm_construction` 에 더해 품질 osm_construction) · `exclude_way_ids` · `auto`(false 면 이름 자동 대응 끔). `osm.v_plan_proposed_way` 에 `is_construction` 열.
 - **노선으로 이관(2026-11-30 사용자 지시)**: 계획 상태 노선의 OSM 선로는 계획(`plan_osm_map`)에 두고, 노선이 착공·개통해 상태가 계획이 아니거나 OSM 이 그 이름·id 의 선로를 공사 중·완공으로 고치면 그 계획의 신설·연장 노선 `line_osm_map` 으로 옮긴다(way 이름·id 를 더하고 `include_construction = true`, 계획 쪽은 비움 — 한 변경 묶음, 도메인 `planOsmTransferPreview`·`planOsmTransferOps`). 노선 OSM 대응은 계획 선로를 배정하지 않으므로(위) 옮긴 뒤에도 노선 지도에 계획 선로가 섞이지 않는다. 검수 목록 `X-plan-osm-transfer`.
 - 적재는 수집기 `osm-rail`(docs/08 3-1-1): `osm` 스키마 전체를 한 트랜잭션으로 교체, 추출 파일마다 `osm.extract` 1행. `is_construction` = `railway=construction`.
+- **역·시설 객체(0058, 2026-11-30 사용자 지시)**: `osm.feature.kind` = station·halt·tram_stop·station_construction·station_proposed·station_disused(역 — 생애 주기 접두 태그·`railway=construction/proposed` + `construction/proposed=station`) · rail_area(`landuse=railway` 부지 — 차량기지 등) · yard · signal_box · other. 태그는 일부만(철도·대중교통 키, 이름·옛 이름·공식 이름, 번호, 운영기관·망, 층, 생애 주기, 개업일, wikidata). 자체 좌표에 쓰지 않는다(C-5) — 표시·검증만.
+  - 대응 규칙 `station_osm_map`(역 그룹, 계약 `station.osm_map`): `feature_refs`(지정 'n123'·'w45'·'r6') · `names`(자동 대응에 더 쓸 이름) · `exclude_refs` · `radius_m`(없으면 정확 좌표 500m·근사 3000m) · `auto` · `note`. `facility_osm_map`(0036)에 `feature_refs`·`exclude_refs`·`feature_auto` 를 더했다.
+  - 결과 뷰 `osm.v_station_feature(station_id, osm_type, osm_id, ref, source, kind, name, distance_m, geom)`: 지정(`map_ref`) ∪ 자동(`auto_name` — 역 종류 객체의 `name`·`name:ko`·`old_name` 과 역 그룹 이름·한국어 별칭·`names` 가 `osm.norm_station_name`(괄호 꼬리·공백·구분 기호·끝의 "역" 제거) 기준으로 같고 반경 안, 좌표 있는 역 그룹만) − 제외. `osm.v_facility_feature(… area)`: 지정 ∪ 자동(`auto_area` — 시설 좌표를 품은 철도 부지·조차장 영역, `auto_name` — 이름이 같고 반경 max(radius_m, 800) 안) − 제외.
+  - 역 그룹 대응은 전체 계산이 무거워(약 4초) 계산 뷰 `osm.v_station_feature_calc` 의 결과를 `osm.mv_station_feature` 에 물리화하고 `osm.v_station_feature` 는 그 얇은 뷰다(0059). `refresh_derived()` 가 갱신하므로 규칙을 고친 결과는 몇 초 뒤 반영된다.
+  - 관리 앱 목록 OSM 열(있음 = 가장 가까운 대응 객체 300m 안·멀리·없음)·필터 `osm`, 상세 [OSM] 탭, 검수 `X-station-osm-far`(정확 좌표와 대응 OSM 역이 300m 넘게 떨어짐).
 - 근사 좌표 역의 선형 스냅(parcel 1km·district 3km·township 10km)은 지도 API 가 질의 시 계산.
 
 ### 4-19-1. 외부 API 카탈로그·호출 기록 (`ingest` 스키마, 2026-11-20 추가)

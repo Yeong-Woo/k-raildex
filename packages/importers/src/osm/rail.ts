@@ -26,6 +26,22 @@ export function defaultOsmDir(): string {
   return join(process.env.LEGACY_ROOT ?? DEFAULT_LEGACY_ROOT, 'data/osm');
 }
 
+/** 역·시설 객체 선택(0058): 역(운영·공사·계획·폐역 접두 태그 포함)·철도 부지·조차장·신호 취급소 */
+const FEATURE_SELECTORS = [
+  'nwr(area.kr)["railway"~"^(station|halt|tram_stop|yard|signal_box|service_station|disused_station)$"];',
+  'nwr(area.kr)["public_transport"="station"]["railway"];',
+  'nwr(area.kr)["public_transport"="station"]["train"="yes"];',
+  'nwr(area.kr)["public_transport"="station"]["subway"="yes"];',
+  'nwr(area.kr)["public_transport"="station"]["light_rail"="yes"];',
+  'nwr(area.kr)["railway"="construction"]["construction"~"^(station|halt)$"];',
+  'nwr(area.kr)["construction:railway"~"^(station|halt)$"];',
+  'nwr(area.kr)["railway"="proposed"]["proposed"~"^(station|halt)$"];',
+  'nwr(area.kr)["proposed:railway"~"^(station|halt)$"];',
+  'nwr(area.kr)["disused:railway"~"^(station|halt)$"];',
+  'nwr(area.kr)["abandoned:railway"~"^(station|halt)$"];',
+  'nwr(area.kr)["landuse"="railway"]["name"];',
+].join('\n  ');
+
 /** fetch-osm-rail.ts 의 쿼리(전국 대한민국 행정 경계). 노면전차(railway=tram — 위례선 등) 포함(2026-11-28) */
 export const OSM_QUERIES = {
   ways_capital: `[out:json][timeout:600];
@@ -74,6 +90,20 @@ area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
   way(area.kr)["proposed:railway"][!"railway"];
 );
 out geom;`,
+  /** 역·철도 시설 객체(0058, 2026-11-30): 대표점(노드 = 좌표, way·relation = 중심점) */
+  features_points_kr: `[out:json][timeout:300];
+area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
+(
+  ${FEATURE_SELECTORS}
+);
+out tags center;`,
+  /** 같은 객체 중 닫힌 way 의 모양(영역) — 역 건물·철도 부지(차량기지 등) */
+  features_areas_kr: `[out:json][timeout:300];
+area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
+(
+  ${FEATURE_SELECTORS.replace(/nwr\(/g, 'way(')}
+);
+out geom;`,
   ways_construction_kr: `[out:json][timeout:300];
 area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
 way(area.kr)["railway"="construction"][!"service"];
@@ -104,6 +134,20 @@ export interface OsmRoutesFile {
   routes: OsmRoute[];
   extracted_at?: string;
 }
+/** 역·시설 객체(0058). type n·w·r, point = [경도, 위도], area = 닫힌 way 의 고리(없으면 null) */
+export interface OsmFeatureInput {
+  type: 'n' | 'w' | 'r';
+  id: number;
+  tags: Record<string, string>;
+  point: Coord;
+  area?: Coord[] | null;
+}
+export interface OsmFeaturesFile {
+  features: OsmFeatureInput[];
+  extracted_at?: string;
+  osm_base_timestamp?: string | null;
+  query?: string;
+}
 export interface OsmManifest {
   extracted_at?: string;
   osm_base_timestamp?: string | null;
@@ -121,6 +165,8 @@ export interface OsmInput {
   ways: OsmInputPart<OsmWaysFile>;
   construction?: OsmInputPart<OsmWaysFile>;
   routes: OsmInputPart<OsmRoutesFile>;
+  /** 역·시설 객체(0058) — raw 추출에 없으면 비운다 */
+  features?: OsmInputPart<OsmFeaturesFile>;
   manifest?: OsmManifest | null;
   /** raw | live */
   origin: string;
@@ -128,7 +174,7 @@ export interface OsmInput {
 
 // ---------------------------------------------------------------- 정규화 결과
 export interface OsmExtractRow {
-  key: 'ways' | 'construction' | 'routes';
+  key: 'ways' | 'construction' | 'routes' | 'features';
   kind: string;
   bbox: [number, number, number, number] | null;
   fetched_at: string;
@@ -138,7 +184,7 @@ export interface OsmExtractRow {
 }
 export interface OsmWayRow {
   id: number;
-  extract: OsmExtractRow['key'];
+  extract: 'ways' | 'construction';
   tags: Record<string, string>;
   is_construction: boolean;
   coords: Coord[];
@@ -146,6 +192,14 @@ export interface OsmWayRow {
 export interface OsmRelationRow {
   id: number;
   tags: Record<string, string>;
+}
+export interface OsmFeatureRow {
+  type: 'n' | 'w' | 'r';
+  id: number;
+  kind: string;
+  tags: Record<string, string>;
+  point: Coord;
+  area: Coord[] | null;
 }
 export interface OsmMemberRow {
   relation_id: number;
@@ -158,7 +212,10 @@ export interface OsmDataset {
   ways: OsmWayRow[];
   relations: OsmRelationRow[];
   members: OsmMemberRow[];
+  features: OsmFeatureRow[];
   stats: {
+    features: number;
+    features_by_kind: Record<string, number>;
     ways: number;
     ways_construction: number;
     ways_from_construction_file: number;
@@ -211,10 +268,55 @@ export function isConstructionTags(tags: Record<string, string>): boolean {
   return tags.railway === 'construction';
 }
 
+const STATION_VALUES = new Set(['station', 'halt']);
+/**
+ * 역·시설 객체 종류(0058). 생애 주기 접두 태그(construction:·proposed:·disused:·abandoned:)와 railway=construction·proposed 를 본다.
+ * 역: station · halt · tram_stop · station_construction · station_proposed · station_disused, 시설: rail_area(landuse=railway) · yard ·
+ * signal_box, 그 밖 other(service_station 등)
+ */
+export function featureKind(t: Record<string, string>): string {
+  const r = t.railway;
+  if (
+    r === 'station' ||
+    (t.public_transport === 'station' && !r && !t['construction:railway'] && !t['proposed:railway'])
+  )
+    return 'station';
+  if (r === 'halt') return 'halt';
+  if (r === 'tram_stop') return 'tram_stop';
+  if (
+    (r === 'construction' && STATION_VALUES.has(t.construction ?? '')) ||
+    STATION_VALUES.has(t['construction:railway'] ?? '')
+  )
+    return 'station_construction';
+  if ((r === 'proposed' && STATION_VALUES.has(t.proposed ?? '')) || STATION_VALUES.has(t['proposed:railway'] ?? ''))
+    return 'station_proposed';
+  if (
+    r === 'disused_station' ||
+    STATION_VALUES.has(t['disused:railway'] ?? '') ||
+    STATION_VALUES.has(t['abandoned:railway'] ?? '')
+  )
+    return 'station_disused';
+  if (r === 'yard') return 'yard';
+  if (r === 'signal_box') return 'signal_box';
+  if (t.landuse === 'railway') return 'rail_area';
+  if (t.public_transport === 'station') return 'station';
+  return 'other';
+}
+
+/** 닫힌 고리(첫 = 끝, 꼭짓점 4개 이상)만 영역으로 */
+function closedRing(c: Coord[] | null | undefined): Coord[] | null {
+  if (!c || c.length < 4) return null;
+  const a = c[0]!;
+  const b = c[c.length - 1]!;
+  return a[0] === b[0] && a[1] === b[1] ? c : null;
+}
+
 /** 추출 파일 묶음 → osm 스키마 행(순수 함수) */
 export function buildOsmDataset(input: OsmInput): OsmDataset {
   const m = input.manifest ?? null;
   const stats: OsmDataset['stats'] = {
+    features: 0,
+    features_by_kind: {},
     ways: 0,
     ways_construction: 0,
     ways_from_construction_file: 0,
@@ -321,8 +423,42 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
     sha256: input.routes.sha256,
     note: `${input.origin}: ${input.routes.name} (OSM 기준 ${base({})})`,
   });
+  const features = new Map<string, OsmFeatureRow>();
+  for (const f of input.features?.data.features ?? []) {
+    const id = Number(f.id);
+    if (!['n', 'w', 'r'].includes(f.type) || !Number.isSafeInteger(id) || id <= 0 || !validCoord(f.point)) continue;
+    const key = `${f.type}${id}`;
+    if (features.has(key)) continue;
+    const tags = Object.fromEntries(Object.entries(f.tags ?? {}).map(([k, v]) => [k, String(v)]));
+    features.set(key, {
+      type: f.type,
+      id,
+      kind: featureKind(tags),
+      tags,
+      point: [f.point[0], f.point[1]],
+      area: closedRing(f.area?.filter(validCoord) ?? null),
+    });
+  }
+  const sortedFeatures = [...features.values()].sort((a, b) =>
+    a.type === b.type ? a.id - b.id : a.type < b.type ? -1 : 1,
+  );
+  for (const f of sortedFeatures) {
+    stats.features++;
+    stats.features_by_kind[f.kind] = (stats.features_by_kind[f.kind] ?? 0) + 1;
+  }
+  if (input.features)
+    extracts.push({
+      key: 'features',
+      kind: 'features',
+      bbox: null,
+      fetched_at: when(input.features.data),
+      overpass_query: input.features.data.query ?? q('features_points_kr', 'features_areas_kr'),
+      sha256: input.features.sha256,
+      note: `${input.origin}: ${input.features.name} (OSM 기준 ${base(input.features.data)}, 객체 ${sortedFeatures.length})`,
+    });
   return {
     extracts,
+    features: sortedFeatures,
     ways: sortedWays,
     relations: [...relations.values()].sort((a, b) => a.id - b.id),
     members,
@@ -347,6 +483,7 @@ export function readOsmRaw(dir: string): OsmInput {
     ways: readPart<OsmWaysFile>(dir, 'rail-ways.geojson', true)!,
     construction: readPart<OsmWaysFile>(dir, 'rail-construction-kr.geojson', false),
     routes: readPart<OsmRoutesFile>(dir, 'rail-routes.json', true)!,
+    features: readPart<OsmFeaturesFile>(dir, 'rail-features.json', false),
     manifest,
     origin: `raw ${dir}`,
   };
@@ -359,6 +496,11 @@ interface OverpassElement {
   tags?: Record<string, string>;
   geometry?: { lat: number; lon: number }[];
   members?: { type: string; ref: number; role: string }[];
+  /** node 좌표 */
+  lat?: number;
+  lon?: number;
+  /** out center 의 way·relation 중심점 */
+  center?: { lat: number; lon: number };
 }
 interface OverpassResponse {
   elements: OverpassElement[];
@@ -422,6 +564,44 @@ const WAY_TAGS = [
   'proposed',
   'proposed:railway',
 ] as const;
+/** 역·시설 객체(0058)에 남기는 태그 */
+const FEATURE_TAGS = [
+  'railway',
+  'public_transport',
+  'train',
+  'subway',
+  'light_rail',
+  'tram',
+  'monorail',
+  'station',
+  'name',
+  'name:ko',
+  'name:en',
+  'name:zh',
+  'name:ja',
+  'old_name',
+  'official_name',
+  'alt_name',
+  'ref',
+  'railway:ref',
+  'operator',
+  'network',
+  'landuse',
+  'service',
+  'usage',
+  'level',
+  'layer',
+  'construction',
+  'proposed',
+  'construction:railway',
+  'proposed:railway',
+  'disused:railway',
+  'abandoned:railway',
+  'start_date',
+  'opening_date',
+  'wikidata',
+  'wikipedia',
+] as const;
 const REL_TAGS = ['type', 'route', 'name', 'name:ko', 'name:en', 'ref', 'colour', 'operator', 'network', 'from', 'to'];
 
 async function overpass(
@@ -460,7 +640,7 @@ function waysToFile(elements: OverpassElement[], extra: Partial<OsmWaysFile>): O
   return { features, ...extra };
 }
 
-/** Overpass 9회 호출(OSM_QUERIES 전부) → raw 와 같은 입력 묶음 */
+/** Overpass 호출(OSM_QUERIES 전부, 11회) → raw 와 같은 입력 묶음 */
 export async function fetchOsmLive(
   opts: {
     endpoint?: string;
@@ -502,6 +682,29 @@ export async function fetchOsmLive(
   const rels = new Map<number, OverpassElement>();
   for (const el of [...r.routes_capital.json.elements, ...r.routes_tracks_kr.json.elements])
     if (el.type === 'relation') rels.set(el.id, el);
+  // 역·시설 객체: 대표점 응답 + 닫힌 way 영역 응답을 합친다
+  const areaOf = new Map<number, Coord[]>();
+  for (const el of r.features_areas_kr.json.elements)
+    if (el.type === 'way' && el.geometry && el.geometry.length >= 4)
+      areaOf.set(
+        el.id,
+        el.geometry.map((p) => [Math.round(p.lon * 1e6) / 1e6, Math.round(p.lat * 1e6) / 1e6] as Coord),
+      );
+  const featureList: OsmFeatureInput[] = [];
+  for (const el of r.features_points_kr.json.elements) {
+    const t = el.type === 'node' ? 'n' : el.type === 'way' ? 'w' : el.type === 'relation' ? 'r' : null;
+    const pt = el.type === 'node' ? (el.lat != null && el.lon != null ? el : null) : (el.center ?? null);
+    if (!t || !pt || pt.lat == null || pt.lon == null) continue;
+    const tags: Record<string, string> = {};
+    for (const k of FEATURE_TAGS) if (el.tags?.[k] !== undefined) tags[k] = el.tags[k];
+    featureList.push({
+      type: t,
+      id: el.id,
+      tags,
+      point: [Math.round(pt.lon * 1e6) / 1e6, Math.round(pt.lat * 1e6) / 1e6],
+      area: t === 'w' ? (areaOf.get(el.id) ?? null) : null,
+    });
+  }
   const routes: OsmRoute[] = [...rels.values()]
     .sort((a, b) => a.id - b.id)
     .map((rel) => {
@@ -552,6 +755,16 @@ export async function fetchOsmLive(
       data: { routes, extracted_at: fetchedAt },
       sha256: hash('routes_capital', 'routes_tracks_kr'),
     },
+    features: {
+      name: 'overpass features_points_kr+features_areas_kr',
+      data: {
+        features: featureList,
+        extracted_at: fetchedAt,
+        osm_base_timestamp: base('features_points_kr', 'features_areas_kr'),
+        query: `${OSM_QUERIES.features_points_kr}\n\n${OSM_QUERIES.features_areas_kr}`,
+      },
+      sha256: hash('features_points_kr', 'features_areas_kr'),
+    },
     manifest: {
       extracted_at: fetchedAt,
       osm_base_timestamp: base('routes_capital', 'routes_tracks_kr'),
@@ -573,6 +786,8 @@ export async function replaceOsmDataset(db: Queryable, ds: OsmDataset): Promise<
       `SELECT (SELECT count(*) FROM osm.way) AS ways, (SELECT count(*) FROM osm.relation) AS relations,
               (SELECT count(*) FROM osm.extract) AS extracts`,
     );
+    const delF = await db.query<{ n: string }>(`SELECT count(*) AS n FROM osm.feature`);
+    await db.query('DELETE FROM osm.feature');
     await db.query('DELETE FROM osm.relation_member');
     await db.query('DELETE FROM osm.relation');
     await db.query('DELETE FROM osm.way');
@@ -624,12 +839,36 @@ export async function replaceOsmDataset(db: Queryable, ds: OsmDataset): Promise<
         ],
       );
     }
+    const featExtract = extractId.get('features') ?? null;
+    for (let i = 0; i < ds.features.length; i += BATCH) {
+      const chunk = ds.features.slice(i, i + BATCH);
+      await db.query(
+        `INSERT INTO osm.feature (osm_type, osm_id, extract_id, kind, tags, geom, area)
+         SELECT u.t, u.id, $7, u.kind, u.tags, ST_SetSRID(ST_MakePoint(u.x, u.y), 4326),
+                CASE WHEN u.area IS NULL THEN NULL
+                     ELSE ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(u.area), 4326)), 3)) END
+           FROM unnest($1::text[], $2::bigint[], $3::text[], $4::jsonb[], $5::float8[], $6::float8[], $8::text[])
+                AS u(t, id, kind, tags, x, y, area)`,
+        [
+          chunk.map((f) => f.type),
+          chunk.map((f) => f.id),
+          chunk.map((f) => f.kind),
+          chunk.map((f) => JSON.stringify(f.tags)),
+          chunk.map((f) => f.point[0]),
+          chunk.map((f) => f.point[1]),
+          featExtract,
+          chunk.map((f) => (f.area ? JSON.stringify({ type: 'Polygon', coordinates: [f.area] }) : null)),
+        ],
+      );
+    }
     await db.query('COMMIT');
     const d = del.rows[0]!;
     return {
       deleted_ways: Number(d.ways),
       deleted_relations: Number(d.relations),
       deleted_extracts: Number(d.extracts),
+      deleted_features: Number(delF.rows[0]!.n),
+      inserted_features: ds.features.length,
       inserted_ways: ds.ways.length,
       inserted_relations: ds.relations.length,
       inserted_members: ds.members.length,
@@ -648,7 +887,9 @@ export async function osmCoverage(db: Queryable): Promise<Record<string, number>
             (SELECT count(*) FROM osm.v_line_way) AS ways_assigned,
             (SELECT count(*) FROM mv_map_line) AS map_line_rows,
             (SELECT count(*) FROM mv_map_station WHERE snapped) AS stations_snapped,
-            (SELECT count(*) FROM v_plan_shape WHERE quality = 'osm_construction') AS plans_osm_construction`,
+            (SELECT count(*) FROM v_plan_shape WHERE quality = 'osm_construction') AS plans_osm_construction,
+            (SELECT count(DISTINCT station_id) FROM osm.v_station_feature) AS stations_with_osm,
+            (SELECT count(DISTINCT facility_id) FROM osm.v_facility_feature) AS facilities_with_osm`,
   );
   return Object.fromEntries(Object.entries(r.rows[0]!).map(([k, v]) => [k, Number(v)]));
 }
@@ -692,6 +933,9 @@ export async function runOsmRail(
         .map(([k, v]) => `${k} ${v}`)
         .join(', ')}`,
       `- relation ${ds.stats.relations}, member way ${ds.stats.relation_members}(추출 밖 way ${ds.stats.members_missing_way}, 하위 relation 구성원 생략 ${ds.stats.sub_relation_members_skipped})`,
+      `- 역·시설 객체 ${ds.stats.features}: ${Object.entries(ds.stats.features_by_kind)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(', ')}`,
       ...ds.extracts.map((e) => `- extract ${e.kind}: ${e.fetched_at} sha256 ${e.sha256.slice(0, 12)}…`),
     );
     if (opts.dryRun) return { stats };
@@ -703,6 +947,7 @@ export async function runOsmRail(
       run.log.push(
         `- 배정: 노선 ${cov.lines_mapped} 중 선형 있음 ${cov.lines_with_geometry}, way ${cov.ways_assigned}, mv_map_line ${cov.map_line_rows}행`,
         `- 근사 좌표 역 선형 스냅 ${cov.stations_snapped}, 계획 osm_construction ${cov.plans_osm_construction}`,
+        `- OSM 대응: 역 그룹 ${cov.stations_with_osm}, 시설 ${cov.facilities_with_osm}`,
       );
     }
     return { stats };

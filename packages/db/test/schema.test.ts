@@ -18,6 +18,7 @@ const NON_CODE_CHECKS = new Set([
   'match_rule_kind_check',
   'api_endpoint_method_check',
   'document_publishable_chk', // licenseClass 의 부분 집합(공개 가능 라이선스)
+  'feature_osm_type_check', // osm.feature OSM 요소 종류 n·w·r(코드값 아님, 0058)
 ]);
 
 describe('codes ↔ DB CHECK 동기화', () => {

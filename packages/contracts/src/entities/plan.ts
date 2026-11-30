@@ -6,6 +6,7 @@ import { fuzzyDateSchema } from '../fuzzy-date';
 import { codes } from '../codes';
 import { idSchema } from '../ids';
 import {
+  bboxSchema,
   checkUnique,
   colorSchema,
   curatedFields,
@@ -127,6 +128,12 @@ export const planOsmMapSchema = z
     way_names: z.array(z.string().min(1)).default([]),
     way_ids: z.array(z.number().int().positive()).default([]),
     note: optText(),
+    /** 0058: relation 구성 way · 이름·relation·자동 후보를 좁히는 범위 상자 · 공사 중 선로 포함 · 뺄 way · 이름 자동 대응 */
+    relation_ids: z.array(z.number().int().positive()).default([]),
+    bbox: nullish(bboxSchema),
+    include_construction: z.boolean().default(false),
+    exclude_way_ids: z.array(z.number().int().positive()).default([]),
+    auto: z.boolean().default(true),
   })
   .strict();
 export type PlanOsmMap = z.infer<typeof planOsmMapSchema>;

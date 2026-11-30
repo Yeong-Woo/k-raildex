@@ -309,6 +309,7 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       own_status: noLines ? (s.status as StationCreate['own_status']) : null,
       own_opened: noLines ? stOpened : null,
       own_closed: noLines ? stClosed : null,
+      osm_map: null,
       ...rec(s.provenance, { review: undefined, editorNote: input.stationsManual.notes.get(s.id) ?? null, extra }),
       names: aliasNames(s.aliases, s.name.ko),
       external_refs: stationRefs,

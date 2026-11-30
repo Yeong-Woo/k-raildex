@@ -41,6 +41,17 @@ const ADDRESS: ListFilter = {
     { value: 'none', label: '없음' },
   ],
 };
+/** 0058 OSM 역·시설 객체 대응 */
+const OSM: ListFilter = {
+  key: 'osm',
+  label: 'OSM',
+  kind: 'options',
+  options: [
+    { value: 'matched', label: '있음(300m 안)' },
+    { value: 'far', label: '멀리(300m 넘음)' },
+    { value: 'none', label: '없음' },
+  ],
+};
 
 /** 개체별 필터. key 는 API 목록 매개변수(region·area·line·operator) 또는 스칼라 열 이름 */
 export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
@@ -52,6 +63,7 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     OPERATOR,
     ADDRESS,
     COORD,
+    OSM,
   ],
   line_station: [
     LINE,
@@ -107,6 +119,7 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     LINE,
     ADDRESS,
     COORD,
+    OSM,
   ],
   // 2026-11-29: 상위 계획·사업 유형(노선 연결 역할)·표시 선형. 현재 단계는 목록 위 상태 선택
   plan: [

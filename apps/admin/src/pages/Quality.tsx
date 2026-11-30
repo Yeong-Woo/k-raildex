@@ -46,6 +46,7 @@ const ROW_TOOLS: Record<string, (it: QualityItem) => { label: string; href: stri
     href: `/map?tab=edit&station=${encodeURIComponent(it.entity_id)}`,
   }),
   'X-station-split': (it) => ({ label: '지도', href: `/map?tab=edit&station=${encodeURIComponent(it.entity_id)}` }),
+  'X-station-osm-far': (it) => ({ label: 'OSM 탭', href: `/data/station/${encodeURIComponent(it.entity_id)}?tab=osm` }),
   'X-plan-no-line': (it) => ({ label: '노선 연결', href: `/data/plan/${encodeURIComponent(it.entity_id)}` }),
   'X-station-near-other-name': (it) => ({
     label: '지도',

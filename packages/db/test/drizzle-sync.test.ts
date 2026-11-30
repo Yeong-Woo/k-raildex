@@ -23,7 +23,12 @@ afterAll(async () => close());
 const dialect = new PgDialect();
 const tables = Object.values(schema as Record<string, unknown>).filter((v): v is PgTable => is(v, PgTable));
 const qname = (s: string | undefined, t: string) => `${s ?? 'public'}.${t}`;
-const normType = (t: string) => t.toLowerCase().replace(/\s+/g, '');
+// Drizzle char(n) = DB character(n)
+const normType = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/^char\(/, 'character(');
 const normExpr = (e: string) => e.toLowerCase().replace(/\s+/g, '');
 const ACTIONS: Record<string, string> = {
   a: 'no action',

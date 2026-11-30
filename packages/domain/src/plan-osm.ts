@@ -49,7 +49,8 @@ const uniq = <T>(xs: T[]) => [...new Set(xs)];
 export const PLAN_OSM_TRANSFER_REASON_SQL = `
   CASE WHEN l.status <> 'planned' THEN ARRAY['노선 상태 ' || l.status] ELSE ARRAY[]::text[] END ||
   CASE WHEN EXISTS (SELECT 1 FROM osm.way w
-                     WHERE (w.tags->>'name' = ANY (m.way_names) OR w.tags->>'name:ko' = ANY (m.way_names) OR w.id = ANY (m.way_ids))
+                     WHERE (w.tags->>'name' = ANY (m.way_names) OR w.tags->>'name:ko' = ANY (m.way_names) OR w.id = ANY (m.way_ids)
+                            OR w.id IN (SELECT rm.way_id FROM osm.relation_member rm WHERE rm.relation_id = ANY (m.relation_ids)))
                        AND NOT osm.is_proposed_way(w.tags))
        THEN ARRAY['OSM 이 공사 중·완공 선로로 그림'] ELSE ARRAY[]::text[] END`;
 
@@ -58,24 +59,27 @@ export async function planOsmTransferPreview(
   planId: string,
   lineId?: string | null,
 ): Promise<PlanOsmTransferPreview> {
-  const p = await db.query<{
-    id: string;
-    name_ko: string;
-    way_names: string[] | null;
-    way_ids: string[] | null;
-    note: string | null;
-  }>(
-    `SELECT p.id, p.name_ko, m.way_names, m.way_ids::text[] AS way_ids, m.note
+  const p = await db.query<{ id: string; name_ko: string; m: Record<string, unknown> | null }>(
+    `SELECT p.id, p.name_ko, CASE WHEN m.plan_id IS NULL THEN NULL ELSE to_jsonb(m) - 'plan_id' END AS m
        FROM plan p LEFT JOIN plan_osm_map m ON m.plan_id = p.id
       WHERE p.id = $1 AND p.deleted_at IS NULL`,
     [planId],
   );
   const plan = p.rows[0];
   if (!plan) throw new DomainError('not_found', `계획 ${planId} 가 없음`);
-  const planMap: PlanOsmMap | null =
-    plan.way_names || plan.way_ids
-      ? { way_names: plan.way_names ?? [], way_ids: (plan.way_ids ?? []).map(Number), note: plan.note }
-      : null;
+  const num = (v: unknown) => (Array.isArray(v) ? v.map(Number) : []);
+  const planMap: PlanOsmMap | null = plan.m
+    ? {
+        way_names: (plan.m.way_names as string[] | null) ?? [],
+        way_ids: num(plan.m.way_ids),
+        note: (plan.m.note as string | null) ?? null,
+        relation_ids: num(plan.m.relation_ids),
+        bbox: Array.isArray(plan.m.bbox) ? (plan.m.bbox.map(Number) as [number, number, number, number]) : null,
+        include_construction: plan.m.include_construction === true,
+        exclude_way_ids: num(plan.m.exclude_way_ids),
+        auto: plan.m.auto !== false,
+      }
+    : null;
   const cand = await db.query<PlanOsmTransferCandidate>(
     `SELECT l.id AS line_id, l.name_ko, l.status, pl.role,
             ${planMap ? PLAN_OSM_TRANSFER_REASON_SQL : 'ARRAY[]::text[]'} AS reasons
@@ -118,6 +122,7 @@ export async function planOsmTransferPreview(
       ...base,
       way_names: uniq([...base.way_names, ...(planMap?.way_names ?? [])]),
       way_ids: uniq([...base.way_ids, ...(planMap?.way_ids ?? [])]),
+      relation_ids: uniq([...base.relation_ids, ...(planMap?.relation_ids ?? [])]),
       // 공사 중 선로를 받아야 계획 선형(osm_construction)이 된다
       include_construction: true,
       note: [base.note, `계획 ${planId} OSM 계획 선로에서 이관`].filter(Boolean).join('\n'),
@@ -137,7 +142,8 @@ export async function planOsmTransferPreview(
 
 /** 미리 보기 → 적용 op(노선 osm_map 갱신 + 계획 osm_map 비우기) */
 export function planOsmTransferOps(pv: PlanOsmTransferPreview): Op[] {
-  if (!pv.plan_osm_map || (!pv.plan_osm_map.way_names.length && !pv.plan_osm_map.way_ids.length))
+  const m = pv.plan_osm_map;
+  if (!m || (!m.way_names.length && !m.way_ids.length && !m.relation_ids.length))
     throw new DomainError('validation', `계획 ${pv.plan_id} 에 옮길 OSM 계획 선로가 없음`, {
       violations: [{ rule: 'plan_osm_transfer', path: 'osm_map', message: '계획 OSM 계획 선로가 비어 있음' }],
     });

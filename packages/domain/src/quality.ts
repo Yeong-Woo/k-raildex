@@ -379,6 +379,20 @@ export const QUALITY_RULES: readonly QualityRule[] = [
              AND coalesce(s.editor_note, '') NOT LIKE '%분리 유지(' || m.id || ')%'`,
   },
   {
+    // 2026-11-30 사용자 지시(0058): 자체 좌표(정확 좌표)와 대응한 OSM 역 객체가 300m 넘게 떨어졌다 — 좌표가 틀렸거나
+    // 이름만 같은 다른 역에 자동 대응했을 수 있다. 상세 [OSM] 탭에서 대응을 제외·지정하거나 좌표를 고친다(OSM 좌표는 옮겨 적지 않음)
+    id: 'X-station-osm-far',
+    title: '역 그룹 좌표와 대응한 OSM 역이 300m 넘게 떨어짐(좌표·대응 확인)',
+    sql: `SELECT 'station' AS entity_type, s.id AS entity_id,
+                 v.ref || ' ' || coalesce(v.name, '(이름 없음)') || ' · ' || v.distance_m || 'm' ||
+                 CASE v.source WHEN 'map_ref' THEN ' · 지정' ELSE ' · 이름 자동' END AS detail,
+                 lpad((100000 - least(v.distance_m, 99999))::text, 6, '0') || s.id AS sort_key
+            FROM station s
+            JOIN LATERAL (SELECT * FROM osm.v_station_feature v WHERE v.station_id = s.id ORDER BY v.distance_m LIMIT 1) v ON true
+           WHERE s.deleted_at IS NULL AND s.geom IS NOT NULL AND s.coord_basis IS NULL AND s.coord_same_as_id IS NULL
+             AND v.distance_m > 300`,
+  },
+  {
     // 2026-11-30 사용자 지시: 계획 상태 노선의 OSM 선로는 계획(plan_osm_map, 0056)에 두되, 노선이 착공·개통해 상태가 바뀌었거나
     // OSM 이 그 선로를 공사 중·완공으로 고쳤으면 그 노선의 OSM 대응(line_osm_map)으로 옮긴다(행의 [노선으로 이관]).
     // action_ref = 옮길 노선 id(계획의 신설·연장 노선)
@@ -390,7 +404,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                  p.name_ko || p.id AS sort_key,
                  l.id AS action_ref
             FROM plan p
-            JOIN plan_osm_map m ON m.plan_id = p.id AND (cardinality(m.way_names) > 0 OR cardinality(m.way_ids) > 0)
+            JOIN plan_osm_map m ON m.plan_id = p.id AND (cardinality(m.way_names) > 0 OR cardinality(m.way_ids) > 0 OR cardinality(m.relation_ids) > 0)
             JOIN plan_line pl ON pl.plan_id = p.id AND pl.role IN ('new', 'extends')
             JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
            WHERE p.deleted_at IS NULL

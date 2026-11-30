@@ -16,6 +16,7 @@ import {
   nullish,
   optFuzzy,
   optText,
+  osmFeatureRefSchema,
   pointSchema,
   recReadFields,
   regionCodeSchema,
@@ -38,6 +39,10 @@ export const facilityOsmMapSchema = z
     way_ids: z.array(z.number().int().positive()).default([]),
     radius_m: z.number().int().min(0).max(5000).default(800),
     note: optText(),
+    /** OSM 시설 객체(0058) 지정·제외('n123'·'w45'·'r6'), 자동 대응(시설 좌표가 영역 안·이름이 같고 반경 안) */
+    feature_refs: z.array(osmFeatureRefSchema).default([]),
+    exclude_refs: z.array(osmFeatureRefSchema).default([]),
+    feature_auto: z.boolean().default(true),
   })
   .strict();
 export type FacilityOsmMap = z.infer<typeof facilityOsmMapSchema>;

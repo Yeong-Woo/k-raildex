@@ -16,11 +16,26 @@ import {
   nullish,
   optFuzzy,
   optText,
+  osmFeatureRefSchema,
   pointSchema,
   recReadFields,
   regionCodeSchema,
   type RowCheck,
 } from './common';
+
+/** 역 그룹 OSM 역 대응 station_osm_map(0058): OSM 객체 참조('n123'·'w45'·'r6')·이름만 보관(C-5). 좌표는 osm 스키마에만 */
+export const stationOsmMapSchema = z
+  .object({
+    feature_refs: z.array(osmFeatureRefSchema).default([]),
+    names: z.array(z.string().min(1)).default([]),
+    exclude_refs: z.array(osmFeatureRefSchema).default([]),
+    /** 자동 대응 반경(m). 비우면 정확 좌표 500 · 근사 좌표 3000 */
+    radius_m: nullish(z.number().int().min(0).max(10000)),
+    auto: z.boolean().default(true),
+    note: optText(),
+  })
+  .strict();
+export type StationOsmMap = z.infer<typeof stationOsmMapSchema>;
 
 const shape = {
   id: idSchema('station'),
@@ -45,6 +60,7 @@ const shape = {
   own_status: nullish(z.enum(codes.status.values)),
   own_opened: optFuzzy(),
   own_closed: optFuzzy(),
+  osm_map: nullish(stationOsmMapSchema),
   ...curatedFields,
 };
 
