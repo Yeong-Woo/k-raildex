@@ -149,7 +149,7 @@ const contractGeom = (g: OwnGeom) => ({
 
 test('미래 노선 편집: 신설·연장 노선이 없는 계획은 노선을 먼저 더하라고 안내한다', async ({ page }) => {
   await page.goto('/map?tool=geometry&plan=plan-fx-withdrawn');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('계획 선형');
   await expect(page.getByTestId('plan-shape')).toBeVisible();
   const empty = page.getByTestId('plan-no-lines');
   await expect(empty).toContainText('노선과 역할');
@@ -180,7 +180,7 @@ test('미래 노선 편집: 계획의 노선에 경유역을 클릭해 schematic
   page.on('dialog', (d) => void d.accept());
   try {
     await page.goto('/map?tool=geometry&plan=plan-fx-replace');
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('계획 선형');
     await expect(page.getByTestId('plan-shape')).toBeVisible();
     // 계획의 신설·연장 노선만(대체 role 의 line-fx-two 는 빠진다) — 첫 대표 노선을 기본으로 고른다
     const rows = page.getByTestId('plan-line-row');
@@ -290,9 +290,10 @@ test('미래 노선 편집: 노선 상세 [선형 편집]은 노선을 바로 �
 }) => {
   await page.goto('/data/line/line-fx-ext');
   await page.getByTestId('line-geometry-edit').click();
-  await expect(page).toHaveURL(/tool=geometry/);
+  await expect(page).toHaveURL(/tool=line/);
+  await expect(page).toHaveURL(/mode=shape/);
   await expect(page).toHaveURL(/line=line-fx-ext/);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('노선 지도 편집');
   await expect(page.getByTestId('plan-selected')).toHaveCount(0);
   await expect(page.getByTestId('line-selected')).toContainText('시험 1호선 연장');
   // 픽스처: 연장 구간 노선은 개략 선형(다→라) 하나
@@ -359,7 +360,7 @@ test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더�
 
 test('지도 정보 팝업: 편집 중이 아닐 때 역 점을 클릭하면 역 정보와 편집 링크가 뜬다', async ({ page }) => {
   await page.goto('/map?tool=geometry&plan=plan-fx-ext');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('계획 선형');
   await waitMapReady(page, 'stations');
   await page.evaluate(() =>
     (window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord; zoom: number }): void } }).__kraildexMap.jumpTo(
@@ -396,10 +397,11 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
   const before = await stationsOf();
   expect(before.map((x) => x.station_id)).not.toContain('stn-fx-c');
 
-  // 옛 링크(?tool=line)는 통합 화면의 [노선] 대상으로 연다
-  await page.goto('/map?tool=line&line=line-fx-two');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('역·시설·노선 편집');
-  await expect(page.getByTestId('edit-target-line')).toHaveAttribute('aria-pressed', 'true');
+  // 옛 링크(역·시설·노선 편집의 노선 대상)는 노선 지도 편집 [정거장]으로 연다(2026-11-30)
+  await page.goto('/map?tab=edit&target=line&line=line-fx-two');
+  await expect(page).toHaveURL(/tool=line/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('노선 지도 편집');
+  await expect(page.getByTestId('line-map-mode-stops')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
   await expect(page.getByTestId('lm-line-summary').getByRole('link', { name: /노선 상세 편집/ })).toHaveAttribute(
     'href',
@@ -459,7 +461,7 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
   const pop = page.getByTestId('pick-popup');
   await expect(pop).toBeVisible();
   await expect(pop.getByTestId('pick-add')).toBeVisible();
-  await expect(page.getByTestId('edit-target-line')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('line-map-mode-stops')).toHaveAttribute('aria-pressed', 'true');
   // 대상을 바꿔도 지도는 그대로(같은 인스턴스·같은 위치) — 목록만 바뀐다
   type TaggedMap = { __tag?: string; getCenter(): { lng: number; lat: number }; getZoom(): number };
   const view = () =>
@@ -478,28 +480,39 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
         .layers.filter((l) => !l.id.startsWith('lm-'))
         .map((l) => JSON.stringify([l.id, l.paint ?? null])),
     );
-  const layers0 = await baseLayers();
-  expect(layers0.some((l) => l.includes('"current-station"'))).toBe(true);
-  await page.evaluate(() => ((window as unknown as { __kraildexMap: TaggedMap }).__kraildexMap.__tag = 'same'));
-  const v0 = await view();
+  expect((await baseLayers()).some((l) => l.includes('"current-station"'))).toBe(true);
   await pop.getByTestId('pick-edit').click();
   await expect(page).toHaveURL(/station=stn-fx-e/);
   await expect(page.getByTestId('edit-target-station')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('map-selected-station')).toBeVisible();
-  expect(await view()).toEqual(v0);
-  expect(await baseLayers()).toEqual(layers0);
+  // 역·시설 편집 안에서는 대상을 바꿔도 지도는 그대로(같은 인스턴스·같은 위치·같은 레이어) — 목록만 바뀐다
+  await page.evaluate(() => ((window as unknown as { __kraildexMap: TaggedMap }).__kraildexMap.__tag = 'same'));
+  // 고른 역 그룹으로 옮겨 가는 동안 기다린다(두 번 읽어 같으면 멈춘 것)
+  let v0 = await view();
+  await expect
+    .poll(async () => {
+      const v = await view();
+      const same = JSON.stringify(v) === JSON.stringify(v0);
+      v0 = v;
+      return same;
+    })
+    .toBe(true);
+  const layers0 = await baseLayers();
   await page.getByTestId('edit-target-facility').click();
   await expect(page.getByTestId('edit-target-facility')).toHaveAttribute('aria-pressed', 'true');
   expect(await baseLayers()).toEqual(layers0);
-  // 다시 [노선] 으로 오면 고른 노선이 그대로
-  await page.getByTestId('edit-target-line').click();
-  await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
   expect(await view()).toEqual(v0);
-  // 고른 노선 해제 → 노선 목록으로(지도 그대로)
+  // 노선 지도 편집(2026-11-30): 탭을 바꿔도 고른 노선은 그대로, 고른 노선 해제 → 노선 목록으로
+  await page.goto('/map?tool=line&line=line-fx-two');
+  await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
+  await page.getByTestId('line-map-mode-shape').click();
+  await expect(page).toHaveURL(/mode=shape/);
+  await expect(page.getByTestId('line-map-current')).toContainText('시험 2호선');
+  await page.getByTestId('line-map-mode-stops').click();
+  await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
   await page.getByTestId('lm-clear').click();
   await expect(page.getByTestId('lm-line-summary')).toHaveCount(0);
   await expect(page).not.toHaveURL(/line=line-fx-two/);
-  expect(await view()).toEqual(v0);
 });
 
 test('미래 노선 편집: 계획 목록을 품질 규칙으로 걸러 고른다', async ({ page }) => {
@@ -553,7 +566,7 @@ test('역·시설 편집 [시설]: 좌표 없는 시설을 고르고 지도에�
   });
   expect(r.ok(), await r.text()).toBe(true);
   await page.goto('/map?tab=edit&target=facility');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('역·시설·노선 편집');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('역·시설 편집');
   await expect(page.getByTestId('edit-target-facility')).toHaveAttribute('aria-pressed', 'true');
   await waitMapReady(page, 'current-lines');
   const list = page.getByTestId('review-list-facility');
@@ -636,7 +649,7 @@ test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거
   const before = await items();
   await put([...before, { station_id: 'stn-e2e-noxy', status: 'operating' }]);
 
-  await page.goto(`/map?tab=edit&target=line&line=${LINE}`);
+  await page.goto(`/map?tool=line&line=${LINE}`);
   await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
   await waitMapReady(page, 'current-stations');
   const row = page.getByTestId('lm-row').filter({ hasText: '좌표없음시험' });

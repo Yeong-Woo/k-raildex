@@ -226,10 +226,13 @@ export interface GeometryToolChange {
 export function PlanGeometryEditor({
   planId,
   lineId,
+  lineOnly = false,
   onChange,
 }: {
   planId: string | null;
   lineId: string | null;
+  /** 노선 지도 편집의 [선형] 탭(2026-11-30): 계획 고르기 대신 노선 고르기(계획 맥락은 [계획 선형] 화면) */
+  lineOnly?: boolean;
   onChange: (patch: GeometryToolChange) => void;
 }) {
   const qc = useQueryClient();
@@ -542,13 +545,22 @@ export function PlanGeometryEditor({
     <div className="absolute inset-0 flex">
       <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
         <div className={cn('flex min-h-0 flex-col', planId || activeLineId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
-          <Label>계획</Label>
-          <ReviewPicker
-            type="plan"
-            selectedId={planId}
-            className="min-h-0 flex-1"
-            onSelect={(it) => onChange({ plan: it.id, line: null })}
-          />
+          <Label>{lineOnly ? '노선' : '계획'}</Label>
+          {lineOnly ? (
+            <ReviewPicker
+              type="line"
+              selectedId={lineId}
+              className="min-h-0 flex-1"
+              onSelect={(it) => onChange({ line: it.id })}
+            />
+          ) : (
+            <ReviewPicker
+              type="plan"
+              selectedId={planId}
+              className="min-h-0 flex-1"
+              onSelect={(it) => onChange({ plan: it.id, line: null })}
+            />
+          )}
         </div>
         {planId ? (
           <Card className="p-3" data-testid="plan-selected">
@@ -596,7 +608,9 @@ export function PlanGeometryEditor({
           </Card>
         ) : !activeLineId ? (
           <p className="text-xs text-fg-muted">
-            선형을 편집할 계획을 고르세요. 선형은 노선이 갖습니다 — 계획의 신설·연장 노선을 골라 편집합니다.
+            {lineOnly
+              ? '선형을 편집할 노선을 고르세요. 계획 맥락(계획 표시 선형·기존 노선 구간·여러 안)은 [계획 선형] 화면에서 봅니다.'
+              : '계획을 고르면 그 계획의 신설·연장 노선(여러 안)과 계획 표시 선형·기존 노선 구간을 봅니다. 노선을 골라 선형을 편집하거나 [노선 지도 편집]에서 엽니다.'}
           </p>
         ) : null}
 
@@ -677,6 +691,16 @@ export function PlanGeometryEditor({
               >
                 노선 상세
               </Link>
+              {!lineOnly ? (
+                <Link
+                  to="/map"
+                  search={{ tool: 'line', mode: 'shape', line: activeLineId } as never}
+                  className="text-xs text-fg-muted underline"
+                  data-testid="open-line-map"
+                >
+                  노선 지도 편집
+                </Link>
+              ) : null}
               {lineId ? (
                 <button
                   className="ml-auto text-fg-muted hover:text-fg"
