@@ -10,6 +10,7 @@ import {
   osmLinkCandidates,
   osmObject,
   osmObjects,
+  planGeometry,
 } from '../src';
 
 let fx: FreshDb;
@@ -213,5 +214,20 @@ describe('osmLinkCandidates', () => {
     const r = await osmLinkCandidates(db, 'proposed', 'w907');
     expect(r.items.every((i) => i.type === 'plan')).toBe(true);
     expect(r.items.find((i) => i.id === 'plan-fx-ext')).toMatchObject({ linked: true });
+  });
+});
+
+describe('planGeometry osm_ways(미래 노선 편집 참고 표시)', () => {
+  it('표시 선형 우선순위와 무관하게 연결된 OSM 계획 선로를 낸다', async () => {
+    const g = (await planGeometry(db, 'plan-fx-ext')) as unknown as {
+      osm_ways: { properties: Record<string, unknown> }[];
+      shape: { properties: Record<string, unknown> } | null;
+      attribution?: string;
+    };
+    expect(g.osm_ways.map((f) => [f.properties.way_id, f.properties.source])).toEqual([
+      [907, 'map_name'],
+      [908, 'map_name'],
+    ]);
+    expect(g.attribution).toBeDefined();
   });
 });

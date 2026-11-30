@@ -372,7 +372,10 @@ export async function lineGeometry(db: Queryable, lineId: string): Promise<Featu
   };
 }
 
-/** 계획 선형 편집: 계획 선형 목록(kind·via_station_ids·accuracy) + 경유역 점 + v_plan_shape 결과 + 계획 연장(plan_ref) + 기존 노선 구간(sections) */
+/**
+ * 계획 선형 편집: 계획 선형 목록(kind·via_station_ids·accuracy) + 경유역 점 + v_plan_shape 결과 + 계획 연장(plan_ref) + 기존 노선 구간(sections)
+ * + 연결된 OSM 계획·공사 선로(osm_ways, osm.v_plan_proposed_way — 참고 표시. 표시 선형 우선순위에서 밀려도 보인다, 2026-11-30)
+ */
 export async function planGeometry(db: Queryable, planId: string): Promise<FeatureCollection> {
   const plan = await db.query<{ id: string; name_ko: string }>(
     `SELECT id, name_ko FROM plan WHERE id = $1 AND deleted_at IS NULL`,
@@ -427,12 +430,22 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
       WHERE v.plan_id = $1 ORDER BY v.line_id, v.role`,
     [planId],
   );
+  const osmWays = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT 'osm-way-' || pv.way_id AS id, ST_AsGeoJSON(pv.geom, 6)::json AS geometry,
+            json_build_object('kind', 'osm_way', 'way_id', pv.way_id, 'source', pv.source,
+              'name', coalesce(w.tags->>'name:ko', w.tags->>'name'), 'is_construction', pv.is_construction,
+              'length_km', round((ST_Length(pv.geom::geography) / 1000)::numeric, 2)::float8) AS properties
+       FROM osm.v_plan_proposed_way pv JOIN osm.way w ON w.id = pv.way_id
+      WHERE pv.plan_id = $1 ORDER BY pv.way_id`,
+    [planId],
+  );
   const s = shape.rows[0];
   return {
     type: 'FeatureCollection',
     plan: plan.rows[0],
-    ...(s?.odbl || sections.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
+    ...(s?.odbl || sections.rows.length || osmWays.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
     sections: collect(sections.rows),
+    osm_ways: collect(osmWays.rows),
     shape: s
       ? {
           type: 'Feature',

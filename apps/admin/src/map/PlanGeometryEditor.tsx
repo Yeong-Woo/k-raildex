@@ -7,6 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
 import { codeLabel, codes, type PlanGeometry, type PlanLine } from '@k-raildex/contracts';
@@ -30,6 +31,8 @@ interface PlanGeometryResponse extends FeatureCollection {
   refs: { program_id: string; section: string | null; length_km: number | null }[];
   /** 기존 노선 구간(0052) */
   sections: FeatureCollection['features'];
+  /** 연결된 OSM 계획·공사 선로(osm.v_plan_proposed_way) — 참고 표시 */
+  osm_ways?: FeatureCollection['features'];
   attribution?: string;
 }
 
@@ -97,6 +100,16 @@ const GEOM_LAYERS: LayerSpec[] = [
     source: 'plan-shape',
     layout: { 'line-cap': 'round' },
     paint: { 'line-color': '#F59E0B', 'line-width': 9, 'line-opacity': 0.3 },
+  },
+];
+/** 연결된 OSM 계획 선로(참고, ODbL): 표시 선형에 쓰이지 않아도 보이게 — 청록 점선 */
+const OSM_WAY_COLOR = '#0E9F6E';
+const OSM_WAY_LAYERS: LayerSpec[] = [
+  {
+    id: 'plan-osm-ways',
+    type: 'line',
+    source: 'plan-osm-ways',
+    paint: { 'line-color': OSM_WAY_COLOR, 'line-width': 3, 'line-dasharray': [1, 1.5], 'line-opacity': 0.9 },
   },
 ];
 const EXISTING_LAYERS: LayerSpec[] = [
@@ -213,6 +226,9 @@ export function PlanGeometryEditor({
     [geo.data, draft?.index],
   );
   const shapeFc = useMemo(() => (geo.data?.shape ? fc([geo.data.shape]) : EMPTY_FC), [geo.data]);
+  const [showOsm, setShowOsm] = useState(true);
+  const osmWays = geo.data?.osm_ways ?? [];
+  const osmFc = useMemo(() => (showOsm ? fc(geo.data?.osm_ways ?? []) : EMPTY_FC), [geo.data, showOsm]);
   const dLines = draft ? draftLines(draft) : [];
   const draftFc = useMemo(() => {
     if (!draft) return EMPTY_FC;
@@ -227,6 +243,7 @@ export function PlanGeometryEditor({
 
   useGeoJsonLayer(map, 'ctx-lines', lines.data, currentLineLayers('ctx-lines'));
   useGeoJsonLayer(map, 'plan-shape', shapeFc, GEOM_LAYERS);
+  useGeoJsonLayer(map, 'plan-osm-ways', osmFc, OSM_WAY_LAYERS);
   useGeoJsonLayer(map, 'plan-geoms', shown, EXISTING_LAYERS);
   useGeoJsonLayer(map, 'draft', draftFc, DRAFT_LAYERS);
   useGeoJsonLayer(map, 'stations', stations.data, currentStationLayers('stations'));
@@ -237,7 +254,9 @@ export function PlanGeometryEditor({
   // 계획을 고르면 선형 범위로
   useEffect(() => {
     if (!map || !geo.data) return;
-    const b = boundsOf(fc([...geo.data.features, ...(geo.data.shape ? [geo.data.shape] : [])]));
+    const b = boundsOf(
+      fc([...geo.data.features, ...(geo.data.shape ? [geo.data.shape] : []), ...(geo.data.osm_ways ?? [])]),
+    );
     if (b) map.fitBounds(b, { padding: 80, maxZoom: 13, duration: 0 });
   }, [map, geo.data?.plan.id]);
 
@@ -464,6 +483,33 @@ export function PlanGeometryEditor({
               ) : (
                 <p className="text-xs text-fg-muted">없음</p>
               )}
+              {osmWays.length ? (
+                <div className="mt-2 flex flex-col gap-1 text-xs" data-testid="plan-osm-ways">
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={showOsm} onChange={(e) => setShowOsm(e.target.checked)} />
+                    <span
+                      className="inline-block h-0 w-5 border-t-2 border-dotted"
+                      style={{ borderColor: OSM_WAY_COLOR }}
+                    />
+                    연결된 OSM 계획 선로 {osmWays.length}개 ·{' '}
+                    {Math.round(osmWays.reduce((n, f) => n + Number(f.properties?.length_km ?? 0), 0) * 10) / 10}km
+                    <Link
+                      to="/osm"
+                      search={{ view: 'objects', cat: 'proposed', ref: `w${String(osmWays[0]!.properties?.way_id)}` }}
+                      className="ml-1 text-fg-muted underline"
+                    >
+                      OSM 객체
+                    </Link>
+                  </label>
+                  {shape && !['osm_proposed', 'osm_construction'].includes(String(shape.quality)) ? (
+                    <span className="text-fg-muted">
+                      표시 선형에는 쓰이지 않습니다 — 우선순위(OSM 공사 선형 &gt; 도면 추출·공식 &gt; OSM 계획 선로)에서{' '}
+                      {GEOMETRY_QUALITY_LABELS[String(shape.quality)] ?? String(shape.quality)} 선형이 앞섭니다.
+                      지도에는 참고로만 그립니다.
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="mt-2 text-xs text-fg-muted">
                 계획 연장(상위 계획 반영):{' '}
                 {refs.length

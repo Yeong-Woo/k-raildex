@@ -198,3 +198,21 @@ test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, �
     await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
   }
 });
+
+test('미래 노선 편집: 연결된 OSM 계획 선로를 참고로 그린다', async ({ page }) => {
+  const before = (await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map;
+  try {
+    await restoreOsmMap(page, 'plan', 'plan-fx-ext', { ...(before ?? {}), way_ids: [880203] });
+    await page.goto('/map?tool=geometry&plan=plan-fx-ext');
+    const box = page.getByTestId('plan-osm-ways');
+    await expect(box).toContainText('연결된 OSM 계획 선로 1개');
+    await waitSource(page, 'plan-osm-ways');
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: 'node_modules/.e2e-results/plan-osm-ways.png' });
+    // 끄면 지도에서 빠진다
+    await box.getByRole('checkbox').uncheck();
+    await expect(box.getByRole('checkbox')).not.toBeChecked();
+  } finally {
+    await restoreOsmMap(page, 'plan', 'plan-fx-ext', before);
+  }
+});
