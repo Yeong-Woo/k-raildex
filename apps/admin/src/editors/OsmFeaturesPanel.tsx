@@ -35,8 +35,9 @@ interface Fc {
 }
 
 const OSM_URL: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
-const SOURCE: Record<string, string> = { map_ref: '지정', auto_name: '이름 자동', auto_area: '영역 안 자동' };
-const KIND: Record<string, string> = {
+/** 대응 출처·OSM 객체 종류 라벨(OSM 객체 둘러보기와 함께 씀) */
+export const SOURCE: Record<string, string> = { map_ref: '지정', auto_name: '이름 자동', auto_area: '영역 안 자동' };
+export const KIND: Record<string, string> = {
   station: '역',
   halt: '간이역',
   tram_stop: '트램 정류장',

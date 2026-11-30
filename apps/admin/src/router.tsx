@@ -95,7 +95,31 @@ import { Jobs } from './pages/Jobs';
 import { Settings } from './pages/Settings';
 
 const jobs = createRoute({ getParentRoute: () => rootRoute, path: '/jobs', component: Jobs });
-const osmRuns = createRoute({ getParentRoute: () => rootRoute, path: '/osm', component: OsmRuns });
+/** [OSM 수집] 화면: view = runs(실행·바뀐 점, 기본) · objects(OSM 객체 둘러보기 — cat·ref·q·kind·match·offset) */
+export interface OsmSearch {
+  view?: 'objects';
+  cat?: 'station' | 'line' | 'facility';
+  ref?: string;
+  q?: string;
+  kind?: string;
+  match?: 'matched' | 'unmatched';
+  offset?: number;
+}
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+const osmRuns = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/osm',
+  validateSearch: (s: Record<string, unknown>): OsmSearch => ({
+    view: s.view === 'objects' ? 'objects' : undefined,
+    cat: s.cat === 'station' || s.cat === 'line' || s.cat === 'facility' ? s.cat : undefined,
+    ref: str(s.ref),
+    q: str(s.q),
+    kind: str(s.kind),
+    match: s.match === 'matched' || s.match === 'unmatched' ? s.match : undefined,
+    offset: typeof s.offset === 'number' && s.offset > 0 ? s.offset : undefined,
+  }),
+  component: OsmRuns,
+});
 const settings = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: Settings });
 const bulk = createRoute({ getParentRoute: () => rootRoute, path: '/bulk', component: Bulk });
 

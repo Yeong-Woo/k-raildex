@@ -14,8 +14,12 @@ import {
   listJobs,
   listSettings,
   opsStatus,
+  OSM_OBJECT_CATEGORIES,
+  osmObject,
+  osmObjects,
   osmRunChanges,
   osmRuns,
+  type OsmObjectCategory,
   refetchDocument,
   setAgentBudget,
   validateAll,
@@ -25,10 +29,20 @@ import {
 import type { FastifyReply } from 'fastify';
 import { CurrentPrincipal, RequireScope, type Principal } from '../auth/principal';
 import { ApiError } from '../common/errors';
-import { boolParam } from '../common/http';
+import { z } from 'zod';
+import { boolParam, offsetParam } from '../common/http';
 import { DbService } from '../db/db.service';
 import { JOB_QUEUE, OBJECT_STORE } from '../tokens';
 import { jobRequestSchema, RUNNABLE_JOBS, type JobRequest } from './job-request';
+
+const osmObjectsQuery = z.object({
+  category: z.enum(OSM_OBJECT_CATEGORIES),
+  q: z.string().optional(),
+  kind: z.string().optional(),
+  match: z.enum(['matched', 'unmatched']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(100),
+  offset: offsetParam,
+}) satisfies z.ZodType<{ category: OsmObjectCategory }>;
 
 type Q = Record<string, string | undefined>;
 
@@ -123,6 +137,21 @@ export class OpsController {
     const n = Number(id);
     if (!Number.isSafeInteger(n)) throw new DomainError('validation', `실행 id 오류: ${id}`);
     return osmRunChanges(this.dbs.db, n, q.kind || null);
+  }
+
+  /** OSM 객체 둘러보기(역·노선·시설, 읽기 전용): q·kind·match(matched·unmatched)·limit(≤200)·offset */
+  @Get('osm/objects/:category')
+  @RequireScope('admin:read')
+  async osmObjects(@Param('category') category: string, @Query() query: Q) {
+    const q = osmObjectsQuery.parse({ ...query, category });
+    return osmObjects(this.dbs.db, q);
+  }
+
+  /** OSM 객체 하나: 태그·대응 개체·노선 구성 선로 + 지도 GeoJSON(ODbL) */
+  @Get('osm/objects/:category/:ref')
+  @RequireScope('admin:read')
+  async osmObject(@Param('category') category: string, @Param('ref') ref: string) {
+    return osmObject(this.dbs.db, z.enum(OSM_OBJECT_CATEGORIES).parse(category), ref);
   }
 
   /** OSM 다시 받기(Overpass 실시간) — 이미 실행·대기 중이면 거절 */

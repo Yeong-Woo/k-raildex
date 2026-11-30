@@ -4,7 +4,7 @@
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Empty } from '@k-raildex/ui';
 import { Download, RefreshCw } from 'lucide-react';
@@ -15,6 +15,7 @@ import type { EntityType } from '@k-raildex/contracts';
 import type { FeatureCollection } from '../map/useMap';
 
 const OsmChangeMap = lazy(() => import('../map/OsmChangeMap'));
+const OsmObjects = lazy(() => import('./OsmObjects').then((m) => ({ default: m.OsmObjects })));
 
 type Tone = 'neutral' | 'good' | 'warn' | 'danger' | 'info';
 /** 바뀐 점 종류: 라벨 · 배지 색 */
@@ -156,8 +157,8 @@ function RunHeader({ runs }: { runs: RunsResponse | undefined }) {
         <p className="text-sm text-fg-muted">수집 작업이 대기 중입니다(worker 가 곧 시작).</p>
       ) : null}
       <p className="text-xs text-fg-muted">
-        받은 데이터는 osm 스키마만 교체합니다(자체 데이터에는 쓰지 않음, ODbL). 실행마다 교체 전·후를 비교한 바뀐 점이
-        아래에 남습니다.
+        받은 데이터는 osm 스키마만 교체합니다(자체 데이터에는 쓰지 않음, ODbL). 실행마다 교체 전·후를 비교한 바뀐 점은
+        [실행·바뀐 점]에, 받아 둔 역·노선·시설 객체는 [OSM 객체]에 있습니다.
       </p>
     </Card>
   );
@@ -200,154 +201,181 @@ export function OsmRuns() {
   const counts = run?.changes ?? {};
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
 
+  const search = useSearch({ from: '/osm' });
+  const navigate = useNavigate({ from: '/osm' });
+  const view = search.view ?? 'runs';
+  const tab = (v: 'runs' | 'objects', label: string) => (
+    <button
+      data-testid={`osm-view-${v}`}
+      className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+        view === v ? 'border-primary text-fg' : 'border-transparent text-fg-muted hover:text-fg'
+      }`}
+      onClick={() => void navigate({ search: v === 'objects' ? { view: 'objects' } : {} })}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <div className="flex flex-col gap-4" data-testid="osm-runs-page">
       <RunHeader runs={runs.data} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
-        <Card className="p-0">
-          <div className="flex items-center border-b border-border px-3 py-2 text-sm font-semibold">
-            실행 기록
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto h-7"
-              title="새로 고침"
-              onClick={() => void runs.refetch()}
-            >
-              <RefreshCw className="size-3.5" />
-            </Button>
-          </div>
-          {runs.isLoading ? (
-            <Empty>불러오는 중…</Empty>
-          ) : !runs.data?.items.length ? (
-            <Empty>실행 기록이 없습니다</Empty>
-          ) : (
-            <table className="w-full text-xs" data-testid="osm-run-list">
-              <tbody>
-                {runs.data.items.map((r) => {
-                  const [st, tone] = STATUS[r.status] ?? [r.status, 'neutral'];
-                  const n = Object.values(r.changes).reduce((a, b) => a + b, 0);
-                  return (
-                    <tr
-                      key={r.id}
-                      className={`cursor-pointer border-t border-border hover:bg-muted ${r.id === shownRun ? 'bg-muted' : ''}`}
-                      onClick={() => {
-                        setRunId(r.id);
-                        setKind(null);
-                        setSelected(null);
-                      }}
-                    >
-                      <td className="px-3 py-1.5">#{r.id}</td>
-                      <td className="px-2 py-1.5">{fmt(r.started_at)}</td>
-                      <td className="px-2 py-1.5">
-                        <Badge tone={tone}>{st}</Badge>
-                      </td>
-                      <td className="px-2 py-1.5 text-right">{r.status === 'done' ? `바뀐 점 ${n}` : ''}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-          {run ? (
-            <div className="border-t border-border px-3 py-2 text-xs text-fg-muted" data-testid="osm-run-summary">
-              <div>
-                #{run.id} · {run.trigger === 'manual' ? '수동' : run.trigger} · 소요{' '}
-                {dur(run.started_at, run.finished_at)}
-              </div>
-              {run.error ? <div className="text-danger">{run.error.slice(0, 300)}</div> : null}
-              <div>
-                way {String(run.summary.ways ?? '-')}(공사 중 {String(run.summary.ways_construction ?? '-')}) · relation{' '}
-                {String(run.summary.relations ?? '-')} · 역·시설 객체 {String(run.summary.features ?? '-')}
-              </div>
-              <div>
-                노선 선형 {String(run.summary.lines_with_geometry ?? '-')}/{String(run.summary.lines_mapped ?? '-')} ·
-                OSM 대응 역 그룹 {String(run.summary.stations_with_osm ?? '-')} · 시설{' '}
-                {String(run.summary.facilities_with_osm ?? '-')}
-              </div>
-            </div>
-          ) : null}
-        </Card>
-
-        <Card className="p-0">
-          <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2 text-xs">
-            <span className="mr-1 text-sm font-semibold">바뀐 점 {total}</span>
-            <button
-              className={`rounded border px-2 py-0.5 ${!kind ? 'border-primary bg-primary/10' : 'border-border'}`}
-              onClick={() => setKind(null)}
-            >
-              전체
-            </button>
-            {KIND_ORDER.filter((k) => counts[k]).map((k) => (
-              <button
-                key={k}
-                data-testid={`osm-kind-${k}`}
-                className={`rounded border px-2 py-0.5 ${kind === k ? 'border-primary bg-primary/10' : 'border-border'}`}
-                onClick={() => {
-                  setKind(k);
-                  setSelected(null);
-                }}
-              >
-                {KIND[k]![0]} {counts[k]}
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 lg:h-[620px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-            <div className="max-h-[420px] overflow-auto lg:max-h-none" data-testid="osm-change-list">
-              {shownRun == null ? (
-                <Empty>완료된 실행이 없습니다</Empty>
-              ) : changes.isLoading ? (
-                <Empty>불러오는 중…</Empty>
-              ) : !items.length ? (
-                <Empty>바뀐 점이 없습니다</Empty>
-              ) : (
-                <table className="w-full text-xs">
-                  <tbody>
-                    {items.map((c) => {
-                      const [kl, tone] = KIND[c.kind] ?? [c.kind, 'neutral'];
-                      return (
-                        <tr
-                          key={c.id}
-                          data-testid="osm-change-row"
-                          className={`cursor-pointer border-t border-border align-top hover:bg-muted ${
-                            selected === c.id ? 'bg-muted' : ''
-                          }`}
-                          onClick={() => setSelected(c.id)}
-                        >
-                          <td className="px-3 py-1.5">
-                            <Badge tone={tone}>{kl}</Badge>
-                          </td>
-                          <td className="px-2 py-1.5">
-                            <Link
-                              to="/data/$type/$id"
-                              params={{ type: toSlug(c.entity_type as EntityType), id: c.entity_id }}
-                              search={c.entity_type === 'station' || c.entity_type === 'facility' ? { tab: 'osm' } : {}}
-                              className="font-medium hover:underline"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {c.label}
-                            </Link>
-                            {c.deleted ? <span className="ml-1 text-fg-muted">(삭제됨)</span> : null}
-                            <div className="text-fg-muted">{describe(c)}</div>
-                          </td>
-                          <td className="px-2 py-1.5 text-right text-fg-muted">
-                            {c.has_before || c.has_after ? '지도' : ''}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
-            </div>
-            <div className="h-[420px] border-t border-border lg:h-full lg:border-l lg:border-t-0">
-              <Suspense fallback={<Empty>지도 불러오는 중…</Empty>}>
-                <OsmChangeMap data={geo} selected={selected} onSelect={setSelected} />
-              </Suspense>
-            </div>
-          </div>
-        </Card>
+      <div className="flex gap-1 border-b border-border">
+        {tab('runs', '실행·바뀐 점')}
+        {tab('objects', 'OSM 객체')}
       </div>
+      {view === 'objects' ? (
+        <Suspense fallback={<Empty>불러오는 중…</Empty>}>
+          <OsmObjects />
+        </Suspense>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[360px_minmax(0,1fr)]">
+          <Card className="p-0">
+            <div className="flex items-center border-b border-border px-3 py-2 text-sm font-semibold">
+              실행 기록
+              <Button
+                size="sm"
+                variant="ghost"
+                className="ml-auto h-7"
+                title="새로 고침"
+                onClick={() => void runs.refetch()}
+              >
+                <RefreshCw className="size-3.5" />
+              </Button>
+            </div>
+            {runs.isLoading ? (
+              <Empty>불러오는 중…</Empty>
+            ) : !runs.data?.items.length ? (
+              <Empty>실행 기록이 없습니다</Empty>
+            ) : (
+              <table className="w-full text-xs" data-testid="osm-run-list">
+                <tbody>
+                  {runs.data.items.map((r) => {
+                    const [st, tone] = STATUS[r.status] ?? [r.status, 'neutral'];
+                    const n = Object.values(r.changes).reduce((a, b) => a + b, 0);
+                    return (
+                      <tr
+                        key={r.id}
+                        className={`cursor-pointer border-t border-border hover:bg-muted ${r.id === shownRun ? 'bg-muted' : ''}`}
+                        onClick={() => {
+                          setRunId(r.id);
+                          setKind(null);
+                          setSelected(null);
+                        }}
+                      >
+                        <td className="px-3 py-1.5">#{r.id}</td>
+                        <td className="px-2 py-1.5">{fmt(r.started_at)}</td>
+                        <td className="px-2 py-1.5">
+                          <Badge tone={tone}>{st}</Badge>
+                        </td>
+                        <td className="px-2 py-1.5 text-right">{r.status === 'done' ? `바뀐 점 ${n}` : ''}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            {run ? (
+              <div className="border-t border-border px-3 py-2 text-xs text-fg-muted" data-testid="osm-run-summary">
+                <div>
+                  #{run.id} · {run.trigger === 'manual' ? '수동' : run.trigger} · 소요{' '}
+                  {dur(run.started_at, run.finished_at)}
+                </div>
+                {run.error ? <div className="text-danger">{run.error.slice(0, 300)}</div> : null}
+                <div>
+                  way {String(run.summary.ways ?? '-')}(공사 중 {String(run.summary.ways_construction ?? '-')}) ·
+                  relation {String(run.summary.relations ?? '-')} · 역·시설 객체 {String(run.summary.features ?? '-')}
+                </div>
+                <div>
+                  노선 선형 {String(run.summary.lines_with_geometry ?? '-')}/{String(run.summary.lines_mapped ?? '-')} ·
+                  OSM 대응 역 그룹 {String(run.summary.stations_with_osm ?? '-')} · 시설{' '}
+                  {String(run.summary.facilities_with_osm ?? '-')}
+                </div>
+              </div>
+            ) : null}
+          </Card>
+
+          <Card className="p-0">
+            <div className="flex flex-wrap items-center gap-1.5 border-b border-border px-3 py-2 text-xs">
+              <span className="mr-1 text-sm font-semibold">바뀐 점 {total}</span>
+              <button
+                className={`rounded border px-2 py-0.5 ${!kind ? 'border-primary bg-primary/10' : 'border-border'}`}
+                onClick={() => setKind(null)}
+              >
+                전체
+              </button>
+              {KIND_ORDER.filter((k) => counts[k]).map((k) => (
+                <button
+                  key={k}
+                  data-testid={`osm-kind-${k}`}
+                  className={`rounded border px-2 py-0.5 ${kind === k ? 'border-primary bg-primary/10' : 'border-border'}`}
+                  onClick={() => {
+                    setKind(k);
+                    setSelected(null);
+                  }}
+                >
+                  {KIND[k]![0]} {counts[k]}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 lg:h-[620px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <div className="max-h-[420px] overflow-auto lg:max-h-none" data-testid="osm-change-list">
+                {shownRun == null ? (
+                  <Empty>완료된 실행이 없습니다</Empty>
+                ) : changes.isLoading ? (
+                  <Empty>불러오는 중…</Empty>
+                ) : !items.length ? (
+                  <Empty>바뀐 점이 없습니다</Empty>
+                ) : (
+                  <table className="w-full text-xs">
+                    <tbody>
+                      {items.map((c) => {
+                        const [kl, tone] = KIND[c.kind] ?? [c.kind, 'neutral'];
+                        return (
+                          <tr
+                            key={c.id}
+                            data-testid="osm-change-row"
+                            className={`cursor-pointer border-t border-border align-top hover:bg-muted ${
+                              selected === c.id ? 'bg-muted' : ''
+                            }`}
+                            onClick={() => setSelected(c.id)}
+                          >
+                            <td className="px-3 py-1.5">
+                              <Badge tone={tone}>{kl}</Badge>
+                            </td>
+                            <td className="px-2 py-1.5">
+                              <Link
+                                to="/data/$type/$id"
+                                params={{ type: toSlug(c.entity_type as EntityType), id: c.entity_id }}
+                                search={
+                                  c.entity_type === 'station' || c.entity_type === 'facility' ? { tab: 'osm' } : {}
+                                }
+                                className="font-medium hover:underline"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                {c.label}
+                              </Link>
+                              {c.deleted ? <span className="ml-1 text-fg-muted">(삭제됨)</span> : null}
+                              <div className="text-fg-muted">{describe(c)}</div>
+                            </td>
+                            <td className="px-2 py-1.5 text-right text-fg-muted">
+                              {c.has_before || c.has_after ? '지도' : ''}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+              <div className="h-[420px] border-t border-border lg:h-full lg:border-l lg:border-t-0">
+                <Suspense fallback={<Empty>지도 불러오는 중…</Empty>}>
+                  <OsmChangeMap data={geo} selected={selected} onSelect={setSelected} />
+                </Suspense>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
