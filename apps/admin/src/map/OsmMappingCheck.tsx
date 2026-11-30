@@ -214,6 +214,8 @@ export function OsmMappingCheck({
     way_ids: [],
     connect_terminals: false,
     note: null,
+    exclude_way_ids: [],
+    auto: true,
   };
   const save = useMutation({
     mutationFn: (next: LineOsmMap) =>

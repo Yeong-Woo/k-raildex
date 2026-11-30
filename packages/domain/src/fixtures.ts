@@ -263,3 +263,77 @@ export function fixtureOps(): Op[] {
     },
   ];
 }
+
+/**
+ * LG 재설계(0063, docs/03-data-model.md 4-7-1절) 픽스처 — fixtureOps() 뒤에 적용한다. 기존 시험의 건수를 바꾸지 않게 따로 둔다.
+ * - plan-fx-alt: 노선 두 안(line-fx-alt-a 대표 A안 · line-fx-alt-b B안), 둘 다 착공 전(상태 비움)이고 역 그룹 stn-fx-a 를 함께 쓴다
+ * - plan-fx-seg: 시험 1호선 연장 구간 노선(line-fx-one-seg, 합칠 노선 = line-fx-one), 착공 전
+ */
+export function lgFixtureOps(): Op[] {
+  const planLine = (id: string, name: string, extra: Record<string, unknown>): Op => ({
+    op: 'create',
+    entity_type: 'line',
+    data: {
+      id,
+      name_ko: name,
+      category: 'metro',
+      rail_class: 'urban',
+      status: null,
+      regions: ['11'],
+      checked_at: D,
+      sources: src,
+      ...extra,
+    },
+  });
+  const plan = (id: string, name: string, lines: unknown[]): Op => ({
+    op: 'create',
+    entity_type: 'plan',
+    data: {
+      id,
+      name_ko: name,
+      refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: SRC }],
+      stage_events: [{ stage: 'prefeasibility', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+      lines,
+      regions: ['11'],
+      checked_at: D,
+      sources: src,
+    },
+  });
+  const traced = (coords: [number, number][]) => ({
+    kind: 'traced',
+    geom: { type: 'MultiLineString', coordinates: [coords] },
+    source_id: SRC,
+  });
+  return [
+    planLine('line-fx-alt-a', '시험 신선', {
+      alternative_name: 'A안',
+      geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-a', 'stn-fx-c'], source_id: SRC }],
+    }),
+    planLine('line-fx-alt-b', '시험 신선', {
+      alternative_name: 'B안',
+      geometries: [
+        traced([
+          [127.0, 37.5],
+          [127.02, 37.52],
+          [127.06, 37.47],
+        ]),
+      ],
+    }),
+    planLine('line-fx-one-seg', '시험 1호선 연장 구간', {
+      parent_line_id: 'line-fx-one',
+      geometry_source: 'traced',
+      geometry_source_note: '시험: 도면 추출이 더 정확',
+      geometries: [
+        traced([
+          [127.1, 37.46],
+          [127.15, 37.44],
+        ]),
+      ],
+    }),
+    plan('plan-fx-alt', '시험 신선 사업', [
+      { line_id: 'line-fx-alt-a', role: 'new', representative_note: '시험: 예타 보고서 대안 1' },
+      { line_id: 'line-fx-alt-b', role: 'new', is_representative: false },
+    ]),
+    plan('plan-fx-seg', '시험 1호선 추가 연장', [{ line_id: 'line-fx-one-seg', role: 'extends' }]),
+  ];
+}

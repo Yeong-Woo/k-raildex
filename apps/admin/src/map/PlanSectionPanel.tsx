@@ -52,6 +52,12 @@ const contractLine = (l: PlanLine): PlanLine => ({
   from_line_station_id: l.from_line_station_id ?? null,
   to_line_station_id: l.to_line_station_id ?? null,
   note: l.note ?? null,
+  // LG(0063): 대표·탈락은 그대로 보존(이 편집기는 구간만 고친다)
+  is_representative: l.is_representative ?? true,
+  representative_source_id: l.representative_source_id ?? null,
+  representative_note: l.representative_note ?? null,
+  dropped: l.dropped ?? null,
+  dropped_source_id: l.dropped_source_id ?? null,
 });
 
 const LAYERS: LayerSpec[] = [

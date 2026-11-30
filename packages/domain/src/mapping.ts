@@ -73,6 +73,8 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     },
     { field: 'operators', table: 'line_operator', fk: 'line_id', kind: 'objects', orderColumn: 'ord' },
     { field: 'osm_map', table: 'line_osm_map', fk: 'line_id', kind: 'single' },
+    // LG(0063): 노선 자체 선형
+    { field: 'geometries', table: 'line_geometry', fk: 'line_id', kind: 'objects', orderBy: 'id', hasMeta: true },
   ]),
   train_class: spec('train_class'),
   service: spec('service', [

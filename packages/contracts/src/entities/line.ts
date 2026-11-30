@@ -9,6 +9,7 @@ import {
   colorSchema,
   curatedFields,
   defineContract,
+  issue,
   keyBy,
   nameFields,
   nullish,
@@ -16,6 +17,7 @@ import {
   optFuzzy,
   optPositiveInt,
   optText,
+  ownGeometrySchema,
   recReadFields,
   regionCodeSchema,
 } from './common';
@@ -45,6 +47,9 @@ export const lineOsmMapSchema = z
     /** OSM 선형이 끝 역 앞에서 끊겼을 때 첫·끝 역(자체 좌표)까지 직선으로 잇는다(표시만, 0025) */
     connect_terminals: z.boolean().default(false),
     note: optText(),
+    /** 0063 LG-5: 뺄 way · 착공 전 노선의 이름 자동 대응(OSM 계획 선로) */
+    exclude_way_ids: z.array(z.number().int().positive()).default([]),
+    auto: z.boolean().default(true),
   })
   .strict();
 export type LineOsmMap = z.infer<typeof lineOsmMapSchema>;
@@ -58,7 +63,8 @@ const shape = {
   wide_area_note: optText(),
   passenger_service: z.boolean().default(true),
   line_role: nullish(z.enum(codes.lineRole.values)),
-  status: z.enum(codes.status.values),
+  /** 착공 이후 값만 저장(LG-2). 착공 전 노선은 비우고 v_line_status 가 계획 단계로 계산 */
+  status: nullish(z.enum(codes.status.values)),
   owner: optText(),
   start_station_id: nullish(idSchema('station')),
   end_station_id: nullish(idSchema('station')),
@@ -75,10 +81,17 @@ const shape = {
   parent_line_id: nullish(idSchema('line')),
   /** 지선의 본선 수동 지정 — 고시 노선번호로 본선을 정할 수 없을 때만(0037, Q153) */
   branch_of_id: nullish(idSchema('line')),
+  /** 안 이름(LG-6): 'A안'·'예타 대안 2' — 있을 때만 "OO선 · A안" */
+  alternative_name: optText(),
+  /** 선형 출처 수동 지정(LG-9) — 기본 우선순위 대신. 근거 필수 */
+  geometry_source: nullish(z.enum(codes.lineGeometrySource.values)),
+  geometry_source_note: optText(),
   ...curatedFields,
   regions: z.array(regionCodeSchema).default([]),
   operators: z.array(lineOperatorSchema).default([]),
   osm_map: nullish(lineOsmMapSchema),
+  /** 노선 자체 선형(LG, 0063 line_geometry) */
+  geometries: z.array(ownGeometrySchema).default([]),
 };
 
 const contract = defineContract(shape, recReadFields, (row, ctx) => {
@@ -86,6 +99,8 @@ const contract = defineContract(shape, recReadFields, (row, ctx) => {
   checkNotSelf(row, ctx, 'branch_of_id');
   checkUnique(row, ctx, 'regions');
   checkUnique(row, ctx, 'operators', keyBy('operator_id', 'role'));
+  if (row.geometry_source && !(typeof row.geometry_source_note === 'string' && row.geometry_source_note.trim()))
+    issue(ctx, ['geometry_source_note'], '선형 출처를 직접 지정하면 근거가 필요함');
 });
 
 export const LineCreateSchema = contract.create;

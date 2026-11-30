@@ -146,7 +146,18 @@ export function transformPlan(
     if (l.status !== 'operating' && role === 'upgrades')
       report.add('계획 노선 역할 확인 필요(운영 중이 아닌 노선 → upgrades 초안)', `${p.id}: ${lid} (${l.status})`);
     report.count(`계획 노선 역할.${role}`);
-    lines.push({ line_id: lid, role, from_line_station_id: null, to_line_station_id: null, note: null });
+    lines.push({
+      line_id: lid,
+      role,
+      from_line_station_id: null,
+      to_line_station_id: null,
+      note: null,
+      is_representative: true,
+      representative_source_id: null,
+      representative_note: null,
+      dropped: null,
+      dropped_source_id: null,
+    });
   }
   const stations: PlanCreate['stations'] = [];
   for (const sid of p.station_ids ?? []) {

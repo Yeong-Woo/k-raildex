@@ -298,3 +298,25 @@ export interface ContractSet {
   update: z.ZodType;
   read: z.ZodType;
 }
+
+/**
+ * 자체 선형(plan_geometry·line_geometry 같은 모양, Q89 A·LG 0063). schematic = 경유역 ≥ 2, 그 밖 = geom 필수.
+ * LG 재설계로 노선 선형(line_geometry)이 원천이 되고 plan_geometry 는 이관 뒤 폐지한다.
+ */
+export const ownGeometrySchema = z
+  .object({
+    kind: z.enum(codes.planGeometryKind.values),
+    via_station_ids: nullish(z.array(idSchema('station'))),
+    geom: nullish(multiLineStringSchema),
+    accuracy_m: nullish(z.number().int().min(0)),
+    method_note: optText(),
+    source_id: idSchema('source'),
+    note: optText(),
+  })
+  .strict()
+  .superRefine((g, ctx) => {
+    if (g.kind === 'schematic' && (g.via_station_ids == null || g.via_station_ids.length < 2))
+      issue(ctx, ['via_station_ids'], 'schematic 선형은 경유역이 2개 이상 필요함');
+    if (g.kind !== 'schematic' && g.geom == null) issue(ctx, ['geom'], `${g.kind} 선형은 geom 이 필요함`);
+  });
+export type OwnGeometry = z.infer<typeof ownGeometrySchema>;

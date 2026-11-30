@@ -63,7 +63,8 @@ export const line = pgTable('line', {
   wideAreaNote: text('wide_area_note'),
   passengerService: boolean('passenger_service').notNull().default(true),
   lineRole: text('line_role'),
-  status: text('status').notNull(),
+  /** 착공 이후 값만 저장. 착공 전 노선은 NULL — v_line_status 가 계산(LG-2, 0063) */
+  status: text('status'),
   owner: text('owner'),
   startStationId: text('start_station_id').references(() => station.id, { onUpdate: 'cascade' }),
   endStationId: text('end_station_id').references(() => station.id, { onUpdate: 'cascade' }),
@@ -78,6 +79,11 @@ export const line = pgTable('line', {
   description: text('description'),
   parentLineId: text('parent_line_id').references((): AnyPgColumn => line.id, { onUpdate: 'cascade' }),
   branchOfId: text('branch_of_id').references((): AnyPgColumn => line.id, { onUpdate: 'cascade' }),
+  /** 안 이름(LG-6, 0063): 'A안'·'예타 대안 2' */
+  alternativeName: text('alternative_name'),
+  /** 선형 출처 수동 지정(LG-9, 0063) + 근거 */
+  geometrySource: text('geometry_source'),
+  geometrySourceNote: text('geometry_source_note'),
   ...rec(),
   ...meta(),
 });
@@ -136,6 +142,12 @@ export const lineOsmMap = pgTable('line_osm_map', {
     .default(sql`'{}'`),
   connectTerminals: boolean('connect_terminals').notNull().default(false),
   note: text('note'),
+  /** 0063 LG-5: 뺄 way · 착공 전 노선의 이름 자동 대응(OSM 계획 선로) */
+  excludeWayIds: bigint('exclude_way_ids', { mode: 'number' })
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  auto: boolean('auto').notNull().default(true),
 });
 
 export const lineStation = pgTable('line_station', {

@@ -401,6 +401,8 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
         way_ids: osm.m.ways ?? [],
         connect_terminals: false,
         note: notes.filter(Boolean).join('\n') || null,
+        exclude_way_ids: [],
+        auto: true,
       };
     }
     const extra: Record<string, unknown> = {};
@@ -440,6 +442,9 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       description: l.description ?? null,
       parent_line_id: null,
       branch_of_id: null,
+      alternative_name: null,
+      geometry_source: null,
+      geometry_source_note: null,
       ...base,
       sources: [...base.sources, ...(fieldSources.get(l.id) ?? [])],
       names: aliasNames(l.aliases, l.name.ko),
@@ -447,6 +452,7 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       regions: regionCodes(l.region, where, report),
       operators,
       osm_map: osmMap,
+      geometries: [],
     });
   }
   return { stations, lines, lineStations, operatorUse };

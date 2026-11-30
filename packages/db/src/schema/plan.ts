@@ -144,6 +144,13 @@ export const planLine = pgTable(
     fromLineStationId: text('from_line_station_id').references(() => lineStation.id, { onUpdate: 'cascade' }),
     toLineStationId: text('to_line_station_id').references(() => lineStation.id, { onUpdate: 'cascade' }),
     note: text('note'),
+    /** 0063 LG-1 대표안 + 근거(대표가 아닌 안이 있을 때) */
+    isRepresentative: boolean('is_representative').notNull().default(true),
+    representativeSourceId: text('representative_source_id').references(() => source.id, { onUpdate: 'cascade' }),
+    representativeNote: text('representative_note'),
+    /** 0063 LG-2 안 탈락(사실 — 출처 필수) */
+    ...fuzzy('dropped'),
+    droppedSourceId: text('dropped_source_id').references(() => source.id, { onUpdate: 'cascade' }),
   },
   (t) => [primaryKey({ columns: [t.planId, t.lineId, t.role] })],
 );
@@ -185,6 +192,22 @@ export const planRelation = pgTable('plan_relation', {
 export const planGeometry = pgTable('plan_geometry', {
   id: id(),
   planId: planIdCascade(),
+  kind: text('kind').notNull(),
+  viaStationIds: text('via_station_ids').array(),
+  geom: geometryMultiLineString('geom'),
+  accuracyM: integer('accuracy_m'),
+  methodNote: text('method_note'),
+  sourceId: sourceIdRequired(),
+  note: text('note'),
+  ...meta(),
+});
+
+/** 노선 자체 선형(0063 LG — plan_geometry 와 같은 열, 계획 선형을 노선으로 옮긴다) */
+export const lineGeometry = pgTable('line_geometry', {
+  id: id(),
+  lineId: text('line_id')
+    .notNull()
+    .references(() => line.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   kind: text('kind').notNull(),
   viaStationIds: text('via_station_ids').array(),
   geom: geometryMultiLineString('geom'),

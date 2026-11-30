@@ -152,6 +152,27 @@ export const HARD_RULES: HardRule[] = [
                       AND (pl.from_line_station_id IS NULL) <> (pl.to_line_station_id IS NULL)))`,
   },
   {
+    // LG-2(0063): 착공 전 노선(status 비움)은 상태를 계획에서 계산하므로 만드는 연결(신설·연장)이 있어야 한다.
+    // 연결을 지우는 쪽(계획 수정)에서도 잡도록 영향 범위와 관계없이 전체를 본다(대상 행이 적다)
+    id: 'V-H21',
+    message:
+      '착공 전 노선(상태 비움)은 이 노선을 신설·연장하는 계획 연결이 하나 이상 필요(상태를 계획 단계로 계산, LG-2)',
+    sql: `SELECT l.id AS entity_id, NULL AS detail FROM line l
+           WHERE $1::text[] IS NOT NULL AND l.deleted_at IS NULL AND l.status IS NULL
+             AND NOT EXISTS (SELECT 1 FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+                              WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends'))`,
+  },
+  {
+    // LG-1(0063): 대표는 편집 판단 — 대표가 아닌 안이 있는 계획만 대표 쪽 근거(출처 또는 메모)
+    id: 'V-H22',
+    message: '대표가 아닌 안이 있는 계획은 대표 노선 연결에 근거(출처 또는 메모)가 필요(LG-1)',
+    sql: `SELECT pl.plan_id AS entity_id, pl.line_id AS detail FROM plan_line pl
+           WHERE pl.plan_id = ANY($1) AND pl.role IN ('new', 'extends') AND pl.is_representative
+             AND pl.representative_source_id IS NULL AND nullif(btrim(pl.representative_note), '') IS NULL
+             AND EXISTS (SELECT 1 FROM plan_line q WHERE q.plan_id = pl.plan_id AND q.role IN ('new', 'extends')
+                                                     AND NOT q.is_representative)`,
+  },
+  {
     id: 'V-H17',
     message: '활성 행이 삭제(휴지통)된 개체를 가리킴',
     sql: `SELECT r.plan_id AS entity_id, r.line_id AS detail FROM plan_line r JOIN entity e ON e.id = r.line_id

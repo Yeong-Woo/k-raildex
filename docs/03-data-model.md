@@ -511,7 +511,7 @@ ALTER TABLE plan_line
 - 현재 지도(`mv_map_line`): 공사 중 노선도 `v_line_shape` 를 쓴다(지금 `v_line_plan_shape` 대신). 시점별 지도(`map_at_lines`): 계획 P 를 적용할 때 P 의 대표·미탈락 만드는 노선을 노선 단위로 그린다(`plan:<계획>` / `plan:<계획>:<노선>` 이름 규칙 그대로).
 - `osm.v_line_way`: 착공 전 노선(`v_line_status = planned`)은 OSM 계획 선로(`osm.is_proposed_way`)도 받는다 — `way_names`·`way_ids`·`relation_ids` + `auto`(노선 이름 `osm.norm_name` ↔ 선로 이름), `exclude_way_ids` 로 뺀다. 운영·휴업 노선은 계획 선로를 받지 않는다(지금과 같음). 안끼리 같은 계획 선로를 가질 수 있다(공유 배정).
 
-**검증(추가).** Hard: 착공 전(`status` NULL) 노선은 만드는 연결(new·extends)이 하나 이상 / `geometry_source` 가 있으면 `geometry_source_note` 필수 / 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모) / 탈락 연결은 탈락 출처 필수. Soft: 지정한 `geometry_source` 후보가 없음 / 착공 전 노선의 정거장 역 그룹이 다른 안과만 공유되고 대표안에 없음(검토용).
+**검증(추가, 0063 구현).** Hard: V-H21 착공 전(`status` NULL) 노선은 만드는 연결(new·extends)이 하나 이상 / `geometry_source` 가 있으면 `geometry_source_note` 필수(CHECK) / V-H22 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모) / 탈락 연결은 탈락 출처 필수(CHECK). Soft: 지정한 `geometry_source` 후보가 없음 / 착공 전 노선의 정거장 역 그룹이 다른 안과만 공유되고 대표안에 없음(검토용).
 
 **이관(LG.4, 한 변경 묶음씩 미리 보기 → 승인).** ① 만드는 노선이 없는 신설·연장 계획에 계획안 노선을 만든다(연장 = 연장 구간 노선 + `parent_line_id`, 지금 운영 노선에 붙은 개통 전 `extends` 28건은 그 구간 노선으로 연결을 옮긴다). ② `plan_geometry` → 그 계획의 만드는 노선 `line_geometry`(만드는 노선이 둘 이상이면 수동 목록). ③ `plan_osm_map` → `line_osm_map`. ④ `plan_station role new` → 만드는 노선 정거장(없으면 계획 상태 정거장을 만든다). ⑤ 착공 전 노선의 `status` → NULL. 이관 전후로 공개 미래 지도·계획 선형 스냅숏을 비교한다.
 
@@ -1131,6 +1131,8 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-H18 | `managed_by_id` 가 가리키는 역은 `korail_class = management`, 관리역 자신은 `managed_by_id` 없음(0031)                 |
 | V-H19 | `line_station.branch_from_id`(갈라지는 정거장)는 같은 노선의 다른 지선(또는 본선) 정거장(0042)                         |
 | V-H20 | `plan_line` 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장, 개량·선로 공용 구간은 시작·끝을 함께(0052)              |
+| V-H21 | 착공 전 노선(`status` 비움)은 신설·연장 계획 연결이 하나 이상(LG-2, 상태를 계획에서 계산)                              |
+| V-H22 | 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모)(LG-1)                                                    |
 
 ### 8-3. Soft (경고, 품질 대시보드)
 

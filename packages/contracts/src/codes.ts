@@ -260,6 +260,15 @@ export const codes = {
     traced: { ko: '도면 추출' },
     official: { ko: '공식 좌표' },
   }),
+  /** 노선 선형 출처(LG-9, 0063 line.geometry_source) — 기본 우선순위 순서 */
+  lineGeometrySource: table({
+    osm: { ko: 'OSM 선형' },
+    osm_construction: { ko: 'OSM 공사 선형' },
+    official: { ko: '공식 좌표' },
+    traced: { ko: '도면 추출' },
+    osm_proposed: { ko: 'OSM 계획 선로' },
+    schematic: { ko: '개략(경유역)' },
+  }),
   eventType: table({
     opened: { ko: '개통' },
     closed: { ko: '폐지' },

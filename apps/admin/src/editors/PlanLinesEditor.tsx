@@ -89,7 +89,18 @@ function NewLineDialog({
       }),
     onSuccess: async () => {
       toast.success(`노선 ${id} 를 만들었습니다 — 계획을 저장하면 연결됩니다`);
-      onCreated({ line_id: id, role, from_line_station_id: null, to_line_station_id: null, note: null });
+      onCreated({
+        line_id: id,
+        role,
+        from_line_station_id: null,
+        to_line_station_id: null,
+        note: null,
+        is_representative: true,
+        representative_source_id: null,
+        representative_note: null,
+        dropped: null,
+        dropped_source_id: null,
+      });
       onOpenChange(false);
       await qc.invalidateQueries({ queryKey: ['quality'] });
     },

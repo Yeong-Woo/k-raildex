@@ -13,11 +13,11 @@ import {
   defineContract,
   issue,
   keyBy,
-  multiLineStringSchema,
   nameFieldsNoHanja,
   nullish,
   optFuzzy,
   optText,
+  ownGeometrySchema,
   recReadFields,
   regionCodeSchema,
 } from './common';
@@ -79,8 +79,19 @@ export const planLineSchema = z
     from_line_station_id: nullish(idSchema('line_station')),
     to_line_station_id: nullish(idSchema('line_station')),
     note: optText(),
+    /** 대표안(LG-1, 0063) — 계획이 만드는 노선(new·extends)에 뜻. 기본 대표 */
+    is_representative: z.boolean().default(true),
+    /** 대표가 아닌 안이 있는 계획: 대표 쪽 근거(출처 또는 메모) */
+    representative_source_id: nullish(idSchema('source')),
+    representative_note: optText(),
+    /** 안 탈락(LG-2): 날짜 + 출처(사실) */
+    dropped: optFuzzy(),
+    dropped_source_id: nullish(idSchema('source')),
   })
-  .strict();
+  .strict()
+  .superRefine((l, ctx) => {
+    if (l.dropped && !l.dropped_source_id) issue(ctx, ['dropped_source_id'], '안 탈락에는 출처가 필요함');
+  });
 export type PlanLine = z.infer<typeof planLineSchema>;
 
 /** 계획 ↔ 역(그룹) plan_station (Q72 A·Q90 A) */
@@ -103,23 +114,8 @@ export const planRelationSchema = z
   .strict();
 export type PlanRelation = z.infer<typeof planRelationSchema>;
 
-/** 계획 선형 plan_geometry (Q89 A). schematic = 경유역 ≥ 2, 그 밖 = geom 필수 */
-export const planGeometrySchema = z
-  .object({
-    kind: z.enum(codes.planGeometryKind.values),
-    via_station_ids: nullish(z.array(idSchema('station'))),
-    geom: nullish(multiLineStringSchema),
-    accuracy_m: nullish(z.number().int().min(0)),
-    method_note: optText(),
-    source_id: idSchema('source'),
-    note: optText(),
-  })
-  .strict()
-  .superRefine((g, ctx) => {
-    if (g.kind === 'schematic' && (g.via_station_ids == null || g.via_station_ids.length < 2))
-      issue(ctx, ['via_station_ids'], 'schematic 선형은 경유역이 2개 이상 필요함');
-    if (g.kind !== 'schematic' && g.geom == null) issue(ctx, ['geom'], `${g.kind} 선형은 geom 이 필요함`);
-  });
+/** 계획 선형 plan_geometry (Q89 A) — LG 이관 뒤 폐지(노선 선형 line_geometry 로) */
+export const planGeometrySchema = ownGeometrySchema;
 export type PlanGeometry = z.infer<typeof planGeometrySchema>;
 
 /** 계획 OSM 계획 선로 대응 plan_osm_map(0056): OSM way 이름·id 만 보관(C-5). 이름은 계획 선로(railway=proposed)만 잡는다 */

@@ -41,6 +41,8 @@ const EMPTY_LINE_MAP: LineOsmMap = {
   way_ids: [],
   connect_terminals: false,
   note: null,
+  exclude_way_ids: [],
+  auto: true,
 };
 
 const uniq = <T>(xs: T[]) => [...new Set(xs)];

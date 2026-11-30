@@ -299,7 +299,12 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       wide_area_note: f('광역철도 지정 메모', W.text, 'class'),
       passenger_service: f('여객 취급', W.bool, 'class'),
       line_role: f('시설 선로', code('lineRole'), 'class'),
-      status: f('상태', code('status'), 'class'),
+      status: f('상태', code('status'), 'class', {
+        help: '착공 이후(공사 중·운영·휴업·폐선)만 적는다. 착공 전 노선은 비우면 계획 단계로 계산(LG-2)',
+      }),
+      alternative_name: f('안 이름', W.text, 'basic', {
+        help: '계획의 여러 안 중 하나일 때만(예: A안·예타 대안 2). 보통은 비움(LG-6)',
+      }),
       owner: f('시설 소유', W.text, 'detail'),
       start_station_id: f('기점 역', ref('station'), 'relations'),
       end_station_id: f('종점 역', ref('station'), 'relations'),
@@ -319,6 +324,13 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       regions: f('지나는 시·도', W.regions, 'location'),
       operators: f('운영기관', editor('line_operators'), 'relations'),
       osm_map: f('OSM 선형 대응', editor('line_osm_map'), 'location'),
+      geometries: f('자체 선형', editor('line_geometries'), 'location', {
+        help: '개략(경유역)·도면 추출·공식 좌표. OSM 선형이 없거나 덜 정확할 때(LG)',
+      }),
+      geometry_source: f('선형 출처 지정', code('lineGeometrySource'), 'location', {
+        help: '비우면 기본 우선순위(OSM 완공 > OSM 공사 > 공식 좌표 > 도면 추출 > OSM 계획 선로 > 개략). 예: 도면 추출이 OSM 공사 선로보다 정확할 때(LG-9)',
+      }),
+      geometry_source_note: f('선형 출처 지정 근거', W.text, 'location'),
       ...recFields,
     },
   },
