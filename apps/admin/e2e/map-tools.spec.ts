@@ -325,7 +325,7 @@ test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더�
   expect(ways.features).toHaveLength(3);
   expect(ways.attribution).toContain('OpenStreetMap');
 
-  await page.goto('/map?tool=osm');
+  await page.goto('/osm?view=mapping');
   await expect(page.getByTestId('odbl-attribution')).toContainText('OpenStreetMap contributors, ODbL');
   await pickRef(page, page.locator('aside').last(), '시험 1', /시험 1호선/);
   await expect(page.getByTestId('osm-assigned-count')).toHaveText('0');

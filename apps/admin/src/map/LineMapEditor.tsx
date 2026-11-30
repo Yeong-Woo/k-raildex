@@ -401,7 +401,7 @@ export function LineMapEditor({
               <Link to="/data/$type/$id" params={{ type: 'line', id: lineId }} search={{}}>
                 노선 상세 편집 →
               </Link>
-              <Link to="/map" search={{ tool: 'osm', line: lineId } as never}>
+              <Link to="/osm" search={{ view: 'mapping', line: lineId } as never}>
                 선형(OSM 배정) 점검 →
               </Link>
             </div>

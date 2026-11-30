@@ -19,10 +19,11 @@ import { LinkPanel, unlinkPlan, useOsmMapWrite } from './OsmObjectLink';
 
 const OsmObjectMap = lazy(() => import('../map/OsmObjectMap'));
 
-type Category = 'station' | 'line' | 'proposed' | 'facility';
+type Category = 'station' | 'line' | 'way' | 'proposed' | 'facility';
 const CATEGORIES: [Category, string][] = [
   ['station', '역'],
   ['line', '노선'],
+  ['way', '선로 묶음'],
   ['proposed', '계획 선로'],
   ['facility', '시설'],
 ];
@@ -33,6 +34,18 @@ const ROUTE_KIND: Record<string, string> = {
   subway: '지하철 노선',
   light_rail: '경전철 노선',
   tracks: '선로(물리 노선)',
+};
+/** 선로 묶음의 railway(공사 중이면 construction:railway) 태그 */
+const TRACK_KIND: Record<string, string> = {
+  rail: '철도',
+  subway: '지하철',
+  light_rail: '경전철',
+  tram: '트램',
+  monorail: '모노레일',
+  construction: '공사 중(종류 미상)',
+  abandoned: '폐선(abandoned)',
+  disused: '휴지(disused)',
+  razed: '철거(razed)',
 };
 /** 계획 선로의 proposed:railway 태그 */
 const PROPOSED_KIND: Record<string, string> = {
@@ -89,7 +102,8 @@ const LINK_SOURCE: Record<string, Record<string, [string, string]>> = {
 const LINK_HOW: Record<Category, string> = {
   station: '역 그룹 상세 [OSM] 탭에서 지정하면 이어집니다',
   facility: '시설 상세 [OSM] 탭에서 지정하면 이어집니다',
-  line: '노선 OSM 대응에 relation id 를 넣으면 이어집니다(지도 → OSM 매핑 점검)',
+  line: '노선 OSM 대응에 relation id 를 넣으면 이어집니다(OSM 수집 → OSM 매핑 점검)',
+  way: '노선 OSM 대응에 선로 id(way_ids)나 선로 이름(way_names)을 넣으면 이어집니다 — 아래 [우리 데이터와 연결]',
   proposed:
     '착공 전 노선(계획·계획안·공사 중)의 OSM 대응에 선로 이름(way_names)이나 선로 id(way_ids)를 넣으면 이어집니다',
 };
@@ -99,7 +113,8 @@ const MATCH_HELP: Record<Category, string> = {
     '연결 = 우리 역 그룹과 이어진 OSM 역 — 역 그룹 [OSM] 탭에서 지정했거나, 이름("역" 떼고)이 같고 반경(기본 500m) 안이라 자동으로 이어진 것',
   facility:
     '연결 = 우리 시설과 이어진 OSM 객체 — 시설 [OSM] 탭에서 지정했거나, 시설 좌표가 객체 영역 안이거나, 이름이 같고 반경 안인 것',
-  line: '연결 = 우리 노선·계획 사업과 이어진 relation — OSM 대응에 relation id 를 지정했거나, 구성 선로가 그 노선·계획 선형에 쓰인 것(선로 공유)',
+  line: '연결 = 우리 노선과 이어진 relation — OSM 대응에 relation id 를 지정했거나, 구성 선로가 그 노선 선형에 쓰인 것(선로 공유). relation 에 들지 않은 선로는 [선로 묶음]에서 찾는다',
+  way: '선로 묶음 = 이름 있는 OSM 선로(계획 선로 제외)를 이름별로 묶은 것 — relation 없이 way 몇 개로 된 노선(공사 중 신선 등)도 여기서 찾는다("relation 밖" = relation 에 들지 않은 선로 수). 연결 = 그 선로가 배정된 노선(선로 id·선로 이름 지정 또는 relation·이름 공유)',
   proposed:
     '계획 선로 = OSM 계획(proposed) 선로를 이름별로 묶은 것(이름 없는 선로는 하나씩). 연결 = 계획 사업 OSM 대응에 지정(relation·선로 이름·선로 id)했거나 계획 이름과 같아 자동으로 이어진 것',
 };
@@ -116,7 +131,13 @@ function StateBadge({ it }: { it: OsmObjectItem }) {
 const OSM_URL: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
 
 const kindLabel = (cat: Category, k: string) =>
-  (cat === 'line' ? ROUTE_KIND[k] : cat === 'proposed' ? PROPOSED_KIND[k] : FEATURE_KIND[k]) ?? k;
+  (cat === 'line'
+    ? ROUTE_KIND[k]
+    : cat === 'way'
+      ? TRACK_KIND[k]
+      : cat === 'proposed'
+        ? PROPOSED_KIND[k]
+        : FEATURE_KIND[k]) ?? k;
 const linkSource = (m: OsmObjectMatch): [string, string] =>
   LINK_SOURCE[m.type]?.[m.source] ??
   (m.type === 'station' || m.type === 'facility' ? [FEATURE_SOURCE[m.source] ?? m.source, ''] : [m.source, '']);
@@ -313,13 +334,13 @@ function Detail({
             <dd>{it.operator}</dd>
           </>
         ) : null}
-        {cat === 'line' || cat === 'proposed' ? (
+        {cat === 'line' || cat === 'way' || cat === 'proposed' ? (
           <>
             <dt className="text-fg-muted">상태</dt>
             <dd>
               <StateBadge it={it} />
             </dd>
-            <dt className="text-fg-muted">{cat === 'proposed' ? '선로' : '구성 선로'}</dt>
+            <dt className="text-fg-muted">{cat === 'line' ? '구성 선로' : '선로'}</dt>
             <dd>
               way {it.ways ?? 0}
               {[
@@ -331,6 +352,7 @@ function Detail({
                 .map((x) => ` · ${x}`)
                 .join('')}
               {it.length_km != null ? ` · ${it.length_km.toLocaleString()}km` : ''}
+              {it.ways_free != null ? ` · relation 밖 ${it.ways_free}` : ''}
             </dd>
           </>
         ) : (
@@ -350,7 +372,7 @@ function Detail({
       {detail.members ? (
         <div>
           <div className="mb-1 font-semibold">
-            {cat === 'proposed' ? '선로' : '구성 선로'} {detail.members.length}
+            {cat === 'line' ? '구성 선로' : '선로'} {detail.members.length}
             <span className="ml-2 font-normal text-fg-muted">행을 누르면 지도에서 그 선로를 강조</span>
           </div>
           <div className="max-h-56 overflow-auto rounded border border-border">
@@ -439,7 +461,7 @@ export function OsmObjects() {
           q: search.q,
           kind: search.kind,
           match: search.match,
-          state: cat === 'line' ? search.state : undefined,
+          state: cat === 'line' || cat === 'way' ? search.state : undefined,
           limit: LIMIT,
           offset,
         })}`,
@@ -536,7 +558,7 @@ export function OsmObjects() {
           <option value="matched">연결 있음</option>
           <option value="unmatched">연결 없음</option>
         </Select>
-        {cat === 'line' ? (
+        {cat === 'line' || cat === 'way' ? (
           <Select
             className="w-52"
             aria-label="상태"
@@ -544,7 +566,7 @@ export function OsmObjects() {
             onChange={(e) => set({ state: (e.target.value || undefined) as OsmSearch['state'], offset: undefined })}
           >
             <option value="">모든 상태</option>
-            {STATE_FILTER.map(([v, label]) => (
+            {STATE_FILTER.filter(([v]) => cat === 'line' || v !== 'proposed').map(([v, label]) => (
               <option key={v} value={v}>
                 {label}
                 {list.data?.states ? ` (${list.data.states[v as keyof typeof list.data.states].toLocaleString()})` : ''}
@@ -593,7 +615,7 @@ export function OsmObjects() {
                       </td>
                       <td className="px-2 py-1.5">
                         <div>{kindLabel(cat, it.kind)}</div>
-                        {cat === 'line' ? <StateBadge it={it} /> : null}
+                        {cat === 'line' || cat === 'way' ? <StateBadge it={it} /> : null}
                       </td>
                       <td className="px-2 py-1.5">
                         <MatchLinks item={it} />
@@ -604,6 +626,7 @@ export function OsmObjects() {
                           <div>
                             선로 {it.ways}
                             {it.length_km != null ? ` · ${it.length_km}km` : ''}
+                            {it.ways_free ? ` · relation 밖 ${it.ways_free}` : ''}
                           </div>
                         ) : null}
                       </td>

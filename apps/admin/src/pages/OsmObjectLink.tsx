@@ -19,7 +19,7 @@ import { Link2 } from 'lucide-react';
 import type { OsmLinkCandidate, OsmObjectDetail, OsmObjectMatch } from '@k-raildex/domain';
 import { api, errorText, qs, type EntityResponse } from '../lib/api';
 
-export type LinkCategory = 'station' | 'line' | 'proposed' | 'facility';
+export type LinkCategory = 'station' | 'line' | 'way' | 'proposed' | 'facility';
 type TargetType = OsmLinkCandidate['type'];
 type OsmMap = Record<string, unknown>;
 
@@ -27,6 +27,7 @@ const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
   station: [['station', '역 그룹']],
   facility: [['facility', '시설']],
   line: [['line', '노선']],
+  way: [['line', '노선']],
   proposed: [['line', '노선(착공 전)']],
 };
 /** 연결하면 어디에 무엇이 들어가는지 */
@@ -35,6 +36,9 @@ const SAVES: Record<LinkCategory, Partial<Record<TargetType, string>>> = {
   facility: { facility: '시설 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다' },
   line: {
     line: '노선 OSM 대응(relation_ids)에 이 relation id 를 넣습니다 — 구성 선로가 노선 선형이 됩니다(착공 전 노선은 계획 선로도)',
+  },
+  way: {
+    line: '노선 OSM 대응(way_ids)에 이 묶음의 선로 id 를 넣고 제외(exclude_way_ids)에서 뺍니다 — 공사 중 선로가 있으면 "공사 중 포함"도 켭니다. relation 없이 way 몇 개로 된 노선을 잇는 방법입니다',
   },
   proposed: {
     line: '노선 OSM 대응(way_ids)에 이 묶음의 선로 id 를 넣습니다 — 착공 전 노선의 선형(OSM 계획 선로)이 되고, 그 노선을 짓는 계획의 선형에 쓰입니다',
@@ -61,10 +65,12 @@ function linkFn(cat: LinkCategory, detail: OsmObjectDetail): (m: OsmMap) => OsmM
     });
   if (cat === 'line') return (m) => ({ ...m, relation_ids: uniq([...arr<number>(m.relation_ids), it.osm_id]) });
   const ids = (detail.members ?? []).map((w) => w.way_id);
+  const construction = (detail.members ?? []).some((w) => w.state === 'construction');
   return (m) => ({
     ...m,
     way_ids: uniq([...arr<number>(m.way_ids), ...ids]),
     exclude_way_ids: arr<number>(m.exclude_way_ids).filter((x) => !ids.includes(x)),
+    ...(cat === 'way' && construction ? { include_construction: true } : {}),
   });
 }
 
@@ -95,7 +101,12 @@ export function unlinkPlan(
       note: `${m.name_ko} OSM 대응(relation_ids)에서 ${it.osm_id} 를 뺍니다`,
     };
   }
-  if (cat === 'proposed' && m.type === 'line') {
+  if (cat === 'way' && m.type === 'line' && m.source === 'way')
+    return {
+      fn: null,
+      note: '노선 relation·선로 이름 공유로 이어진 것입니다 — 그 노선 OSM 대응에서 relation·이름을 고치거나, 이 선로만 빼려면 노선 OSM 대응의 제외 way(exclude_way_ids)에 넣으세요',
+    };
+  if ((cat === 'proposed' || cat === 'way') && m.type === 'line') {
     const ids = (detail.members ?? []).map((w) => w.way_id);
     const names = uniq([it.name, detail.tags.name, detail.tags['name:ko']].filter((s): s is string => !!s));
     return {

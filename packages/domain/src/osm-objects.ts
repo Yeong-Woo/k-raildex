@@ -12,7 +12,7 @@ import type { Queryable } from './db';
 import { DomainError } from './errors';
 import type { FeatureCollection } from './map';
 
-export const OSM_OBJECT_CATEGORIES = ['station', 'line', 'proposed', 'facility'] as const;
+export const OSM_OBJECT_CATEGORIES = ['station', 'line', 'way', 'proposed', 'facility'] as const;
 export type OsmObjectCategory = (typeof OSM_OBJECT_CATEGORIES)[number];
 
 /** 역 그룹 대응(osm.v_station_feature_calc)이 보는 역 종류와 같다 */
@@ -94,6 +94,8 @@ export interface OsmObjectItem {
   ways_old?: number;
   state?: OsmRelationState;
   length_km?: number | null;
+  /** 선로 묶음: relation 에 들지 않은 선로 수(relation 없이 way 몇 개로 된 노선 찾기) */
+  ways_free?: number;
 }
 
 export interface OsmObjectsResult {
@@ -218,6 +220,45 @@ const PROPOSED_SELECT = `SELECT 'w' AS osm_type, pg.gid::text AS osm_id, ${PROPO
        pg.tags, pg.gkey AS gname, pm.matches, pg.lng, pg.lat, pg.ways, 0 AS ways_construction, pg.ways AS ways_proposed, 0 AS ways_old,
        pg.length_km, 'proposed' AS state, pg.way_ids::text[] AS way_ids`;
 
+/**
+ * 선로 묶음(2026-11-30 사용자 지시 — relation 없이 way 몇 개로 된 노선을 찾고 잇기): 이름 있는 OSM 선로(계획 선로 제외)를
+ * 이름(name:ko → name)별로 묶는다. 묶음 id = 가장 작은 way id(w…). 이름 없는 선로(측선 등)는 너무 많아 뺀다(노선 relation·지도에서).
+ * kind = 선로 종류(construction:railway → construction → railway 태그). ways_free = relation 에 들지 않은 선로 수.
+ * 연결 = 그 선로가 배정된 노선(osm.v_line_way): 노선 OSM 대응의 way_ids 에 있으면 map_way, way_names 이면 map_name, 그 밖 way
+ */
+const WAY_GROUP_CTE = `rw AS MATERIALIZED (SELECT DISTINCT way_id FROM osm.relation_member),
+tw AS MATERIALIZED (
+  SELECT w.id, w.tags, w.geom, w.is_construction, osm.is_old_way(w.tags) AS old, (rw.way_id IS NOT NULL) AS in_rel,
+         coalesce(w.tags->>'name:ko', w.tags->>'name') AS gkey
+    FROM osm.way w LEFT JOIN rw ON rw.way_id = w.id
+   WHERE NOT osm.is_proposed_way(w.tags) AND coalesce(w.tags->>'name:ko', w.tags->>'name') IS NOT NULL
+), tg AS (
+  SELECT tw.gkey, min(tw.id) AS gid, array_agg(tw.id ORDER BY tw.id) AS way_ids, count(*)::int AS ways,
+         count(*) FILTER (WHERE tw.is_construction)::int AS ways_construction,
+         count(*) FILTER (WHERE tw.old)::int AS ways_old,
+         count(*) FILTER (WHERE NOT tw.is_construction AND NOT tw.old)::int AS ways_active,
+         count(*) FILTER (WHERE NOT tw.in_rel)::int AS ways_free,
+         round((sum(ST_Length(tw.geom::geography)) / 1000)::numeric, 1)::float8 AS length_km,
+         (array_agg(tw.tags ORDER BY tw.id))[1] AS tags,
+         ST_X(ST_Centroid(ST_Collect(tw.geom))) AS lng, ST_Y(ST_Centroid(ST_Collect(tw.geom))) AS lat
+    FROM tw GROUP BY tw.gkey
+), lwx AS MATERIALIZED (
+  SELECT lw.line_id, lw.way_id FROM osm.v_line_way lw WHERE lw.way_id IN (SELECT id FROM tw)
+), ${LINKS_AGG(
+  'tm',
+  `SELECT tw.gkey AS k, 'line' AS type, lwx.line_id AS id,
+          CASE WHEN lwx.way_id = ANY (m.way_ids) THEN 'map_way' WHEN tw.gkey = ANY (m.way_names) THEN 'map_name' ELSE 'way' END AS source,
+          (lwx.way_id = ANY (m.way_ids) OR tw.gkey = ANY (m.way_names)) AS designated, count(DISTINCT lwx.way_id) AS ways
+     FROM lwx JOIN tw ON tw.id = lwx.way_id LEFT JOIN line_osm_map m ON m.line_id = lwx.line_id
+    GROUP BY tw.gkey, lwx.line_id, 4, 5`,
+)}`;
+const WAY_KIND = `coalesce(tg.tags->>'construction:railway', tg.tags->>'construction', tg.tags->>'railway', 'rail')`;
+const WAY_STATE = `CASE WHEN tg.ways_active > 0 THEN 'operating' WHEN tg.ways_construction > 0 THEN 'construction'
+  WHEN tg.ways_old > 0 THEN 'disused' ELSE 'none' END`;
+const WAY_SELECT = `SELECT 'w' AS osm_type, tg.gid::text AS osm_id, ${WAY_KIND} AS kind,
+       tg.tags, tg.gkey AS gname, tm.matches, tg.lng, tg.lat, tg.ways, tg.ways_construction, 0 AS ways_proposed, tg.ways_old,
+       tg.length_km, ${WAY_STATE} AS state, tg.way_ids::text[] AS way_ids, tg.ways_free`;
+
 /** relation 구성 선로 집계(상태별 선로 수·길이). 상태는 osm.way.is_construction·osm.is_proposed_way·osm.is_old_way */
 const RELATION_MEMBERS_CTE = `mem AS (
   SELECT rm.relation_id, count(DISTINCT w.id)::int AS ways,
@@ -250,8 +291,9 @@ interface Row {
   ways_old?: number;
   state?: OsmRelationState;
   length_km?: number | null;
-  /** 계획 선로 묶음: 묶음 이름(name:ko → name, 이름 없으면 w…)·선로 id */
+  /** 계획 선로·선로 묶음: 묶음 이름(name:ko → name, 이름 없으면 w…)·선로 id */
   gname?: string;
+  ways_free?: number;
   way_ids?: string[];
   total?: number;
 }
@@ -279,6 +321,7 @@ function toItem(r: Row): OsmObjectItem {
     item.ways_old = r.ways_old ?? 0;
     item.state = r.state ?? 'none';
     item.length_km = r.length_km ?? null;
+    if (r.ways_free !== undefined) item.ways_free = r.ways_free;
   } else if (r.has_area !== undefined) {
     item.has_area = r.has_area;
   }
@@ -335,6 +378,38 @@ export async function osmObjects(db: Queryable, q: OsmObjectsQuery): Promise<Osm
               count(*) FILTER (WHERE mem.ways_proposed > 0)::int AS proposed,
               count(*) FILTER (WHERE ${RELATION_STATE} = 'disused')::int AS disused
          FROM osm.relation r LEFT JOIN mem ON mem.relation_id = r.id`,
+    );
+    return { ...result(rows, limit, offset, k.rows), states: st.rows[0]! };
+  }
+
+  if (q.category === 'way') {
+    if (q.state && !['operating', 'construction', 'disused'].includes(q.state))
+      throw badQuery('선로 묶음 state 는 operating·construction·disused');
+    const params = [like, idTerm, q.kind || null, q.match || null, limit, offset, q.state || null];
+    const { rows } = await db.query<Row>(
+      `WITH ${WAY_GROUP_CTE}
+       ${WAY_SELECT}, count(*) OVER ()::int AS total
+         FROM tg LEFT JOIN tm ON tm.k = tg.gkey
+        WHERE ($1::text IS NULL OR tg.gkey ILIKE $1 OR tg.tags->>'name' ILIKE $1 OR tg.tags->>'name:en' ILIKE $1
+               OR tg.tags->>'ref' ILIKE $1 OR $2::text = ANY (tg.way_ids::text[]))
+          AND ($3::text IS NULL OR ${WAY_KIND} = $3)
+          AND ($4::text IS NULL OR ($4 = 'matched') = (tm.matches IS NOT NULL))
+          AND ($7::text IS NULL OR ($7 = 'construction' AND tg.ways_construction > 0)
+               OR ($7 <> 'construction' AND ${WAY_STATE} = $7))
+        ORDER BY tg.gkey, tg.gid
+        LIMIT $5 OFFSET $6`,
+      params,
+    );
+    const k = await db.query<{ kind: string; n: number }>(
+      `WITH ${WAY_GROUP_CTE} SELECT ${WAY_KIND} AS kind, count(*)::int AS n FROM tg GROUP BY 1`,
+    );
+    const st = await db.query<Record<OsmRelationStateFilter, number>>(
+      `WITH ${WAY_GROUP_CTE}
+       SELECT count(*) FILTER (WHERE ${WAY_STATE} = 'operating')::int AS operating,
+              count(*) FILTER (WHERE tg.ways_construction > 0)::int AS construction,
+              0 AS proposed,
+              count(*) FILTER (WHERE ${WAY_STATE} = 'disused')::int AS disused
+         FROM tg`,
     );
     return { ...result(rows, limit, offset, k.rows), states: st.rows[0]! };
   }
@@ -418,6 +493,31 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
       db,
       `SELECT way_id, role, seq FROM osm.relation_member WHERE relation_id = $1::bigint`,
       [osmId],
+    );
+    return {
+      category,
+      item: toItem(row),
+      tags: row.tags ?? {},
+      members,
+      geojson: { type: 'FeatureCollection', features, attribution: ODBL },
+    };
+  }
+
+  if (category === 'way') {
+    if (osmType !== 'w') throw new DomainError('not_found', `선로 묶음은 way(w…)만: ${ref}`);
+    const { rows } = await db.query<Row>(
+      `WITH ${WAY_GROUP_CTE}
+       ${WAY_SELECT}
+         FROM tg LEFT JOIN tm ON tm.k = tg.gkey
+        WHERE tg.gkey = (SELECT gkey FROM tw WHERE id = $1::bigint)`,
+      [osmId],
+    );
+    const row = rows[0];
+    if (!row) throw new DomainError('not_found', `OSM 선로 묶음 ${ref} 가 없음(이름 없는 선로·계획 선로는 묶지 않음)`);
+    const { members, features } = await wayMembers(
+      db,
+      `SELECT id AS way_id, NULL::text AS role, ord::int AS seq FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, ord)`,
+      [row.way_ids ?? []],
     );
     return {
       category,
@@ -613,6 +713,8 @@ export const OSM_LINK_TARGETS: Record<OsmObjectCategory, OsmLinkTargetType[]> = 
   station: ['station'],
   facility: ['facility'],
   line: ['line'],
+  // 선로 묶음: 노선 OSM 대응의 way_ids 에(relation 없이 way 몇 개로 된 노선)
+  way: ['line'],
   // LG-5: 계획 선로는 착공 전 노선(계획·계획안)의 OSM 대응에
   proposed: ['line'],
 };

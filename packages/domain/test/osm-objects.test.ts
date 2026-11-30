@@ -234,3 +234,53 @@ describe('lineOwnGeometry osm_ways(미래 노선 편집 참고 표시)', () => {
     expect(g.attribution).toBeDefined();
   });
 });
+
+describe('선로 묶음(relation 없이 way 몇 개로 된 노선, 2026-11-30)', () => {
+  it('이름별 묶음·relation 밖 선로 수·상태, 노선 way_ids 지정으로 연결되고 id 로도 찾는다', async () => {
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (931, '{"railway":"construction","construction":"rail","name":"외톨이선"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(128.2, 36.2), ST_MakePoint(128.25, 36.2)), 4326)),
+      (932, '{"railway":"construction","construction":"rail","name":"외톨이선"}', true, ST_SetSRID(ST_MakeLine(ST_MakePoint(128.25, 36.2), ST_MakePoint(128.3, 36.2)), 4326))`);
+    const r = await osmObjects(db, { category: 'way', q: '외톨이' });
+    expect(r.items).toEqual([
+      expect.objectContaining({
+        ref: 'w931',
+        name: '외톨이선',
+        kind: 'rail',
+        ways: 2,
+        ways_free: 2,
+        state: 'construction',
+        matches: [],
+      }),
+    ]);
+    // relation 에 든 선로 묶음(시험선)은 relation 밖 0
+    expect(
+      (await osmObjects(db, { category: 'way', q: '시험선' })).items.find((i) => i.name === '시험선'),
+    ).toMatchObject({
+      ways_free: 0,
+    });
+    expect((await osmObjects(db, { category: 'way', q: '932' })).items.map((i) => i.ref)).toEqual(['w931']);
+    expect((await osmObjects(db, { category: 'way', state: 'construction', q: '외톨이' })).total).toBe(1);
+    // 노선 OSM 대응 way_ids 로 잇는다(공사 중 포함)
+    const author = await ensureServiceUser(db, 'system', 'test');
+    await applyChangeset(db, {
+      title: '선로 묶음 연결',
+      origin: 'admin_edit',
+      author_id: author,
+      ops: [
+        {
+          op: 'update',
+          entity_type: 'line',
+          id: 'line-fx-two',
+          data: { osm_map: { way_ids: [931, 932], include_construction: true } },
+        },
+      ],
+    });
+    const d = await osmObject(db, 'way', 'w932');
+    expect(d.item.matches).toEqual([
+      expect.objectContaining({ type: 'line', id: 'line-fx-two', source: 'map_way', ways: 2 }),
+    ]);
+    expect(d.members?.map((m) => m.way_id)).toEqual([931, 932]);
+    const c = await osmLinkCandidates(db, 'way', 'w931', { q: '2호선' });
+    expect(c.items.find((i) => i.id === 'line-fx-two')).toMatchObject({ type: 'line', linked: true });
+  });
+});

@@ -16,6 +16,7 @@ import type { FeatureCollection } from '../map/useMap';
 
 const OsmChangeMap = lazy(() => import('../map/OsmChangeMap'));
 const OsmObjects = lazy(() => import('./OsmObjects').then((m) => ({ default: m.OsmObjects })));
+const OsmMappingCheck = lazy(() => import('../map/OsmMappingCheck').then((m) => ({ default: m.OsmMappingCheck })));
 
 type Tone = 'neutral' | 'good' | 'warn' | 'danger' | 'info';
 /** 바뀐 점 종류: 라벨 · 배지 색 */
@@ -204,13 +205,13 @@ export function OsmRuns() {
   const search = useSearch({ from: '/osm' });
   const navigate = useNavigate({ from: '/osm' });
   const view = search.view ?? 'runs';
-  const tab = (v: 'runs' | 'objects', label: string) => (
+  const tab = (v: 'runs' | 'objects' | 'mapping', label: string) => (
     <button
       data-testid={`osm-view-${v}`}
       className={`-mb-px border-b-2 px-3 py-2 text-sm ${
         view === v ? 'border-primary text-fg' : 'border-transparent text-fg-muted hover:text-fg'
       }`}
-      onClick={() => void navigate({ search: v === 'objects' ? { view: 'objects' } : {} })}
+      onClick={() => void navigate({ search: v === 'runs' ? {} : { view: v } })}
     >
       {label}
     </button>
@@ -222,8 +223,20 @@ export function OsmRuns() {
       <div className="flex gap-1 border-b border-border">
         {tab('runs', '실행·바뀐 점')}
         {tab('objects', 'OSM 객체')}
+        {tab('mapping', 'OSM 매핑 점검')}
       </div>
-      {view === 'objects' ? (
+      {view === 'mapping' ? (
+        <div className="relative h-[calc(100vh-15rem)] min-h-[520px] overflow-hidden rounded-md border border-border">
+          <Suspense fallback={<Empty>지도 불러오는 중…</Empty>}>
+            <OsmMappingCheck
+              lineId={search.line ?? null}
+              onLineChange={(id) =>
+                void navigate({ search: { view: 'mapping', line: id ?? undefined }, replace: true })
+              }
+            />
+          </Suspense>
+        </div>
+      ) : view === 'objects' ? (
         <Suspense fallback={<Empty>불러오는 중…</Empty>}>
           <OsmObjects />
         </Suspense>

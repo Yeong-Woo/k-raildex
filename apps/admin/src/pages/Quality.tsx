@@ -55,7 +55,7 @@ const ROW_TOOLS: Record<string, (it: QualityItem) => { label: string; href: stri
   'X-construction-no-geometry': (it) =>
     it.entity_type === 'plan'
       ? { label: '미래 노선 편집', href: `/map?tool=geometry&plan=${encodeURIComponent(it.entity_id)}` }
-      : { label: 'OSM 매핑 점검', href: `/map?tool=osm&line=${encodeURIComponent(it.entity_id)}` },
+      : { label: 'OSM 매핑 점검', href: `/osm?view=mapping&line=${encodeURIComponent(it.entity_id)}` },
 };
 
 /**

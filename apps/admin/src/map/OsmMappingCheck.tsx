@@ -1,5 +1,5 @@
 /**
- * OSM 매핑 점검(FR-ADM-074): 노선을 고르면 배정된 OSM way(공사 중 포함)를 강조하고, 지금 보이는 범위의 way 를
+ * OSM 매핑 점검(FR-ADM-074 — 2026-11-30 [OSM 수집] 화면의 탭으로 옮김): 노선을 고르면 배정된 OSM way(공사 중 포함)를 강조하고, 지금 보이는 범위의 way 를
  * 미배정(주황)·다른 노선 배정(회색)으로 나눠 그린다. way 를 클릭하면 id·이름·ref·relation 을 보여 주고
  * "relation id 추가"·"way 이름 추가" → PATCH line { osm_map }(If-Match). 배정 결과(osm.v_line_way)는 뷰라 바로 바뀌고,
  * 현재 지도 물리화 뷰(mv_map_line·mv_map_station)는 파생 갱신(worker) 뒤에 바뀐다.
@@ -9,7 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import type { MapLayerMouseEvent } from 'maplibre-gl';
+import type { MapMouseEvent } from 'maplibre-gl';
 import type { LineOsmMap } from '@k-raildex/contracts';
 import type { LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, Label } from '@k-raildex/ui';
@@ -47,6 +47,8 @@ interface WayProps {
   relation_ids: number[];
 }
 
+/** way 클릭 허용 범위(px) — 선 굵기(2~4px)보다 넓게 */
+const HIT_PX = 8;
 /** way 를 볼 최소 줌(넓은 범위는 상한 3000건에 걸린다) */
 const MIN_ZOOM = 10;
 const SELECTED = '#DC2626';
@@ -179,28 +181,35 @@ export function OsmMappingCheck({
     if (b) map.fitBounds(b, { padding: 60, maxZoom: 14, duration: 0 });
   }, [map, line.data?.line.id]);
 
-  // way 클릭
+  // way 클릭(2026-11-30 — 선이 가늘어 잘 안 집히던 것): 누른 점 둘레 HIT_PX 안의 선 중 고른 노선 선 → 공사 중 → 범위 안 순으로
   useEffect(() => {
     if (!map) return;
-    const onClick = (e: MapLayerMouseEvent) => {
-      const f = e.features?.[0];
-      const id = f?.properties?.way_id;
-      if (id != null) setPicked(Number(id));
+    const ids = ['osm-line-construction', 'osm-line', 'osm-view'];
+    const near = (p: { x: number; y: number }) => {
+      const layers = ids.filter((l) => map.getLayer(l));
+      if (!layers.length) return [];
+      return map.queryRenderedFeatures(
+        [
+          [p.x - HIT_PX, p.y - HIT_PX],
+          [p.x + HIT_PX, p.y + HIT_PX],
+        ],
+        { layers },
+      );
     };
-    const enter = () => (map.getCanvas().style.cursor = 'pointer');
-    const leave = () => (map.getCanvas().style.cursor = '');
-    const ids = ['osm-view', 'osm-line', 'osm-line-construction'];
-    for (const l of ids) {
-      map.on('click', l, onClick);
-      map.on('mouseenter', l, enter);
-      map.on('mouseleave', l, leave);
-    }
+    const onClick = (e: MapMouseEvent) => {
+      const fs = near(e.point).filter((f) => f.properties?.way_id != null);
+      if (!fs.length) return;
+      fs.sort((a, b) => ids.indexOf(a.layer.id) - ids.indexOf(b.layer.id));
+      setPicked(Number(fs[0]!.properties!.way_id));
+    };
+    const onMove = (e: MapMouseEvent) => {
+      map.getCanvas().style.cursor = near(e.point).length ? 'pointer' : '';
+    };
+    map.on('click', onClick);
+    map.on('mousemove', onMove);
     return () => {
-      for (const l of ids) {
-        map.off('click', l, onClick);
-        map.off('mouseenter', l, enter);
-        map.off('mouseleave', l, leave);
-      }
+      map.off('click', onClick);
+      map.off('mousemove', onMove);
     };
   }, [map]);
 

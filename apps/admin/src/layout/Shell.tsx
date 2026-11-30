@@ -127,8 +127,8 @@ export function Shell() {
           <NavLink to="/map" search={{ tab: 'satellite' }}>
             <MapIcon className="size-4" /> 위성 비교
           </NavLink>
-          <NavLink to="/map" search={{ tool: 'osm' }}>
-            <MapIcon className="size-4" /> OSM 매핑 점검
+          <NavLink to="/osm">
+            <RouteIcon className="size-4" /> OSM 수집
           </NavLink>
         </nav>
         <nav className="flex flex-col gap-0.5">
@@ -159,9 +159,6 @@ export function Shell() {
           <div className="px-2 text-xs font-semibold text-fg-muted">운영</div>
           <NavLink to="/jobs">
             <Cog className="size-4" /> 작업
-          </NavLink>
-          <NavLink to="/osm">
-            <RouteIcon className="size-4" /> OSM 수집
           </NavLink>
           <NavLink to="/settings">
             <Settings2 className="size-4" /> 설정

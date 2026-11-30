@@ -101,10 +101,15 @@ import { Jobs } from './pages/Jobs';
 import { Settings } from './pages/Settings';
 
 const jobs = createRoute({ getParentRoute: () => rootRoute, path: '/jobs', component: Jobs });
-/** [OSM 수집] 화면: view = runs(실행·바뀐 점, 기본) · objects(OSM 객체 둘러보기 — cat·ref·q·kind·match·offset) */
+/**
+ * [OSM 수집] 화면: view = runs(실행·바뀐 점, 기본) · objects(OSM 객체 둘러보기 — cat·ref·q·kind·match·offset)
+ * · mapping(OSM 매핑 점검 — line, 2026-11-30 지도 메뉴에서 옮김)
+ */
 export interface OsmSearch {
-  view?: 'objects';
-  cat?: 'station' | 'line' | 'proposed' | 'facility';
+  view?: 'objects' | 'mapping';
+  /** OSM 매핑 점검: 고른 노선 */
+  line?: string;
+  cat?: 'station' | 'line' | 'way' | 'proposed' | 'facility';
   ref?: string;
   q?: string;
   kind?: string;
@@ -118,8 +123,12 @@ const osmRuns = createRoute({
   getParentRoute: () => rootRoute,
   path: '/osm',
   validateSearch: (s: Record<string, unknown>): OsmSearch => ({
-    view: s.view === 'objects' ? 'objects' : undefined,
-    cat: s.cat === 'station' || s.cat === 'line' || s.cat === 'proposed' || s.cat === 'facility' ? s.cat : undefined,
+    view: s.view === 'objects' || s.view === 'mapping' ? s.view : undefined,
+    line: str(s.line),
+    cat:
+      s.cat === 'station' || s.cat === 'line' || s.cat === 'way' || s.cat === 'proposed' || s.cat === 'facility'
+        ? s.cat
+        : undefined,
     ref: str(s.ref),
     q: str(s.q),
     kind: str(s.kind),

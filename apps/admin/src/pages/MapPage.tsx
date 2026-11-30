@@ -1,7 +1,7 @@
 /** 지도(FR-ADM-070~076): 역·시설·노선 편집(역 그룹 좌표 / 시설 좌표 / 현재 노선 정거장 — 2026-11-28 한 화면으로 통합) · 미래 노선 편집 · 미래 지도 · 위성 비교 · OSM 매핑 점검.
  * 화면 전환은 사이드바 메뉴만 쓴다(탭 줄 없음). 역·선 클릭 → 정보 팝업(map/FeaturePopup). */
 import { lazy, Suspense } from 'react';
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
+import { Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { Empty } from '@k-raildex/ui';
 import type { PickKind } from '../map/pick';
 
@@ -12,7 +12,6 @@ const SatelliteCompare = lazy(() => import('../map/SatelliteCompare').then((m) =
 const PlanGeometryEditor = lazy(() =>
   import('../map/PlanGeometryEditor').then((m) => ({ default: m.PlanGeometryEditor })),
 );
-const OsmMappingCheck = lazy(() => import('../map/OsmMappingCheck').then((m) => ({ default: m.OsmMappingCheck })));
 
 type RouteTab = 'edit' | 'future' | 'satellite';
 /** 라우트 검증(router.tsx MapSearch.tab)에 없는 도구 탭 — `?tool=` 으로 둔다(검증되지 않은 검색 키는 그대로 남는다) */
@@ -97,10 +96,8 @@ export function MapPage() {
               }
             />
           ) : tab === 'osm' ? (
-            <OsmMappingCheck
-              lineId={str(raw.line)}
-              onLineChange={(id) => setTool({ tool: 'osm', line: id ?? undefined })}
-            />
+            // 2026-11-30: OSM 매핑 점검은 [OSM 수집] 화면의 탭으로 옮김 — 옛 주소는 그쪽으로
+            <Navigate to="/osm" search={{ view: 'mapping', line: str(raw.line) ?? undefined }} replace />
           ) : tab === 'edit' ? (
             <div className="absolute inset-0 flex flex-col">
               <div
