@@ -428,6 +428,7 @@ test('목록 한눈에 보기: 역 그룹 주소·좌표·점검, 노선 정거�
   // 픽스처 역 그룹에는 주소가 없다 → 도로명·지번 둘 다 있는 것은 0건
   await expect(page.getByTestId('info-address')).toHaveCount(0);
   await page.goto('/data/line?q=line-fx-one');
-  await expect(page.getByTestId('info-stations').first()).toContainText('4곳');
+  // 시험 1호선 정거장 3곳(연장 정거장은 연장 구간 노선 line-fx-ext 에, LG-3)
+  await expect(page.getByTestId('info-stations').first()).toContainText('3곳');
   await expect(page.getByTestId('info-geometry').first()).toBeVisible();
 });

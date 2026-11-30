@@ -78,22 +78,20 @@ const LINK_SOURCE: Record<string, Record<string, [string, string]>> = {
   line: {
     relation: ['relation 지정', '노선 OSM 대응(relation_ids)에 이 relation 이 들어 있음'],
     way: ['선로 공유', '이 OSM 객체의 선로가 노선 OSM 선형에 배정됨'],
-  },
-  plan: {
-    relation: ['relation 지정', '계획 OSM 대응(relation_ids)에 이 relation 이 들어 있음'],
-    way: ['선로 공유', '이 OSM 객체의 선로가 계획 선형(OSM 계획·공사 선로)에 쓰임'],
-    map_relation: ['relation 지정', '계획 OSM 대응에 지정한 relation 의 선로'],
-    map_name: ['선로 이름 지정', '계획 OSM 대응(way_names)에 이 선로 이름을 지정함'],
-    map_way: ['선로 id 지정', '계획 OSM 대응(way_ids)에 이 선로 id 를 지정함'],
-    auto_name: ['계획 이름 자동', '선로 이름이 계획 사업 이름·별칭과 같아 자동으로 이어짐'],
+    // 착공 전 노선의 OSM 계획 선로(osm.v_line_proposed_way, LG-5)
+    map_relation: ['relation 지정', '노선 OSM 대응에 지정한 relation 의 계획 선로'],
+    map_name: ['선로 이름 지정', '노선 OSM 대응(way_names)에 이 선로 이름을 지정함'],
+    map_way: ['선로 id 지정', '노선 OSM 대응(way_ids)에 이 선로 id 를 지정함'],
+    auto_name: ['노선 이름 자동', '선로 이름이 착공 전 노선 이름과 같아 자동으로 이어짐'],
   },
 };
 /** 연결이 없을 때 어디서 잇는지 */
 const LINK_HOW: Record<Category, string> = {
   station: '역 그룹 상세 [OSM] 탭에서 지정하면 이어집니다',
   facility: '시설 상세 [OSM] 탭에서 지정하면 이어집니다',
-  line: '노선 OSM 대응에 relation id 를 넣거나(지도 → OSM 매핑 점검), 계획 OSM 대응에 넣으면 이어집니다',
-  proposed: '계획 사업의 OSM 대응에 선로 이름(way_names)이나 선로 id(way_ids)를 넣으면 이어집니다',
+  line: '노선 OSM 대응에 relation id 를 넣으면 이어집니다(지도 → OSM 매핑 점검)',
+  proposed:
+    '착공 전 노선(계획·계획안·공사 중)의 OSM 대응에 선로 이름(way_names)이나 선로 id(way_ids)를 넣으면 이어집니다',
 };
 /** 필터 줄 아래 설명: "연결 있음"의 뜻 */
 const MATCH_HELP: Record<Category, string> = {

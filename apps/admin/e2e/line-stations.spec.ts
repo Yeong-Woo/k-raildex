@@ -3,11 +3,12 @@ import { expect, removeEntity, test, toast } from './fixtures';
 test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ page }) => {
   await page.goto('/data/line/line-fx-one?tab=stations');
   const names = page.getByTestId('ls-station-name');
-  await expect(names).toHaveText(['가', '나', '다', '라']);
+  // 시험 1호선: 가·나·다(연장 정거장 라는 연장 구간 노선 line-fx-ext 에, LG-3)
+  await expect(names).toHaveText(['가', '나', '다']);
 
   const first = page.getByTestId('ls-row').first();
   await first.getByRole('button', { name: '아래로' }).click();
-  await expect(names).toHaveText(['나', '가', '다', '라']);
+  await expect(names).toHaveText(['나', '가', '다']);
 
   // km 역행 경고(V-S04 미리 보기)
   const rows = page.getByTestId('ls-row');
@@ -18,11 +19,11 @@ test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ pag
   await rows.nth(1).getByLabel('km').fill('6');
   await expect(page.getByText(/km 역행/)).toHaveCount(0);
 
-  // 구간 일괄 상태: 3~4번 행 선택(shift) → 공사 중
-  await rows.nth(2).getByLabel('3번 행 선택').click();
+  // 구간 일괄 상태: 2~3번 행 선택(shift) → 공사 중
+  await rows.nth(1).getByLabel('2번 행 선택').click();
   await rows
-    .nth(3)
-    .getByLabel('4번 행 선택')
+    .nth(2)
+    .getByLabel('3번 행 선택')
     .click({ modifiers: ['Shift'] });
   await page.getByLabel('일괄 상태').selectOption('under_construction');
   await page.getByRole('button', { name: '선택 범위 상태 바꾸기' }).click();
@@ -32,7 +33,7 @@ test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ pag
   await expect(toast(page, '정거장 순서를 저장했습니다')).toBeVisible();
 
   await page.reload();
-  await expect(names).toHaveText(['나', '가', '다', '라']);
+  await expect(names).toHaveText(['나', '가', '다']);
   await expect(page.getByTestId('ls-row').nth(2).getByLabel('노선별 상태')).toHaveValue('under_construction');
   await expect(page.getByTestId('ls-row').nth(0).getByLabel('km')).toHaveValue('5');
 });
