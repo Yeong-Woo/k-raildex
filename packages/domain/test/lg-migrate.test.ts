@@ -21,7 +21,25 @@ beforeAll(async () => {
     title: 'OSM',
     origin: 'admin_edit',
     author_id: author,
-    ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { way_ids: [9201] } } }],
+    ops: [
+      { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { way_ids: [9201] } } },
+      // 개량 계획: 선형·신설 역 없이 개량 연결만 — 그래도 개량 구간 노선을 만든다(2026-11-30 사용자 결정)
+      {
+        op: 'create',
+        entity_type: 'plan',
+        data: {
+          id: 'plan-fx-upg',
+          name_ko: '시험 2호선 고속화',
+          refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
+          stage_events: [
+            { stage: 'basic_plan', date: { value: '2025', precision: 'year' }, source_id: 'src-fixture-notice' },
+          ],
+          lines: [{ line_id: 'line-fx-two', role: 'upgrades', note: '시험' }],
+          checked_at: '2026-11-30',
+          sources: [{ source_id: 'src-fixture-notice' }],
+        },
+      },
+    ],
   });
 });
 afterAll(async () => fx?.close());
@@ -37,6 +55,7 @@ describe('LG 이관', () => {
     expect(by['plan-fx-ext']!.done.join(' ')).toContain('본 노선 공사 선로 1개를 옮김');
     expect(by['plan-fx-replace']).toMatchObject({ action: 'new', line_ids: ['line-fx-replace'] });
     expect(by['plan-fx-withdrawn']).toMatchObject({ action: 'new' });
+    expect(by['plan-fx-upg']).toMatchObject({ action: 'upgrade_segment', line_ids: ['line-fx-upg'] });
     // 미리 보기 리포트에 이관 전후 계획 선형
     expect(by['plan-fx-replace']!.before).toMatch(/^traced/);
     expect(by['plan-fx-replace']!.after).toMatch(/^traced/);
@@ -61,6 +80,18 @@ describe('LG 이관', () => {
     expect(ext.lines.map((l) => [l.line_id, l.role])).toEqual([['line-fx-ext', 'extends']]);
     expect((await db.query(`SELECT station_id, role FROM v_plan_station WHERE plan_id = 'plan-fx-ext'`)).rows).toEqual([
       { station_id: 'stn-fx-d', role: 'new' },
+    ]);
+    // 개량: 개량 구간 노선(합칠 노선 = 개량 대상, 분류는 그 노선 것), 계획은 개량 대상 + 구간 노선 신설
+    expect(await readEntity(db, 'line', 'line-fx-upg')).toMatchObject({
+      parent_line_id: 'line-fx-two',
+      status: null,
+      category: 'conventional',
+      rail_class: 'conventional',
+    });
+    const upg = (await readEntity(db, 'plan', 'plan-fx-upg')) as { lines: { line_id: string; role: string }[] };
+    expect(upg.lines.map((l) => [l.line_id, l.role])).toEqual([
+      ['line-fx-two', 'upgrades'],
+      ['line-fx-upg', 'new'],
     ]);
     // 대체 신선: 신설 노선(상태 비움 → 계획에서 계산)
     const rep = (await readEntity(db, 'line', 'line-fx-replace')) as Record<string, unknown>;

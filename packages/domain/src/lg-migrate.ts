@@ -8,8 +8,10 @@
  * - segment: 운영 노선을 연장(extends)하는 개통 전 계획, 또는 연결 없는 "…연장" 계획에서 본 노선을 이름으로 찾음
  *           → 연장 구간 노선을 만들고(합칠 노선 = 본 노선, 범주·분류는 본 노선 것) 연결을 그 노선으로
  * - new: 연결 없는 노선 계획 → 계획안 노선(신설)을 만든다. 범주·분류는 상위 계획 분류가 분명할 때만, 모르면 비움(0065)
- * - upgrade_segment: 개량·공용 연결만 있는데 자체 선형·신설 역이 있음 → 개량 구간 노선(합칠 노선 = 개량 대상 첫 노선)을 만든다(확인 필요)
- * - skip: 개통·폐기 단계의 연결 없는 계획(선형 없음), 개량류 이름(전철화·복선·고속화·지하화·이전·복원 …), 기존 노선과 이름이 같음, 역·시설 사업
+ * - upgrade_segment: 개통 전 개량 계획(개량 연결, 또는 연결 없이 개량류 이름·기존 노선과 같은 이름) → 개량 구간 노선(합칠 노선 = 개량 대상 첫 노선)을
+ *           만든다. 자체 선형·신설 역이 없어도 만든다(2026-11-30 사용자 결정 — 개량은 일부 기존선 + 일부 신설 선로라 결국 별도 노선이 필요).
+ *           선로 공용 연결만 있으면 자체 선형·신설 역이 있을 때만
+ * - skip: 개통 단계의 개량·연결 없는 계획, 개량 대상 노선을 찾지 못한 개량류 이름, 역·시설 사업
  * 예외 지정(overrides)이 분류보다 앞선다.
  */
 import type { EntityType } from '@k-raildex/contracts';
@@ -173,23 +175,30 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
     else if (others.length && others.every((l) => l.role === 'replaces'))
       // 기존 노선을 대체하는 신선: 자체 선형이 있으면 신설 노선(합칠 노선 없음)
       action = hasMapData ? 'new' : 'skip';
-    else if (others.length) action = hasMapData ? 'upgrade_segment' : 'skip';
     else if (pr.stage === 'opened') action = 'skip';
+    else if (others.some((l) => l.role === 'upgrades')) action = 'upgrade_segment';
+    else if (others.length) action = hasMapData ? 'upgrade_segment' : 'skip';
     else if (UPGRADE_NAME.test(String(plan.name_ko))) {
-      // 개량류: 노선을 새로 만들지 않는다. 다만 자체 선형이 있으면 본 노선(이름 첫 낱말)을 찾아 개량 구간 노선으로 보존(확인 필요)
+      // 개량류 이름(연결 없음): 이름 첫 낱말로 개량 대상 노선을 찾아 개량 구간 노선을 만든다
       const first = byNorm.get(norm(String(plan.name_ko).split(/\s+/)[0]!)) ?? [];
-      if (hasMapData && first.length === 1) {
+      if (first.length === 1) {
         action = 'upgrade_segment';
         parent = first[0]!;
+        row.warnings.push(`개량류 이름 — 개량 대상 노선을 이름으로 찾음(${parent})`);
       } else {
         action = 'skip';
-        row.warnings.push('개량류 이름 — 노선을 만들지 않음(신설이면 예외 지정)');
+        row.warnings.push('개량류 이름인데 개량 대상 노선을 찾지 못함 — 예외 지정 필요');
       }
     } else if (byNorm.has(norm(String(plan.name_ko)))) {
-      action = 'skip';
-      row.warnings.push(
-        `기존 노선과 이름이 같음(${byNorm.get(norm(String(plan.name_ko)))!.join(', ')}) — 개량 사업으로 보임`,
-      );
+      const same = byNorm.get(norm(String(plan.name_ko)))!;
+      if (same.length === 1) {
+        action = 'upgrade_segment';
+        parent = same[0]!;
+        row.warnings.push(`기존 노선과 이름이 같음(${parent}) — 그 노선의 개량 구간으로 봄`);
+      } else {
+        action = 'skip';
+        row.warnings.push(`기존 노선과 이름이 같음(${same.join(', ')}) — 개량 대상 노선 지정 필요`);
+      }
     } else if (/연장/.test(String(plan.name_ko))) {
       const name = String(plan.name_ko);
       const cands = uniq(
@@ -338,7 +347,7 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
         row.warnings.push('공사 단계인데 범주·분류를 몰라 상태를 비움(계산 = 계획) — 범주·분류를 채우고 공사 중으로');
       }
       ops.push({ op: 'create', entity_type: 'line', data });
-      if (action === 'segment' && (pr.stage === 'construction' || pr.stage === 'trial_run'))
+      if (action !== 'new' && (pr.stage === 'construction' || pr.stage === 'trial_run'))
         constructionSegments.push({ parent: p!.id, data, row });
       row.line_ids = [id];
       row.done.push(
@@ -361,15 +370,16 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
       const role = action === 'segment' ? 'extends' : 'new';
       newLinks = [...newLinks, { line_id: id, role }];
       ops.push({ op: 'update', entity_type: 'plan', id: pr.id, data: { lines: newLinks } });
-      if (action === 'upgrade_segment')
-        row.warnings.push('개량·공용 계획의 자체 선형 — 개량 구간 노선으로 만들었음(확인 필요)');
+      const upgradeTargets = uniq(newLinks.filter((l) => l.role === 'upgrades').map((l) => String(l.line_id)));
+      if (action === 'upgrade_segment' && upgradeTargets.length > 1)
+        row.warnings.push(`개량 대상 노선이 여럿(${upgradeTargets.join(', ')}) — 합칠 노선 ${p!.id} 확인`);
     } else if (hasMapData && !ov) {
       row.warnings.push('선형·OSM 대응·신설 역이 있는데 옮길 노선이 없음 — LG.5 에서 버려짐(예외 지정 필요)');
     }
     rows.push(row);
   }
-  // 공사 단계 연장: 본 노선의 공사 선로를 구간 노선 OSM 대응(way_ids)으로 옮기고 본 노선에서는 뺀다(exclude_way_ids).
-  // 한 본 노선에 공사 단계 연장이 하나뿐일 때만 — 여럿이면 어느 구간의 선로인지 알 수 없어 직접 나눈다
+  // 공사 단계 연장·개량: 본 노선의 공사 선로를 구간 노선 OSM 대응(way_ids)으로 옮기고 본 노선에서는 뺀다(exclude_way_ids).
+  // 한 본 노선에 공사 단계 구간 노선이 하나뿐이고 다른 공사 단계 계획도 없을 때만 — 아니면 어느 구간의 선로인지 알 수 없어 직접 나눈다
   const segCount = new Map<string, number>();
   for (const c of constructionSegments) segCount.set(c.parent, (segCount.get(c.parent) ?? 0) + 1);
   for (const c of constructionSegments) {
@@ -394,7 +404,7 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
     }
     if (segCount.get(c.parent)! > 1) {
       c.row.warnings.push(
-        `본 노선 ${c.parent} 에 공사 단계 연장이 여럿 — 공사 선로 ${ways.length}개를 직접 나눠 옮겨야 함`,
+        `본 노선 ${c.parent} 에 공사 단계 연장·개량이 여럿 — 공사 선로 ${ways.length}개를 직접 나눠 옮겨야 함`,
       );
       continue;
     }
@@ -463,7 +473,7 @@ export function lgReportMarkdown(plan: LgMigrationPlan): string {
     attach: '기존 계획 노선에 붙임',
     segment: '연장 구간 노선을 만듦',
     new: '계획안 노선(신설)을 만듦',
-    upgrade_segment: '개량 구간 노선을 만듦(확인 필요)',
+    upgrade_segment: '개량 구간 노선을 만듦',
     skip: '건너뜀',
   };
   const out: string[] = ['# LG 이관 미리 보기', ''];
