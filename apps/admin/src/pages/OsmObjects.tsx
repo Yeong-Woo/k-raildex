@@ -20,23 +20,13 @@ import { LinkPanel, unlinkPlan, useOsmMapWrite } from './OsmObjectLink';
 
 import type { ViewSpec } from '../map/OsmObjectMap';
 const OsmObjectMap = lazy(() => import('../map/OsmObjectMap'));
-/** OSM 역 객체 종류(osm.feature.kind — 나머지는 시설 분류) */
-const STATION_FEATURE_KINDS = [
-  'station',
-  'halt',
-  'tram_stop',
-  'station_construction',
-  'station_proposed',
-  'station_disused',
-];
-
-type Category = 'station' | 'line' | 'way' | 'proposed' | 'facility';
+// 역·시설(feature, 2026-11-30): 신호소·신호장도 우리 분류로는 역이라 OSM 역·시설 객체를 한 분류로 보고 역 그룹·시설 어느 쪽으로도 잇는다
+type Category = 'feature' | 'line' | 'way' | 'proposed';
 const CATEGORIES: [Category, string][] = [
-  ['station', '역'],
+  ['feature', '역·시설'],
   ['line', '노선'],
   ['way', '선로 묶음'],
   ['proposed', '계획 선로'],
-  ['facility', '시설'],
 ];
 const LIMIT = 100;
 /** 노선 relation 의 route 태그 */
@@ -111,8 +101,7 @@ const LINK_SOURCE: Record<string, Record<string, [string, string]>> = {
 };
 /** 연결이 없을 때 어디서 잇는지 */
 const LINK_HOW: Record<Category, string> = {
-  station: '역 그룹 상세 [OSM] 탭에서 지정하면 이어집니다',
-  facility: '시설 상세 [OSM] 탭에서 지정하면 이어집니다',
+  feature: '아래 [우리 데이터와 연결]에서 역 그룹·시설을 고르거나, 역 그룹·시설 상세 [OSM] 탭에서 지정하면 이어집니다',
   line: '노선 OSM 대응에 relation id 를 넣으면 이어집니다(OSM 수집 → OSM 매핑 점검)',
   way: '노선 OSM 대응에 선로 id(way_ids)나 선로 이름(way_names)을 넣으면 이어집니다 — 아래 [우리 데이터와 연결]',
   proposed:
@@ -120,10 +109,8 @@ const LINK_HOW: Record<Category, string> = {
 };
 /** 필터 줄 아래 설명: "연결 있음"의 뜻 */
 const MATCH_HELP: Record<Category, string> = {
-  station:
-    '연결 = 우리 역 그룹과 이어진 OSM 역 — 역 그룹 [OSM] 탭에서 지정했거나, 이름("역" 떼고)이 같고 반경(기본 500m) 안이라 자동으로 이어진 것',
-  facility:
-    '연결 = 우리 시설과 이어진 OSM 객체 — 시설 [OSM] 탭에서 지정했거나, 시설 좌표가 객체 영역 안이거나, 이름이 같고 반경 안인 것',
+  feature:
+    '역·시설 = OSM 역·신호소·차량기지·선로 구역 등 점·영역 객체(신호소·신호장도 우리 분류로는 역이라 한 분류로 본다). 연결 = 우리 역 그룹·시설과 이어진 것 — [OSM] 탭이나 아래 [우리 데이터와 연결]에서 지정했거나, 역 그룹은 이름("역" 떼고)이 같고 반경(기본 500m) 안, 시설은 좌표가 객체 영역 안이거나 이름이 같고 반경 안이라 자동으로 이어진 것',
   line: '연결 = 우리 노선과 이어진 relation — OSM 대응에 relation id 를 지정했거나, 구성 선로가 그 노선 선형에 쓰인 것(선로 공유). relation 에 들지 않은 선로는 [선로 묶음]에서 찾는다',
   way: '선로 묶음 = 이름 있는 OSM 선로(계획 선로 제외)를 이름별로 묶은 것 — relation 없이 way 몇 개로 된 노선(공사 중 신선 등)도 여기서 찾는다("relation 밖" = relation 에 들지 않은 선로 수). 연결 = 그 선로가 배정된 노선(선로 id·선로 이름 지정 또는 relation·이름 공유)',
   proposed:
@@ -455,7 +442,7 @@ function Detail({
 export function OsmObjects() {
   const search = useSearch({ from: '/osm' });
   const navigate = useNavigate({ from: '/osm' });
-  const cat: Category = search.cat ?? 'station';
+  const cat: Category = search.cat ?? 'feature';
   const offset = search.offset ?? 0;
   const [q, setQ] = useState(search.q ?? '');
   const [highlightWay, setHighlightWay] = useState<number | null>(null);
@@ -508,11 +495,9 @@ export function OsmObjects() {
   // 선로 묶음·계획 선로 = 그 선로가 든 묶음(세부 조회가 묶음으로 찾아 준다)
   const mapView = useMemo<ViewSpec>(
     () =>
-      cat === 'station' || cat === 'facility'
+      cat === 'feature'
         ? {
             kind: 'points',
-            pointKinds: STATION_FEATURE_KINDS,
-            pointKindsExclude: cat === 'facility',
             onPick: (p) => typeof p.ref === 'string' && select(p.ref),
           }
         : {

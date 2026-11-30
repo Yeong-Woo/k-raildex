@@ -12,7 +12,11 @@ import type { Queryable } from './db';
 import { DomainError } from './errors';
 import type { FeatureCollection } from './map';
 
-export const OSM_OBJECT_CATEGORIES = ['station', 'line', 'way', 'proposed', 'facility'] as const;
+/**
+ * feature = 역·시설(2026-11-30 사용자 지시 — 신호소·신호장도 우리 분류로는 역이라 OSM 역·시설 객체를 한 분류로 보고 역 그룹·시설 어느 쪽으로도 잇는다).
+ * station·facility 는 옛 주소·API 호환으로 남긴다(같은 객체를 종류로 나눠 본다)
+ */
+export const OSM_OBJECT_CATEGORIES = ['feature', 'station', 'line', 'way', 'proposed', 'facility'] as const;
 export type OsmObjectCategory = (typeof OSM_OBJECT_CATEGORIES)[number];
 
 /** 역 그룹 대응(osm.v_station_feature_calc)이 보는 역 종류와 같다 */
@@ -137,7 +141,14 @@ export interface OsmObjectDetail {
 }
 
 const FEATURE_KIND_COND = (category: OsmObjectCategory) =>
-  category === 'station' ? 'f.kind = ANY ($1::text[])' : 'NOT (f.kind = ANY ($1::text[]))';
+  category === 'feature'
+    ? '($1::text[] IS NOT NULL)'
+    : category === 'station'
+      ? 'f.kind = ANY ($1::text[])'
+      : 'NOT (f.kind = ANY ($1::text[]))';
+/** 역·시설 객체를 기본으로 이을 우리 개체: OSM 역 종류·신호소(signal_box — 우리 분류로는 신호장·신호소 = 역) → 역 그룹, 그 밖 → 시설 */
+export const osmFeatureDefaultTarget = (kind: string): 'station' | 'facility' =>
+  (OSM_STATION_KINDS as readonly string[]).includes(kind) || kind === 'signal_box' ? 'station' : 'facility';
 
 function badQuery(message: string): DomainError {
   return new DomainError('validation', message, { violations: [{ rule: 'query', path: 'query', message }] });
@@ -710,6 +721,8 @@ export interface OsmLinkCandidate {
 
 /** 분류별 연결할 수 있는 우리 개체 종류(첫째가 기본) */
 export const OSM_LINK_TARGETS: Record<OsmObjectCategory, OsmLinkTargetType[]> = {
+  // 역·시설: 역 그룹·시설 어느 쪽으로도(기본은 객체 종류로 — osmFeatureDefaultTarget)
+  feature: ['station', 'facility'],
   station: ['station'],
   facility: ['facility'],
   line: ['line'],
@@ -728,7 +741,8 @@ export async function osmLinkCandidates(
   opts: { type?: OsmLinkTargetType | null; q?: string | null; limit?: number } = {},
 ): Promise<{ items: OsmLinkCandidate[] }> {
   const detail = await osmObject(db, category, ref);
-  const type = opts.type ?? OSM_LINK_TARGETS[category][0]!;
+  const type =
+    opts.type ?? (category === 'feature' ? osmFeatureDefaultTarget(detail.item.kind) : OSM_LINK_TARGETS[category][0]!);
   if (!OSM_LINK_TARGETS[category].includes(type))
     throw badQuery(`${category} 는 ${OSM_LINK_TARGETS[category].join('·')} 와만 연결`);
   const limit = Math.min(Math.max(1, opts.limit ?? 10), 30);

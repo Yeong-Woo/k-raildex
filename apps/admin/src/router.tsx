@@ -109,7 +109,8 @@ export interface OsmSearch {
   view?: 'objects' | 'mapping';
   /** OSM 매핑 점검: 고른 노선 */
   line?: string;
-  cat?: 'station' | 'line' | 'way' | 'proposed' | 'facility';
+  /** feature = 역·시설(2026-11-30 하나로 묶음 — 옛 주소 cat=station·facility 는 feature 로) */
+  cat?: 'feature' | 'line' | 'way' | 'proposed';
   ref?: string;
   q?: string;
   kind?: string;
@@ -126,9 +127,11 @@ const osmRuns = createRoute({
     view: s.view === 'objects' || s.view === 'mapping' ? s.view : undefined,
     line: str(s.line),
     cat:
-      s.cat === 'station' || s.cat === 'line' || s.cat === 'way' || s.cat === 'proposed' || s.cat === 'facility'
-        ? s.cat
-        : undefined,
+      s.cat === 'station' || s.cat === 'facility' || s.cat === 'feature'
+        ? 'feature'
+        : s.cat === 'line' || s.cat === 'way' || s.cat === 'proposed'
+          ? s.cat
+          : undefined,
     ref: str(s.ref),
     q: str(s.q),
     kind: str(s.kind),

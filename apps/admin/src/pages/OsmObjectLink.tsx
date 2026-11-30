@@ -4,7 +4,7 @@
  * 도메인 적용기를 거쳐 변경 이력에 남는다. OSM 좌표는 저장하지 않고 OSM id·참조만(C-5).
  *
  * 분류별로 무엇을 고치나:
- * - 역·시설: 그 개체 osm_map.feature_refs 에 객체 ref 를 넣고 exclude_refs 에서 뺀다. 끊기 = feature_refs 에서 빼고 exclude_refs 에 넣음
+ * - 역·시설(한 분류 — 역 그룹·시설 어느 쪽으로도, 기본은 객체 종류로): 그 개체 osm_map.feature_refs 에 객체 ref 를 넣고 exclude_refs 에서 뺀다. 끊기 = feature_refs 에서 빼고 exclude_refs 에 넣음
  * - 노선 relation → 노선: osm_map.relation_ids 에 relation id. 끊기 = relation_ids 에서 뺌(선로 공유는 그 노선 OSM 대응에서 정리)
  * - 계획 선로 → 착공 전 노선(계획·계획안, LG-5): osm_map.way_ids 에 묶음 선로 id(이름·범위 상자와 무관하게 정확히), exclude_way_ids 에서 뺌.
  *   끊기 = way_ids·way_names 에서 빼고 exclude_way_ids 에 넣음(이름 자동·relation 으로 다시 잡히지 않게)
@@ -19,21 +19,25 @@ import { Link2 } from 'lucide-react';
 import type { OsmLinkCandidate, OsmObjectDetail, OsmObjectMatch } from '@k-raildex/domain';
 import { api, errorText, qs, type EntityResponse } from '../lib/api';
 
-export type LinkCategory = 'station' | 'line' | 'way' | 'proposed' | 'facility';
+export type LinkCategory = 'feature' | 'line' | 'way' | 'proposed';
 type TargetType = OsmLinkCandidate['type'];
 type OsmMap = Record<string, unknown>;
 
 const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
-  station: [['station', '역 그룹']],
-  facility: [['facility', '시설']],
+  feature: [
+    ['station', '역 그룹'],
+    ['facility', '시설'],
+  ],
   line: [['line', '노선']],
   way: [['line', '노선']],
   proposed: [['line', '노선(착공 전)']],
 };
 /** 연결하면 어디에 무엇이 들어가는지 */
 const SAVES: Record<LinkCategory, Partial<Record<TargetType, string>>> = {
-  station: { station: '역 그룹 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다' },
-  facility: { facility: '시설 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다' },
+  feature: {
+    station: '역 그룹 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다',
+    facility: '시설 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다',
+  },
   line: {
     line: '노선 OSM 대응(relation_ids)에 이 relation id 를 넣습니다 — 구성 선로가 노선 선형이 됩니다(착공 전 노선은 계획 선로도)',
   },
@@ -57,7 +61,7 @@ async function patchOsmMap(type: TargetType, id: string, fn: (m: OsmMap) => OsmM
 /** 이 OSM 객체를 그 개체 osm_map 에 넣는 변환 */
 function linkFn(cat: LinkCategory, detail: OsmObjectDetail): (m: OsmMap) => OsmMap {
   const it = detail.item;
-  if (cat === 'station' || cat === 'facility')
+  if (cat === 'feature')
     return (m) => ({
       ...m,
       feature_refs: uniq([...arr<string>(m.feature_refs), it.ref]),
@@ -163,9 +167,25 @@ const statusText = (type: TargetType, s: string | null) =>
         ? codeLabel('status', s)
         : s;
 
+/**
+ * 역·시설 객체를 기본으로 이을 우리 개체(도메인 osmFeatureDefaultTarget 과 같은 규칙):
+ * OSM 역 종류·신호소(signal_box — 우리 분류로는 신호장·신호소 = 역) → 역 그룹, 그 밖(차량기지·선로 구역 등) → 시설
+ */
+const STATION_LIKE_KINDS = [
+  'station',
+  'halt',
+  'tram_stop',
+  'station_construction',
+  'station_proposed',
+  'station_disused',
+  'signal_box',
+];
+const defaultTarget = (cat: LinkCategory, detail: OsmObjectDetail): TargetType =>
+  cat === 'feature' ? (STATION_LIKE_KINDS.includes(detail.item.kind) ? 'station' : 'facility') : TARGETS[cat][0]![0];
+
 export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjectDetail }) {
   const targets = TARGETS[cat];
-  const [type, setType] = useState<TargetType>(targets[0]![0]);
+  const [type, setType] = useState<TargetType>(() => defaultTarget(cat, detail));
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -173,7 +193,7 @@ export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjec
     return () => clearTimeout(t);
   }, [input]);
   useEffect(() => {
-    setType(targets[0]![0]);
+    setType(defaultTarget(cat, detail));
     setInput('');
   }, [detail.item.ref]);
   const ref = detail.item.ref;
@@ -218,7 +238,7 @@ export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjec
       <p className="text-fg-muted">
         {q
           ? `"${q}" 검색 결과`
-          : cat === 'station' || cat === 'facility'
+          : cat === 'feature'
             ? `추천: 둘레 5km 안 ${label} — 이름이 같은 것 먼저, 가까운 순`
             : `추천: 이름이 비슷한 ${label} 순`}
         . {SAVES[cat][type]}(변경 이력에 남고 되돌릴 수 있음).

@@ -193,8 +193,12 @@ test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, �
   const lineBefore = (await osmMap(page, 'line', 'line-fx-ext')).data.osm_map;
   try {
     // 역: 이름이 다른 OSM 역 → 둘레 추천에 "나"(약 15m) → 연결
+    // 옛 주소 cat=station 은 역·시설(feature)로 — 역 객체는 역 그룹이 기본, 시설로도 잇을 수 있다
     await page.goto('/osm?view=objects&cat=station&ref=n880003');
     const panel = page.getByTestId('osm-link-panel');
+    await expect(page.getByTestId('osm-object-cat-feature')).toHaveClass(/border-primary/);
+    await expect(panel.getByTestId('osm-link-target-station')).toHaveClass(/border-primary/);
+    await expect(panel.getByTestId('osm-link-target-facility')).toBeVisible();
     const cand = panel.getByTestId('osm-link-candidate').filter({ hasText: 'stn-fx-b' });
     await expect(cand).toContainText('m');
     await cand.getByTestId('osm-link-add').click();

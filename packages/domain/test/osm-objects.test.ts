@@ -293,3 +293,17 @@ describe('연결 후보 검색은 띄어쓰기를 무시한다(2026-11-30)', () 
     expect(ln.items.map((i) => i.id)).toContain('line-fx-one');
   });
 });
+
+describe('역·시설 한 분류(feature, 2026-11-30)', () => {
+  it('역·시설 객체를 모두 보고, 역 그룹·시설 어느 쪽으로도 후보를 찾는다', async () => {
+    const all = await osmObjects(db, { category: 'feature' });
+    const st = await osmObjects(db, { category: 'station' });
+    const fa = await osmObjects(db, { category: 'facility' });
+    expect(all.total).toBe(st.total + fa.total);
+    const def = await osmLinkCandidates(db, 'feature', 'n2', { q: '가' });
+    expect(def.items[0]?.type).toBe('station');
+    const asFacility = await osmLinkCandidates(db, 'feature', 'n2', { type: 'facility' });
+    expect(asFacility.items.every((i) => i.type === 'facility')).toBe(true);
+    await expect(osmLinkCandidates(db, 'feature', 'n2', { type: 'line' })).rejects.toThrow();
+  });
+});
