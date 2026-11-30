@@ -115,3 +115,45 @@ export function stationStatus(lineStations: LineStationLike[], own: StationStatu
   }
   return { status, opened, closed };
 }
+
+// ---------------------------------------------------------------------------
+// LG(0064): 노선 상태·표시 선형 고르기 — v_line_status·v_line_shape 와 같은 규칙(교차 시험 lg-views.test.ts)
+// ---------------------------------------------------------------------------
+
+export interface BuildLinkLike {
+  /** 계획-노선 역할 */
+  role: Code<'planLineRole'>;
+  /** 안 탈락(날짜가 있으면 탈락) */
+  dropped: FuzzyDate | null;
+  /** 계획 현재 단계(없으면 null) */
+  planStage: Stage | null;
+}
+
+/** 노선 상태(LG-2): 저장값이 있으면 그것, 비었으면 신설·연장 연결 중 살아 있는(미탈락·계획 폐기 아님) 것이 있으면 planned, 없으면 abandoned */
+export function lineStatus(stored: Status | null, links: BuildLinkLike[]): Status {
+  if (stored) return stored;
+  const alive = links.some(
+    (l) => (l.role === 'new' || l.role === 'extends') && l.dropped == null && l.planStage !== 'abandoned',
+  );
+  return alive ? 'planned' : 'abandoned';
+}
+
+/** 노선 선형 출처 기본 우선순위(LG-9) */
+export const LINE_GEOMETRY_PRIORITY: readonly Code<'lineGeometrySource'>[] = [
+  'osm',
+  'osm_construction',
+  'official',
+  'traced',
+  'osm_proposed',
+  'schematic',
+];
+
+/** 표시 선형 출처 고르기: 수동 지정이 후보에 있으면 그것, 아니면 기본 우선순위의 첫 후보. 후보가 없으면 null */
+export function pickLineShape(
+  candidates: readonly Code<'lineGeometrySource'>[],
+  manual: Code<'lineGeometrySource'> | null,
+): { source: Code<'lineGeometrySource'>; manual: boolean } | null {
+  if (manual && candidates.includes(manual)) return { source: manual, manual: true };
+  const source = LINE_GEOMETRY_PRIORITY.find((s) => candidates.includes(s));
+  return source ? { source, manual: false } : null;
+}

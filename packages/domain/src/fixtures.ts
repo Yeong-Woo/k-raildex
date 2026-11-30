@@ -267,6 +267,7 @@ export function fixtureOps(): Op[] {
 /**
  * LG 재설계(0063, docs/03-data-model.md 4-7-1절) 픽스처 — fixtureOps() 뒤에 적용한다. 기존 시험의 건수를 바꾸지 않게 따로 둔다.
  * - plan-fx-alt: 노선 두 안(line-fx-alt-a 대표 A안 · line-fx-alt-b B안), 둘 다 착공 전(상태 비움)이고 역 그룹 stn-fx-a 를 함께 쓴다
+ *   (정거장은 노선마다). 신설 역 그룹 stn-fx-new 는 A안에만
  * - plan-fx-seg: 시험 1호선 연장 구간 노선(line-fx-one-seg, 합칠 노선 = line-fx-one), 착공 전
  */
 export function lgFixtureOps(): Op[] {
@@ -304,7 +305,25 @@ export function lgFixtureOps(): Op[] {
     geom: { type: 'MultiLineString', coordinates: [coords] },
     source_id: SRC,
   });
+  const ls = (id: string, line: string, stn: string, seq: number): Op => ({
+    op: 'create',
+    entity_type: 'line_station',
+    data: { id, line_id: line, station_id: stn, seq, status: 'planned' },
+  });
   return [
+    {
+      op: 'create',
+      entity_type: 'station',
+      data: {
+        id: 'stn-fx-new',
+        name_ko: '시험신설',
+        region_code: '11',
+        geom: { lat: 37.52, lng: 127.02 },
+        coord_source: 'official',
+        checked_at: D,
+        sources: src,
+      },
+    },
     planLine('line-fx-alt-a', '시험 신선', {
       alternative_name: 'A안',
       geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-a', 'stn-fx-c'], source_id: SRC }],
@@ -330,6 +349,10 @@ export function lgFixtureOps(): Op[] {
         ]),
       ],
     }),
+    // 두 안이 역 그룹 stn-fx-a 를 함께 쓴다(정거장은 노선마다), 신설 역 그룹 stn-fx-new 는 A안에만
+    ls('ls-fx-alt-a--fx-a', 'line-fx-alt-a', 'stn-fx-a', 1),
+    ls('ls-fx-alt-a--fx-new', 'line-fx-alt-a', 'stn-fx-new', 2),
+    ls('ls-fx-alt-b--fx-a', 'line-fx-alt-b', 'stn-fx-a', 1),
     plan('plan-fx-alt', '시험 신선 사업', [
       { line_id: 'line-fx-alt-a', role: 'new', representative_note: '시험: 예타 보고서 대안 1' },
       { line_id: 'line-fx-alt-b', role: 'new', is_representative: false },
