@@ -337,7 +337,7 @@ describe('계획', () => {
       expect.objectContaining({ line_id: 'line-one', role: 'upgrades' }),
       expect.objectContaining({ line_id: 'line-two', role: 'new' }),
     ]);
-    expect(out.stations).toEqual([{ station_id: 'stn-ga', role: 'existing' }]);
+    expect('stations' in out).toBe(false); // LG(0066): 계획 역은 노선 정거장으로
     expect(out.watch_keywords).toEqual(['연장선']);
     expect(out.is_national).toBe(true);
     expect(entityContracts.plan.create.safeParse(out).success).toBe(true);

@@ -1,6 +1,6 @@
 /**
- * 지도 도구(FR-ADM-050·073·074): 노선 편집(역 점 클릭 → 정거장 추가·저장) · 계획 선형 편집(경유역 클릭 → schematic 저장) ·
- * OSM 매핑 점검(way 클릭 → relation 추가).
+ * 지도 도구(FR-ADM-050·073·074): 노선 편집(역 점 클릭 → 정거장 추가·저장) · 미래 노선 편집(LG — 계획의 노선을 골라 경유역 클릭 →
+ * 노선 schematic 선형 저장, 표시 선형 출처 지정) · OSM 매핑 점검(way 클릭 → relation 추가).
  * 전역 준비는 픽스처만 넣으므로(OSM 없음) 작은 OSM 추출을 E2E DB 에 직접 넣는다(osm 스키마만 — 자체 데이터는 API 로만 바꾼다).
  */
 import { createRequire } from 'node:module';
@@ -127,66 +127,192 @@ test.afterAll(async () => {
   );
 });
 
-test('계획 선형 편집: 지도에서 경유역을 차례로 클릭해 schematic 선형을 저장한다', async ({ page }) => {
-  const api = process.env.E2E_API_URL;
-  const before = (await (await page.request.get(`${api}/v1/admin/plan/plan-fx-withdrawn`)).json()) as {
-    data: { geometries: unknown[] };
-  };
-  expect(before.data.geometries).toEqual([]);
+/** 노선 자체 선형(읽기 응답) → 계약 필드만 */
+type OwnGeom = {
+  kind: string;
+  via_station_ids?: string[] | null;
+  geom?: unknown;
+  accuracy_m?: number | null;
+  method_note?: string | null;
+  source_id: string;
+  note?: string | null;
+};
+const contractGeom = (g: OwnGeom) => ({
+  kind: g.kind,
+  via_station_ids: g.via_station_ids ?? null,
+  geom: g.geom ?? null,
+  accuracy_m: g.accuracy_m ?? null,
+  method_note: g.method_note ?? null,
+  source_id: g.source_id,
+  note: g.note ?? null,
+});
 
+test('미래 노선 편집: 신설·연장 노선이 없는 계획은 노선을 먼저 더하라고 안내한다', async ({ page }) => {
   await page.goto('/map?tool=geometry&plan=plan-fx-withdrawn');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
   await expect(page.getByTestId('plan-shape')).toBeVisible();
-  await page.getByRole('button', { name: '개략(경유역)' }).click();
-  const draft = page.getByTestId('geometry-draft');
-  await expect(draft).toBeVisible();
-
-  // 역 범위로 옮긴 뒤 가·나·다 순서로 클릭
-  await waitMapReady(page, 'stations');
-  await page.evaluate(() =>
-    (window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord; zoom: number }): void } }).__kraildexMap.jumpTo(
-      { center: [127.05, 37.475], zoom: 11 },
-    ),
+  const empty = page.getByTestId('plan-no-lines');
+  await expect(empty).toContainText('노선과 역할');
+  await expect(empty).toContainText('새 노선 만들기');
+  await expect(empty.getByRole('link', { name: '계획 편집 열기' })).toHaveAttribute(
+    'href',
+    /\/data\/plan\/plan-fx-withdrawn/,
   );
-  await waitMapReady(page, 'stations');
-  for (const c of [
-    [127.0, 37.5],
-    [127.05, 37.48],
-    [127.1, 37.45],
-  ] as Coord[])
-    await clickLngLat(page, 'geometry-map', c);
-  const via = draft.getByTestId('via-list').locator('li');
-  await expect(via).toHaveCount(3);
-  await expect(via.first()).toContainText('stn-fx-a');
-  await expect(via.last()).toContainText('stn-fx-c');
-  await expect(draft.getByTestId('draft-length')).toContainText(/길이 1[0-9]\.\d\dkm/);
+  // 편집할 노선이 없으므로 선형 편집 도구도 없다
+  await expect(page.getByTestId('line-selected')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '개략(경유역)' })).toHaveCount(0);
+});
 
-  // 되돌리기 → 다시 클릭
-  await draft.getByRole('button', { name: '되돌리기' }).click();
-  await expect(via).toHaveCount(2);
-  await clickLngLat(page, 'geometry-map', [127.1, 37.45]);
-  await expect(via).toHaveCount(3);
+test('미래 노선 편집: 계획의 노선에 경유역을 클릭해 schematic 선형을 저장하고 표시 선형 출처를 지정한다', async ({
+  page,
+}) => {
+  const api = process.env.E2E_API_URL;
+  const LINE = 'line-fx-replace';
+  const lineOf = async () =>
+    (await (await page.request.get(`${api}/v1/admin/line/${LINE}`)).json()) as {
+      version: number;
+      data: { geometries: OwnGeom[]; geometry_source: string | null; geometry_source_note: string | null };
+    };
+  const before = await lineOf();
+  // 픽스처: 대체 신선 노선은 도면 추출 선형 하나
+  expect(before.data.geometries).toHaveLength(1);
+  expect(before.data.geometries[0]!.kind).toBe('traced');
+  page.on('dialog', (d) => void d.accept());
+  try {
+    await page.goto('/map?tool=geometry&plan=plan-fx-replace');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+    await expect(page.getByTestId('plan-shape')).toBeVisible();
+    // 계획의 신설·연장 노선만(대체 role 의 line-fx-two 는 빠진다) — 첫 대표 노선을 기본으로 고른다
+    const rows = page.getByTestId('plan-line-row');
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('신설');
+    await expect(rows.first()).toContainText('시험 2호선 대체 신선');
+    await expect(rows.first()).toContainText('대표');
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('line-selected')).toContainText('시험 2호선 대체 신선');
+    await expect(page.getByTestId('line-geometry-row')).toHaveCount(1);
+    await expect(page.getByTestId('line-shape')).toContainText('도면 추출');
 
-  // 출처 없이는 저장 불가
-  await expect(draft.getByTestId('draft-problems')).toContainText('출처');
-  await expect(draft.getByRole('button', { name: '선형 저장' })).toBeDisabled();
-  await pickRef(page, draft.getByTestId('geometry-source'), '시험', /시험용 고시/);
-  await draft.getByLabel('방법 메모').fill('E2E 경유역 클릭');
-  await draft.getByRole('button', { name: '선형 저장' }).click();
-  await expect(toast(page, '계획 선형을 저장했습니다')).toBeVisible();
-  await expect(page.getByTestId('plan-geometry-row')).toHaveCount(1);
-  await expect(page.getByTestId('plan-shape')).toContainText('선형 미확정(개략)');
+    await page.getByRole('button', { name: '개략(경유역)' }).click();
+    const draft = page.getByTestId('geometry-draft');
+    await expect(draft).toBeVisible();
 
-  const after = (await (await page.request.get(`${api}/v1/admin/plan/plan-fx-withdrawn`)).json()) as {
-    data: { geometries: { kind: string; via_station_ids: string[]; method_note: string; source_id: string }[] };
-  };
-  expect(after.data.geometries).toHaveLength(1);
-  expect(after.data.geometries[0]).toMatchObject({
-    kind: 'schematic',
-    via_station_ids: ['stn-fx-a', 'stn-fx-b', 'stn-fx-c'],
-    method_note: 'E2E 경유역 클릭',
-    source_id: 'src-fixture-notice',
-  });
+    // 역 범위로 옮긴 뒤 가·나·다 순서로 클릭
+    await waitMapReady(page, 'stations');
+    await page.evaluate(() =>
+      (
+        window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord; zoom: number }): void } }
+      ).__kraildexMap.jumpTo({ center: [127.05, 37.475], zoom: 11 }),
+    );
+    await waitMapReady(page, 'stations');
+    for (const c of [
+      [127.0, 37.5],
+      [127.05, 37.48],
+      [127.1, 37.45],
+    ] as Coord[])
+      await clickLngLat(page, 'geometry-map', c);
+    const via = draft.getByTestId('via-list').locator('li');
+    await expect(via).toHaveCount(3);
+    await expect(via.first()).toContainText('stn-fx-a');
+    await expect(via.last()).toContainText('stn-fx-c');
+    await expect(draft.getByTestId('draft-length')).toContainText(/길이 1[0-9]\.\d\dkm/);
+
+    // 되돌리기 → 다시 클릭
+    await draft.getByRole('button', { name: '되돌리기' }).click();
+    await expect(via).toHaveCount(2);
+    await clickLngLat(page, 'geometry-map', [127.1, 37.45]);
+    await expect(via).toHaveCount(3);
+
+    // 출처 없이는 저장 불가
+    await expect(draft.getByTestId('draft-problems')).toContainText('출처');
+    await expect(draft.getByRole('button', { name: '선형 저장' })).toBeDisabled();
+    await pickRef(page, draft.getByTestId('geometry-source'), '시험', /시험용 고시/);
+    await draft.getByLabel('방법 메모').fill('E2E 경유역 클릭');
+    await draft.getByRole('button', { name: '선형 저장' }).click();
+    await expect(toast(page, '노선 선형을 저장했습니다')).toBeVisible();
+    await expect(page.getByTestId('line-geometry-row')).toHaveCount(2);
+    // 기본 우선순위: 도면 추출 > 개략 — 표시 선형은 그대로
+    await expect(page.getByTestId('line-shape')).toContainText('도면 추출');
+    await expect(page.getByTestId('line-shape')).not.toContainText('수동 지정');
+
+    // 노선에 저장된다(계획은 선형을 갖지 않는다)
+    const after = await lineOf();
+    expect(after.data.geometries).toHaveLength(2);
+    expect(after.data.geometries[1]).toMatchObject({
+      kind: 'schematic',
+      via_station_ids: ['stn-fx-a', 'stn-fx-b', 'stn-fx-c'],
+      method_note: 'E2E 경유역 클릭',
+      source_id: 'src-fixture-notice',
+    });
+
+    // 표시 선형 출처 수동 지정(LG-9) — 근거가 있어야 저장
+    const src = page.getByTestId('line-geometry-source');
+    await src.getByLabel('표시 선형 출처', { exact: true }).selectOption('schematic');
+    await expect(src.getByRole('button', { name: '출처 저장' })).toBeDisabled();
+    await src.getByLabel('선형 출처 지정 근거').fill('E2E: 개략 선형으로 표시');
+    await src.getByRole('button', { name: '출처 저장' }).click();
+    await expect(toast(page, '표시 선형 출처를 저장했습니다')).toBeVisible();
+    await expect(page.getByTestId('line-shape')).toContainText('수동 지정');
+    await expect(page.getByTestId('line-shape')).toContainText('선형 미확정(개략)');
+    expect((await lineOf()).data).toMatchObject({
+      geometry_source: 'schematic',
+      geometry_source_note: 'E2E: 개략 선형으로 표시',
+    });
+
+    // 기본 우선순위로 되돌리기
+    await src.getByLabel('표시 선형 출처', { exact: true }).selectOption('');
+    await src.getByRole('button', { name: '출처 저장' }).click();
+    await expect(page.getByTestId('line-shape')).not.toContainText('수동 지정');
+    await expect(page.getByTestId('line-shape')).toContainText('도면 추출');
+    expect((await lineOf()).data.geometry_source).toBeNull();
+
+    // 더한 선형 지우기
+    await page.getByRole('button', { name: '2번 선형 삭제' }).click();
+    await expect(page.getByTestId('line-geometry-row')).toHaveCount(1);
+    expect((await lineOf()).data.geometries).toHaveLength(1);
+  } finally {
+    // 실패해도 픽스처를 되돌린다
+    const cur = await lineOf();
+    const r = await page.request.patch(`${api}/v1/admin/line/${LINE}`, {
+      headers: { 'If-Match': String(cur.version) },
+      data: {
+        geometries: before.data.geometries.map(contractGeom),
+        geometry_source: before.data.geometry_source,
+        geometry_source_note: before.data.geometry_source_note,
+      },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+});
+
+test('미래 노선 편집: 노선 상세 [선형 편집]은 노선을 바로 열고, 이 노선을 잇는 계획으로 옮겨 갈 수 있다', async ({
+  page,
+}) => {
+  await page.goto('/data/line/line-fx-ext');
+  await page.getByTestId('line-geometry-edit').click();
+  await expect(page).toHaveURL(/tool=geometry/);
+  await expect(page).toHaveURL(/line=line-fx-ext/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('미래 노선 편집');
+  await expect(page.getByTestId('plan-selected')).toHaveCount(0);
+  await expect(page.getByTestId('line-selected')).toContainText('시험 1호선 연장');
+  // 픽스처: 연장 구간 노선은 개략 선형(다→라) 하나
+  const row = page.getByTestId('line-geometry-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText('개략(경유역)');
+  await expect(row).toContainText('경유역 2');
+  await expect(page.getByTestId('line-shape')).toBeVisible();
+
+  // 이 노선을 잇는 계획 → 계획 맥락(노선은 그대로)
+  await page
+    .getByTestId('line-plans')
+    .getByRole('button', { name: /시험 1호선 연장/ })
+    .click();
+  await expect(page).toHaveURL(/plan=plan-fx-ext/);
+  await expect(page).toHaveURL(/line=line-fx-ext/);
+  await expect(page.getByTestId('plan-selected')).toBeVisible();
+  const pl = page.locator('[data-testid="plan-line-row"][data-id="line-fx-ext"]');
+  await expect(pl).toContainText('연장');
+  await expect(pl).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더한다', async ({ page }) => {
@@ -376,7 +502,7 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
   expect(await view()).toEqual(v0);
 });
 
-test('계획 선형 편집: 계획 목록을 품질 규칙으로 걸러 고른다', async ({ page }) => {
+test('미래 노선 편집: 계획 목록을 품질 규칙으로 걸러 고른다', async ({ page }) => {
   const api = process.env.E2E_API_URL;
   const ent = (await (await page.request.get(`${api}/v1/admin/quality/entities/plan`)).json()) as {
     items: { id: string; issues: { rule: string }[] }[];

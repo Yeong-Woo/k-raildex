@@ -48,7 +48,7 @@ export interface LgReportRow {
   done: string[];
   /** 확인할 것 */
   warnings: string[];
-  /** 미리 보기: 이관 전 v_plan_shape · 이관 후 v_plan_shape_lg (품질·km) */
+  /** 미리 보기: 이관 전 v_plan_shape_legacy · 이관 후 v_plan_shape (품질·km) */
   before?: string | null;
   after?: string | null;
 }
@@ -86,6 +86,39 @@ function classFromRefs(refs: AnyObject[]): { category: string | null; rail_class
   }
 }
 
+/**
+ * 옛 계획 지도 데이터(0066 부터 계약·적용기 밖 — 이 도구의 입력으로만 남음, 0067 에서 지움):
+ * 계획 선형(plan_geometry)·OSM 계획 선로 대응(plan_osm_map)·계획 역(plan_station)을 계약 모양으로 읽는다
+ */
+async function legacyPlanMap(
+  db: Queryable,
+  planId: string,
+): Promise<{ geometries: AnyObject[]; osm_map: AnyObject | null; stations: AnyObject[] }> {
+  const g = await db.query<AnyObject>(
+    `SELECT kind, via_station_ids, ST_AsGeoJSON(geom)::json AS geom, accuracy_m, method_note, source_id, note
+       FROM plan_geometry WHERE plan_id = $1 AND deleted_at IS NULL ORDER BY id`,
+    [planId],
+  );
+  const o = await db.query<AnyObject>(
+    `SELECT way_names, way_ids::float8[] AS way_ids, note, relation_ids::float8[] AS relation_ids, bbox::float8[] AS bbox,
+            include_construction, exclude_way_ids::float8[] AS exclude_way_ids, auto
+       FROM plan_osm_map WHERE plan_id = $1`,
+    [planId],
+  );
+  const s = await db.query<AnyObject>(
+    `SELECT station_id, role FROM plan_station WHERE plan_id = $1 ORDER BY station_id`,
+    [planId],
+  );
+  return {
+    geometries: g.rows.map((r) => ({
+      ...r,
+      geom: r.geom ? { type: 'MultiLineString', coordinates: (r.geom as { coordinates: unknown }).coordinates } : null,
+    })),
+    osm_map: o.rows[0] ?? null,
+    stations: s.rows,
+  };
+}
+
 const geomKey = (g: AnyObject) =>
   JSON.stringify([g.kind, g.via_station_ids ?? null, g.kind === 'schematic' ? null : g.geom]);
 const pickGeom = (g: AnyObject) => Object.fromEntries(GEOM_KEYS.map((k) => [k, g[k] ?? null]));
@@ -110,14 +143,20 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
     `SELECT id FROM entity WHERE type IN ('line', 'line_station')`,
   );
   const usedIds = new Set(taken.map((r) => r.id));
-  const { rows: lsRows } = await db.query<{ line_id: string; station_id: string; seq: number }>(
-    `SELECT line_id, station_id, seq FROM line_station WHERE deleted_at IS NULL`,
-  );
-  const lsByLine = new Map<string, { station_id: string; seq: number }[]>();
+  const { rows: lsRows } = await db.query<{
+    id: string;
+    line_id: string;
+    station_id: string;
+    seq: number;
+    status: string;
+  }>(`SELECT id, line_id, station_id, seq, status FROM line_station WHERE deleted_at IS NULL`);
+  type Stop = { id?: string; station_id: string; seq: number; status?: string };
+  const lsByLine = new Map<string, Stop[]>();
   for (const r of lsRows) lsByLine.set(r.line_id, [...(lsByLine.get(r.line_id) ?? []), r]);
 
   const ops: Op[] = [];
   const rows: LgReportRow[] = [];
+  let movedStops = 0;
   /** 공사 단계 연장 구간 노선 — 본 노선 OSM 대응의 공사 선로를 옮길 후보 */
   const constructionSegments: { parent: string; data: AnyObject; row: LgReportRow }[] = [];
   /** 노선별로 모은 수정(여러 계획이 같은 노선에 붙을 수 있다) */
@@ -136,12 +175,11 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
 
   for (const pr of planRows) {
     const plan = (await readEntity(db, 'plan', pr.id)) as AnyObject;
+    const legacy = await legacyPlanMap(db, pr.id);
     const links = arr<AnyObject>(plan.lines);
-    const geoms = arr<AnyObject>(plan.geometries).map(pickGeom);
-    const osm = (plan.osm_map ?? null) as AnyObject | null;
-    const newStations = arr<AnyObject>(plan.stations)
-      .filter((s) => s.role === 'new')
-      .map((s) => String(s.station_id));
+    const geoms = legacy.geometries.map(pickGeom);
+    const osm = legacy.osm_map;
+    const newStations = legacy.stations.filter((s) => s.role === 'new').map((s) => String(s.station_id));
     const row: LgReportRow = {
       plan_id: pr.id,
       name_ko: String(plan.name_ko),
@@ -238,13 +276,38 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
             note: o.note ?? null,
           }
         : null;
-    const stationOps = (lineId: string, stations: string[], status: string) => {
+    /**
+     * 신설 역 → 노선 정거장(순서 미확정). 구간 노선이면 합칠 노선(parentId)에 이미 있는 개통 전 정거장(공사 중·계획)을
+     * 새로 만들지 않고 구간 노선으로 옮긴다(LG-3 — 개통 때 합친다. 중복 정거장을 만들지 않게)
+     */
+    const stationOps = (lineId: string, stations: string[], status: string, parentId?: string) => {
       const have = new Set((lsByLine.get(lineId) ?? []).map((x) => x.station_id));
       let seq = Math.max(0, ...(lsByLine.get(lineId) ?? []).map((x) => x.seq));
       const out: Op[] = [];
       for (const sid of stations) {
         if (have.has(sid)) continue;
         seq += 1;
+        const onParent = parentId
+          ? (lsByLine.get(parentId) ?? []).find(
+              (x) => x.station_id === sid && x.id && (x.status === 'under_construction' || x.status === 'planned'),
+            )
+          : undefined;
+        if (onParent) {
+          out.push({
+            op: 'update',
+            entity_type: 'line_station' as EntityType,
+            id: onParent.id!,
+            data: { line_id: lineId, seq, order_confirmed: false },
+          });
+          lsByLine.set(
+            parentId!,
+            (lsByLine.get(parentId!) ?? []).filter((x) => x !== onParent),
+          );
+          lsByLine.set(lineId, [...(lsByLine.get(lineId) ?? []), { station_id: sid, seq }]);
+          have.add(sid);
+          movedStops += 1;
+          continue;
+        }
         const id = freshId(`ls-${lineId.replace(/^line-/, '')}--${sid.replace(/^stn-/, '')}`);
         out.push({
           op: 'create',
@@ -356,10 +419,16 @@ export async function lgMigrationPlan(db: Queryable, overrides: LgOverrides = {}
       if (geoms.length) row.done.push(`선형 ${geoms.length}`);
       if (osm) row.done.push('OSM 계획 선로 대응');
       if (!cls.category || !cls.rail_class) row.warnings.push('범주·법적 분류 미확인(비움)');
-      const st = stationOps(id, newStations, data.status === 'under_construction' ? 'under_construction' : 'planned');
+      movedStops = 0;
+      const st = stationOps(
+        id,
+        newStations,
+        data.status === 'under_construction' ? 'under_construction' : 'planned',
+        p?.id,
+      );
       if (st.length) {
         ops.push(...st);
-        row.done.push(`정거장 ${st.length}(순서 미확정)`);
+        row.done.push(`정거장 ${st.length}(순서 미확정${movedStops ? `, 합칠 노선에서 옮김 ${movedStops}` : ''})`);
       }
       // 계획 연결: 연장은 본 노선 extends 를 구간 노선 extends 로 바꾼다
       let newLinks = links;
@@ -440,7 +509,9 @@ export async function runLgMigration(
     );
     return new Map(rows.map((r) => [r.plan_id, r.s]));
   };
-  const before = await shapeOf('v_plan_shape');
+  // 이관 전 = 옛 계획 선형(0066 이후 v_plan_shape_legacy — 자체 선형 OSM 밖 부분 물리화도 여기서 갱신)
+  await db.query('REFRESH MATERIALIZED VIEW mv_plan_own_gap');
+  const before = await shapeOf('v_plan_shape_legacy');
   if (!plan.ops.length) return { plan, result: null };
   const result = await applyChangeset(
     db,
@@ -455,7 +526,7 @@ export async function runLgMigration(
       dryRun: !opts.apply,
       inspect: async (tx) => {
         await tx.query('REFRESH MATERIALIZED VIEW mv_line_own_gap');
-        const after = await shapeOf('v_plan_shape_lg');
+        const after = await shapeOf('v_plan_shape');
         for (const r of plan.rows) {
           r.before = before.get(r.plan_id) ?? null;
           r.after = after.get(r.plan_id) ?? null;

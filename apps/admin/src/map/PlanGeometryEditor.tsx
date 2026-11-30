@@ -1,8 +1,12 @@
 /**
- * 계획 선형 편집(FR-ADM-073): 계획을 고르면 기존 선형(plan_geometry)·표시 선형(v_plan_shape)을 그린다.
- * - schematic: 지도에서 역을 차례로 클릭해 경유역(via_station_ids)을 만든다. 직선/곡선 미리 보기(곡선이면 geom 으로 저장, 직선이면 DB 가 채움)
- * - traced·official: 지도를 클릭해 꼭짓점 추가, 꼭짓점 끌기, 되돌리기, 그리기 끝, GeoJSON 붙여넣기
- * - 길이(하버사인) vs 계획 연장(plan_ref.length_km). 저장 = PATCH plan { geometries: [...] }(If-Match, 다른 선형은 그대로)
+ * 미래 노선 편집(FR-ADM-073, LG — 선형은 노선만 갖는다, docs/03-data-model.md 4-7-1절).
+ * - `?plan=` 계획을 고르면 계획의 신설·연장 노선(안 포함) 목록에서 편집할 노선을 고른다(기본 = 첫 대표·미탈락 노선).
+ *   `?line=` 만 있으면 그 노선을 바로 편집한다. 계획 표시 선형(v_plan_shape)과 기존 노선 구간은 맥락으로 함께 그린다
+ * - 노선 자체 선형(line.geometries):
+ *   - schematic: 지도에서 역을 차례로 클릭해 경유역(via_station_ids)을 만든다. 직선/곡선 미리 보기(곡선이면 geom 으로 저장, 직선이면 DB 가 채움)
+ *   - traced·official: 지도를 클릭해 꼭짓점 추가, 꼭짓점 끌기, 되돌리기, 그리기 끝, GeoJSON 붙여넣기
+ *   - 길이(하버사인) vs 계획 연장(plan_ref.length_km). 저장 = PATCH line { geometries: [...] }(If-Match, 다른 선형은 그대로)
+ * - 노선 표시 선형(v_line_shape)과 표시 선형 출처(LG-9: 기본 우선순위 또는 노선마다 수동 지정 + 근거) = PATCH line { geometry_source, geometry_source_note }
  * 경유역 좌표는 자체 좌표(station.geom)만 쓴다 — 지도에서 OSM 선형에 스냅해 보이는 근사 좌표 역은 own_coord 로 바꾼다(C-6).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -10,7 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
-import { codeLabel, codes, type PlanGeometry, type PlanLine } from '@k-raildex/contracts';
+import { codeLabel, codes, isCode, type Code, type LineCreate, type PlanLine } from '@k-raildex/contracts';
 import { currentLineLayers, currentStationLayers, GEOMETRY_QUALITY_LABELS, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Input, Label, Select, Textarea } from '@k-raildex/ui';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
@@ -22,18 +26,57 @@ import { boundsOf, EMPTY_FC, useGeoJsonLayer, useLayerClick, useMapLibre, type F
 import { useFeaturePopup } from './FeaturePopup';
 import { PlanSectionPanel } from './PlanSectionPanel';
 
-type Kind = PlanGeometry['kind'];
+/** 노선 자체 선형 한 건(contracts ownGeometrySchema) */
+type OwnGeometry = LineCreate['geometries'][number];
+type Kind = OwnGeometry['kind'];
+type GeometrySource = Code<'lineGeometrySource'>;
 const KINDS = codes.planGeometryKind.values as readonly Kind[];
+
+type Feature = FeatureCollection['features'][number];
+type ShapeFeature = { type: 'Feature'; geometry: unknown; properties: Record<string, unknown> } | null;
+
+/** 계획의 신설·연장 노선(plan-geometry 응답 lines) */
+interface PlanLineRow {
+  line_id: string;
+  name_ko: string;
+  alternative_name: string | null;
+  role: 'new' | 'extends';
+  is_representative: boolean;
+  dropped: boolean;
+  status: string | null;
+  shape_quality: string | null;
+  shape_manual: boolean | null;
+}
 
 interface PlanGeometryResponse extends FeatureCollection {
   plan: { id: string; name_ko: string };
-  shape: { type: 'Feature'; geometry: unknown; properties: Record<string, unknown> } | null;
+  /** 계획 표시 선형(v_plan_shape) */
+  shape: ShapeFeature;
   refs: { program_id: string; section: string | null; length_km: number | null }[];
   /** 기존 노선 구간(0052) */
-  sections: FeatureCollection['features'];
-  /** 연결된 OSM 계획·공사 선로(osm.v_plan_proposed_way) — 참고 표시 */
-  osm_ways?: FeatureCollection['features'];
-  attribution?: string;
+  sections: Feature[];
+  lines: PlanLineRow[];
+}
+
+interface LineOwnGeometryResponse extends FeatureCollection {
+  line: {
+    id: string;
+    name_ko: string;
+    alternative_name: string | null;
+    stored_status: string | null;
+    status: string | null;
+    geometry_source: GeometrySource | null;
+    geometry_source_note: string | null;
+    parent_line_id: string | null;
+    color: string | null;
+  };
+  /** 노선 표시 선형(v_line_shape) */
+  shape: ShapeFeature;
+  /** 이 노선에 쓸 수 있는 표시 선형 출처(우선순위 순) */
+  candidates: { source: string; km: number }[];
+  /** 연결된 OSM 계획 선로(osm.v_line_proposed_way) — 참고 표시 */
+  osm_ways: Feature[];
+  plans: { plan_id: string; name_ko: string; role: string; is_representative: boolean; dropped: boolean }[];
 }
 
 interface Via {
@@ -56,6 +99,8 @@ interface Draft {
 }
 
 const KIND_COLORS: Record<Kind, string> = { schematic: '#7C3AED', traced: '#0891B2', official: '#16A34A' };
+const LINE_SHAPE_COLOR = '#F59E0B';
+const PLAN_SHAPE_COLOR = '#64748B';
 
 const newDraft = (kind: Kind): Draft => ({
   index: null,
@@ -70,7 +115,7 @@ const newDraft = (kind: Kind): Draft => ({
 });
 
 /** 계약 필드만(읽기 응답을 그대로 다시 보낸다) */
-function contractGeometry(g: PlanGeometry): PlanGeometry {
+function contractGeometry(g: OwnGeometry): OwnGeometry {
   return {
     kind: g.kind,
     via_station_ids: g.via_station_ids ?? null,
@@ -91,32 +136,50 @@ function draftLines(d: Draft): Coord[][] {
   return d.lines.filter((l) => l.length >= 2);
 }
 
-const fc = (features: FeatureCollection['features']): FeatureCollection => ({ type: 'FeatureCollection', features });
+/** 계획의 기본 편집 노선: 첫 대표·미탈락 → 첫 미탈락 → 첫 노선 */
+function defaultLine(rows: PlanLineRow[]): PlanLineRow | undefined {
+  return rows.find((r) => r.is_representative && !r.dropped) ?? rows.find((r) => !r.dropped) ?? rows[0];
+}
 
-const GEOM_LAYERS: LayerSpec[] = [
+const qualityLabel = (q: unknown) => GEOMETRY_QUALITY_LABELS[String(q)] ?? String(q);
+const statusLabel = (s: string | null | undefined) => (isCode('status', s) ? codeLabel('status', s) : '상태 미상');
+const lineLabel = (name: string, alt: string | null | undefined) => (alt ? `${name} · ${alt}` : name);
+
+const fc = (features: Feature[]): FeatureCollection => ({ type: 'FeatureCollection', features });
+
+const PLAN_SHAPE_LAYERS: LayerSpec[] = [
   {
     id: 'plan-shape',
     type: 'line',
     source: 'plan-shape',
     layout: { 'line-cap': 'round' },
-    paint: { 'line-color': '#F59E0B', 'line-width': 9, 'line-opacity': 0.3 },
+    paint: { 'line-color': PLAN_SHAPE_COLOR, 'line-width': 13, 'line-opacity': 0.18 },
+  },
+];
+const LINE_SHAPE_LAYERS: LayerSpec[] = [
+  {
+    id: 'line-shape',
+    type: 'line',
+    source: 'line-shape',
+    layout: { 'line-cap': 'round' },
+    paint: { 'line-color': LINE_SHAPE_COLOR, 'line-width': 9, 'line-opacity': 0.35 },
   },
 ];
 /** 연결된 OSM 계획 선로(참고, ODbL): 표시 선형에 쓰이지 않아도 보이게 — 청록 점선 */
 const OSM_WAY_COLOR = '#0E9F6E';
 const OSM_WAY_LAYERS: LayerSpec[] = [
   {
-    id: 'plan-osm-ways',
+    id: 'line-osm-ways',
     type: 'line',
-    source: 'plan-osm-ways',
+    source: 'line-osm-ways',
     paint: { 'line-color': OSM_WAY_COLOR, 'line-width': 3, 'line-dasharray': [1, 1.5], 'line-opacity': 0.9 },
   },
 ];
 const EXISTING_LAYERS: LayerSpec[] = [
   {
-    id: 'plan-geoms',
+    id: 'line-geoms',
     type: 'line',
-    source: 'plan-geoms',
+    source: 'line-geoms',
     filter: ['==', ['geometry-type'], 'LineString'],
     paint: {
       'line-color': ['match', ['get', 'kind'], ...Object.entries(KIND_COLORS).flat(), '#64748B'],
@@ -125,9 +188,9 @@ const EXISTING_LAYERS: LayerSpec[] = [
     },
   },
   {
-    id: 'plan-geoms-multi',
+    id: 'line-geoms-multi',
     type: 'line',
-    source: 'plan-geoms',
+    source: 'line-geoms',
     filter: ['==', ['geometry-type'], 'MultiLineString'],
     paint: {
       'line-color': ['match', ['get', 'kind'], ...Object.entries(KIND_COLORS).flat(), '#64748B'],
@@ -154,12 +217,20 @@ const DRAFT_LAYERS: LayerSpec[] = [
   },
 ];
 
+/** 바꿀 검색 키(null = 뺀다, 키가 없으면 그대로) */
+export interface GeometryToolChange {
+  plan?: string | null;
+  line?: string | null;
+}
+
 export function PlanGeometryEditor({
   planId,
-  onPlanChange,
+  lineId,
+  onChange,
 }: {
   planId: string | null;
-  onPlanChange: (id: string | null) => void;
+  lineId: string | null;
+  onChange: (patch: GeometryToolChange) => void;
 }) {
   const qc = useQueryClient();
   const { container, map } = useMapLibre();
@@ -180,25 +251,46 @@ export function PlanGeometryEditor({
     queryKey: ['map', 'current-lines'],
     queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
   });
-  const entity = useQuery({
+  // 계획(맥락): 기존 노선 구간 편집용 계획 레코드 + 계획 표시 선형·노선 목록
+  const planEntity = useQuery({
     queryKey: ['entity', 'plan', planId],
     enabled: !!planId,
     queryFn: () =>
-      api<EntityResponse<{ name_ko: string; geometries: PlanGeometry[]; lines: PlanLine[] }>>(
-        `/v1/admin/plan/${encodeURIComponent(planId!)}`,
-      ),
+      api<EntityResponse<{ name_ko: string; lines: PlanLine[] }>>(`/v1/admin/plan/${encodeURIComponent(planId!)}`),
   });
-  const geo = useQuery({
+  const planGeo = useQuery({
     queryKey: ['map', 'plan-geometry', planId],
     enabled: !!planId,
     queryFn: () => api<PlanGeometryResponse>(`/v1/admin/map/plan-geometry/${encodeURIComponent(planId!)}`),
   });
+  const planLines = planGeo.data?.lines ?? [];
+  const activeLineId = lineId ?? (planId ? (defaultLine(planLines)?.line_id ?? null) : null);
 
-  // 계획이 바뀌면 초안을 버린다
+  // 편집하는 노선
+  const lineEntity = useQuery({
+    queryKey: ['entity', 'line', activeLineId],
+    enabled: !!activeLineId,
+    queryFn: () =>
+      api<
+        EntityResponse<{
+          name_ko: string;
+          geometries: OwnGeometry[];
+          geometry_source: GeometrySource | null;
+          geometry_source_note: string | null;
+        }>
+      >(`/v1/admin/line/${encodeURIComponent(activeLineId!)}`),
+  });
+  const geo = useQuery({
+    queryKey: ['map', 'line-own-geometry', activeLineId],
+    enabled: !!activeLineId,
+    queryFn: () => api<LineOwnGeometryResponse>(`/v1/admin/map/line-own-geometry/${encodeURIComponent(activeLineId!)}`),
+  });
+
+  // 노선이 바뀌면 초안을 버린다
   useEffect(() => {
     set(null, []);
     setDrawing(false);
-  }, [planId]);
+  }, [activeLineId]);
 
   // 지도 이벤트 처리기가 최신 초안을 보도록 ref 로도 들고 있는다
   const draftRef = useRef<Draft | null>(null);
@@ -225,14 +317,18 @@ export function PlanGeometryEditor({
     () => fc(existing.filter((f) => draft?.index == null || f.properties?.index !== draft.index)),
     [geo.data, draft?.index],
   );
-  const shapeFc = useMemo(() => (geo.data?.shape ? fc([geo.data.shape]) : EMPTY_FC), [geo.data]);
+  const lineShapeFc = useMemo(() => (geo.data?.shape ? fc([geo.data.shape]) : EMPTY_FC), [geo.data]);
+  const planShapeFc = useMemo(
+    () => (planId && planGeo.data?.shape ? fc([planGeo.data.shape]) : EMPTY_FC),
+    [planId, planGeo.data],
+  );
   const [showOsm, setShowOsm] = useState(true);
   const osmWays = geo.data?.osm_ways ?? [];
   const osmFc = useMemo(() => (showOsm ? fc(geo.data?.osm_ways ?? []) : EMPTY_FC), [geo.data, showOsm]);
   const dLines = draft ? draftLines(draft) : [];
   const draftFc = useMemo(() => {
     if (!draft) return EMPTY_FC;
-    const feats: FeatureCollection['features'] = [];
+    const feats: Feature[] = [];
     if (dLines.length)
       feats.push({ type: 'Feature', geometry: { type: 'MultiLineString', coordinates: dLines }, properties: {} });
     if (draft.kind === 'schematic')
@@ -242,23 +338,25 @@ export function PlanGeometryEditor({
   }, [draft]);
 
   useGeoJsonLayer(map, 'ctx-lines', lines.data, currentLineLayers('ctx-lines'));
-  useGeoJsonLayer(map, 'plan-shape', shapeFc, GEOM_LAYERS);
-  useGeoJsonLayer(map, 'plan-osm-ways', osmFc, OSM_WAY_LAYERS);
-  useGeoJsonLayer(map, 'plan-geoms', shown, EXISTING_LAYERS);
+  useGeoJsonLayer(map, 'plan-shape', planShapeFc, PLAN_SHAPE_LAYERS);
+  useGeoJsonLayer(map, 'line-shape', lineShapeFc, LINE_SHAPE_LAYERS);
+  useGeoJsonLayer(map, 'line-osm-ways', osmFc, OSM_WAY_LAYERS);
+  useGeoJsonLayer(map, 'line-geoms', shown, EXISTING_LAYERS);
   useGeoJsonLayer(map, 'draft', draftFc, DRAFT_LAYERS);
   useGeoJsonLayer(map, 'stations', stations.data, currentStationLayers('stations'));
 
   // 편집 중이 아닐 때만 역·노선 정보 팝업(편집 중 클릭은 경유역·꼭짓점 추가)
   useFeaturePopup(map, ['current-station', 'current-line', 'current-line-construction'], !draft && !sectionEditing);
 
-  // 계획을 고르면 선형 범위로
+  // 노선을 고르면 노선 선형 범위로(노선 선형이 없으면 계획 표시 선형)
   useEffect(() => {
-    if (!map || !geo.data) return;
-    const b = boundsOf(
-      fc([...geo.data.features, ...(geo.data.shape ? [geo.data.shape] : []), ...(geo.data.osm_ways ?? [])]),
-    );
+    if (!map) return;
+    const own = geo.data
+      ? [...geo.data.features, ...(geo.data.shape ? [geo.data.shape] : []), ...geo.data.osm_ways]
+      : [];
+    const b = boundsOf(fc(own)) ?? (planId && planGeo.data?.shape ? boundsOf(fc([planGeo.data.shape])) : null);
     if (b) map.fitBounds(b, { padding: 80, maxZoom: 13, duration: 0 });
-  }, [map, geo.data?.plan.id]);
+  }, [map, geo.data?.line.id, planGeo.data?.plan.id]);
 
   // schematic: 역 클릭 → 경유역 추가
   const schematic = draft?.kind === 'schematic';
@@ -331,7 +429,7 @@ export function PlanGeometryEditor({
   );
 
   const startEdit = (i: number) => {
-    const g = entity.data?.data.geometries[i];
+    const g = lineEntity.data?.data.geometries[i];
     if (!g) return;
     const viaFeats = new Map(
       (geo.data?.features ?? [])
@@ -366,25 +464,28 @@ export function PlanGeometryEditor({
     );
   };
 
+  const invalidate = async () => {
+    await qc.invalidateQueries({ queryKey: ['entity', 'line', activeLineId] });
+    await qc.invalidateQueries({ queryKey: ['map'] });
+    await qc.invalidateQueries({ queryKey: ['quality'] });
+  };
   const save = useMutation({
-    mutationFn: async (next: PlanGeometry[]) =>
-      api(`/v1/admin/plan/${encodeURIComponent(planId!)}`, {
+    mutationFn: async (next: OwnGeometry[]) =>
+      api(`/v1/admin/line/${encodeURIComponent(activeLineId!)}`, {
         method: 'PATCH',
-        ifMatch: entity.data!.version,
+        ifMatch: lineEntity.data!.version,
         json: { geometries: next },
       }),
     onSuccess: async () => {
-      toast.success('계획 선형을 저장했습니다');
+      toast.success('노선 선형을 저장했습니다');
       set(null, []);
       setDrawing(false);
-      await qc.invalidateQueries({ queryKey: ['entity', 'plan', planId] });
-      await qc.invalidateQueries({ queryKey: ['map'] });
-      await qc.invalidateQueries({ queryKey: ['quality'] });
+      await invalidate();
     },
     onError: (e) => toast.error(errorText(e)),
   });
 
-  const base = (entity.data?.data.geometries ?? []).map(contractGeometry);
+  const base = (lineEntity.data?.data.geometries ?? []).map(contractGeometry);
   const problems: string[] = [];
   if (draft) {
     if (!draft.source_id) problems.push('출처를 고르세요');
@@ -397,7 +498,7 @@ export function PlanGeometryEditor({
   }
   const submit = () => {
     if (!draft || problems.length) return;
-    const item: PlanGeometry = {
+    const item: OwnGeometry = {
       kind: draft.kind,
       via_station_ids: draft.kind === 'schematic' ? draft.via.map((v) => v.id) : null,
       // schematic 직선은 DB 가 경유역으로 채운다(geom NULL), 곡선이면 보간 결과를 표시용으로 저장
@@ -432,59 +533,209 @@ export function PlanGeometryEditor({
   };
 
   const km = lengthKm(dLines);
-  const refs = geo.data?.refs.filter((r) => r.length_km != null) ?? [];
-  const shape = geo.data?.shape?.properties;
+  const refs = planId ? (planGeo.data?.refs.filter((r) => r.length_km != null) ?? []) : [];
+  const planShape = planGeo.data?.shape?.properties;
+  const lineInfo = geo.data?.line;
+  const attribution = lines.data?.attribution ?? geo.data?.attribution ?? planGeo.data?.attribution;
 
   return (
     <div className="absolute inset-0 flex">
       <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
-        <div className={cn('flex min-h-0 flex-col', planId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
+        <div className={cn('flex min-h-0 flex-col', planId || activeLineId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
           <Label>계획</Label>
           <ReviewPicker
             type="plan"
             selectedId={planId}
             className="min-h-0 flex-1"
-            onSelect={(it) => onPlanChange(it.id)}
+            onSelect={(it) => onChange({ plan: it.id, line: null })}
           />
         </div>
         {planId ? (
           <Card className="p-3" data-testid="plan-selected">
             <div className="flex items-center gap-2">
-              <strong className="min-w-0 truncate">{selectedPlan?.name_ko ?? planId}</strong>
+              <strong className="min-w-0 truncate">
+                {selectedPlan?.name_ko ?? planGeo.data?.plan.name_ko ?? planId}
+              </strong>
               {selectedPlan ? <ReviewTag issues={selectedPlan.issues} /> : null}
               <button
                 className="ml-auto text-fg-muted hover:text-fg"
-                aria-label="선택 해제"
-                onClick={() => onPlanChange(null)}
+                aria-label="계획 선택 해제"
+                onClick={() => onChange({ plan: null, line: null })}
               >
                 <X className="size-4" />
               </button>
             </div>
-            {selectedPlan?.lines.length ? (
-              <p className="mt-0.5 text-[11px] text-fg-muted">{selectedPlan.lines.join(' · ')}</p>
-            ) : null}
             {selectedPlan ? <ReviewIssues issues={selectedPlan.issues} /> : null}
+            {planGeo.data ? (
+              <div className="mt-2 border-t border-border pt-2" data-testid="plan-shape">
+                <div className="mb-1 text-xs font-semibold text-fg-muted">계획 표시 선형(v_plan_shape) — 맥락</div>
+                {planShape ? (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className="inline-block h-1.5 w-4"
+                      style={{ background: PLAN_SHAPE_COLOR, opacity: 0.5 }}
+                      aria-hidden
+                    />
+                    <Badge tone={planShape.quality === 'schematic' ? 'warn' : 'good'}>
+                      {qualityLabel(planShape.quality)}
+                    </Badge>
+                    {planShape.length_km != null ? <span>{String(planShape.length_km)}km</span> : null}
+                    {planShape.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
+                  </div>
+                ) : (
+                  <p className="text-xs text-fg-muted">없음</p>
+                )}
+                <div className="mt-1 text-xs text-fg-muted">
+                  계획 연장(상위 계획 반영):{' '}
+                  {refs.length
+                    ? refs.map((r) => `${r.length_km}km${r.section ? `(${r.section})` : ''}`).join(' · ')
+                    : '미확인'}
+                </div>
+              </div>
+            ) : null}
           </Card>
-        ) : (
-          <p className="text-xs text-fg-muted">선형을 편집할 계획을 고르세요.</p>
-        )}
-        {geo.data ? (
+        ) : !activeLineId ? (
+          <p className="text-xs text-fg-muted">
+            선형을 편집할 계획을 고르세요. 선형은 노선이 갖습니다 — 계획의 신설·연장 노선을 골라 편집합니다.
+          </p>
+        ) : null}
+
+        {planId && planGeo.data ? (
+          <section data-testid="plan-lines">
+            <h2 className="mb-1 text-xs font-semibold text-fg-muted">계획의 신설·연장 노선 {planLines.length}개</h2>
+            {planLines.length ? (
+              <ul className="flex flex-col gap-1">
+                {planLines.map((r) => (
+                  <li key={`${r.line_id}-${r.role}`}>
+                    <button
+                      type="button"
+                      data-testid="plan-line-row"
+                      data-id={r.line_id}
+                      aria-pressed={r.line_id === activeLineId}
+                      className={cn(
+                        'flex w-full flex-col gap-0.5 rounded border border-border px-2 py-1 text-left hover:bg-muted',
+                        r.line_id === activeLineId && 'border-primary bg-primary/5',
+                        r.dropped && 'opacity-60',
+                      )}
+                      onClick={() => onChange({ line: r.line_id })}
+                    >
+                      <span className="flex flex-wrap items-center gap-1">
+                        <Badge>{codeLabel('planLineRole', r.role)}</Badge>
+                        <strong className="min-w-0 truncate">{lineLabel(r.name_ko, r.alternative_name)}</strong>
+                        {r.is_representative ? <Badge tone="good">대표</Badge> : <Badge>대표 아님</Badge>}
+                        {r.dropped ? <Badge tone="danger">탈락</Badge> : null}
+                      </span>
+                      <span className="text-[11px] text-fg-muted">
+                        {r.line_id} · {statusLabel(r.status)} · 선형{' '}
+                        {r.shape_quality ? qualityLabel(r.shape_quality) : '없음'}
+                        {r.shape_manual ? '(수동 지정)' : ''}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p
+                className="rounded border border-dashed border-border p-2 text-xs text-fg-muted"
+                data-testid="plan-no-lines"
+              >
+                이 계획에는 신설·연장 노선이 없습니다. 선형은 이제 노선이 갖습니다 — 계획 편집의 [노선과 역할] → [새
+                노선 만들기]로 노선을 더한 뒤 여기서 선형을 그리세요.{' '}
+                <Link to="/data/$type/$id" params={{ type: 'plan', id: planId }} className="underline">
+                  계획 편집 열기
+                </Link>
+              </p>
+            )}
+          </section>
+        ) : null}
+
+        {planId && planGeo.data ? (
+          <PlanSectionPanel
+            map={map}
+            planId={planId}
+            version={planEntity.data?.version}
+            lines={planEntity.data?.data.lines ?? []}
+            sections={planGeo.data.sections ?? []}
+            disabled={draft != null}
+            onEditingChange={setSectionEditing}
+          />
+        ) : null}
+
+        {activeLineId ? (
+          <Card className="p-3" data-testid="line-selected">
+            <div className="flex items-center gap-2">
+              {lineInfo?.color ? (
+                <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: lineInfo.color }} />
+              ) : null}
+              <strong className="min-w-0 truncate">
+                {lineInfo ? lineLabel(lineInfo.name_ko, lineInfo.alternative_name) : activeLineId}
+              </strong>
+              <Link
+                to="/data/$type/$id"
+                params={{ type: 'line', id: activeLineId }}
+                className="text-xs text-fg-muted underline"
+              >
+                노선 상세
+              </Link>
+              {lineId ? (
+                <button
+                  className="ml-auto text-fg-muted hover:text-fg"
+                  aria-label="노선 선택 해제"
+                  onClick={() => onChange({ line: null })}
+                >
+                  <X className="size-4" />
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-0.5 text-[11px] text-fg-muted">
+              {activeLineId}
+              {lineInfo ? ` · ${statusLabel(lineInfo.status)}${lineInfo.stored_status ? '' : '(계획에서 계산)'}` : ''}
+            </p>
+            {geo.data?.plans.length ? (
+              <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]" data-testid="line-plans">
+                <span className="text-fg-muted">이 노선을 잇는 계획:</span>
+                {geo.data.plans.map((p) => (
+                  <button
+                    key={`${p.plan_id}-${p.role}`}
+                    type="button"
+                    className={cn('underline', p.plan_id === planId ? 'font-semibold' : 'text-fg-muted')}
+                    onClick={() => onChange({ plan: p.plan_id, line: activeLineId })}
+                  >
+                    {p.name_ko}({isCode('planLineRole', p.role) ? codeLabel('planLineRole', p.role) : p.role}
+                    {p.is_representative ? '' : '·대표 아님'}
+                    {p.dropped ? '·탈락' : ''})
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </Card>
+        ) : null}
+
+        {activeLineId && geo.data ? (
           <>
-            <Card className="p-3" data-testid="plan-shape">
-              <div className="mb-1 text-xs font-semibold text-fg-muted">표시 선형(v_plan_shape)</div>
-              {shape ? (
+            <Card className="p-3" data-testid="line-shape">
+              <div className="mb-1 text-xs font-semibold text-fg-muted">노선 표시 선형(v_line_shape)</div>
+              {geo.data.shape ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={shape.quality === 'schematic' ? 'warn' : 'good'}>
-                    {GEOMETRY_QUALITY_LABELS[String(shape.quality)] ?? String(shape.quality)}
+                  <span
+                    className="inline-block h-1.5 w-4"
+                    style={{ background: LINE_SHAPE_COLOR, opacity: 0.6 }}
+                    aria-hidden
+                  />
+                  <Badge tone={geo.data.shape.properties.quality === 'schematic' ? 'warn' : 'good'}>
+                    {qualityLabel(geo.data.shape.properties.quality)}
                   </Badge>
-                  {shape.length_km != null ? <span>{String(shape.length_km)}km</span> : null}
-                  {shape.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
+                  {geo.data.shape.properties.manual ? <Badge tone="warn">수동 지정</Badge> : null}
+                  {geo.data.shape.properties.length_km != null ? (
+                    <span>{String(geo.data.shape.properties.length_km)}km</span>
+                  ) : null}
+                  {geo.data.shape.properties.odbl ? <span className="text-[11px] text-fg-muted">OSM(ODbL)</span> : null}
                 </div>
               ) : (
                 <p className="text-xs text-fg-muted">없음</p>
               )}
               {osmWays.length ? (
-                <div className="mt-2 flex flex-col gap-1 text-xs" data-testid="plan-osm-ways">
+                <div className="mt-2 flex flex-col gap-1 text-xs" data-testid="line-osm-ways">
                   <label className="flex items-center gap-1.5">
                     <input type="checkbox" checked={showOsm} onChange={(e) => setShowOsm(e.target.checked)} />
                     <span
@@ -501,36 +752,29 @@ export function PlanGeometryEditor({
                       OSM 객체
                     </Link>
                   </label>
-                  {shape && !['osm_proposed', 'osm_construction'].includes(String(shape.quality)) ? (
+                  {geo.data.shape && geo.data.shape.properties.quality !== 'osm_proposed' ? (
                     <span className="text-fg-muted">
-                      표시 선형에는 쓰이지 않습니다 — 우선순위(OSM 공사 선형 &gt; 도면 추출·공식 &gt; OSM 계획 선로)에서{' '}
-                      {GEOMETRY_QUALITY_LABELS[String(shape.quality)] ?? String(shape.quality)} 선형이 앞섭니다.
-                      지도에는 참고로만 그립니다.
+                      표시 선형에는 쓰이지 않습니다 — {qualityLabel(geo.data.shape.properties.quality)} 선형이
+                      {geo.data.shape.properties.manual ? ' 수동 지정돼 있습니다' : ' 우선순위에서 앞섭니다'}. 지도에는
+                      참고로만 그립니다.
                     </span>
                   ) : null}
                 </div>
               ) : null}
-              <div className="mt-2 text-xs text-fg-muted">
-                계획 연장(상위 계획 반영):{' '}
-                {refs.length
-                  ? refs.map((r) => `${r.length_km}km${r.section ? `(${r.section})` : ''}`).join(' · ')
-                  : '미확인'}
-              </div>
-            </Card>
-            {planId ? (
-              <PlanSectionPanel
-                map={map}
-                planId={planId}
-                version={entity.data?.version}
-                lines={entity.data?.data.lines ?? []}
-                sections={geo.data.sections ?? []}
+              <GeometrySourceControl
+                key={`${activeLineId}-${lineInfo?.geometry_source ?? ''}-${lineInfo?.geometry_source_note ?? ''}`}
+                lineId={activeLineId}
+                version={lineEntity.data?.version}
+                current={lineInfo?.geometry_source ?? null}
+                currentNote={lineInfo?.geometry_source_note ?? null}
+                candidates={geo.data.candidates}
                 disabled={draft != null}
-                onEditingChange={setSectionEditing}
+                onSaved={invalidate}
               />
-            ) : null}
+            </Card>
             <section>
-              <h2 className="mb-1 text-xs font-semibold text-fg-muted">계획 선형 {base.length}개</h2>
-              <ul className="flex flex-col gap-1" data-testid="plan-geometries">
+              <h2 className="mb-1 text-xs font-semibold text-fg-muted">노선 자체 선형 {base.length}개</h2>
+              <ul className="flex flex-col gap-1" data-testid="line-geometries">
                 {existing.map((f) => {
                   const p = f.properties!;
                   const i = Number(p.index);
@@ -541,7 +785,7 @@ export function PlanGeometryEditor({
                         'flex items-center gap-2 rounded border border-border px-2 py-1',
                         draft?.index === i && 'border-primary',
                       )}
-                      data-testid="plan-geometry-row"
+                      data-testid="line-geometry-row"
                     >
                       <span
                         className="inline-block size-2.5 rounded-full"
@@ -724,10 +968,12 @@ export function PlanGeometryEditor({
 
             <div className="rounded bg-muted px-2 py-1 text-xs" data-testid="draft-length">
               길이 <strong>{km.toFixed(2)}km</strong>
-              <span className="block text-fg-muted">
-                계획 연장 {refs.length ? refs.map((r) => `${r.length_km}km`).join(' / ') : '미확인'}
-                {refs[0]?.length_km ? ` (차이 ${(km - refs[0].length_km).toFixed(2)}km)` : ''}
-              </span>
+              {planId ? (
+                <span className="block text-fg-muted">
+                  계획 연장 {refs.length ? refs.map((r) => `${r.length_km}km`).join(' / ') : '미확인'}
+                  {refs[0]?.length_km ? ` (차이 ${(km - refs[0].length_km).toFixed(2)}km)` : ''}
+                </span>
+              ) : null}
             </div>
 
             <div data-testid="geometry-source">
@@ -786,7 +1032,7 @@ export function PlanGeometryEditor({
               </Button>
             </div>
             <p className="text-[11px] text-fg-muted">
-              저장하면 계획의 다른 선형은 그대로 두고 이 선형만 더하거나 바꿉니다. OSM 선형을 따라 그리지
+              저장하면 노선의 다른 선형은 그대로 두고 이 선형만 더하거나 바꿉니다. OSM 선형을 따라 그리지
               마세요(ODbL·C-6).
             </p>
           </Card>
@@ -801,15 +1047,20 @@ export function PlanGeometryEditor({
               </li>
             ))}
             <li className="flex items-center gap-1">
-              <span className="inline-block h-1.5 w-4 bg-[#F59E0B]/40" /> 표시 선형
+              <span className="inline-block h-1.5 w-4" style={{ background: LINE_SHAPE_COLOR, opacity: 0.5 }} /> 노선
+              표시 선형
             </li>
+            {planId ? (
+              <li className="flex items-center gap-1">
+                <span className="inline-block h-2 w-4" style={{ background: PLAN_SHAPE_COLOR, opacity: 0.35 }} /> 계획
+                표시 선형
+              </li>
+            ) : null}
             <li className="flex items-center gap-1">
               <span className="inline-block h-1 w-4 bg-[#DC2626]" /> 편집 중
             </li>
           </ul>
-          {lines.data?.attribution || geo.data?.attribution ? (
-            <p className="mt-1">노선 선형 {lines.data?.attribution ?? geo.data?.attribution}</p>
-          ) : null}
+          {attribution ? <p className="mt-1">노선 선형 {attribution}</p> : null}
         </section>
       </aside>
       <div className="relative min-w-0 flex-1">
@@ -826,6 +1077,124 @@ export function PlanGeometryEditor({
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * 표시 선형 출처(LG-9): 기본 우선순위(자동) 또는 노선마다 수동 지정(근거 필수).
+ * 저장 = PATCH line { geometry_source, geometry_source_note }(자동이면 둘 다 null)
+ */
+function GeometrySourceControl({
+  lineId,
+  version,
+  current,
+  currentNote,
+  candidates,
+  disabled,
+  onSaved,
+}: {
+  lineId: string;
+  version: number | undefined;
+  current: GeometrySource | null;
+  currentNote: string | null;
+  candidates: { source: string; km: number }[];
+  disabled: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [sel, setSel] = useState<string>(current ?? '');
+  const [note, setNote] = useState(currentNote ?? '');
+  const [error, setError] = useState<string | null>(null);
+  const options = candidates.filter((c) => isCode('lineGeometrySource', c.source));
+  const dirty = sel !== (current ?? '') || (sel !== '' && note.trim() !== (currentNote ?? '').trim());
+  const needNote = sel !== '' && !note.trim();
+
+  const save = useMutation({
+    mutationFn: async () =>
+      api(`/v1/admin/line/${encodeURIComponent(lineId)}`, {
+        method: 'PATCH',
+        ifMatch: version,
+        json: sel
+          ? { geometry_source: sel, geometry_source_note: note.trim() }
+          : { geometry_source: null, geometry_source_note: null },
+      }),
+    onSuccess: async () => {
+      setError(null);
+      toast.success('표시 선형 출처를 저장했습니다');
+      await onSaved();
+    },
+    onError: (e) => {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    },
+  });
+
+  return (
+    <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2" data-testid="line-geometry-source">
+      <Label htmlFor="line-geometry-source">표시 선형 출처</Label>
+      <Select
+        id="line-geometry-source"
+        className="h-8"
+        value={sel}
+        disabled={disabled}
+        onChange={(e) => {
+          setSel(e.target.value);
+          setError(null);
+        }}
+      >
+        <option value="">기본 우선순위(자동)</option>
+        {options.map((c) => (
+          <option key={c.source} value={c.source}>
+            {codeLabel('lineGeometrySource', c.source as GeometrySource)} · {c.km}km
+          </option>
+        ))}
+        {current && !options.some((c) => c.source === current) ? (
+          <option value={current}>{codeLabel('lineGeometrySource', current)} · 후보 없음</option>
+        ) : null}
+      </Select>
+      <p className="text-[11px] text-fg-muted">
+        기본 우선순위: {codes.lineGeometrySource.values.map((v) => codeLabel('lineGeometrySource', v)).join(' > ')}
+      </p>
+      {sel ? (
+        <Input
+          aria-label="선형 출처 지정 근거"
+          placeholder="근거(필수) — 예: 도면 추출이 OSM 계획 선로보다 정확"
+          value={note}
+          disabled={disabled}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setError(null);
+          }}
+        />
+      ) : null}
+      {needNote ? <p className="text-xs text-warn">직접 지정하면 근거가 필요합니다</p> : null}
+      {error ? (
+        <p className="text-xs text-danger" data-testid="line-geometry-source-error">
+          {error}
+        </p>
+      ) : null}
+      {dirty ? (
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            disabled={disabled || needNote || save.isPending || version == null}
+            onClick={() => save.mutate()}
+          >
+            {save.isPending ? '저장 중…' : '출처 저장'}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setSel(current ?? '');
+              setNote(currentNote ?? '');
+              setError(null);
+            }}
+          >
+            되돌리기
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

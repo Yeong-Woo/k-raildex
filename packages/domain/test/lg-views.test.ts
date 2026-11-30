@@ -1,5 +1,5 @@
 /**
- * LG.3(0064): v_line_status·osm.v_line_proposed_way·v_line_shape(우선순위·수동 지정·OSM 공사 ∪ 자체)·v_plan_shape_lg·v_plan_station
+ * LG.3(0064): v_line_status·osm.v_line_proposed_way·v_line_shape(우선순위·수동 지정·OSM 공사 ∪ 자체)·v_plan_shape·v_plan_station
  * + TS 구현(calc lineStatus·pickLineShape)과의 교차 시험.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -200,9 +200,9 @@ describe('v_line_shape', () => {
   });
 });
 
-describe('v_plan_shape_lg · v_plan_station', () => {
+describe('v_plan_shape · v_plan_station', () => {
   it('계획 선형 = 대표·미탈락 만드는 노선의 선형(B안 제외)', async () => {
-    const got = await rows(`SELECT plan_id, quality, odbl FROM v_plan_shape_lg WHERE plan_id = 'plan-fx-alt'`);
+    const got = await rows(`SELECT plan_id, quality, odbl FROM v_plan_shape WHERE plan_id = 'plan-fx-alt'`);
     expect(got).toEqual([{ plan_id: 'plan-fx-alt', quality: 'osm_proposed', odbl: true }]);
   });
 
@@ -213,6 +213,18 @@ describe('v_plan_shape_lg · v_plan_station', () => {
     expect(got).toEqual([
       { station_id: 'stn-fx-a', role: 'existing' },
       { station_id: 'stn-fx-new', role: 'new' },
+    ]);
+  });
+});
+
+describe('v_public_line(LG.8)', () => {
+  it('대표가 아닌 안은 빠지고, 착공 전 연장 구간 노선은 is_segment, 상태는 계산값', async () => {
+    const got = await rows<{ line_id: string; status: string; is_segment: boolean }>(
+      `SELECT line_id, status, is_segment FROM v_public_line WHERE line_id LIKE 'line-fx-alt-%' OR line_id = 'line-fx-one-seg' ORDER BY 1`,
+    );
+    expect(got).toEqual([
+      { line_id: 'line-fx-alt-a', status: 'planned', is_segment: false },
+      { line_id: 'line-fx-one-seg', status: 'planned', is_segment: true },
     ]);
   });
 });

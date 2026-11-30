@@ -1,6 +1,6 @@
 /**
  * osm-rail 통합 시험(Testcontainers PostGIS): 작은 추출 파일 → osm 스키마 교체·실행 기록·파생(mv_map_line·근사 좌표 역 스냅·
- * v_plan_shape osm_construction), 멱등, 실패 시 이전 데이터 유지, Overpass 실시간 경로(가짜 응답).
+ * v_plan_shape osm_construction — 연장 구간 노선의 공사 선로), 멱등, 실패 시 이전 데이터 유지, Overpass 실시간 경로(가짜 응답).
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -142,6 +142,13 @@ describe('osm-rail 수집기(DB)', () => {
       ops: [
         ...fixtureOps(),
         { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9001] } } },
+        // 연장 공사 선로(102)는 연장 구간 노선(line-fx-ext, LG-3)이 지정으로 갖는다(같은 우선순위면 노선 id 순으로 먼저 차지)
+        {
+          op: 'update',
+          entity_type: 'line',
+          id: 'line-fx-ext',
+          data: { osm_map: { way_ids: [102], include_construction: true } },
+        },
         // 같은 relation 을 bbox 로 나눔: way 가운데 꼭짓점이 bbox 안인 way(101)만, 우선순위가 앞서므로 먼저 차지
         {
           op: 'update',
@@ -212,7 +219,7 @@ describe('osm-rail 수집기(DB)', () => {
     );
     expect(assigned.map((a) => [a.line_id, Number(a.way_id)])).toEqual([
       ['line-fx-two', 101],
-      ['line-fx-one', 102],
+      ['line-fx-ext', 102],
     ]);
     const shape = await q<{ quality: string; odbl: boolean; t: string }>(
       `SELECT quality, odbl, ST_GeometryType(geom) AS t FROM v_plan_shape WHERE plan_id = 'plan-fx-ext'`,
@@ -285,7 +292,7 @@ describe('osm-rail 수집기(DB)', () => {
     expect(assigned.map((a) => [a.line_id, Number(a.way_id)])).toEqual([
       ['line-fx-one', 101],
       ['line-fx-two', 101],
-      ['line-fx-one', 102],
+      ['line-fx-ext', 102],
       ['line-fx-one', 103],
     ]);
     // 되돌림(뒤 시험은 원래 배정을 기대)
@@ -400,7 +407,7 @@ describe('osm-rail 수집기(DB)', () => {
     await fx.client.query(`DELETE FROM osm.way WHERE id IN (107, 108)`);
   });
 
-  it('계획 선로(0056): 노선·시설에는 배정하지 않고 계획 선형(osm_proposed)에만 — 이름 자동·plan_osm_map', async () => {
+  it('계획 선로(0056 → LG-5): 운영 노선·시설에는 배정하지 않고 착공 전 노선 선형(osm_proposed)에만 — 이름 자동·노선 OSM 대응', async () => {
     const author = await ensureServiceUser(fx.client, 'system', 'test');
     await fx.client.query(
       `INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
@@ -408,12 +415,13 @@ describe('osm-rail 수집기(DB)', () => {
          (110, '{"proposed:railway":"tram","name":"시험 트램선 (예정)"}', false, ST_GeomFromText('LINESTRING(127.6 37.6, 127.61 37.61)', 4326)),
          (111, '{"railway":"proposed","name":"시험 2호선 대체 계획선"}', false, ST_GeomFromText('LINESTRING(127.7 37.7, 127.71 37.71)', 4326))`,
     );
+    const SRC = [{ source_id: 'src-fixture-notice' }];
     await applyChangeset(fx.client, {
       title: '계획 선로',
       origin: 'admin_edit',
       author_id: author,
       ops: [
-        // 같은 이름(시험 1호선)의 계획 선로가 있어도 노선에는 붙지 않는다
+        // 같은 이름(시험 1호선)의 계획 선로가 있어도 운영 노선에는 붙지 않는다
         {
           op: 'update',
           entity_type: 'line',
@@ -422,36 +430,50 @@ describe('osm-rail 수집기(DB)', () => {
         },
         {
           op: 'create',
+          entity_type: 'line',
+          data: {
+            id: 'line-fx-tram',
+            name_ko: '시험 트램선',
+            category: 'tram',
+            rail_class: 'urban',
+            status: null,
+            checked_at: '2026-11-29',
+            sources: SRC,
+          },
+        },
+        {
+          op: 'create',
           entity_type: 'plan',
           data: {
             id: 'plan-fx-tram',
-            name_ko: '시험 트램선',
+            name_ko: '시험 트램선 사업',
             refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
             stage_events: [
               { stage: 'plan_listed', date: { value: '2025', precision: 'year' }, source_id: 'src-fixture-notice' },
             ],
+            lines: [{ line_id: 'line-fx-tram', role: 'new' }],
             checked_at: '2026-11-29',
-            sources: [{ source_id: 'src-fixture-notice' }],
+            sources: SRC,
           },
         },
-        // 도면 추출(traced) 선형이 있는 계획은 OSM 계획 선형보다 자체 선형이 먼저
+        // 도면 추출(traced) 선형이 있는 착공 전 노선은 OSM 계획 선형보다 자체 선형이 먼저
         {
           op: 'update',
-          entity_type: 'plan',
-          id: 'plan-fx-replace',
+          entity_type: 'line',
+          id: 'line-fx-replace',
           data: { osm_map: { way_names: ['시험 2호선 대체 계획선', '시험 1호선'] } },
         },
       ],
     });
     const lineWays = await q<{ way_id: string }>(`SELECT way_id FROM osm.v_line_way WHERE way_id IN (109, 110, 111)`);
     expect(lineWays).toEqual([]);
-    const planWays = await q<{ plan_id: string; way_id: string; source: string }>(
-      `SELECT plan_id, way_id, source FROM osm.v_plan_proposed_way ORDER BY plan_id, way_id`,
+    const proposed = await q<{ line_id: string; way_id: string; source: string }>(
+      `SELECT line_id, way_id, source FROM osm.v_line_proposed_way ORDER BY line_id, way_id`,
     );
-    expect(planWays.map((r) => [r.plan_id, Number(r.way_id), r.source])).toEqual([
-      ['plan-fx-replace', 109, 'map_name'],
-      ['plan-fx-replace', 111, 'map_name'],
-      ['plan-fx-tram', 110, 'auto_name'],
+    expect(proposed.map((r) => [r.line_id, Number(r.way_id), r.source])).toEqual([
+      ['line-fx-replace', 109, 'map_name'],
+      ['line-fx-replace', 111, 'map_name'],
+      ['line-fx-tram', 110, 'auto_name'],
     ]);
     const shapes = await q<{ plan_id: string; quality: string; odbl: boolean }>(
       `SELECT plan_id, quality, odbl FROM v_plan_shape WHERE plan_id IN ('plan-fx-tram', 'plan-fx-replace') ORDER BY plan_id`,
@@ -465,13 +487,16 @@ describe('osm-rail 수집기(DB)', () => {
       origin: 'admin_edit',
       author_id: author,
       ops: [
+        // 연결을 먼저 끊어야 노선을 지울 수 있다(V-H12·V-H17)
+        { op: 'update', entity_type: 'plan', id: 'plan-fx-tram', data: { lines: [] } },
+        { op: 'delete', entity_type: 'line', id: 'line-fx-tram', reason: '시험 정리' },
         { op: 'delete', entity_type: 'plan', id: 'plan-fx-tram', reason: '시험 정리' },
-        { op: 'update', entity_type: 'plan', id: 'plan-fx-replace', data: { osm_map: null } },
+        { op: 'update', entity_type: 'line', id: 'line-fx-replace', data: { osm_map: null } },
         { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9001] } } },
       ],
     });
     await fx.client.query(`DELETE FROM osm.way WHERE id IN (109, 110, 111)`);
-    expect(await q(`SELECT 1 FROM plan_osm_map`)).toEqual([]);
+    expect(await q(`SELECT 1 FROM osm.v_line_proposed_way`)).toEqual([]);
   });
 
   it('쓰기 도중 실패하면 ROLLBACK — 이전 데이터 유지, 실행 기록 failed', async () => {

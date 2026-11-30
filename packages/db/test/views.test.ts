@@ -132,14 +132,6 @@ beforeAll(async () => {
     opened_precision: 'day',
     station_code: '102',
   });
-  // 연장 공사 구간(Q22 A: 같은 노선 안 노선별 상태)
-  await put('line_station', {
-    id: 'ls-one--c',
-    line_id: 'line-one',
-    station_id: 'stn-c',
-    seq: 3,
-    status: 'under_construction',
-  });
   await put('line_station', {
     id: 'ls-two--a',
     line_id: 'line-two',
@@ -189,12 +181,29 @@ beforeAll(async () => {
        ('plan-ext','opened','2029-H2','half','press','2025-10','month',$1)`,
     [SRC],
   );
-  await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext','line-one','extends')`);
-  await db.query(`INSERT INTO plan_station (plan_id, station_id, role) VALUES ('plan-ext','stn-c','new')`);
+  // LG(0063~0066): 연장은 연장 구간 노선(합칠 노선 = 일호선, 공사 중)이 선형을 갖고, 계획은 그 노선을 연장으로 가리킨다
+  await put('line', {
+    id: 'line-one-ext',
+    name_ko: '일호선 연장 구간',
+    category: 'metro',
+    rail_class: 'urban',
+    status: 'under_construction',
+    parent_line_id: 'line-one',
+    checked_at: D,
+  });
   await db.query(
-    `INSERT INTO plan_geometry (plan_id, kind, via_station_ids, source_id) VALUES ('plan-ext','schematic',ARRAY['stn-b','stn-c'],$1)`,
+    `INSERT INTO line_geometry (line_id, kind, via_station_ids, source_id) VALUES ('line-one-ext','schematic',ARRAY['stn-b','stn-c'],$1)`,
     [SRC],
   );
+  // 연장 공사 구간의 신설 정거장은 구간 노선에(LG-3 — 개통 때 일호선에 합친다)
+  await put('line_station', {
+    id: 'ls-one--c',
+    line_id: 'line-one-ext',
+    station_id: 'stn-c',
+    seq: 1,
+    status: 'under_construction',
+  });
+  await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext','line-one-ext','extends')`);
   // 계획: 예타 철회로 되돌아간 사업, 휴면 사업, 노선 대체(이호선 대체)
   await put('plan', { id: 'plan-withdrawn', name_ko: '철회 사업', checked_at: D });
   await db.query(
@@ -231,10 +240,14 @@ beforeAll(async () => {
     `INSERT INTO plan_milestone (plan_id, stage, expected_value, expected_precision, basis, source_id) VALUES ('plan-replace','opened','2032','year','official',$1)`,
     [SRC],
   );
-  await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-replace','line-two','replaces')`);
+  // 대체 신선: 착공 전 노선(상태 비움 = 계획에서 계산)이 도면 추출 선형을 갖는다
+  await put('line', { id: 'line-replace', name_ko: '이호선 대체 신선', checked_at: D });
   await db.query(
-    `INSERT INTO plan_geometry (plan_id, kind, geom, source_id) VALUES ('plan-replace','traced', ST_GeomFromText('MULTILINESTRING((127 37.5, 127.3 37.2))', 4326), $1)`,
+    `INSERT INTO line_geometry (line_id, kind, geom, source_id) VALUES ('line-replace','traced', ST_GeomFromText('MULTILINESTRING((127 37.5, 127.3 37.2))', 4326), $1)`,
     [SRC],
+  );
+  await db.query(
+    `INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-replace','line-two','replaces'), ('plan-replace','line-replace','new')`,
   );
   await db.query('COMMIT');
 });
@@ -275,7 +288,7 @@ describe('트리거', () => {
 
   it('schematic 선형은 경유역 직선으로 채워진다', async () => {
     const { rows } = await db.query(
-      `SELECT ST_NumPoints(ST_GeometryN(geom, 1)) AS n FROM plan_geometry WHERE plan_id = 'plan-ext'`,
+      `SELECT ST_NumPoints(ST_GeometryN(geom, 1)) AS n FROM line_geometry WHERE line_id = 'line-one-ext'`,
     );
     expect(rows[0].n).toBe(2);
   });
@@ -310,9 +323,10 @@ describe('역 파생 값', () => {
     expect(svc.rows).toEqual([
       { station_id: 'stn-a', assumed: true },
       { station_id: 'stn-b', assumed: true },
-      { station_id: 'stn-c', assumed: true },
     ]);
-    const la = await db.query(`SELECT line_id, areas FROM v_line_area ORDER BY 1`);
+    const la = await db.query(
+      `SELECT line_id, areas FROM v_line_area WHERE line_id IN ('line-one', 'line-two') ORDER BY 1`,
+    );
     expect(la.rows).toEqual([
       { line_id: 'line-one', areas: ['capital'] },
       { line_id: 'line-two', areas: ['capital', 'southeast', 'daegyeong', 'national'] },
@@ -363,9 +377,13 @@ describe('시점별 지도(미래 지도)', () => {
     (await db.query(`SELECT feature_id, color, color_basis, line_style FROM map_at_lines($1) ORDER BY feature_id`, [y]))
       .rows;
 
-  it('현재: 운영 노선만, 계획 없음', async () => {
+  it('현재: 운영 노선 + 공사 중 노선(선형이 개략뿐이어도, 0027), 계획 없음', async () => {
     const now = new Date().getFullYear();
-    expect((await lineIds(now)).map((r) => r.feature_id)).toEqual(['line:line-one', 'line:line-two']);
+    expect((await lineIds(now)).map((r) => r.feature_id)).toEqual([
+      'line:line-one',
+      'line:line-one-ext:construction',
+      'line:line-two',
+    ]);
   });
 
   it('2030: 연장(시공, 기존 노선색 실선)이 더해진다', async () => {
@@ -374,7 +392,7 @@ describe('시점별 지도(미래 지도)', () => {
     expect(rows[2]).toMatchObject({ color: '#0052A4', color_basis: 'extends_line', line_style: 'solid' });
   });
 
-  it('신설·연장 노선이 있는 계획 선형은 노선 이름으로(현재 ↔ 시점 전환에 이름이 바뀌지 않게)', async () => {
+  it('연장 구간 노선의 계획 선형은 합칠 노선 이름으로(현재 ↔ 시점 전환에 이름이 바뀌지 않게)', async () => {
     const { rows } = await db.query(`SELECT name_ko FROM map_at_lines(2030) WHERE feature_id = 'plan:plan-ext'`);
     expect(rows).toEqual([{ name_ko: '일호선' }]);
   });
@@ -409,16 +427,21 @@ describe('시점별 지도(미래 지도)', () => {
            (9001, '{}', true, ST_GeomFromText('LINESTRING(127 37, 127.01 37.01)', 4326)),
            (9002, '{}', true, ST_GeomFromText('LINESTRING(127.02 37, 127.03 37.01)', 4326))`,
       );
+      await db.query(`INSERT INTO entity (id, type) VALUES ('line-new2', 'line')`);
       await db.query(
-        `INSERT INTO line_osm_map (line_id, way_ids, include_construction) VALUES ('line-one', '{9001}', true), ('line-two', '{9002}', true)`,
+        `INSERT INTO line (id, name_ko, category, rail_class, status, checked_at) VALUES ('line-new2', '삼호선', 'metro', 'urban', 'under_construction', $1)`,
+        [D],
       );
-      await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext', 'line-two', 'new')`);
+      await db.query(
+        `INSERT INTO line_osm_map (line_id, way_ids, include_construction) VALUES ('line-one-ext', '{9001}', true), ('line-new2', '{9002}', true)`,
+      );
+      await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext', 'line-new2', 'new')`);
       const { rows } = await db.query(
         `SELECT feature_id, name_ko, color_basis FROM map_at_lines(2030) WHERE plan_id = 'plan-ext' ORDER BY feature_id`,
       );
       expect(rows).toEqual([
         { feature_id: 'plan:plan-ext', name_ko: '일호선', color_basis: 'extends_line' },
-        { feature_id: 'plan:plan-ext:line-two', name_ko: '이호선', color_basis: expect.any(String) },
+        { feature_id: 'plan:plan-ext:line-new2', name_ko: '삼호선', color_basis: expect.any(String) },
       ]);
       // 개통 목표(2029-H2) 전 시점에도 공사 중 구간은 '공사 중'으로 보인다
       const before = await db.query(
@@ -426,28 +449,26 @@ describe('시점별 지도(미래 지도)', () => {
         [new Date().getFullYear()],
       );
       expect(before.rows).toEqual([
-        { feature_id: 'line:line-one:construction', status: 'under_construction' },
-        { feature_id: 'line:line-two:construction', status: 'under_construction' },
+        { feature_id: 'line:line-new2:construction', status: 'under_construction' },
+        { feature_id: 'line:line-one-ext:construction', status: 'under_construction' },
       ]);
     } finally {
       await db.query('ROLLBACK');
     }
   });
 
-  it('OSM 공사 선형이 없는 공사 중 노선은 공사 단계 계획의 계획 선형으로 목표 전에도 보인다(0027)', async () => {
+  it('OSM 공사 선형이 없는 공사 중 노선은 자체 선형으로 목표 전에도 보인다(0027)', async () => {
     await db.query('BEGIN');
     try {
-      await db.query(`UPDATE line SET status = 'under_construction' WHERE id = 'line-two'`);
-      await db.query(`UPDATE plan_line SET line_id = 'line-two', role = 'new' WHERE plan_id = 'plan-ext'`);
       const at = async (y: number) =>
         (
           await db.query(
-            `SELECT feature_id, status, quality FROM map_at_lines($1) WHERE line_id = 'line-two' ORDER BY feature_id`,
+            `SELECT feature_id, status, quality FROM map_at_lines($1) WHERE line_id = 'line-one-ext' ORDER BY feature_id`,
             [y],
           )
         ).rows;
       expect(await at(new Date().getFullYear())).toEqual([
-        { feature_id: 'line:line-two:construction', status: 'under_construction', quality: 'schematic' },
+        { feature_id: 'line:line-one-ext:construction', status: 'under_construction', quality: 'schematic' },
       ]);
       // 개통 목표(2029-H2) 이후에는 계획 선 하나만
       expect(await at(2030)).toEqual([{ feature_id: 'plan:plan-ext', status: 'planned', quality: 'schematic' }]);

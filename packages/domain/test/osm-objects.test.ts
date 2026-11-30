@@ -10,7 +10,7 @@ import {
   osmLinkCandidates,
   osmObject,
   osmObjects,
-  planGeometry,
+  lineOwnGeometry,
 } from '../src';
 
 let fx: FreshDb;
@@ -53,8 +53,9 @@ beforeAll(async () => {
     author_id: author,
     ops: [
       { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [9901] } } },
-      { op: 'update', entity_type: 'plan', id: 'plan-fx-ext', data: { osm_map: { way_names: ['시험신선'] } } },
-      { op: 'update', entity_type: 'plan', id: 'plan-fx-replace', data: { osm_map: { relation_ids: [9902] } } },
+      // LG-5: 계획 선로·relation 은 착공 전 노선(공사 중 연장 구간·계획 상태 대체 신선)의 OSM 대응에
+      { op: 'update', entity_type: 'line', id: 'line-fx-ext', data: { osm_map: { way_names: ['시험신선'] } } },
+      { op: 'update', entity_type: 'line', id: 'line-fx-replace', data: { osm_map: { relation_ids: [9902] } } },
     ],
   });
   await db.query('SELECT refresh_derived()');
@@ -121,20 +122,20 @@ describe('osmObjects', () => {
     expect(d.geojson.features[0]?.properties?.role).toBe('osm_way_proposed');
   });
 
-  it('노선 relation 의 계획 사업 연결(계획 OSM 대응에 relation 지정)', async () => {
+  it('노선 relation 의 착공 전 노선 연결(노선 OSM 대응에 relation 지정, LG-5)', async () => {
     const r = await osmObjects(db, { category: 'line', q: '딴선' });
     expect(r.items[0]!.matches).toEqual([
-      expect.objectContaining({ type: 'plan', id: 'plan-fx-replace', source: 'relation', status: expect.any(String) }),
+      expect.objectContaining({ type: 'line', id: 'line-fx-replace', source: 'relation' }),
     ]);
   });
 
-  it('계획 선로: 이름별 묶음, 연결된 계획 사업(선로 이름 지정), 이름 없는 선로는 하나씩', async () => {
+  it('계획 선로: 이름별 묶음, 연결된 착공 전 노선(선로 이름 지정), 이름 없는 선로는 하나씩', async () => {
     const r = await osmObjects(db, { category: 'proposed' });
     expect(r.kinds).toEqual({ rail: 2, subway: 1 });
     const g = r.items.find((i) => i.name === '시험신선')!;
     expect(g).toMatchObject({ ref: 'w907', osm_type: 'w', kind: 'subway', ways: 2, state: 'proposed' });
     expect(g.matches).toEqual([
-      expect.objectContaining({ type: 'plan', id: 'plan-fx-ext', source: 'map_name', ways: 2 }),
+      expect.objectContaining({ type: 'line', id: 'line-fx-ext', source: 'map_name', ways: 2 }),
     ]);
     expect(r.items.find((i) => i.ref === 'w909')).toMatchObject({ name: null, ways: 1, matches: [] });
     expect((await osmObjects(db, { category: 'proposed', match: 'matched' })).items.map((i) => i.ref)).toEqual([
@@ -202,24 +203,26 @@ describe('osmLinkCandidates', () => {
     expect(q.items.map((i) => i.id)).toContain('stn-fx-a');
   });
 
-  it('노선 relation: 노선·계획 사업 후보(이름 유사도), 연결 종류 제한', async () => {
+  it('노선 relation: 노선 후보(이름 유사도), 연결 종류 제한(계획 사업은 없음, LG-5)', async () => {
     const lines = await osmLinkCandidates(db, 'line', 'r9901');
     expect(lines.items.find((i) => i.id === 'line-fx-one')).toMatchObject({ type: 'line', linked: true });
-    const plans = await osmLinkCandidates(db, 'line', 'r9902', { type: 'plan' });
-    expect(plans.items.find((i) => i.id === 'plan-fx-replace')).toMatchObject({ type: 'plan', linked: true });
+    const pre = await osmLinkCandidates(db, 'line', 'r9902', { q: '대체' });
+    expect(pre.items.find((i) => i.id === 'line-fx-replace')).toMatchObject({ type: 'line', linked: true });
     await expect(osmLinkCandidates(db, 'line', 'r9901', { type: 'station' })).rejects.toBeInstanceOf(DomainError);
+    await expect(osmLinkCandidates(db, 'line', 'r9902', { type: 'plan' })).rejects.toBeInstanceOf(DomainError);
   });
 
-  it('계획 선로: 계획 사업 후보', async () => {
+  it('계획 선로: 노선 후보(착공 전 노선 먼저)', async () => {
     const r = await osmLinkCandidates(db, 'proposed', 'w907');
-    expect(r.items.every((i) => i.type === 'plan')).toBe(true);
-    expect(r.items.find((i) => i.id === 'plan-fx-ext')).toMatchObject({ linked: true });
+    expect(r.items.every((i) => i.type === 'line')).toBe(true);
+    expect(r.items.find((i) => i.id === 'line-fx-ext')).toMatchObject({ linked: true });
+    expect(['planned', 'under_construction']).toContain(r.items[0]!.status);
   });
 });
 
-describe('planGeometry osm_ways(미래 노선 편집 참고 표시)', () => {
+describe('lineOwnGeometry osm_ways(미래 노선 편집 참고 표시)', () => {
   it('표시 선형 우선순위와 무관하게 연결된 OSM 계획 선로를 낸다', async () => {
-    const g = (await planGeometry(db, 'plan-fx-ext')) as unknown as {
+    const g = (await lineOwnGeometry(db, 'line-fx-ext')) as unknown as {
       osm_ways: { properties: Record<string, unknown> }[];
       shape: { properties: Record<string, unknown> } | null;
       attribution?: string;

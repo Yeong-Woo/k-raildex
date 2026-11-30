@@ -26,7 +26,7 @@ const CLASSES = ['all', ...codes.railClass.values, 'freight'] as const;
 type LineClass = (typeof CLASSES)[number];
 const classLabel = (c: LineClass) =>
   c === 'all' ? '전체' : c === 'freight' ? '여객 미취급' : codeLabel('railClass', c);
-const inClassOf = (l: { rail_class: string; passenger: boolean }, c: LineClass) =>
+const inClassOf = (l: { rail_class: string | null; passenger: boolean }, c: LineClass) =>
   c === 'all' || (c === 'freight' ? !l.passenger : l.passenger && l.rail_class === c);
 const STATUSES = ['all', ...codes.status.values] as const;
 
@@ -137,7 +137,8 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
                     <Fragment key={l.id}>
                       <tr>
                         <td>
-                          <LineChip line={l} short /> <a href={paths.line(l.id)}>{l.name_ko}</a>{' '}
+                          <LineChip line={l} short /> <a href={paths.line(l.id)}>{l.name_ko}</a>
+                          {l.alternative_name ? <span className="name-sub">{l.alternative_name}</span> : null}{' '}
                           <ReviewBadge status={l.review_status} />
                           {l.name_full && l.name_full !== l.name_ko ? (
                             <span className="name-sub">{l.name_full}</span>
@@ -145,7 +146,7 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
                           {l.name_en ? <span className="name-sub">{l.name_en}</span> : null}
                         </td>
                         <td data-label="분류">
-                          {codeLabel('lineCategory', l.category)}
+                          {l.category ? codeLabel('lineCategory', l.category) : '미확인'}
                           {l.line_role ? ` · ${codeLabel('lineRole', l.line_role)}` : ''}
                           {l.branch_of ? (
                             <span className="name-sub">

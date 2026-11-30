@@ -192,6 +192,8 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
     joins.push('LEFT JOIN v_plan_stage vps ON vps.plan_id = t.id');
     stage = 'vps.stage';
   }
+  // LG-2: 착공 전 노선은 상태를 저장하지 않고 계획에서 계산(v_line_status) — 비었을 때만 계산한다
+  if (type === 'line') status = '(coalesce(t.status, (SELECT v.status FROM v_line_status v WHERE v.line_id = t.id)))';
   return { label, labelEn, joins, status, stage };
 }
 
@@ -298,14 +300,13 @@ function operatorCond(type: EntityType, cols: Map<string, ColumnInfo>, operator:
 // ---------------------------------------------------------------------------
 
 /**
- * 노선 선형 상태: osm(OSM 선형) · osm_construction(OSM 공사 선형만) · plan(신설 계획의 표시 선형) · none.
- * 행마다 선형 뷰를 계산하면 느려서(0062) 요약 물리화 뷰를 읽는다 — refresh_derived 뒤 반영.
+ * 노선 선형 상태: osm(OSM 선형) · osm_construction(OSM 공사 선형만) · plan(OSM 이 아닌 노선 자체 선형 — 공식·도면 추출·OSM 계획 선로·개략,
+ * LG 0066 부터 노선이 갖는다) · none. 행마다 선형 뷰를 계산하면 느려서(0062) 요약 물리화 뷰를 읽는다 — refresh_derived 뒤 반영.
  */
 const LINE_GEOMETRY_STATE = `CASE
   WHEN EXISTS (SELECT 1 FROM osm.mv_line_geometry_kind g WHERE g.line_id = t.id AND g.has_osm) THEN 'osm'
   WHEN EXISTS (SELECT 1 FROM osm.mv_line_geometry_kind g WHERE g.line_id = t.id) THEN 'osm_construction'
-  WHEN EXISTS (SELECT 1 FROM plan_line pl JOIN mv_plan_shape_quality sh ON sh.plan_id = pl.plan_id
-                WHERE pl.line_id = t.id AND pl.role = 'new') THEN 'plan'
+  WHEN EXISTS (SELECT 1 FROM mv_line_shape_quality sh WHERE sh.line_id = t.id) THEN 'plan'
   ELSE 'none' END`;
 
 /** 한눈에 보기 열(별칭 t). 노선 목록은 {id, name_ko, status?} */

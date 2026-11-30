@@ -8,6 +8,7 @@ import {
   planOnlyMapLines,
   currentMapStations,
   lineGeometry,
+  lineOwnGeometry,
   osmWays,
   osmFeatures,
   parseBbox,
@@ -76,7 +77,7 @@ export class MapController {
     return publicMapDepots(this.dbs.db, { allKinds: true });
   }
 
-  /** OSM 선형이 없는 노선의 계획 선형(v_plan_shape) — 공용 편집 지도 */
+  /** OSM 선형이 없는 노선의 자체 선형(v_line_shape) — 공용 편집 지도 */
   @Get('plan-lines')
   @RequireScope('admin:read')
   async planLines() {
@@ -129,11 +130,18 @@ export class MapController {
     return lineGeometry(this.dbs.db, lineId);
   }
 
-  /** 계획 선형 목록 + 경유역 + v_plan_shape 결과 */
+  /** 계획 표시 선형(v_plan_shape) + 기존 노선 구간 + 계획의 신설·연장 노선 목록(LG — 선형은 노선에) */
   @Get('plan-geometry/:plan_id')
   @RequireScope('admin:read')
   async planGeometry(@Param('plan_id') planId: string) {
     return planGeometry(this.dbs.db, planId);
+  }
+
+  /** 노선 자체 선형 목록 + 경유역 + 노선 표시 선형(v_line_shape)·선형 후보 + OSM 계획 선로(참고) + 이 노선을 잇는 계획 */
+  @Get('line-own-geometry/:line_id')
+  @RequireScope('admin:read')
+  async lineOwnGeometry(@Param('line_id') lineId: string) {
+    return lineOwnGeometry(this.dbs.db, lineId);
   }
 
   /** 기존 노선 구간 미리 보기(0052): line_id·from·to(정거장 id) → 노선 OSM 선형을 잘라 낸 선(ODbL, 저장하지 않음) */

@@ -93,7 +93,7 @@ describe('시설 ↔ OSM 시설 객체(osm.v_facility_feature)', () => {
   });
 });
 
-describe('계획 OSM 대응 확장(0058)', () => {
+describe('착공 전 노선 OSM 대응(0058 → LG-5 노선 단위)', () => {
   it('relation·공사 중 포함·bbox·제외·자동 끄기', async () => {
     await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
       (901, '{"railway":"proposed","name":"확장 시험선"}', false, ST_GeomFromText('LINESTRING(128.0 36.0, 128.01 36.01)', 4326)),
@@ -105,12 +105,26 @@ describe('계획 OSM 대응 확장(0058)', () => {
     await apply([
       {
         op: 'create',
+        entity_type: 'line',
+        data: {
+          id: 'line-fx-expand',
+          name_ko: '확장 시험선',
+          category: 'metro',
+          rail_class: 'urban',
+          status: null,
+          checked_at: D,
+          sources: [{ source_id: SRC }],
+        },
+      },
+      {
+        op: 'create',
         entity_type: 'plan',
         data: {
           id: 'plan-fx-expand',
-          name_ko: '확장 시험선',
+          name_ko: '확장 시험선 사업',
           refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: SRC }],
           stage_events: [{ stage: 'basic_plan', date: { value: '2025', precision: 'year' }, source_id: SRC }],
+          lines: [{ line_id: 'line-fx-expand', role: 'new' }],
           checked_at: D,
           sources: [{ source_id: SRC }],
         },
@@ -119,19 +133,19 @@ describe('계획 OSM 대응 확장(0058)', () => {
     const ways = async () =>
       (
         await rows(
-          `SELECT way_id::int, source, is_construction FROM osm.v_plan_proposed_way WHERE plan_id = 'plan-fx-expand' ORDER BY way_id`,
+          `SELECT way_id::int, source FROM osm.v_line_proposed_way WHERE line_id = 'line-fx-expand' ORDER BY way_id`,
         )
-      ).map((r) => [r.way_id, r.source, r.is_construction]);
-    // 이름 자동: 계획 선로만(901·903)
+      ).map((r) => [r.way_id, r.source]);
+    // 이름 자동(노선 이름 = 선로 이름): 계획 선로만(901·903)
     expect(await ways()).toEqual([
-      [901, 'auto_name', false],
-      [903, 'auto_name', false],
+      [901, 'auto_name'],
+      [903, 'auto_name'],
     ]);
     await apply([
       {
         op: 'update',
-        entity_type: 'plan',
-        id: 'plan-fx-expand',
+        entity_type: 'line',
+        id: 'line-fx-expand',
         data: {
           osm_map: {
             way_names: ['확장 시험선'],
@@ -144,12 +158,15 @@ describe('계획 OSM 대응 확장(0058)', () => {
         },
       },
     ]);
-    // bbox 로 903 빠짐, 제외로 904 빠짐, 공사 중 902 포함
-    expect(await ways()).toEqual([
-      [901, 'map_name', false],
-      [902, 'map_name', true],
+    // bbox 로 903 빠짐, 제외로 904 빠짐. 공사 중 902 는 노선 OSM 선형(osm.v_line_way)으로
+    expect(await ways()).toEqual([[901, 'map_name']]);
+    expect(
+      (await rows(`SELECT way_id::int FROM osm.v_line_way WHERE line_id = 'line-fx-expand'`)).map((r) => r.way_id),
+    ).toEqual([902]);
+    // 착공 전 노선의 OSM 선형(공사 중 포함) → 노선·계획 선형 품질 osm_construction
+    expect(await rows(`SELECT quality FROM v_line_shape WHERE line_id = 'line-fx-expand'`)).toEqual([
+      { quality: 'osm_construction' },
     ]);
-    // 공사 중 선로는 계획의 OSM 공사 선형 → 품질 osm_construction
     expect(await rows(`SELECT quality FROM v_plan_shape WHERE plan_id = 'plan-fx-expand'`)).toEqual([
       { quality: 'osm_construction' },
     ]);

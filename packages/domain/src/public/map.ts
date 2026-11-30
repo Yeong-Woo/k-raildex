@@ -104,18 +104,22 @@ export async function publicMapLines(db: Queryable, q: PublicMapAt): Promise<Fea
               'quality', 'osm', 'odbl', true, 'delayed', false, 'target_value', NULL, 'target_precision', NULL,
               'passenger', m.passenger_service) AS properties
        FROM mv_map_line m
-      -- 폐지 노선(옛 선로, 0041)은 현재 지도가 아니다 — 관리 앱 지도에서만 보인다
-      WHERE m.status NOT IN ('closed', 'abandoned')
+      -- 폐지 노선(옛 선로, 0041)은 현재 지도가 아니다 — 관리 앱 지도에서만 보인다. 착공 전 노선(상태 비움, LG-2)은 공사 선로만(is_construction)
+      WHERE coalesce(m.status, 'planned') NOT IN ('closed', 'abandoned') AND (m.status IS NOT NULL OR m.is_construction)
      UNION ALL
-     -- OSM 공사 선형이 없는 공사 중 노선은 공사 단계 계획의 계획 선형으로(0027 v_line_plan_shape)
+     -- OSM 공사 선형이 없는 공사 중 노선은 노선 자체 선형으로(0027 → LG 0066 v_line_shape)
      SELECT 'line:' || s.line_id || ':construction', ST_AsGeoJSON(s.geom, 6)::json,
             json_build_object('feature_id', 'line:' || s.line_id || ':construction',
-              'line_id', s.line_id, 'plan_id', s.plan_id, 'name_ko', l.name_ko, 'status', 'under_construction',
+              'line_id', s.line_id,
+              'plan_id', (SELECT pl.plan_id FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+                           WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends') ORDER BY pl.plan_id LIMIT 1),
+              'name_ko', l.name_ko, 'status', 'under_construction',
               'stage', NULL, 'line_style', 'solid', 'color', l.color,
               'color_basis', CASE WHEN l.color IS NULL THEN 'status' ELSE 'line' END,
               'quality', s.quality, 'odbl', s.odbl, 'delayed', false, 'target_value', NULL, 'target_precision', NULL,
               'passenger', l.passenger_service)
-       FROM v_line_plan_shape s JOIN line l ON l.id = s.line_id
+       FROM v_line_shape s JOIN line l ON l.id = s.line_id AND l.deleted_at IS NULL AND l.status = 'under_construction'
+      WHERE NOT EXISTS (SELECT 1 FROM mv_map_line m WHERE m.line_id = l.id AND m.is_construction)
       ORDER BY 1`,
   );
   return {

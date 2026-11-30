@@ -130,8 +130,10 @@ afterAll(async () => t?.close());
 describe('노선·역·운행 계통', () => {
   it('노선 목록·상세: 정거장 순서·구간별 상태·관련 계획·내부 필드 없음', async () => {
     const list = await ok('/v1/public/lines', publicLineListSchema);
-    expect(list.items.map((l) => l.id)).toEqual(['line-fx-one', 'line-fx-two']);
-    expect(list.items[0]!.station_count).toBe(4);
+    // 착공 전 대체 신선(대표 안)은 목록에, 연장 구간 노선(line-fx-ext)은 합칠 노선 상세의 하위 노선으로(LG.8)
+    expect(list.items.map((l) => l.id)).toEqual(['line-fx-one', 'line-fx-replace', 'line-fx-two']);
+    expect(list.items[0]!.station_count).toBe(3);
+    expect(list.items[1]).toMatchObject({ status: 'planned', alternative_name: null });
     const filtered = await ok('/v1/public/lines?rail_class=urban', publicLineListSchema);
     expect(filtered.total).toBe(1);
 
@@ -144,8 +146,8 @@ describe('노선·역·운행 계통', () => {
       ['stn-fx-a', 'operating'],
       ['stn-fx-b', 'operating'],
       ['stn-fx-c', 'operating'],
-      ['stn-fx-d', 'under_construction'],
     ]);
+    expect(line.child_lines).toEqual([{ id: 'line-fx-ext', name_ko: '시험 1호선 연장', status: 'under_construction' }]);
     expect(line.stations[0]!.transfer_line_ids).toEqual(['line-fx-two']);
     expect(line.plans).toEqual([
       expect.objectContaining({
@@ -326,7 +328,7 @@ describe('계획·상위 계획', () => {
     expect(p.milestones.map((m) => m.note)).toContain('근거 메모');
     expect(JSON.stringify(p.milestones)).not.toContain('검수 필요');
     expect(p.stage_events.map((e) => e.stage)).toEqual(['plan_listed', 'construction']);
-    expect(p.lines).toEqual([expect.objectContaining({ line_id: 'line-fx-one', role: 'extends' })]);
+    expect(p.lines).toEqual([expect.objectContaining({ line_id: 'line-fx-ext', role: 'extends' })]);
     expect(p.refs[0]).toMatchObject({ program_id: 'pp-fx-national-rail-4', section: '다~라' });
     expect(p.shape).toEqual({ quality: 'schematic', odbl: false });
     expect(p.map_path).toBe('/map/?at=2029#plan=plan-fx-ext');
@@ -363,7 +365,7 @@ describe('홈·목록 보조', () => {
     expect(home.upcoming.map((p) => p.id)).toEqual(['plan-fx-ext', 'plan-fx-replace']);
     expect(home.recent_changes[0]!.entities.map((e) => e.id)).not.toContain('plan-fx-withdrawn');
     const areas = await ok('/v1/public/areas', publicAreasSchema);
-    expect(areas.items.find((a) => a.code === 'capital')).toMatchObject({ lines: 2 });
+    expect(areas.items.find((a) => a.code === 'capital')).toMatchObject({ lines: 3 });
     const up = await ok('/v1/public/upcoming', publicUpcomingSchema);
     expect(up.stations.map((s) => s.id)).toEqual(['stn-fx-d']);
     const closed = await ok('/v1/public/closed', publicClosedSchema);

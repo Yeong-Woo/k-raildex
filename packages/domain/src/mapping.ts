@@ -111,7 +111,6 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     },
     { field: 'milestones', table: 'plan_milestone', fk: 'plan_id', kind: 'objects', orderBy: 'id' },
     { field: 'lines', table: 'plan_line', fk: 'plan_id', kind: 'objects', orderBy: 'line_id, role' },
-    { field: 'stations', table: 'plan_station', fk: 'plan_id', kind: 'objects', orderBy: 'station_id' },
     {
       field: 'regions',
       table: 'plan_region',
@@ -121,8 +120,6 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
       orderBy: 'region_code',
     },
     { field: 'relations', table: 'plan_relation', fk: 'plan_id', kind: 'objects', orderBy: 'id' },
-    { field: 'geometries', table: 'plan_geometry', fk: 'plan_id', kind: 'objects', orderBy: 'id', hasMeta: true },
-    { field: 'osm_map', table: 'plan_osm_map', fk: 'plan_id', kind: 'single' },
     {
       field: 'watch_keywords',
       table: 'plan_watch_keyword',

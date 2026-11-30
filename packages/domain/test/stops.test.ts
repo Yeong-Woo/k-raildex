@@ -38,7 +38,19 @@ beforeAll(async () => {
       km('ls-fx-one--fx-a', 0),
       km('ls-fx-one--fx-b', 2),
       km('ls-fx-one--fx-c', 5),
-      km('ls-fx-one--fx-d', 8),
+      // 공사 중 정거장(같은 노선 안 정거장별 상태 — 픽스처의 연장은 구간 노선 line-fx-ext 에 있어 여기서 따로 둔다)
+      {
+        op: 'create',
+        entity_type: 'line_station',
+        data: {
+          id: 'ls-fx-one--fx-d',
+          line_id: 'line-fx-one',
+          station_id: 'stn-fx-d',
+          seq: 4,
+          km: 8,
+          status: 'under_construction',
+        },
+      },
       // 운전 취급 역 그룹 + 신호장 정거장(라 뒤, km 9.5) — 코레일 노선이 아니어도 세 등급은 쓸 수 있다
       {
         op: 'create',

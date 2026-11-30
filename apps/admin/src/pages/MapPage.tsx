@@ -25,7 +25,7 @@ const TARGETS: readonly [PickKind, string][] = [
   ['line', '노선'],
 ];
 
-/** 라우트가 검증하지 않는 지도 도구 검색 키(tool·plan·line) */
+/** 지도 도구 검색 키(tool 은 라우트가 검증하지 않는다. 미래 노선 편집 = plan·line, OSM 매핑 점검 = line) */
 interface ToolSearch {
   tool?: ToolTab;
   tab?: 'edit';
@@ -87,7 +87,14 @@ export function MapPage() {
           {tab === 'geometry' ? (
             <PlanGeometryEditor
               planId={str(raw.plan)}
-              onPlanChange={(id) => setTool({ tool: 'geometry', plan: id ?? undefined })}
+              lineId={str(raw.line)}
+              onChange={(p) =>
+                setTool({
+                  tool: 'geometry',
+                  ...('plan' in p ? { plan: p.plan ?? undefined } : {}),
+                  ...('line' in p ? { line: p.line ?? undefined } : {}),
+                })
+              }
             />
           ) : tab === 'osm' ? (
             <OsmMappingCheck

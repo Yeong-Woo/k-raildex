@@ -216,8 +216,6 @@ export function buildOpenApi(): Json {
       'OSM 객체와 연결할 우리 개체 후보(역·시설 = 둘레 이름·거리순, 노선·계획 = 이름 유사도, type·q)',
     ],
     ['get', '/v1/admin/map/osm-features', 'OSM 역·시설 객체(bbox·station_id·facility_id)'],
-    ['get', '/v1/admin/plans/{id}/osm-transfer-preview', '계획 OSM 계획 선로 → 노선 OSM 대응 이관 미리 보기(line_id)'],
-    ['post', '/v1/admin/plans/{id}/osm-transfer', '계획 OSM 계획 선로 → 노선 OSM 대응 이관'],
     ['get', '/v1/admin/lines/{id}/stations', '정거장 목록'],
     ['put', '/v1/admin/lines/{id}/stations', '정거장 전체 교체'],
     ['get', '/v1/admin/lines/{id}/stops', '정거장 순서 표(번호·이름·구분·접속 노선·역간 거리·영업 거리·소재지, 앞뒤)'],
@@ -272,7 +270,13 @@ export function buildOpenApi(): Json {
     ['get', '/v1/admin/map/stations', '시점별 역 GeoJSON'],
     ['get', '/v1/admin/map/current-stations', '현재 역 GeoJSON(mv_map_station)'],
     ['get', '/v1/admin/map/current-lines', '현재 노선 GeoJSON(mv_map_line, ODbL)'],
-    ['get', '/v1/admin/map/plan-lines', 'OSM 선형이 없는 노선의 계획 선형 GeoJSON(v_plan_shape)'],
+    ['get', '/v1/admin/map/plan-lines', 'OSM 선형이 없는 노선의 자체 선형 GeoJSON(v_line_shape)'],
+    ['get', '/v1/admin/map/plan-geometry/{plan_id}', '계획 표시 선형(v_plan_shape)·기존 노선 구간·신설·연장 노선 목록'],
+    [
+      'get',
+      '/v1/admin/map/line-own-geometry/{line_id}',
+      '노선 자체 선형·표시 선형(v_line_shape)·선형 후보·OSM 계획 선로·잇는 계획',
+    ],
     [
       'get',
       '/v1/admin/map/line-section',

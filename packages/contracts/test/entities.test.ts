@@ -328,6 +328,39 @@ describe('line', () => {
     expectFail(LineCreateSchema, { ...minimal, regions: ['1'] }, 'regions.0');
     expectFail(LineCreateSchema, { ...minimal, osm_map: { bbox: [1, 2, 3] } }, 'osm_map.bbox');
   });
+
+  it('geometry(LG 0063): schematic needs ≥ 2 via stations, others need geom', () => {
+    const planned = { ...minimal, status: null };
+    expect(
+      LineCreateSchema.parse({
+        ...planned,
+        geometries: [{ kind: 'schematic', via_station_ids: ['stn-seoul', 'stn-busan'], source_id: SRC }],
+      }).geometries,
+    ).toHaveLength(1);
+    expectFail(
+      LineCreateSchema,
+      { ...planned, geometries: [{ kind: 'schematic', source_id: SRC }] },
+      'geometries.0.via_station_ids',
+    );
+    expectFail(
+      LineCreateSchema,
+      { ...planned, geometries: [{ kind: 'schematic', via_station_ids: ['stn-seoul'], source_id: SRC }] },
+      'geometries.0.via_station_ids',
+    );
+    expectFail(
+      LineCreateSchema,
+      { ...planned, geometries: [{ kind: 'official', source_id: SRC }] },
+      'geometries.0.geom',
+    );
+    expectFail(
+      LineCreateSchema,
+      {
+        ...planned,
+        geometries: [{ kind: 'traced', geom: { type: 'MultiLineString', coordinates: [[[127, 37]]] }, source_id: SRC }],
+      },
+      'geometries.0.geom.coordinates.0',
+    );
+  });
 });
 
 describe('service', () => {
@@ -417,26 +450,8 @@ describe('plan', () => {
         to_line_station_id: 'ls-gyeongbu--suwon',
       },
     ],
-    stations: [{ station_id: 'stn-seoul', role: 'existing' }, { station_id: 'stn-changneung' }],
     regions: ['11', '41'],
     relations: [{ target_plan_id: 'plan-gtx-a-ext', relation: 'succeeded_by', source_id: SRC }],
-    geometries: [
-      { kind: 'schematic', via_station_ids: ['stn-unjeong', 'stn-seoul', 'stn-dongtan'], source_id: SRC },
-      {
-        kind: 'traced',
-        geom: {
-          type: 'MultiLineString',
-          coordinates: [
-            [
-              [126.97, 37.55],
-              [127.07, 37.2],
-            ],
-          ],
-        },
-        accuracy_m: 50,
-        source_id: SRC,
-      },
-    ],
     watch_keywords: ['GTX-A', '수도권광역급행철도'],
   };
 
@@ -447,7 +462,9 @@ describe('plan', () => {
     expect(m.milestones).toEqual([]);
     const f = PlanCreateSchema.parse(full);
     expect(f.stage_events[0]).toMatchObject({ kind: 'reached', origin: 'manual' });
-    expect(f.stations[1]?.role).toBe('new');
+    // LG(0066): 계획은 지도 선형·OSM 대응·역 목록을 갖지 않는다(노선에)
+    for (const k of ['geometries', 'osm_map', 'stations'])
+      expect(PlanCreateSchema.safeParse({ ...minimal, [k]: [] }).success).toBe(false);
     expect(PlanReadSchema.safeParse({ ...full, ...recMeta }).success).toBe(true);
   });
 
@@ -479,42 +496,11 @@ describe('plan', () => {
     );
   });
 
-  it('geometry: schematic needs ≥ 2 via stations, others need geom', () => {
-    expectFail(
-      PlanCreateSchema,
-      { ...minimal, geometries: [{ kind: 'schematic', source_id: SRC }] },
-      'geometries.0.via_station_ids',
-    );
-    expectFail(
-      PlanCreateSchema,
-      { ...minimal, geometries: [{ kind: 'schematic', via_station_ids: ['stn-seoul'], source_id: SRC }] },
-      'geometries.0.via_station_ids',
-    );
-    expectFail(
-      PlanCreateSchema,
-      { ...minimal, geometries: [{ kind: 'official', source_id: SRC }] },
-      'geometries.0.geom',
-    );
-    expectFail(
-      PlanCreateSchema,
-      {
-        ...minimal,
-        geometries: [{ kind: 'traced', geom: { type: 'MultiLineString', coordinates: [[[127, 37]]] }, source_id: SRC }],
-      },
-      'geometries.0.geom.coordinates.0',
-    );
-  });
-
   it('relation to itself and duplicates', () => {
     expectFail(
       PlanCreateSchema,
       { ...minimal, relations: [{ target_plan_id: 'plan-gtx-a', relation: 'related', source_id: SRC }] },
       'relations.0.target_plan_id',
-    );
-    expectFail(
-      PlanCreateSchema,
-      { ...minimal, stations: [{ station_id: 'stn-seoul' }, { station_id: 'stn-seoul', role: 'existing' }] },
-      'stations.1',
     );
     expectFail(PlanCreateSchema, { ...minimal, color: '#12345G' }, 'color');
   });

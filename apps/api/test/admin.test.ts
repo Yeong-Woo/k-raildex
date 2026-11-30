@@ -10,6 +10,16 @@ const req = (method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE', url: string, p
 
 beforeAll(async () => {
   t = await startApp(); // AUTH_DEV_BYPASS=1
+  // 같은 노선 안 공사 중 정거장(정거장 목록·순서 표 시험용). 픽스처의 연장 정거장은 연장 구간 노선(line-fx-ext, LG-3)에 있다
+  const r = await req('POST', '/v1/admin/line_station', {
+    id: 'ls-fx-one--fx-d',
+    line_id: 'line-fx-one',
+    station_id: 'stn-fx-d',
+    seq: 4,
+    status: 'under_construction',
+    station_code: '104',
+  });
+  if (r.statusCode >= 300) throw new Error(`정거장 만들기 실패: ${r.body}`);
 });
 afterAll(async () => t?.close());
 
@@ -163,9 +173,8 @@ describe('목록·상세', () => {
     expect(Array.isArray(ref.external_systems)).toBe(true);
     const refs = (await req('GET', '/v1/admin/entities/line-fx-one/references')).json();
     expect(refs.type).toBe('line');
-    expect(refs.items.map((r: { table: string }) => r.table)).toEqual(
-      expect.arrayContaining(['service_line', 'plan_line']),
-    );
+    // 계획은 연장 구간 노선(line-fx-ext)을 가리키고, 그 노선이 합칠 노선으로 시험 1호선을 가리킨다(LG-3)
+    expect(refs.items.map((r: { table: string }) => r.table)).toEqual(expect.arrayContaining(['service_line', 'line']));
   });
 
   it('openapi.json', async () => {

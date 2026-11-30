@@ -78,8 +78,9 @@ describe('픽스처 적재', () => {
     ]);
     const st = await readEntity(db, 'station', 'stn-fx-d');
     expect(st?.geom).toEqual({ lat: 37.42, lng: 127.15 });
-    const plan = await readEntity(db, 'plan', 'plan-fx-replace');
-    expect(plan?.geometries).toMatchObject([
+    // LG(0066): 자체 선형은 노선에
+    const line = await readEntity(db, 'line', 'line-fx-replace');
+    expect(line?.geometries).toMatchObject([
       {
         kind: 'traced',
         geom: {
@@ -93,6 +94,7 @@ describe('픽스처 적재', () => {
         },
       },
     ]);
+    const plan = await readEntity(db, 'plan', 'plan-fx-replace');
     expect((plan?.milestones as { expected: FuzzyDate }[])[0]?.expected).toEqual({ value: '2032', precision: 'year' });
   });
 });
@@ -187,7 +189,8 @@ describe('삭제·복구·영구 삭제', () => {
   it('참조가 있으면 삭제 거부(V-H12) — 참조 목록 반환', async () => {
     const e = await expectDomainError(apply([{ op: 'delete', entity_type: 'line', id: 'line-fx-one' }]), 'referenced');
     const tables = e.details.references?.map((r) => r.table) ?? [];
-    expect(tables).toEqual(expect.arrayContaining(['service_line', 'plan_line', 'stop_pattern_stop']));
+    // 계획은 이제 연장 구간 노선(line-fx-ext)을 가리키고, 그 노선이 합칠 노선(parent_line_id)으로 시험 1호선을 가리킨다
+    expect(tables).toEqual(expect.arrayContaining(['service_line', 'line', 'stop_pattern_stop']));
     expect(tables).not.toContain('line_station'); // 자기 정거장은 함께 휴지통으로 가므로 참조가 아니다
   });
 

@@ -18,8 +18,11 @@ const lineCommon = {
   name_ko: z.string(),
   name_en: z.string().nullable(),
   name_full: z.string().nullable(),
-  category: z.enum(codes.lineCategory.values),
-  rail_class: z.enum(codes.railClass.values),
+  /** 안 이름(LG-6 — 계획안 노선일 때만, 예: A안) */
+  alternative_name: z.string().nullable(),
+  /** 착공 전 노선은 범주·법적 분류를 모르면 비어 있다(0065 — 미확인) */
+  category: z.enum(codes.lineCategory.values).nullable(),
+  rail_class: z.enum(codes.railClass.values).nullable(),
   is_wide_area: z.boolean().nullable(),
   line_role: z.enum(codes.lineRole.values).nullable(),
   status: pubStatus,

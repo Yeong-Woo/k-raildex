@@ -49,7 +49,9 @@ export async function publicAreas(db: Queryable) {
     db.query<{ code: string; name_ko: string; short_ko: string; slug: string; area_code: string }>(
       `SELECT code, name_ko, short_ko, slug, area_code FROM ref_region ORDER BY ord`,
     ),
-    q(`SELECT a AS k, count(*)::int AS n FROM v_line_area, unnest(areas) a GROUP BY a`),
+    q(
+      `SELECT a AS k, count(*)::int AS n FROM v_line_area la JOIN v_public_line pv ON pv.line_id = la.line_id AND NOT pv.is_segment, unnest(la.areas) a GROUP BY a`,
+    ),
     q(`SELECT a AS k, count(*)::int AS n FROM station s JOIN v_station_area sa ON sa.station_id = s.id, unnest(sa.areas) a
         WHERE s.deleted_at IS NULL AND s.kind = 'station' GROUP BY a`),
     q(`SELECT a AS k, count(*)::int AS n FROM v_service_area, unnest(areas) a GROUP BY a`),
@@ -58,7 +60,7 @@ export async function publicAreas(db: Queryable) {
       `SELECT region_code AS k, count(*)::int AS n FROM station WHERE deleted_at IS NULL AND kind = 'station' GROUP BY 1`,
     ),
     q(
-      `SELECT lr.region_code AS k, count(*)::int AS n FROM line_region lr JOIN line l ON l.id = lr.line_id AND l.deleted_at IS NULL GROUP BY 1`,
+      `SELECT lr.region_code AS k, count(*)::int AS n FROM line_region lr JOIN v_public_line pv ON pv.line_id = lr.line_id AND NOT pv.is_segment GROUP BY 1`,
     ),
     q(
       `SELECT pr.region_code AS k, count(*)::int AS n FROM plan_region pr JOIN plan p ON p.id = pr.plan_id AND p.deleted_at IS NULL GROUP BY 1`,
@@ -133,7 +135,7 @@ export async function publicHome(db: Queryable, version: number): Promise<Public
   };
   const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
   const [lines, stations, services, stages, single, areas, upcoming, recent] = await Promise.all([
-    counts(`SELECT status AS k, count(*)::int AS n FROM line WHERE deleted_at IS NULL GROUP BY 1`),
+    counts(`SELECT status AS k, count(*)::int AS n FROM v_public_line WHERE NOT is_segment GROUP BY 1`),
     counts(`SELECT st.status AS k, count(*)::int AS n FROM station s JOIN v_station_status st ON st.station_id = s.id
              WHERE s.deleted_at IS NULL AND s.kind = 'station' GROUP BY 1`),
     counts(`SELECT kind AS k, count(*)::int AS n FROM service WHERE deleted_at IS NULL GROUP BY 1`),
@@ -179,17 +181,19 @@ export async function publicUpcoming(db: Queryable, q: { area?: string }) {
   const area = q.area ? `$${params.push(q.area)}` : null;
   const [lines, stations, plans] = await Promise.all([
     db.query(
-      `SELECT l.id, l.name_ko, l.status, ${UNOPENED('u')} AS target_open, la.areas,
+      `SELECT l.id, l.name_ko, pv.status, ${UNOPENED('u')} AS target_open, la.areas,
               coalesce((SELECT array_agg(pl.plan_id ORDER BY pl.plan_id) FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
-                         WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends')), '{}') AS plan_ids
-         FROM v_unopened_target u JOIN line l ON l.id = u.entity_id JOIN v_line_area la ON la.line_id = l.id
+                         WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends') AND pl.is_representative
+                           AND pl.dropped_precision IS NULL), '{}') AS plan_ids
+         FROM v_unopened_target u JOIN line l ON l.id = u.entity_id JOIN v_public_line pv ON pv.line_id = l.id
+         JOIN v_line_area la ON la.line_id = l.id
         WHERE u.entity_type = 'line' ${area ? `AND ${area} = ANY (la.areas)` : ''}
         ORDER BY fuzzy_from(u.value, u.precision) NULLS LAST, l.id`,
       params,
     ),
     db.query(
       `SELECT s.id, s.name_ko, st.status, ${UNOPENED('u')} AS target_open, sa.areas,
-              coalesce((SELECT array_agg(ps.plan_id ORDER BY ps.plan_id) FROM plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
+              coalesce((SELECT array_agg(ps.plan_id ORDER BY ps.plan_id) FROM v_plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
                          WHERE ps.station_id = s.id), '{}') AS plan_ids
          FROM v_unopened_target u JOIN station s ON s.id = u.entity_id AND s.kind = 'station'
          JOIN v_station_status st ON st.station_id = s.id JOIN v_station_area sa ON sa.station_id = s.id
@@ -262,7 +266,7 @@ export async function publicTimeline(db: Queryable, q: TimelineQuery) {
     const a = p(q.area);
     areaCte = `, hit AS (
         SELECT coalesce(array_agg(id), '{}') AS ids FROM (
-          SELECT line_id AS id FROM v_line_area WHERE ${a} = ANY (areas)
+          SELECT la.line_id AS id FROM v_line_area la JOIN v_public_line pv ON pv.line_id = la.line_id WHERE ${a} = ANY (la.areas)
           UNION ALL SELECT station_id FROM v_station_area WHERE ${a} = ANY (areas)
           UNION ALL SELECT plan_id FROM v_plan_area WHERE ${a} = ANY (areas)
           UNION ALL SELECT service_id FROM v_service_area WHERE ${a} = ANY (areas)) h)`;
@@ -492,7 +496,7 @@ export async function publicFeed(db: Queryable, limit: number) {
 export async function publicSitemap(db: Queryable) {
   const { rows } = await db.query<{ path: string; lastmod: string | null }>(
     `SELECT path, lastmod::text FROM (
-       SELECT '/lines/' || id || '/' AS path, updated_at::date AS lastmod, 1 AS g, id FROM line WHERE deleted_at IS NULL
+       SELECT '/lines/' || l.id || '/' AS path, l.updated_at::date AS lastmod, 1 AS g, l.id FROM line l JOIN v_public_line pv ON pv.line_id = l.id
        UNION ALL SELECT '/stations/' || id || '/', updated_at::date, 2, id FROM station WHERE deleted_at IS NULL AND kind = 'station'
        UNION ALL SELECT '/services/' || id || '/', updated_at::date, 3, id FROM service WHERE deleted_at IS NULL
        UNION ALL SELECT '/plans/' || id || '/', updated_at::date, 4, id FROM plan WHERE deleted_at IS NULL

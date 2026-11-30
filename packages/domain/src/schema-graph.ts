@@ -76,11 +76,14 @@ export const TABLE_LABELS: Record<string, string> = {
   line_region: '노선 시·도',
   mv_map_line: '지도 노선(물리 뷰)',
   mv_map_station: '지도 역(물리 뷰)',
-  mv_plan_own_gap: '계획 자체 선형 중 OSM 밖 부분',
+  mv_line_own_gap: '노선 자체 선형 중 OSM 밖 부분',
+  mv_line_shape_quality: '노선 선형 품질(요약)',
+  mv_plan_own_gap: '옛 계획 자체 선형 중 OSM 밖 부분(LG 이관 비교용)',
   mv_search: '검색 색인',
   mv_service_geometry: '운행 계통 선형',
   mv_service_segment: '운행 계통 구간',
-  plan_geometry: '계획 선형',
+  line_geometry: '노선 자체 선형',
+  plan_geometry: '옛 계획 선형(LG 이관 입력)',
   plan_line: '계획 노선',
   plan_milestone: '계획 기대 일정',
   plan_program_figure: '상위 계획 수치',
@@ -90,7 +93,7 @@ export const TABLE_LABELS: Record<string, string> = {
   plan_region: '계획 시·도',
   plan_relation: '계획 사이 관계',
   plan_stage_event: '계획 단계 이력',
-  plan_station: '계획 역',
+  plan_station: '옛 계획 역(LG 이관 입력)',
   plan_watch_keyword: '계획 감시 검색어',
   record_source: '개체 출처 연결',
   ref_area: '권역 코드',
@@ -115,12 +118,16 @@ export const TABLE_LABELS: Record<string, string> = {
   v_event_derived: '연표(자동)',
   v_line_area: '노선 권역',
   v_line_branch: '노선 본선·지선',
-  v_line_plan_shape: '노선 계획 선형',
+  v_line_shape: '노선 표시 선형',
+  v_line_status: '노선 상태(착공 전 계산)',
+  v_line_own_geometry: '노선 자체 선형(종류별)',
   v_line_station_operator: '정거장 운영기관',
   v_plan_area: '계획 권역',
   v_plan_osm_construction: '계획 OSM 공사 선형',
   v_plan_own_geometry: '계획 자체 선형',
-  v_plan_shape: '계획 지도 선형',
+  v_plan_shape: '계획 지도 선형(노선 선형의 합)',
+  v_plan_shape_legacy: '옛 계획 지도 선형(LG 이관 비교용)',
+  v_plan_station: '계획의 역(노선 정거장에서 계산)',
   v_plan_stage: '계획 현재 단계',
   v_plan_target_open: '계획 개통 목표',
   v_service_area: '운행 계통 권역',
@@ -180,7 +187,7 @@ const LOGICAL: SchemaRelation[] = [
     note: '추출에 없는 way 도 있음',
   },
   {
-    from_table: 'plan_geometry',
+    from_table: 'line_geometry',
     from_columns: ['via_station_ids'],
     to_table: 'station',
     to_columns: ['id'],
@@ -455,7 +462,7 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
       });
       b.edge(fk, lk, f.role === 'serves' ? '담당 노선' : '붙은 선로', 'facility_line');
     }
-    // 지도: OSM 선형(v_line_way)·계획 선형(v_line_plan_shape)
+    // 지도: OSM 선형(v_line_way)·노선 표시 선형(v_line_shape)·자체 선형(line_geometry)
     const way = await one<{ n: number; km: number | null; cons: number }>(
       `SELECT count(*)::int AS n, round((sum(st_length(geom::geography)) / 1000)::numeric, 1)::float AS km,
               count(*) FILTER (WHERE is_construction)::int AS cons
@@ -504,21 +511,30 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
         b.edge(mk, rk, 'relation_ids', 'line_osm_map.relation_ids');
       }
     }
-    const ps = await db.query<{ plan_id: string; quality: string }>(
-      `SELECT plan_id, quality FROM v_line_plan_shape WHERE line_id = $1 AND geom IS NOT NULL`,
+    const shape = await one<{ quality: string; manual: boolean }>(
+      `SELECT quality, manual FROM v_line_shape WHERE line_id = $1 AND geom IS NOT NULL`,
       [lineId],
     );
-    for (const p of ps.rows) {
-      const pk = b.node({
-        key: `planshape:${p.plan_id}`,
+    const own = await db.query<{ kind: string }>(
+      `SELECT kind FROM line_geometry WHERE line_id = $1 AND deleted_at IS NULL ORDER BY id`,
+      [lineId],
+    );
+    if (shape || own.rows.length) {
+      const sk = b.node({
+        key: `lineshape:${lineId}`,
         layer: 'map',
         entity_type: null,
-        id: p.plan_id,
-        label: '계획 선형',
-        sub: `${p.plan_id} · ${p.quality}`,
-        table: 'v_line_plan_shape',
+        id: lineId,
+        label: '노선 표시 선형',
+        sub: [
+          shape ? `${shape.quality}${shape.manual ? ' (수동 지정)' : ''}` : null,
+          ...own.rows.map((g) => `line_geometry ${g.kind}`),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        table: 'v_line_shape · line_geometry',
       });
-      b.edge(lk, pk, '계획 선형', 'v_line_plan_shape');
+      b.edge(lk, sk, '표시 선형', 'v_line_shape');
     }
   };
 
@@ -564,35 +580,26 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
       }
       if (pl.rows.length > MAX_LINES) b.truncated.push(`계획 노선 ${pl.rows.length}개 중 ${MAX_LINES}개`);
       const pst = await db.query<{ station_id: string; role: string }>(
-        `SELECT station_id, role FROM plan_station WHERE plan_id = $1 ORDER BY station_id LIMIT 20`,
+        `SELECT station_id, role FROM v_plan_station WHERE plan_id = $1 ORDER BY station_id LIMIT 20`,
         [id],
       );
       for (const s of pst.rows) {
         const sk = await stationNode(s.station_id);
-        if (sk) b.edge(pk, sk, `plan_station ${s.role}`, 'plan_station');
+        if (sk) b.edge(pk, sk, `계획의 역 ${s.role}`, 'v_plan_station');
       }
       const shape = await one<{ quality: string; odbl: boolean }>(
         `SELECT quality, odbl FROM v_plan_shape WHERE plan_id = $1 AND geom IS NOT NULL`,
         [id],
       );
-      const geoms = await db.query<{ id: string; kind: string }>(
-        `SELECT id, kind FROM plan_geometry WHERE plan_id = $1 AND deleted_at IS NULL ORDER BY id`,
-        [id],
-      );
-      if (shape || geoms.rows.length) {
+      if (shape) {
         const sk = b.node({
           key: `planshape:${id}`,
           layer: 'map',
           entity_type: null,
           id,
           label: '계획 선형',
-          sub: [
-            shape ? `${shape.quality}${shape.odbl ? ' (OSM 유래)' : ''}` : null,
-            ...geoms.rows.map((g) => `plan_geometry ${g.kind}`),
-          ]
-            .filter(Boolean)
-            .join(' · '),
-          table: 'v_plan_shape · plan_geometry',
+          sub: `${shape.quality}${shape.odbl ? ' (OSM 유래)' : ''} · 신설·연장 노선 선형의 합`,
+          table: 'v_plan_shape',
         });
         b.edge(pk, sk, '지도', 'v_plan_shape');
       }
@@ -638,12 +645,12 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
         await plansOfLine(r.line_id);
       }
       const pst = await db.query<{ plan_id: string; role: string }>(
-        `SELECT plan_id, role FROM plan_station WHERE station_id = $1 ORDER BY plan_id LIMIT 10`,
+        `SELECT plan_id, role FROM v_plan_station WHERE station_id = $1 ORDER BY plan_id LIMIT 10`,
         [stationId],
       );
       for (const p of pst.rows) {
         const pk = await planNode(p.plan_id);
-        if (pk) b.edge(pk, sk, `plan_station ${p.role}`, 'plan_station');
+        if (pk) b.edge(pk, sk, `계획의 역 ${p.role}`, 'v_plan_station');
       }
       break;
     }
@@ -710,14 +717,14 @@ const CASES: { key: string; label: string; desc: string; type: TraceRootType; sq
     label: '계획: 기존 노선 연장',
     desc: 'plan_line role=extends — 계획이 기존 노선을 늘린다',
     type: 'plan',
-    sql: `SELECT p.id, p.name_ko FROM plan p JOIN plan_line pl ON pl.plan_id = p.id WHERE pl.role = 'extends' AND p.deleted_at IS NULL ORDER BY (SELECT count(*) FROM plan_station x WHERE x.plan_id = p.id) DESC, p.id LIMIT 1`,
+    sql: `SELECT p.id, p.name_ko FROM plan p JOIN plan_line pl ON pl.plan_id = p.id WHERE pl.role = 'extends' AND p.deleted_at IS NULL ORDER BY (SELECT count(*) FROM v_plan_station x WHERE x.plan_id = p.id) DESC, p.id LIMIT 1`,
   },
   {
     key: 'plan-new',
     label: '계획: 새 노선 + 계획 선형',
-    desc: 'plan_line role=new, plan_geometry 가 있는 계획',
+    desc: 'plan_line role=new, 노선 자체 선형(line_geometry)이 있는 계획',
     type: 'plan',
-    sql: `SELECT p.id, p.name_ko FROM plan p JOIN plan_line pl ON pl.plan_id = p.id JOIN plan_geometry g ON g.plan_id = p.id AND g.deleted_at IS NULL WHERE pl.role = 'new' AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM plan_line o WHERE o.plan_id = p.id AND o.role <> 'new') AND EXISTS (SELECT 1 FROM line_station x WHERE x.line_id = pl.line_id AND x.deleted_at IS NULL) ORDER BY p.id LIMIT 1`,
+    sql: `SELECT p.id, p.name_ko FROM plan p JOIN plan_line pl ON pl.plan_id = p.id JOIN line_geometry g ON g.line_id = pl.line_id AND g.deleted_at IS NULL WHERE pl.role = 'new' AND p.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM plan_line o WHERE o.plan_id = p.id AND o.role <> 'new') AND EXISTS (SELECT 1 FROM line_station x WHERE x.line_id = pl.line_id AND x.deleted_at IS NULL) ORDER BY p.id LIMIT 1`,
   },
   {
     key: 'plan-multi',
@@ -780,7 +787,7 @@ const CASES: { key: string; label: string; desc: string; type: TraceRootType; sq
     label: '정거장: 공사 중 정거장',
     desc: '공사 중 노선의 정거장(가칭) — 계획·노선·역 그룹이 함께',
     type: 'line_station',
-    sql: `SELECT ls.id, s.name_ko FROM line_station ls JOIN station s ON s.id = ls.station_id JOIN plan_station ps ON ps.station_id = s.id WHERE ls.deleted_at IS NULL AND ls.status = 'under_construction' ORDER BY ls.id LIMIT 1`,
+    sql: `SELECT ls.id, s.name_ko FROM line_station ls JOIN station s ON s.id = ls.station_id JOIN v_plan_station ps ON ps.station_id = s.id WHERE ls.deleted_at IS NULL AND ls.status = 'under_construction' ORDER BY ls.id LIMIT 1`,
   },
 ];
 

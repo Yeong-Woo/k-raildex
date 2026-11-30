@@ -116,21 +116,22 @@ export async function currentMapStations(db: Queryable): Promise<FeatureCollecti
 }
 
 /**
- * 관리 앱 공용 지도: OSM 선형이 없는 노선의 계획 선형(2026-11-29 사용자 지시 — 동탄도시철도처럼 계획·건설 중인데 OSM 에 없는 노선).
- * 노선을 신설·연장(new·extends)으로 가진 계획의 v_plan_shape 선형. 상태는 가리지 않는다. 노선마다 개략이 아닌 선형을 먼저.
+ * 관리 앱 공용 지도: OSM 선형이 없는 노선의 자체 선형(2026-11-29 사용자 지시 — 동탄도시철도처럼 계획·건설 중인데 OSM 에 없는 노선).
+ * LG(0066): 노선 표시 선형(v_line_shape) 중 OSM 선형이 아닌 것(공식·도면 추출·OSM 계획 선로·개략). 상태는 가리지 않는다.
  */
 export async function planOnlyMapLines(db: Queryable): Promise<FeatureCollection> {
   const { rows } = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT DISTINCT ON (l.id) l.id, ST_AsGeoJSON(sh.geom, 6)::json AS geometry,
-            json_build_object('line_id', l.id, 'name_ko', l.name_ko, 'status', l.status, 'color', l.color,
-              'shape_plan_id', sh.plan_id, 'quality', sh.quality, 'plan_shape', true) AS properties
+    `SELECT l.id, ST_AsGeoJSON(sh.geom, 6)::json AS geometry,
+            json_build_object('line_id', l.id, 'name_ko', l.name_ko, 'status', coalesce(l.status, vs.status), 'color', l.color,
+              'shape_plan_id', (SELECT pl.plan_id FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+                                 WHERE pl.line_id = l.id AND pl.role IN ('new', 'extends') ORDER BY pl.plan_id LIMIT 1),
+              'quality', sh.quality, 'plan_shape', true) AS properties
        FROM line l
-       JOIN plan_line pl ON pl.line_id = l.id AND pl.role IN ('new', 'extends')
-       JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
-       JOIN v_plan_shape sh ON sh.plan_id = pl.plan_id AND sh.geom IS NOT NULL
-      WHERE l.deleted_at IS NULL
+       JOIN v_line_shape sh ON sh.line_id = l.id AND sh.geom IS NOT NULL
+       LEFT JOIN v_line_status vs ON vs.line_id = l.id
+      WHERE l.deleted_at IS NULL AND sh.quality NOT IN ('osm', 'osm_construction')
         AND NOT EXISTS (SELECT 1 FROM osm.v_line_geometry g WHERE g.line_id = l.id)
-      ORDER BY l.id, sh.quality = 'schematic', pl.plan_id`,
+      ORDER BY l.id`,
   );
   return { type: 'FeatureCollection', features: collect(rows) };
 }
@@ -373,8 +374,9 @@ export async function lineGeometry(db: Queryable, lineId: string): Promise<Featu
 }
 
 /**
- * 계획 선형 편집: 계획 선형 목록(kind·via_station_ids·accuracy) + 경유역 점 + v_plan_shape 결과 + 계획 연장(plan_ref) + 기존 노선 구간(sections)
- * + 연결된 OSM 계획·공사 선로(osm_ways, osm.v_plan_proposed_way — 참고 표시. 표시 선형 우선순위에서 밀려도 보인다, 2026-11-30)
+ * 미래 노선 편집 — 계획(LG, 0066): 계획 표시 선형(v_plan_shape = 대표·미탈락 신설·연장 노선 선형의 합 + 기존 노선 구간 + 공사 단계 개량)
+ * + 계획 연장(plan_ref) + 기존 노선 구간(sections) + 계획의 신설·연장 노선 목록(lines — 선형은 노선마다 lineOwnGeometry 로 편집).
+ * 계획은 선형을 갖지 않는다.
  */
 export async function planGeometry(db: Queryable, planId: string): Promise<FeatureCollection> {
   const plan = await db.query<{ id: string; name_ko: string }>(
@@ -382,32 +384,13 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
     [planId],
   );
   if (!plan.rows[0]) throw new DomainError('not_found', `계획 ${planId} 가 없음`);
-  const geoms = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT 'geometry-' || g.id AS id, ST_AsGeoJSON(g.geom, 6)::json AS geometry,
-            json_build_object('kind', g.kind, 'index', row_number() OVER (ORDER BY g.id) - 1, 'via_station_ids', g.via_station_ids,
-              'accuracy_m', g.accuracy_m, 'method_note', g.method_note, 'source_id', g.source_id, 'note', g.note,
-              'length_km', round((ST_Length(g.geom::geography) / 1000)::numeric, 2)::float8) AS properties
-       FROM plan_geometry g WHERE g.plan_id = $1 AND g.deleted_at IS NULL ORDER BY g.id`,
-    [planId],
-  );
-  const via = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT 'station-' || s.id AS id, ST_AsGeoJSON(s.geom::geometry, 6)::json AS geometry,
-            json_build_object('kind', 'station', 'station_id', s.id, 'name_ko', s.name_ko, 'coord_basis', s.coord_basis) AS properties
-       FROM station s
-      WHERE s.id IN (SELECT unnest(via_station_ids) FROM plan_geometry WHERE plan_id = $1 AND deleted_at IS NULL)
-        AND s.geom IS NOT NULL
-      ORDER BY s.id`,
-    [planId],
-  );
   const shape = await db.query<{
     geometry: unknown;
     quality: string;
     odbl: boolean;
-    accuracy_m: number | null;
-    source_id: string | null;
     length_km: number | null;
   }>(
-    `SELECT ST_AsGeoJSON(geom, 6)::json AS geometry, quality, odbl, accuracy_m, source_id,
+    `SELECT ST_AsGeoJSON(geom, 6)::json AS geometry, quality, odbl,
             round((ST_Length(geom::geography) / 1000)::numeric, 2)::float8 AS length_km
        FROM v_plan_shape WHERE plan_id = $1`,
     [planId],
@@ -430,22 +413,127 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
       WHERE v.plan_id = $1 ORDER BY v.line_id, v.role`,
     [planId],
   );
-  const osmWays = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT 'osm-way-' || pv.way_id AS id, ST_AsGeoJSON(pv.geom, 6)::json AS geometry,
-            json_build_object('kind', 'osm_way', 'way_id', pv.way_id, 'source', pv.source,
-              'name', coalesce(w.tags->>'name:ko', w.tags->>'name'), 'is_construction', pv.is_construction,
-              'length_km', round((ST_Length(pv.geom::geography) / 1000)::numeric, 2)::float8) AS properties
-       FROM osm.v_plan_proposed_way pv JOIN osm.way w ON w.id = pv.way_id
-      WHERE pv.plan_id = $1 ORDER BY pv.way_id`,
+  // 계획의 신설·연장 노선(안 포함): 대표 먼저
+  const lines = await db.query<Record<string, unknown>>(
+    `SELECT pl.line_id, l.name_ko, l.alternative_name, pl.role, pl.is_representative,
+            pl.dropped_precision IS NOT NULL AS dropped, vs.status, sh.quality AS shape_quality, sh.manual AS shape_manual
+       FROM plan_line pl
+       JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
+       LEFT JOIN v_line_status vs ON vs.line_id = l.id
+       LEFT JOIN v_line_shape sh ON sh.line_id = l.id
+      WHERE pl.plan_id = $1 AND pl.role IN ('new', 'extends')
+      ORDER BY pl.is_representative DESC, pl.dropped_precision IS NOT NULL, pl.role = 'extends' DESC, pl.line_id`,
     [planId],
   );
   const s = shape.rows[0];
   return {
     type: 'FeatureCollection',
     plan: plan.rows[0],
-    ...(s?.odbl || sections.rows.length || osmWays.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
+    ...(s?.odbl || sections.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
     sections: collect(sections.rows),
+    lines: lines.rows,
+    shape: s
+      ? {
+          type: 'Feature',
+          id: 'shape',
+          geometry: s.geometry,
+          properties: { kind: 'shape', quality: s.quality, odbl: s.odbl, length_km: s.length_km },
+        }
+      : null,
+    refs: refs.rows.map((r) => ({ ...r, length_km: r.length_km == null ? null : Number(r.length_km) })),
+    features: [],
+  };
+}
+
+/** 노선 선형 후보 종류(LG-9 우선순위 순) */
+const LINE_SHAPE_CANDIDATES_SQL = `
+  SELECT 'osm' AS source, ST_Length(ST_Collect(g.geom)::geography) / 1000 AS km
+    FROM osm.v_line_geometry g JOIN line l ON l.id = g.line_id
+   WHERE g.line_id = $1 AND NOT g.is_construction AND l.status IN ('operating', 'suspended', 'closed')
+  HAVING count(*) > 0
+  UNION ALL
+  SELECT 'osm_construction', ST_Length(ST_Collect(g.geom)::geography) / 1000
+    FROM osm.v_line_geometry g JOIN line l ON l.id = g.line_id
+   WHERE g.line_id = $1 AND (l.status IS NULL OR l.status = 'under_construction')
+  HAVING count(*) > 0
+  UNION ALL
+  SELECT o.kind, ST_Length(o.geom::geography) / 1000 FROM v_line_own_geometry o WHERE o.line_id = $1
+  UNION ALL
+  SELECT 'osm_proposed', ST_Length(ST_Collect(p.geom)::geography) / 1000 FROM osm.v_line_proposed_way p WHERE p.line_id = $1
+  HAVING count(*) > 0`;
+
+/**
+ * 미래 노선 편집 — 노선(LG, 0066): 노선 자체 선형 목록(line_geometry — kind·via_station_ids·accuracy) + 경유역 점
+ * + 노선 표시 선형(v_line_shape — 기본 우선순위 또는 수동 지정) + 선형 후보 종류(candidates — 수동 지정 고르기)
+ * + 연결된 OSM 계획 선로(osm_ways, osm.v_line_proposed_way — 참고 표시) + 이 노선을 잇는 계획(plans)
+ */
+export async function lineOwnGeometry(db: Queryable, lineId: string): Promise<FeatureCollection> {
+  const line = await db.query<Record<string, unknown>>(
+    `SELECT l.id, l.name_ko, l.alternative_name, l.status AS stored_status, vs.status, l.geometry_source, l.geometry_source_note,
+            l.parent_line_id, l.color
+       FROM line l LEFT JOIN v_line_status vs ON vs.line_id = l.id WHERE l.id = $1 AND l.deleted_at IS NULL`,
+    [lineId],
+  );
+  if (!line.rows[0]) throw new DomainError('not_found', `노선 ${lineId} 가 없음`);
+  const geoms = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT 'geometry-' || g.id AS id, ST_AsGeoJSON(g.geom, 6)::json AS geometry,
+            json_build_object('kind', g.kind, 'index', row_number() OVER (ORDER BY g.id) - 1, 'via_station_ids', g.via_station_ids,
+              'accuracy_m', g.accuracy_m, 'method_note', g.method_note, 'source_id', g.source_id, 'note', g.note,
+              'length_km', round((ST_Length(g.geom::geography) / 1000)::numeric, 2)::float8) AS properties
+       FROM line_geometry g WHERE g.line_id = $1 AND g.deleted_at IS NULL ORDER BY g.id`,
+    [lineId],
+  );
+  const via = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT 'station-' || s.id AS id, ST_AsGeoJSON(s.geom::geometry, 6)::json AS geometry,
+            json_build_object('kind', 'station', 'station_id', s.id, 'name_ko', s.name_ko, 'coord_basis', s.coord_basis) AS properties
+       FROM station s
+      WHERE s.id IN (SELECT unnest(via_station_ids) FROM line_geometry WHERE line_id = $1 AND deleted_at IS NULL)
+        AND s.geom IS NOT NULL
+      ORDER BY s.id`,
+    [lineId],
+  );
+  const shape = await db.query<{
+    geometry: unknown;
+    quality: string;
+    manual: boolean;
+    odbl: boolean;
+    accuracy_m: number | null;
+    source_id: string | null;
+    length_km: number | null;
+  }>(
+    `SELECT ST_AsGeoJSON(geom, 6)::json AS geometry, quality, manual, odbl, accuracy_m, source_id,
+            round((ST_Length(geom::geography) / 1000)::numeric, 2)::float8 AS length_km
+       FROM v_line_shape WHERE line_id = $1`,
+    [lineId],
+  );
+  const cands = await db.query<{ source: string; km: number }>(
+    `SELECT source, round(km::numeric, 2)::float8 AS km FROM (${LINE_SHAPE_CANDIDATES_SQL}) c
+      ORDER BY array_position(ARRAY['osm', 'osm_construction', 'official', 'traced', 'osm_proposed', 'schematic'], c.source)`,
+    [lineId],
+  );
+  const osmWays = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
+    `SELECT 'osm-way-' || pv.way_id AS id, ST_AsGeoJSON(pv.geom, 6)::json AS geometry,
+            json_build_object('kind', 'osm_way', 'way_id', pv.way_id, 'source', pv.source,
+              'name', coalesce(w.tags->>'name:ko', w.tags->>'name'), 'is_construction', false,
+              'length_km', round((ST_Length(pv.geom::geography) / 1000)::numeric, 2)::float8) AS properties
+       FROM osm.v_line_proposed_way pv JOIN osm.way w ON w.id = pv.way_id
+      WHERE pv.line_id = $1 ORDER BY pv.way_id`,
+    [lineId],
+  );
+  const plans = await db.query<Record<string, unknown>>(
+    `SELECT pl.plan_id, p.name_ko, pl.role, pl.is_representative, pl.dropped_precision IS NOT NULL AS dropped
+       FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+      WHERE pl.line_id = $1 ORDER BY pl.plan_id`,
+    [lineId],
+  );
+  const s = shape.rows[0];
+  return {
+    type: 'FeatureCollection',
+    line: line.rows[0],
+    ...(s?.odbl || osmWays.rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
     osm_ways: collect(osmWays.rows),
+    candidates: cands.rows,
+    plans: plans.rows,
     shape: s
       ? {
           type: 'Feature',
@@ -454,6 +542,7 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
           properties: {
             kind: 'shape',
             quality: s.quality,
+            manual: s.manual,
             odbl: s.odbl,
             accuracy_m: s.accuracy_m,
             source_id: s.source_id,
@@ -461,7 +550,6 @@ export async function planGeometry(db: Queryable, planId: string): Promise<Featu
           },
         }
       : null,
-    refs: refs.rows.map((r) => ({ ...r, length_km: r.length_km == null ? null : Number(r.length_km) })),
     features: [...collect(geoms.rows), ...collect(via.rows)],
   };
 }

@@ -7,6 +7,7 @@ import { entityContracts, entityUiMeta, type EntityType } from '@k-raildex/contr
 import {
   Badge,
   Button,
+  buttonVariants,
   Card,
   CardHeader,
   Dialog,
@@ -27,7 +28,6 @@ import { StationLineStations } from '../editors/StationLineStations';
 import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
 import { MergeStationButton } from '../editors/MergeStation';
-import { PlanOsmTransferButton } from '../editors/PlanOsmTransfer';
 import { OsmFeaturesPanel } from '../editors/OsmFeaturesPanel';
 import { RenameIdButton } from '../editors/RenameId';
 
@@ -245,7 +245,16 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
               }
             />
           ) : null}
-          {type === 'plan' && !isNew && !deleted && q.data?.data.osm_map ? <PlanOsmTransferButton planId={id} /> : null}
+          {type === 'line' && !isNew && !deleted ? (
+            <Link
+              to="/map"
+              search={{ tool: 'geometry', line: id } as never}
+              className={buttonVariants({ variant: 'outline' })}
+              data-testid="line-geometry-edit"
+            >
+              선형 편집
+            </Link>
+          ) : null}
           {type === 'station' && !isNew && !deleted ? (
             <MergeStationButton
               size="md"

@@ -159,56 +159,10 @@ export function transformPlan(
       dropped_source_id: null,
     });
   }
-  const stations: PlanCreate['stations'] = [];
-  for (const sid of p.station_ids ?? []) {
-    const s = ctx.stations.get(sid);
-    if (!s) {
-      report.add('계획의 역 없음', `${p.id}: ${sid}`);
-      continue;
-    }
-    const unopened = ['under_construction', 'planned', 'abandoned'].includes(s.status);
-    if (!unopened && s.status !== 'operating')
-      report.add('계획 역 역할 확인 필요(운영 중이 아닌 역 → existing 초안)', `${p.id}: ${sid} (${s.status})`);
-    const role = unopened ? 'new' : 'existing';
-    report.count(`계획 역 역할.${role}`);
-    stations.push({ station_id: sid, role });
-  }
-
-  const geometries: PlanCreate['geometries'] = [];
-  for (const r of routes) {
-    const src = r.source ?? 'src-manual-curation';
-    if (!r.source) report.count('계획 선형.출처 없음 → src-manual-curation');
-    if (r.kind === 'schematic') {
-      const via = r.via ?? [];
-      const missing = via.filter((v) => !ctx.stationsWithGeom.has(v));
-      if (missing.length || via.length < 2) {
-        report.add('계획 선형 경유역 좌표 없음(선형 제외)', `${p.id}: ${missing.join(', ') || '경유역 2개 미만'}`);
-        continue;
-      }
-      geometries.push({
-        kind: 'schematic',
-        via_station_ids: via,
-        geom: null,
-        accuracy_m: null,
-        method_note: null,
-        source_id: src,
-        note: r.note ?? null,
-      });
-    } else {
-      const c = r.coordinates ?? [];
-      const isMulti = Array.isArray(c[0]) && Array.isArray((c[0] as unknown[])[0]);
-      const coords = (isMulti ? c : [c]) as [number, number][][];
-      geometries.push({
-        kind: r.kind as 'traced' | 'official',
-        via_station_ids: null,
-        geom: { type: 'MultiLineString', coordinates: coords },
-        accuracy_m: null,
-        method_note: null,
-        source_id: src,
-        note: r.note ?? null,
-      });
-    }
-  }
+  // LG(0066): 계획은 역 목록·선형을 갖지 않는다(노선 정거장·노선 선형). 옛 시스템 이관(2026-11-25 완료)은 계획 역·선형을
+  // 옛 표(plan_station·plan_geometry)로 넣었고 LG 이관 도구(lg-migrate)가 노선으로 옮겼다 — 다시 돌리면 건수만 남긴다
+  if (p.station_ids?.length) report.count('계획 역(LG 이후 이관 안 함 — 노선 정거장으로 직접)', p.station_ids.length);
+  if (routes.length) report.count('계획 선형(LG 이후 이관 안 함 — 노선 선형으로 직접)', routes.length);
 
   // Q101 A: 기존 abandoned 인데 이력에 폐기 항목이 없으면 계산 단계가 달라진다 → override 로 임시 유지
   // (품질 목록 X-plan-abandoned-evidence "폐기 근거 필요", 근거를 이력에 넣으면 override 를 걷어 낸다)
@@ -252,12 +206,9 @@ export function transformPlan(
     stage_events: stageEvents,
     milestones,
     lines,
-    stations,
     regions: regionCodes(p.regions, where, report),
     // 관계는 모든 계획을 만든 뒤 update 로 넣는다(서로 가리키는 계획이 있어 생성 순서로 풀 수 없음)
     relations: [],
-    geometries,
-    osm_map: null,
     watch_keywords: [...new Set(yaml?.gazette_keywords ?? [])],
   };
 }

@@ -257,17 +257,17 @@ describe('품질·지도 API', () => {
       attribution: '© OpenStreetMap contributors, ODbL',
       features: [],
     });
-    // OSM 선형이 없는 노선의 계획 선형(공용 편집 지도): 연장 계획 plan-fx-ext 의 개략 선형이 노선 line-fx-one 으로
+    // OSM 선형이 없는 노선의 자체 선형(공용 편집 지도, LG): 연장 구간 노선의 개략 선형·대체 신선의 도면 추출 선형
     const pl = (await req('GET', '/v1/admin/map/plan-lines')).json();
-    expect(pl.features).toEqual([
-      expect.objectContaining({
-        id: 'line-fx-one',
-        properties: expect.objectContaining({
-          line_id: 'line-fx-one',
-          shape_plan_id: 'plan-fx-ext',
-          quality: 'schematic',
-        }),
-      }),
+    expect(
+      pl.features.map((f: { id: string; properties: { quality: string; shape_plan_id: string } }) => [
+        f.id,
+        f.properties.quality,
+        f.properties.shape_plan_id,
+      ]),
+    ).toEqual([
+      ['line-fx-ext', 'schematic', 'plan-fx-ext'],
+      ['line-fx-replace', 'traced', 'plan-fx-replace'],
     ]);
     expect((await req('GET', '/v1/admin/map/timeline?stage_min=concept')).json()).toMatchObject({
       years: [

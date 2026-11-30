@@ -1,9 +1,9 @@
 /**
  * OSM 수집 바뀐 점(0061, 2026-11-30): osm-rail 이 osm 스키마를 교체하는 트랜잭션 안에서 교체 전(b)·후(a) 상태를 임시 표로 찍고
- * 차이를 osm.run_change 에 실행별로 남긴다. 비교 대상 = 노선 OSM 선형 · 지정 id 끊김 · 계획 표시 선형 · 역 그룹·시설 OSM 대응 ·
- * 새 노선 이관 대상. 모양은 osm 스키마 안에만(C-5). 최근 KEEP_RUNS 회만 남긴다.
+ * 차이를 osm.run_change 에 실행별로 남긴다. 비교 대상 = 노선 OSM 선형 · 지정 id 끊김 · 계획 표시 선형 · 역 그룹·시설 OSM 대응.
+ * (계획 OSM 대응 "새 노선 이관 대상"은 LG-5 로 없앰 — 계획 선로는 노선 OSM 대응에, 0066) 모양은 osm 스키마 안에만(C-5). 최근 KEEP_RUNS 회만 남긴다.
  */
-import { qualityRule, type Queryable } from '@k-raildex/domain';
+import type { Queryable } from '@k-raildex/domain';
 
 const KEEP_RUNS = 20;
 /** 노선·계획 선형 길이 변화 기준: 이 값(km) 또는 비율 중 큰 쪽 이상 */
@@ -17,8 +17,6 @@ const REFS_SQL = `
   UNION ALL SELECT 'line', m.line_id, 'r' || u, 'relation_ids' FROM line_osm_map m CROSS JOIN LATERAL unnest(m.relation_ids) AS u
   UNION ALL SELECT 'facility', m.facility_id, 'w' || u, 'way_ids' FROM facility_osm_map m CROSS JOIN LATERAL unnest(m.way_ids) AS u
   UNION ALL SELECT 'facility', m.facility_id, u, 'feature_refs' FROM facility_osm_map m CROSS JOIN LATERAL unnest(m.feature_refs) AS u
-  UNION ALL SELECT 'plan', m.plan_id, 'w' || u, 'way_ids' FROM plan_osm_map m CROSS JOIN LATERAL unnest(m.way_ids) AS u
-  UNION ALL SELECT 'plan', m.plan_id, 'r' || u, 'relation_ids' FROM plan_osm_map m CROSS JOIN LATERAL unnest(m.relation_ids) AS u
   UNION ALL SELECT 'station', m.station_id, u, 'feature_refs' FROM station_osm_map m CROSS JOIN LATERAL unnest(m.feature_refs) AS u`;
 
 /** 참조 → 현재 osm 스키마의 모양(없으면 NULL). 'w' 는 선로 way 또는 시설 객체 way */
@@ -50,10 +48,6 @@ export async function snapshotOsmState(db: Queryable, t: 'b' | 'a'): Promise<voi
     'facility',
     `SELECT facility_id, array_agg(ref ORDER BY ref) AS refs, ST_Collect(geom) AS geom
        FROM osm.v_facility_feature GROUP BY facility_id`,
-  );
-  await tmp(
-    'transfer',
-    `SELECT entity_id AS plan_id, action_ref AS line_id FROM (${qualityRule('X-plan-osm-transfer').sql}) q`,
   );
   await tmp('ref', `SELECT r.*, ${REF_GEOM('r.ref')} AS geom FROM (${REFS_SQL}) r`);
 }
@@ -102,12 +96,7 @@ export async function writeOsmChanges(db: Queryable, runId: number): Promise<Rec
             jsonb_build_object('refs_before', coalesce(b.refs, '{}'), 'refs_after', coalesce(a.refs, '{}')), b.geom, a.geom
        FROM osm_snap_facility_b b FULL JOIN osm_snap_facility_a a ON a.facility_id = b.facility_id
       WHERE a.refs IS DISTINCT FROM b.refs
-     UNION ALL
-     -- 새 노선 이관 대상
-     SELECT $1::bigint, 'plan_transfer', 'plan', a.plan_id, jsonb_build_object('line_id', a.line_id), NULL,
-            (SELECT p.geom FROM osm_snap_plan_a p WHERE p.plan_id = a.plan_id)
-       FROM osm_snap_transfer_a a
-      WHERE NOT EXISTS (SELECT 1 FROM osm_snap_transfer_b b WHERE b.plan_id = a.plan_id AND b.line_id = a.line_id)`,
+`,
     [runId],
   );
   // 오래된 실행의 바뀐 점은 지운다(최근 KEEP_RUNS 회)

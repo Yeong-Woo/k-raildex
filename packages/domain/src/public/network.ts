@@ -23,7 +23,8 @@ const UNOPENED_JSON = (u: string): string =>
 const OPERATORS_JSON = `coalesce((SELECT json_agg(json_build_object('id', o.id, 'name_ko', o.name_ko, 'role', lo.role) ORDER BY lo.ord)
   FROM line_operator lo JOIN operator o ON o.id = lo.operator_id AND o.deleted_at IS NULL WHERE lo.line_id = l.id), '[]'::json)`;
 
-const LINE_COLS = `l.id, l.name_ko, l.name_en, l.name_full, l.category, l.rail_class, l.is_wide_area, l.line_role, l.status, l.color,
+// LG.8: 공개 노선 = v_public_line(상태는 착공 전이면 계획에서 계산, 대표가 아닌 안·탈락한 안은 빠짐)
+const LINE_COLS = `l.id, l.name_ko, l.name_en, l.name_full, l.alternative_name, l.category, l.rail_class, l.is_wide_area, l.line_role, pv.status, l.color,
   l.length_km::float8 AS length_km, ${fz('l.opened')} AS opened, ${fz('l.closed')} AS closed, la.areas,
   coalesce((SELECT array_agg(lr.region_code ORDER BY lr.region_code) FROM line_region lr WHERE lr.line_id = l.id), '{}') AS regions,
   ${OPERATORS_JSON} AS operators,
@@ -34,7 +35,7 @@ const LINE_COLS = `l.id, l.name_ko, l.name_en, l.name_full, l.category, l.rail_c
     WHERE b.line_id = l.id) AS branch_of,
   l.review_status, ${UNOPENED_JSON('ut')} AS target_open`;
 
-const LINE_FROM = `FROM line l JOIN v_line_area la ON la.line_id = l.id
+const LINE_FROM = `FROM line l JOIN v_public_line pv ON pv.line_id = l.id JOIN v_line_area la ON la.line_id = l.id
   LEFT JOIN v_unopened_target ut ON ut.entity_type = 'line' AND ut.entity_id = l.id`;
 
 export interface LineListQuery extends Page {
@@ -49,12 +50,13 @@ export interface LineListQuery extends Page {
 }
 
 export async function publicLines(db: Queryable, q: LineListQuery) {
-  const where: string[] = ['l.deleted_at IS NULL'];
+  // 개통 전 연장·개량 구간 노선은 목록에서 빼고 합칠 노선 상세의 하위 노선으로(LG-3)
+  const where: string[] = ['l.deleted_at IS NULL', 'NOT pv.is_segment'];
   const params: unknown[] = [];
   const p = (v: unknown) => `$${params.push(v)}`;
   if (q.rail_class) where.push(`l.rail_class = ${p(q.rail_class)}`);
   if (q.category) where.push(`l.category = ${p(q.category)}`);
-  if (q.status) where.push(`l.status = ${p(q.status)}`);
+  if (q.status) where.push(`pv.status = ${p(q.status)}`);
   if (q.area) where.push(`${p(q.area)} = ANY (la.areas)`);
   if (q.is_wide_area !== undefined) where.push(`l.is_wide_area = ${p(q.is_wide_area)}`);
   if (q.region) {
@@ -99,7 +101,11 @@ export async function publicLine(db: Queryable, id: string): Promise<PublicLineD
         WHERE v.line_id = $1 ORDER BY v.seq`,
       [id],
     ),
-    db.query(`SELECT id, name_ko, status FROM line WHERE parent_line_id = $1 AND deleted_at IS NULL ORDER BY id`, [id]),
+    db.query(
+      `SELECT c.id, c.name_ko, pv.status FROM line c JOIN v_public_line pv ON pv.line_id = c.id
+        WHERE c.parent_line_id = $1 AND c.deleted_at IS NULL ORDER BY c.id`,
+      [id],
+    ),
     db.query(
       `SELECT sv.id, sv.name_ko, sv.kind, sv.status FROM service_line sl JOIN service sv ON sv.id = sl.service_id AND sv.deleted_at IS NULL
         WHERE sl.line_id = $1 ORDER BY sv.id`,
@@ -109,12 +115,17 @@ export async function publicLine(db: Queryable, id: string): Promise<PublicLineD
       `SELECT p.id AS plan_id, p.name_ko, pl.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open
          FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
          JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN v_plan_target_open t ON t.plan_id = p.id
-        WHERE pl.line_id = $1 ORDER BY t.date_from NULLS LAST, p.id`,
+        -- 이 노선 + 개통 전 연장·개량 구간 노선(합칠 노선 = 이 노선, LG-3)의 계획
+        WHERE (pl.line_id = $1 OR pl.line_id IN (SELECT c.id FROM line c JOIN v_public_line cv ON cv.line_id = c.id AND cv.is_segment
+                                                  WHERE c.parent_line_id = $1))
+          AND (pl.role NOT IN ('new', 'extends') OR (pl.is_representative AND pl.dropped_precision IS NULL))
+        ORDER BY t.date_from NULLS LAST, p.id`,
       [id],
     ),
     // 고시 노선번호로 계산한 지선(v_line_branch, 0033)
     db.query(
-      `SELECT c.id, c.name_ko, c.status, c.line_role, b.line_no FROM v_line_branch b JOIN line c ON c.id = b.line_id
+      `SELECT c.id, c.name_ko, pv.status, c.line_role, b.line_no FROM v_line_branch b JOIN line c ON c.id = b.line_id
+         JOIN v_public_line pv ON pv.line_id = c.id
         WHERE b.branch_of_line_id = $1 ORDER BY b.line_no, c.id`,
       [id],
     ),
@@ -280,7 +291,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
     ),
     db.query(
       `SELECT p.id AS plan_id, p.name_ko, ps.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open
-         FROM plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
+         FROM v_plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
          JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN v_plan_target_open t ON t.plan_id = p.id
         WHERE ps.station_id = $1 ORDER BY t.date_from NULLS LAST, p.id`,
       [id],

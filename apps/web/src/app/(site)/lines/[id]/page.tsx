@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { id } = await params;
   const l = await getLine(id);
   const desc = clip(
-    `${l.name_ko}${l.name_en ? ` (${l.name_en})` : ''} — ${codeLabel('railClass', l.rail_class)}${l.is_wide_area ? '·광역철도 지정' : ''}, ${codeLabel('status', l.status)}. 역 ${l.stations.length}개${l.length_km ? `, 연장 ${fmtKm(l.length_km)}km` : ''}. 정거장 순서·운행 계통·연혁·관련 계획과 출처.`,
+    `${l.name_ko}${l.name_en ? ` (${l.name_en})` : ''} — ${l.rail_class ? codeLabel('railClass', l.rail_class) : '분류 미확인'}${l.is_wide_area ? '·광역철도 지정' : ''}, ${codeLabel('status', l.status)}. 역 ${l.stations.length}개${l.length_km ? `, 연장 ${fmtKm(l.length_km)}km` : ''}. 정거장 순서·운행 계통·연혁·관련 계획과 출처.`,
   );
   return pageMeta(l.name_ko, desc, paths.line(l.id));
 }
@@ -112,11 +112,18 @@ export default async function LinePage({ params }: { params: Params }) {
         colors={[l.color]}
         crumbs={[
           { href: paths.lines(), label: '노선' },
-          { href: withQuery(paths.lines(), {}, { class: l.rail_class }), label: codeLabel('railClass', l.rail_class) },
+          ...(l.rail_class
+            ? [
+                {
+                  href: withQuery(paths.lines(), {}, { class: l.rail_class }),
+                  label: codeLabel('railClass', l.rail_class),
+                },
+              ]
+            : []),
           { label: l.name_ko },
         ]}
         mark={<LineMark name={l.name_ko} color={l.color} />}
-        title={l.name_ko}
+        title={l.alternative_name ? `${l.name_ko} · ${l.alternative_name}` : l.name_ko}
         sub={
           [l.name_en, l.name_full && l.name_full !== l.name_ko ? l.name_full : null, l.name_hanja]
             .filter(Boolean)
@@ -125,8 +132,8 @@ export default async function LinePage({ params }: { params: Params }) {
         badges={
           <>
             <StatusBadge status={l.status} />
-            <span className="badge outline">{codeLabel('railClass', l.rail_class)}</span>
-            <span className="badge outline">{codeLabel('lineCategory', l.category)}</span>
+            {l.rail_class ? <span className="badge outline">{codeLabel('railClass', l.rail_class)}</span> : null}
+            {l.category ? <span className="badge outline">{codeLabel('lineCategory', l.category)}</span> : null}
             {l.is_wide_area ? <span className="badge outline">광역철도 지정</span> : null}
             {l.line_role ? <span className="badge outline">{codeLabel('lineRole', l.line_role)}</span> : null}
             {l.branch_of ? (

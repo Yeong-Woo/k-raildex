@@ -147,10 +147,10 @@ async function restoreOsmMap(page: Page, type: string, id: string, value: Record
   expect(r.ok(), await r.text()).toBe(true);
 }
 
-test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, 계획 선로 → 계획 사업', async ({ page }) => {
+test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, 계획 선로 → 착공 전 노선', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
   const stationBefore = (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map;
-  const planBefore = (await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map;
+  const lineBefore = (await osmMap(page, 'line', 'line-fx-ext')).data.osm_map;
   try {
     // 역: 이름이 다른 OSM 역 → 둘레 추천에 "나"(약 15m) → 연결
     await page.goto('/osm?view=objects&cat=station&ref=n880003');
@@ -177,42 +177,44 @@ test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, �
         exclude_refs: ['n880003'],
       });
 
-    // 계획 선로 → 계획 사업(id 검색) → 연결(선로 id 지정) → 끊기
+    // 계획 선로 → 착공 전 노선(LG-5, id 검색 — 공사 중 연장 구간 노선) → 연결(선로 id 지정) → 끊기
     await page.goto('/osm?view=objects&cat=proposed&ref=w880203');
-    await page.getByTestId('osm-link-q').fill('plan-fx-ext');
-    const pc = panel.getByTestId('osm-link-candidate').filter({ hasText: 'plan-fx-ext' });
+    await page.getByTestId('osm-link-q').fill('line-fx-ext');
+    const pc = panel.getByTestId('osm-link-candidate').filter({ hasText: 'line-fx-ext' });
     await pc.getByTestId('osm-link-add').click();
-    const prow = page.getByTestId('osm-object-link-row').filter({ hasText: 'plan-fx-ext' });
+    const prow = page.getByTestId('osm-object-link-row').filter({ hasText: 'line-fx-ext' });
     await expect(prow).toContainText('선로 id 지정');
-    expect((await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map?.way_ids).toEqual([880203]);
+    expect((await osmMap(page, 'line', 'line-fx-ext')).data.osm_map?.way_ids).toEqual([880203]);
     await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-link.png', fullPage: true });
     await prow.getByTestId('osm-link-remove').click();
     await expect(page.getByTestId('osm-object-links')).toContainText('연결된 우리 데이터가 없습니다');
-    expect((await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map).toMatchObject({
+    expect((await osmMap(page, 'line', 'line-fx-ext')).data.osm_map).toMatchObject({
       way_ids: [],
       exclude_way_ids: [880203],
     });
   } finally {
     await restoreOsmMap(page, 'station', 'stn-fx-b', stationBefore);
-    await restoreOsmMap(page, 'plan', 'plan-fx-ext', planBefore);
+    await restoreOsmMap(page, 'line', 'line-fx-ext', lineBefore);
     await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
   }
 });
 
-test('미래 노선 편집: 연결된 OSM 계획 선로를 참고로 그린다', async ({ page }) => {
-  const before = (await osmMap(page, 'plan', 'plan-fx-ext')).data.osm_map;
+test('미래 노선 편집: 노선에 연결된 OSM 계획 선로를 참고로 그린다', async ({ page }) => {
+  const before = (await osmMap(page, 'line', 'line-fx-ext')).data.osm_map;
   try {
-    await restoreOsmMap(page, 'plan', 'plan-fx-ext', { ...(before ?? {}), way_ids: [880203] });
+    await restoreOsmMap(page, 'line', 'line-fx-ext', { ...(before ?? {}), way_ids: [880203] });
+    // 계획 plan-fx-ext 의 기본 편집 노선 = 연장 구간 노선 line-fx-ext
     await page.goto('/map?tool=geometry&plan=plan-fx-ext');
-    const box = page.getByTestId('plan-osm-ways');
+    await expect(page.getByTestId('line-selected')).toContainText('시험 1호선 연장');
+    const box = page.getByTestId('line-osm-ways');
     await expect(box).toContainText('연결된 OSM 계획 선로 1개');
-    await waitSource(page, 'plan-osm-ways');
+    await waitSource(page, 'line-osm-ways');
     await page.waitForTimeout(500);
-    await page.screenshot({ path: 'node_modules/.e2e-results/plan-osm-ways.png' });
+    await page.screenshot({ path: 'node_modules/.e2e-results/line-osm-ways.png' });
     // 끄면 지도에서 빠진다
     await box.getByRole('checkbox').uncheck();
     await expect(box.getByRole('checkbox')).not.toBeChecked();
   } finally {
-    await restoreOsmMap(page, 'plan', 'plan-fx-ext', before);
+    await restoreOsmMap(page, 'line', 'line-fx-ext', before);
   }
 });

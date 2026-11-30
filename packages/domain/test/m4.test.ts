@@ -383,10 +383,13 @@ describe('품질·지도(픽스처)', () => {
       status: 'detail_design',
       kind: 'traced',
       has_geom: true,
-      lines: ['시험 2호선'],
     });
+    expect(plans.items.find((i) => i.id === 'plan-fx-replace')!.lines.sort()).toEqual([
+      '시험 2호선',
+      '시험 2호선 대체 신선',
+    ]);
     const ext = plans.items.find((i) => i.id === 'plan-fx-ext')!;
-    expect(ext).toMatchObject({ kind: 'schematic', lines: ['시험 1호선'] });
+    expect(ext).toMatchObject({ kind: 'schematic', lines: ['시험 1호선 연장'] });
     const s12 = (await qualityItems(db, 'V-S12', { limit: 50, offset: 0 })).items.map((i) => i.entity_id).sort();
     expect(
       plans.items
@@ -668,7 +671,8 @@ describe('품질·지도(픽스처)', () => {
   it('시점별 지도·연표', async () => {
     const ids = (fc: { features: { id?: string }[] }) => fc.features.map((f) => f.id).sort();
     const now = await mapAtLines(db, { year: 2026, stage_min: 'basic_plan', include_undated: false });
-    expect(ids(now)).toEqual(['line:line-fx-one', 'line:line-fx-two']);
+    // 공사 중 연장 구간 노선은 개통 목표 전에도 공사 중으로(자체 개략 선형, 0027)
+    expect(ids(now)).toEqual(['line:line-fx-ext:construction', 'line:line-fx-one', 'line:line-fx-two']);
     const y2030 = await mapAtLines(db, { year: 2030, stage_min: 'basic_plan', include_undated: false });
     expect(ids(y2030)).toEqual(['line:line-fx-one', 'line:line-fx-two', 'plan:plan-fx-ext']);
     const fut = await mapAtLines(db, { year: null, stage_min: 'basic_plan', include_undated: false });

@@ -6,7 +6,6 @@ import { fuzzyDateSchema } from '../fuzzy-date';
 import { codes } from '../codes';
 import { idSchema } from '../ids';
 import {
-  bboxSchema,
   checkUnique,
   colorSchema,
   curatedFields,
@@ -17,7 +16,6 @@ import {
   nullish,
   optFuzzy,
   optText,
-  ownGeometrySchema,
   recReadFields,
   regionCodeSchema,
 } from './common';
@@ -94,15 +92,6 @@ export const planLineSchema = z
   });
 export type PlanLine = z.infer<typeof planLineSchema>;
 
-/** 계획 ↔ 역(그룹) plan_station (Q72 A·Q90 A) */
-export const planStationSchema = z
-  .object({
-    station_id: idSchema('station'),
-    role: z.enum(codes.planStationRole.values).default('new'),
-  })
-  .strict();
-export type PlanStation = z.infer<typeof planStationSchema>;
-
 /** 계획 관계 plan_relation (대상 ≠ 자신 — 계획 수준에서 검사) */
 export const planRelationSchema = z
   .object({
@@ -113,26 +102,6 @@ export const planRelationSchema = z
   })
   .strict();
 export type PlanRelation = z.infer<typeof planRelationSchema>;
-
-/** 계획 선형 plan_geometry (Q89 A) — LG 이관 뒤 폐지(노선 선형 line_geometry 로) */
-export const planGeometrySchema = ownGeometrySchema;
-export type PlanGeometry = z.infer<typeof planGeometrySchema>;
-
-/** 계획 OSM 계획 선로 대응 plan_osm_map(0056): OSM way 이름·id 만 보관(C-5). 이름은 계획 선로(railway=proposed)만 잡는다 */
-export const planOsmMapSchema = z
-  .object({
-    way_names: z.array(z.string().min(1)).default([]),
-    way_ids: z.array(z.number().int().positive()).default([]),
-    note: optText(),
-    /** 0058: relation 구성 way · 이름·relation·자동 후보를 좁히는 범위 상자 · 공사 중 선로 포함 · 뺄 way · 이름 자동 대응 */
-    relation_ids: z.array(z.number().int().positive()).default([]),
-    bbox: nullish(bboxSchema),
-    include_construction: z.boolean().default(false),
-    exclude_way_ids: z.array(z.number().int().positive()).default([]),
-    auto: z.boolean().default(true),
-  })
-  .strict();
-export type PlanOsmMap = z.infer<typeof planOsmMapSchema>;
 
 const shape = {
   id: idSchema('plan'),
@@ -151,12 +120,10 @@ const shape = {
   refs: z.array(planRefSchema).default([]),
   stage_events: z.array(planStageEventSchema).default([]),
   milestones: z.array(planMilestoneSchema).default([]),
+  /** 계획 ↔ 노선(LG): 지도 선형·OSM 대응·역은 노선에(계획은 갖지 않는다 — 계획 선형·역은 노선에서 계산, 0066) */
   lines: z.array(planLineSchema).default([]),
-  stations: z.array(planStationSchema).default([]),
   regions: z.array(regionCodeSchema).default([]),
   relations: z.array(planRelationSchema).default([]),
-  geometries: z.array(planGeometrySchema).default([]),
-  osm_map: nullish(planOsmMapSchema),
   watch_keywords: z.array(z.string().min(1)).default([]),
 };
 
@@ -169,7 +136,6 @@ const contract = defineContract(shape, recReadFields, (row, ctx) => {
     });
   }
   checkUnique(row, ctx, 'lines', keyBy('line_id', 'role'));
-  checkUnique(row, ctx, 'stations', keyBy('station_id'));
   checkUnique(row, ctx, 'regions');
   checkUnique(row, ctx, 'relations', keyBy('target_plan_id', 'relation'));
   checkUnique(row, ctx, 'watch_keywords');

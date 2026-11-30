@@ -177,8 +177,6 @@ export const HARD_RULES: HardRule[] = [
     message: '활성 행이 삭제(휴지통)된 개체를 가리킴',
     sql: `SELECT r.plan_id AS entity_id, r.line_id AS detail FROM plan_line r JOIN entity e ON e.id = r.line_id
            WHERE r.plan_id = ANY($1) AND e.deleted_at IS NOT NULL
-          UNION ALL SELECT r.plan_id, r.station_id FROM plan_station r JOIN entity e ON e.id = r.station_id
-           WHERE r.plan_id = ANY($1) AND e.deleted_at IS NOT NULL
           UNION ALL SELECT x.id, x.station_id FROM line_station x JOIN entity e ON e.id = x.station_id
            WHERE x.id = ANY($1) AND x.deleted_at IS NULL AND e.deleted_at IS NOT NULL
           UNION ALL SELECT sl.service_id, sl.line_id FROM service_line sl JOIN entity e ON e.id = sl.line_id

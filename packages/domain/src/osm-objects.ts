@@ -5,7 +5,7 @@
  * - 시설: osm.feature 의 나머지(rail_area·yard·signal_box·other)
  * - 노선: osm.relation(route=train·subway·light_rail·tracks) — 구성 선로(way)·연결된 노선·계획 사업(지정 relation 또는 선로 공유)
  * - 계획 선로: OSM 계획 선로(railway=proposed, osm.is_proposed_way — 대부분 relation 밖)를 이름별로 묶은 것 —
- *   연결된 계획 사업(osm.v_plan_proposed_way: 지정 relation·선로 이름·선로 id·계획 이름 자동)과 노선(osm.v_line_way)
+ *   연결된 노선(osm.v_line_way · 계획 선로는 착공 전 노선의 osm.v_line_proposed_way: 지정 relation·선로 이름·선로 id·노선 이름 자동, LG-5)
  * OSM(ODbL) 모양은 응답에서 표시용으로만 내보내고 자체 테이블에 쓰지 않는다(C-5).
  */
 import type { Queryable } from './db';
@@ -54,7 +54,7 @@ export interface OsmObjectsQuery {
  * - station·facility: map_ref(개체 [OSM] 탭에서 지정)·auto_name(이름 자동)·auto_area(시설 — 영역 안 자동)
  * - line: relation(노선 OSM 대응에 relation 지정)·way(구성 선로가 그 노선에 배정됨)
  * - plan: relation(계획 OSM 대응에 relation 지정)·way(구성 선로가 그 계획 선형에 쓰임) ·
- *   계획 선로 분류에서는 osm.v_plan_proposed_way 의 map_relation·map_name·map_way·auto_name
+ *   계획 선로 분류에서는 osm.v_line_proposed_way 의 map_relation·map_name·map_way·auto_name
  */
 export interface OsmObjectMatch {
   type: 'station' | 'facility' | 'line' | 'plan';
@@ -116,7 +116,7 @@ export interface OsmObjectMember {
   state: 'active' | 'construction' | 'proposed' | 'old';
   /** 이 선로가 배정된 자체 노선들 */
   line_ids: string[];
-  /** 이 선로를 선형에 쓰는 계획 사업들(osm.v_plan_proposed_way) */
+  /** 이 선로를 쓰는 노선을 신설·연장하는 계획 사업들 */
   plan_ids: string[];
   length_km: number | null;
 }
@@ -177,7 +177,7 @@ const LINKS_AGG = (cte: string, src: string) => `${cte} AS (
    WHERE l.id IS NOT NULL OR p.id IS NOT NULL
    GROUP BY g.k)`;
 
-/** relation ↔ 노선·계획 사업: 지정(line_osm_map·plan_osm_map 의 relation_ids) 또는 선로 공유(osm.v_line_way·osm.v_plan_proposed_way) */
+/** relation ↔ 노선: 지정(line_osm_map 의 relation_ids) 또는 선로 공유(osm.v_line_way · 착공 전 노선의 계획 선로 osm.v_line_proposed_way, LG-5) */
 const RELATION_MATCHES_CTE = LINKS_AGG(
   'lm',
   `SELECT rid AS k, 'line' AS type, mm.line_id AS id, 'relation' AS source, true AS designated, NULL::bigint AS ways
@@ -186,10 +186,8 @@ const RELATION_MATCHES_CTE = LINKS_AGG(
    SELECT rm.relation_id, 'line', lw.line_id, 'way', false, count(DISTINCT rm.way_id)
      FROM osm.relation_member rm JOIN osm.v_line_way lw ON lw.way_id = rm.way_id GROUP BY rm.relation_id, lw.line_id
    UNION ALL
-   SELECT rid, 'plan', pm.plan_id, 'relation', true, NULL FROM plan_osm_map pm, unnest(pm.relation_ids) rid
-   UNION ALL
-   SELECT rm.relation_id, 'plan', pv.plan_id, 'way', false, count(DISTINCT rm.way_id)
-     FROM osm.relation_member rm JOIN osm.v_plan_proposed_way pv ON pv.way_id = rm.way_id GROUP BY rm.relation_id, pv.plan_id`,
+   SELECT rm.relation_id, 'line', pv.line_id, 'way', false, count(DISTINCT rm.way_id)
+     FROM osm.relation_member rm JOIN osm.v_line_proposed_way pv ON pv.way_id = rm.way_id GROUP BY rm.relation_id, pv.line_id`,
 );
 
 /**
@@ -208,9 +206,9 @@ const PROPOSED_CTE = `pw AS (
     FROM pw GROUP BY pw.gkey
 ), ${LINKS_AGG(
   'pm',
-  `SELECT pw.gkey AS k, 'plan' AS type, pv.plan_id AS id, pv.source, pv.source <> 'auto_name' AS designated,
+  `SELECT pw.gkey AS k, 'line' AS type, pv.line_id AS id, pv.source, pv.source <> 'auto_name' AS designated,
           count(DISTINCT pv.way_id) AS ways
-     FROM osm.v_plan_proposed_way pv JOIN pw ON pw.id = pv.way_id GROUP BY pw.gkey, pv.plan_id, pv.source
+     FROM osm.v_line_proposed_way pv JOIN pw ON pw.id = pv.way_id GROUP BY pw.gkey, pv.line_id, pv.source
    UNION ALL
    SELECT pw.gkey, 'line', lw.line_id, 'way', false, count(DISTINCT lw.way_id)
      FROM osm.v_line_way lw JOIN pw ON pw.id = lw.way_id GROUP BY pw.gkey, lw.line_id`,
@@ -504,7 +502,8 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
 
 /**
  * 선로 목록(memberSql = way_id·role·seq 를 내는 SELECT) → 구성 선로 표 + 지도 GeoJSON.
- * 선로별 배정 노선(osm.v_line_way)·계획 사업(osm.v_plan_proposed_way)은 한 번씩만 계산한다(선로마다 다시 계산하면 수 초)
+ * 선로별 배정 노선(osm.v_line_way · 계획 선로는 착공 전 노선 osm.v_line_proposed_way)과 그 노선을 신설·연장하는 계획 사업은
+ * 한 번씩만 계산한다(선로마다 다시 계산하면 수 초)
  */
 async function wayMembers(
   db: Queryable,
@@ -523,14 +522,18 @@ async function wayMembers(
     geometry: unknown;
   }>(
     `WITH rm AS (${memberSql}),
+     wl AS MATERIALIZED (
+       SELECT lw.way_id, lw.line_id FROM osm.v_line_way lw WHERE lw.way_id IN (SELECT way_id FROM rm)
+       UNION
+       SELECT pv.way_id, pv.line_id FROM osm.v_line_proposed_way pv WHERE pv.way_id IN (SELECT way_id FROM rm)),
      lw AS MATERIALIZED (
-       SELECT lw.way_id, array_agg(DISTINCT lw.line_id ORDER BY lw.line_id) AS line_ids
-         FROM osm.v_line_way lw JOIN line l ON l.id = lw.line_id AND l.deleted_at IS NULL
-        WHERE lw.way_id IN (SELECT way_id FROM rm) GROUP BY lw.way_id),
+       SELECT wl.way_id, array_agg(DISTINCT wl.line_id ORDER BY wl.line_id) AS line_ids
+         FROM wl JOIN line l ON l.id = wl.line_id AND l.deleted_at IS NULL GROUP BY wl.way_id),
      pv AS MATERIALIZED (
-       SELECT pv.way_id, array_agg(DISTINCT pv.plan_id ORDER BY pv.plan_id) AS plan_ids
-         FROM osm.v_plan_proposed_way pv JOIN plan p ON p.id = pv.plan_id AND p.deleted_at IS NULL
-        WHERE pv.way_id IN (SELECT way_id FROM rm) GROUP BY pv.way_id)
+       SELECT wl.way_id, array_agg(DISTINCT pl.plan_id ORDER BY pl.plan_id) AS plan_ids
+         FROM wl JOIN plan_line pl ON pl.line_id = wl.line_id AND pl.role IN ('new', 'extends')
+         JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+        GROUP BY wl.way_id)
      SELECT w.id::text AS way_id, rm.role, coalesce(w.tags->>'name:ko', w.tags->>'name') AS name, w.is_construction,
             lw.line_ids, pv.plan_ids,
             CASE WHEN w.is_construction THEN 'construction' WHEN osm.is_proposed_way(w.tags) THEN 'proposed'
@@ -609,8 +612,9 @@ export interface OsmLinkCandidate {
 export const OSM_LINK_TARGETS: Record<OsmObjectCategory, OsmLinkTargetType[]> = {
   station: ['station'],
   facility: ['facility'],
-  line: ['line', 'plan'],
-  proposed: ['plan'],
+  line: ['line'],
+  // LG-5: 계획 선로는 착공 전 노선(계획·계획안)의 OSM 대응에
+  proposed: ['line'],
 };
 
 const CANDIDATE_RADIUS_M = 5000;
@@ -665,17 +669,21 @@ export async function osmLinkCandidates(
   } else {
     const isLine = type === 'line';
     const t = isLine ? 'line' : 'plan';
+    // 계획 선로는 착공 전 노선(상태 비움·공사 중)을 먼저
+    const preFirst =
+      isLine && category === 'proposed' ? `(t.status IS NULL OR t.status = 'under_construction') DESC, ` : '';
     ({ rows } = await db.query<R>(
-      `SELECT t.id, t.name_ko, ${isLine ? 't.status' : 'st.stage'} AS sublabel, ${isLine ? 't.status' : 'st.stage'} AS status,
+      `SELECT t.id, concat_ws(' · ', t.name_ko, ${isLine ? 't.alternative_name' : 'NULL'}) AS name_ko,
+              ${isLine ? 'coalesce(t.status, vs.status)' : 'st.stage'} AS sublabel, ${isLine ? 'coalesce(t.status, vs.status)' : 'st.stage'} AS status,
               NULL::int AS distance_m,
               greatest(similarity(t.name_ko, $1),
                        coalesce((SELECT max(similarity(n.name, $1)) FROM entity_name n WHERE n.entity_id = t.id), 0))::float8 AS score,
               false AS name_match
-         FROM ${t} t ${isLine ? '' : 'LEFT JOIN v_plan_stage st ON st.plan_id = t.id'}
+         FROM ${t} t ${isLine ? 'LEFT JOIN v_line_status vs ON vs.line_id = t.id' : 'LEFT JOIN v_plan_stage st ON st.plan_id = t.id'}
         WHERE t.deleted_at IS NULL
           AND ($2::text IS NULL OR t.name_ko ILIKE $2 OR t.id ILIKE $2
                OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND n.name ILIKE $2))
-        ORDER BY score DESC, t.name_ko, t.id
+        ORDER BY ${preFirst}score DESC, t.name_ko, t.id
         LIMIT $3`,
       [name, like, limit],
     ));

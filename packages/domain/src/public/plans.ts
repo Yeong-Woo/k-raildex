@@ -28,13 +28,18 @@ const PLAN_COLS = `p.id, p.name_ko, p.name_en, p.name_full, p.scope, st.stage, p
 const PLAN_FROM = `FROM plan p JOIN v_plan_stage st ON st.plan_id = p.id JOIN v_plan_area pa ON pa.plan_id = p.id
   LEFT JOIN v_plan_target_open t ON t.plan_id = p.id`;
 
+/** LG.8: 공개 사이트의 계획 ↔ 노선 = 신설·연장은 대표·미탈락 안만(LG-1), 개량·공용·대체는 그대로 */
+const PUBLIC_LINK = (pl: string) =>
+  `(${pl}.role NOT IN ('new', 'extends') OR (${pl}.is_representative AND ${pl}.dropped_precision IS NULL))`;
+
 const PLAN_LIST_EXTRA = `
   coalesce((SELECT json_agg(json_build_object('program_id', f.program_id, 'program_short', pg.short, 'class', f.class,
                                               'category', f.category, 'section', f.section) ORDER BY f.seq)
               FROM plan_ref f JOIN plan_program pg ON pg.id = f.program_id AND pg.deleted_at IS NULL WHERE f.plan_id = p.id), '[]'::json) AS refs,
   coalesce((SELECT json_agg(json_build_object('line_id', pl.line_id, 'role', pl.role) ORDER BY pl.line_id)
-              FROM plan_line pl JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL WHERE pl.plan_id = p.id), '[]'::json) AS lines,
-  (SELECT count(*)::int FROM plan_station ps JOIN station s ON s.id = ps.station_id AND s.deleted_at IS NULL WHERE ps.plan_id = p.id) AS station_count`;
+              FROM plan_line pl JOIN v_public_line pv ON pv.line_id = pl.line_id
+             WHERE pl.plan_id = p.id AND ${PUBLIC_LINK('pl')}), '[]'::json) AS lines,
+  (SELECT count(*)::int FROM v_plan_station ps JOIN station s ON s.id = ps.station_id AND s.deleted_at IS NULL WHERE ps.plan_id = p.id) AS station_count`;
 
 /** 기대 일정 메모의 공개용 값: 관리용 검수 표시가 든 줄을 뺀다(Q119 A). 남는 것이 없으면 NULL */
 const markRe = MILESTONE_AUTO_MARK.replace(/[()]/g, '\\$&');
@@ -93,7 +98,9 @@ function planWhere(q: PlanListQuery): { where: string[]; params: unknown[] } {
   if (q.line_id)
     where.push(`EXISTS (SELECT 1 FROM plan_line pl WHERE pl.plan_id = p.id AND pl.line_id = ${p(q.line_id)})`);
   if (q.station_id)
-    where.push(`EXISTS (SELECT 1 FROM plan_station ps WHERE ps.plan_id = p.id AND ps.station_id = ${p(q.station_id)})`);
+    where.push(
+      `EXISTS (SELECT 1 FROM v_plan_station ps WHERE ps.plan_id = p.id AND ps.station_id = ${p(q.station_id)})`,
+    );
   if (q.has_target !== undefined) where.push(q.has_target ? `t.plan_id IS NOT NULL` : `t.plan_id IS NULL`);
   if (q.q) {
     const like = p(`%${q.q}%`);
@@ -134,19 +141,20 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
       [id],
     ),
     db.query(
-      `SELECT l.id AS line_id, l.name_ko, l.status, l.color, pl.role,
+      `SELECT l.id AS line_id, l.name_ko, pv.status, l.color, pl.role,
               (SELECT json_build_object('id', s.id, 'name_ko', s.name_ko) FROM line_station x JOIN station s ON s.id = x.station_id
                 WHERE x.id = pl.from_line_station_id AND x.deleted_at IS NULL AND s.deleted_at IS NULL) AS from_station,
               (SELECT json_build_object('id', s.id, 'name_ko', s.name_ko) FROM line_station x JOIN station s ON s.id = x.station_id
                 WHERE x.id = pl.to_line_station_id AND x.deleted_at IS NULL AND s.deleted_at IS NULL) AS to_station,
               pl.note
          FROM plan_line pl JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
-        WHERE pl.plan_id = $1 ORDER BY pl.role, l.id`,
+         JOIN v_public_line pv ON pv.line_id = l.id
+        WHERE pl.plan_id = $1 AND ${PUBLIC_LINK('pl')} ORDER BY pl.role, l.id`,
       [id],
     ),
     db.query(
       `SELECT s.id AS station_id, s.name_ko, st.status, ps.role
-         FROM plan_station ps JOIN station s ON s.id = ps.station_id AND s.deleted_at IS NULL
+         FROM v_plan_station ps JOIN station s ON s.id = ps.station_id AND s.deleted_at IS NULL
          JOIN v_station_status st ON st.station_id = s.id
         WHERE ps.plan_id = $1 ORDER BY ps.role, s.name_ko, s.id`,
       [id],

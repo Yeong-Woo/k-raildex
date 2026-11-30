@@ -1,6 +1,7 @@
 /**
  * 시험·개발용 소규모 일관 데이터(WP 2.9). 도메인 적용기로 넣는다(적용기 시험 겸용).
- * 망: 노선 3(운영 2 + 공사 중 연장은 정거장 상태로), 역 6, 계획 3(연장·대체·철회), 운행 계통 1(급행 패턴).
+ * 망: 노선 4(운영 2 + 공사 중 연장 구간 노선 1 + 착공 전 대체 신선 1), 역 6, 계획 3(연장·대체·철회), 운행 계통 1(급행 패턴).
+ * LG(0066): 지도 선형·신설 정거장은 노선에 — 연장은 연장 구간 노선(합칠 노선 = 시험 1호선, LG-3), 계획은 노선을 가리킨다.
  */
 import type { Op } from './applier';
 
@@ -135,7 +136,6 @@ export function fixtureOps(): Op[] {
       station_code: '103',
       opened: { value: '1990-01-01', precision: 'day' },
     }),
-    ls('ls-fx-one--fx-d', 'line-fx-one', 'stn-fx-d', 4, 'under_construction', { station_code: '104' }),
     ls('ls-fx-two--fx-a', 'line-fx-two', 'stn-fx-a', 1, 'operating', {
       name_ko: '가(2호선)',
       opened: { value: '2005-06', precision: 'month' },
@@ -186,6 +186,54 @@ export function fixtureOps(): Op[] {
         sources: src,
       },
     },
+    // 연장 공사 구간: 연장 구간 노선(공사 중)이 개략 선형과 신설 정거장을 갖는다
+    {
+      op: 'create',
+      entity_type: 'line',
+      data: {
+        id: 'line-fx-ext',
+        name_ko: '시험 1호선 연장',
+        category: 'metro',
+        rail_class: 'urban',
+        status: 'under_construction',
+        parent_line_id: 'line-fx-one',
+        regions: ['41'],
+        geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-c', 'stn-fx-d'], source_id: SRC }],
+        checked_at: D,
+        sources: src,
+      },
+    },
+    ls('ls-fx-ext--fx-d', 'line-fx-ext', 'stn-fx-d', 1, 'under_construction', { station_code: '104' }),
+    // 대체 신선: 착공 전 노선(상태 비움 = 계획에서 계산)이 도면 추출 선형을 갖는다
+    {
+      op: 'create',
+      entity_type: 'line',
+      data: {
+        id: 'line-fx-replace',
+        name_ko: '시험 2호선 대체 신선',
+        category: 'conventional',
+        rail_class: 'conventional',
+        status: null,
+        regions: ['11'],
+        geometries: [
+          {
+            kind: 'traced',
+            geom: {
+              type: 'MultiLineString',
+              coordinates: [
+                [
+                  [127.0, 37.5],
+                  [127.2, 37.3],
+                ],
+              ],
+            },
+            source_id: SRC,
+          },
+        ],
+        checked_at: D,
+        sources: src,
+      },
+    },
     {
       op: 'create',
       entity_type: 'plan',
@@ -206,10 +254,8 @@ export function fixtureOps(): Op[] {
             source_id: SRC,
           },
         ],
-        lines: [{ line_id: 'line-fx-one', role: 'extends' }],
-        stations: [{ station_id: 'stn-fx-d', role: 'new' }],
+        lines: [{ line_id: 'line-fx-ext', role: 'extends' }],
         regions: ['41'],
-        geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-c', 'stn-fx-d'], source_id: SRC }],
         checked_at: D,
         sources: src,
       },
@@ -226,21 +272,9 @@ export function fixtureOps(): Op[] {
         milestones: [
           { stage: 'opened', expected: { value: '2032', precision: 'year' }, basis: 'official', source_id: SRC },
         ],
-        lines: [{ line_id: 'line-fx-two', role: 'replaces' }],
-        geometries: [
-          {
-            kind: 'traced',
-            geom: {
-              type: 'MultiLineString',
-              coordinates: [
-                [
-                  [127.0, 37.5],
-                  [127.2, 37.3],
-                ],
-              ],
-            },
-            source_id: SRC,
-          },
+        lines: [
+          { line_id: 'line-fx-two', role: 'replaces' },
+          { line_id: 'line-fx-replace', role: 'new' },
         ],
         checked_at: D,
         sources: src,

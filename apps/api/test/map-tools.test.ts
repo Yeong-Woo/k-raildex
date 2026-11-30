@@ -50,7 +50,21 @@ beforeAll(async () => {
     title: 'OSM 배정',
     origin: 'legacy_migration',
     author_id: await ensureServiceUser(c, 'system', 'test'),
-    ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [501] } } }],
+    ops: [
+      { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { relation_ids: [501] } } },
+      // 같은 노선 안 공사 중 정거장(근사 좌표 역 라 — 스냅 시험). 픽스처의 연장 정거장은 연장 구간 노선(line-fx-ext)에 있다
+      {
+        op: 'create',
+        entity_type: 'line_station',
+        data: {
+          id: 'ls-fx-one--fx-d',
+          line_id: 'line-fx-one',
+          station_id: 'stn-fx-d',
+          seq: 4,
+          status: 'under_construction',
+        },
+      },
+    ],
   });
 });
 afterAll(async () => t?.close());
@@ -117,8 +131,34 @@ describe('GET /v1/admin/map/line-geometry/:line_id', () => {
 });
 
 describe('GET /v1/admin/map/plan-geometry/:plan_id', () => {
-  it('계획 선형·경유역·표시 선형(OSM 공사 선형 우선)', async () => {
+  it('계획 표시 선형(노선 선형의 합)·신설·연장 노선 목록·계획 연장(LG — 계획은 선형을 갖지 않는다)', async () => {
     const r = await get('/v1/admin/map/plan-geometry/plan-fx-ext');
+    expect(r.statusCode).toBe(200);
+    const b = r.json();
+    expect(b.features).toEqual([]);
+    expect(b.lines).toEqual([
+      expect.objectContaining({
+        line_id: 'line-fx-ext',
+        role: 'extends',
+        is_representative: true,
+        dropped: false,
+        status: 'under_construction',
+        shape_quality: 'schematic',
+      }),
+    ]);
+    expect(b.shape.properties).toMatchObject({ quality: 'schematic', odbl: false });
+    expect(b.shape.geometry.type).toBe('MultiLineString');
+    expect(b.refs).toEqual([{ program_id: 'pp-fx-national-rail-4', section: '다~라', length_km: null }]);
+  });
+
+  it('없는 계획은 404', async () => {
+    expect((await get('/v1/admin/map/plan-geometry/plan-nope')).statusCode).toBe(404);
+  });
+});
+
+describe('GET /v1/admin/map/line-own-geometry/:line_id', () => {
+  it('노선 자체 선형·경유역·표시 선형·선형 후보·잇는 계획', async () => {
+    const r = await get('/v1/admin/map/line-own-geometry/line-fx-ext');
     expect(r.statusCode).toBe(200);
     const b = r.json();
     const g = b.features.filter((f: { properties: { kind: string } }) => f.properties.kind !== 'station');
@@ -126,14 +166,11 @@ describe('GET /v1/admin/map/plan-geometry/:plan_id', () => {
     expect(g[0].properties).toMatchObject({ kind: 'schematic', index: 0, via_station_ids: ['stn-fx-c', 'stn-fx-d'] });
     expect(g[0].properties.length_km).toBeGreaterThan(5);
     expect(b.features.filter((f: { properties: { kind: string } }) => f.properties.kind === 'station')).toHaveLength(2);
-    expect(b.shape.properties).toMatchObject({ quality: 'osm_construction', odbl: true });
-    expect(b.shape.geometry.type).toBe('MultiLineString');
-    expect(b.attribution).toContain('ODbL');
-    expect(b.refs).toEqual([{ program_id: 'pp-fx-national-rail-4', section: '다~라', length_km: null }]);
-  });
-
-  it('없는 계획은 404', async () => {
-    expect((await get('/v1/admin/map/plan-geometry/plan-nope')).statusCode).toBe(404);
+    expect(b.shape.properties).toMatchObject({ quality: 'schematic', manual: false });
+    expect(b.candidates.map((c: { source: string }) => c.source)).toEqual(['schematic']);
+    expect(b.line).toMatchObject({ id: 'line-fx-ext', parent_line_id: 'line-fx-one', geometry_source: null });
+    expect(b.plans).toEqual([expect.objectContaining({ plan_id: 'plan-fx-ext', role: 'extends' })]);
+    expect((await get('/v1/admin/map/line-own-geometry/line-nope')).statusCode).toBe(404);
   });
 });
 

@@ -90,7 +90,7 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
       options: [
         { value: 'osm', label: 'OSM' },
         { value: 'osm_construction', label: 'OSM 공사' },
-        { value: 'plan', label: '계획 선형' },
+        { value: 'plan', label: '자체 선형(공식·도면·OSM 계획·개략)' },
         { value: 'none', label: '없음' },
       ],
     },

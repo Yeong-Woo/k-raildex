@@ -12,7 +12,6 @@ import { toast } from 'sonner';
 import { api, apiOptional, errorText, qs, type EntityResponse } from '../lib/api';
 import { toSlug } from '../lib/entity-types';
 import { KeepSplitButton, MergeStationButton } from '../editors/MergeStation';
-import { PlanOsmTransferButton } from '../editors/PlanOsmTransfer';
 
 interface QualityGuide {
   what: string;
@@ -32,7 +31,7 @@ interface QualityItem {
   entity_id: string;
   label: string | null;
   detail: string | null;
-  /** 행 처리 단추 값(V-S04: 거리 초과일 때 앞 정거장 id, X-station-split: 병합할 역 id, X-plan-osm-transfer: 옮길 노선 id) */
+  /** 행 처리 단추 값(V-S04: 거리 초과일 때 앞 정거장 id, X-station-split: 병합할 역 id) */
   action_ref?: string | null;
 }
 
@@ -137,7 +136,6 @@ const ROW_ACTIONS: Record<string, (it: QualityItem) => ReactNode> = {
       ask="노선이 아닌 사업인 이유(예: 차량 도입 사업)"
     />
   ),
-  'X-plan-osm-transfer': (it) => <PlanOsmTransferButton planId={it.entity_id} lineId={it.action_ref} />,
   'X-station-split': (it) =>
     it.action_ref ? (
       <span className="inline-flex gap-1">

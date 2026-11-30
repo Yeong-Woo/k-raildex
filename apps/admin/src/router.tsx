@@ -73,6 +73,10 @@ interface MapSearch {
   tab?: 'edit' | 'future' | 'satellite';
   /** 지도 편집: 고른 역 */
   station?: string;
+  /** 미래 노선 편집(?tool=geometry): 고른 계획 */
+  plan?: string;
+  /** 미래 노선 편집: 편집할 노선(없으면 계획의 첫 대표 노선) · 노선 편집·OSM 매핑 점검: 고른 노선 */
+  line?: string;
   /** 미래 지도: 연도 또는 'future'(목표 미정 포함 끝 칸) */
   at?: string;
   stage_min?: string;
@@ -84,6 +88,8 @@ const map = createRoute({
   validateSearch: (s: Record<string, unknown>): MapSearch => ({
     tab: s.tab === 'future' || s.tab === 'satellite' || s.tab === 'edit' ? s.tab : undefined,
     station: typeof s.station === 'string' ? s.station : undefined,
+    plan: typeof s.plan === 'string' ? s.plan : undefined,
+    line: typeof s.line === 'string' ? s.line : undefined,
     at: typeof s.at === 'string' || typeof s.at === 'number' ? String(s.at) : undefined,
     stage_min: typeof s.stage_min === 'string' ? s.stage_min : undefined,
     undated: typeof s.undated === 'boolean' ? s.undated : undefined,

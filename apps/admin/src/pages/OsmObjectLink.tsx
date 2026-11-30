@@ -5,8 +5,8 @@
  *
  * 분류별로 무엇을 고치나:
  * - 역·시설: 그 개체 osm_map.feature_refs 에 객체 ref 를 넣고 exclude_refs 에서 뺀다. 끊기 = feature_refs 에서 빼고 exclude_refs 에 넣음
- * - 노선 relation → 노선·계획 사업: osm_map.relation_ids 에 relation id. 끊기 = relation_ids 에서 뺌(선로 공유는 그 개체 OSM 대응에서 정리)
- * - 계획 선로 → 계획 사업: osm_map.way_ids 에 묶음 선로 id(이름·범위 상자와 무관하게 정확히), exclude_way_ids 에서 뺌.
+ * - 노선 relation → 노선: osm_map.relation_ids 에 relation id. 끊기 = relation_ids 에서 뺌(선로 공유는 그 노선 OSM 대응에서 정리)
+ * - 계획 선로 → 착공 전 노선(계획·계획안, LG-5): osm_map.way_ids 에 묶음 선로 id(이름·범위 상자와 무관하게 정확히), exclude_way_ids 에서 뺌.
  *   끊기 = way_ids·way_names 에서 빼고 exclude_way_ids 에 넣음(이름 자동·relation 으로 다시 잡히지 않게)
  */
 import { useEffect, useState } from 'react';
@@ -26,21 +26,19 @@ type OsmMap = Record<string, unknown>;
 const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
   station: [['station', '역 그룹']],
   facility: [['facility', '시설']],
-  line: [
-    ['line', '노선'],
-    ['plan', '계획 사업'],
-  ],
-  proposed: [['plan', '계획 사업']],
+  line: [['line', '노선']],
+  proposed: [['line', '노선(착공 전)']],
 };
 /** 연결하면 어디에 무엇이 들어가는지 */
 const SAVES: Record<LinkCategory, Partial<Record<TargetType, string>>> = {
   station: { station: '역 그룹 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다' },
   facility: { facility: '시설 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다' },
   line: {
-    line: '노선 OSM 대응(relation_ids)에 이 relation id 를 넣습니다 — 구성 선로가 노선 선형이 됩니다',
-    plan: '계획 OSM 대응(relation_ids)에 이 relation id 를 넣습니다 — 계획(proposed) 선로가 계획 선형에 쓰입니다',
+    line: '노선 OSM 대응(relation_ids)에 이 relation id 를 넣습니다 — 구성 선로가 노선 선형이 됩니다(착공 전 노선은 계획 선로도)',
   },
-  proposed: { plan: '계획 OSM 대응(way_ids)에 이 묶음의 선로 id 를 넣습니다 — 계획 선형에 쓰입니다' },
+  proposed: {
+    line: '노선 OSM 대응(way_ids)에 이 묶음의 선로 id 를 넣습니다 — 착공 전 노선의 선형(OSM 계획 선로)이 되고, 그 노선을 짓는 계획의 선형에 쓰입니다',
+  },
 };
 
 const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -97,7 +95,7 @@ export function unlinkPlan(
       note: `${m.name_ko} OSM 대응(relation_ids)에서 ${it.osm_id} 를 뺍니다`,
     };
   }
-  if (cat === 'proposed' && m.type === 'plan') {
+  if (cat === 'proposed' && m.type === 'line') {
     const ids = (detail.members ?? []).map((w) => w.way_id);
     const names = uniq([it.name, detail.tags.name, detail.tags['name:ko']].filter((s): s is string => !!s));
     return {

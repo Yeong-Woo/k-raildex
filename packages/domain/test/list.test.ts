@@ -80,7 +80,10 @@ describe('listEntities', () => {
     expect((await listEntities(db, 'station', { q: '가역' })).items.map((i) => i.id)).toEqual(['stn-fx-a']);
     expect((await listEntities(db, 'station', { q: 'fx-e' })).items.map((i) => i.id)).toEqual(['stn-fx-e']);
     expect((await listEntities(db, 'station', { q: '103' })).items.map((i) => i.id)).toEqual(['stn-fx-c']);
-    expect((await listEntities(db, 'line', { q: '2호선' })).items.map((i) => i.id)).toEqual(['line-fx-two']);
+    expect((await listEntities(db, 'line', { q: '2호선' })).items.map((i) => i.id)).toEqual([
+      'line-fx-two',
+      'line-fx-replace',
+    ]);
     // LIKE 특수 문자는 그대로 찾는다
     expect((await listEntities(db, 'station', { q: '%' })).total).toBe(0);
   });
@@ -99,12 +102,7 @@ describe('listEntities', () => {
     // 이름 내림차순: 바, 마, 라, 다, 나, 가 → offset 1 limit 2 = 마, 라
     expect(r.items.map((i) => i.name_ko)).toEqual(['마', '라']);
     const ls = await listEntities(db, 'line_station', { filters: { line_id: 'line-fx-one' }, sort: 'seq' });
-    expect(ls.items.map((i) => i.id)).toEqual([
-      'ls-fx-one--fx-a',
-      'ls-fx-one--fx-b',
-      'ls-fx-one--fx-c',
-      'ls-fx-one--fx-d',
-    ]);
+    expect(ls.items.map((i) => i.id)).toEqual(['ls-fx-one--fx-a', 'ls-fx-one--fx-b', 'ls-fx-one--fx-c']);
     // 정거장 이름은 역 이름을 따른다(다를 때만 자체 이름)
     const two = await listEntities(db, 'line_station', { filters: { line_id: 'line-fx-two' }, sort: 'seq' });
     expect(two.items.map((i) => i.name_ko)).toEqual(['가(2호선)', '마']);
@@ -116,13 +114,14 @@ describe('listEntities', () => {
   it('노선·운영기관 관계 필터', async () => {
     // line-fx-two 정거장: 가(2호선)·마
     expect((await listEntities(db, 'station', { line: 'line-fx-two' })).total).toBe(2);
-    expect((await listEntities(db, 'line_station', { line: 'line-fx-one' })).total).toBe(4);
+    // 연장 공사 구간의 정거장(라)은 연장 구간 노선(line-fx-ext)에 있다(LG-3)
+    expect((await listEntities(db, 'line_station', { line: 'line-fx-one' })).total).toBe(3);
     // 운영기관: line-fx-one 만 op-fx-metro
     expect((await listEntities(db, 'line', { operator: 'op-fx-metro' })).items.map((i) => i.id)).toEqual([
       'line-fx-one',
     ]);
-    expect((await listEntities(db, 'line_station', { operator: 'op-fx-metro' })).total).toBe(4);
-    expect((await listEntities(db, 'station', { operator: 'op-fx-metro' })).total).toBe(4);
+    expect((await listEntities(db, 'line_station', { operator: 'op-fx-metro' })).total).toBe(3);
+    expect((await listEntities(db, 'station', { operator: 'op-fx-metro' })).total).toBe(3);
     await expect(listEntities(db, 'source', { line: 'line-fx-one' })).rejects.toBeInstanceOf(DomainError);
   });
 
@@ -141,7 +140,7 @@ describe('listEntities', () => {
     const ext = (await listEntities(db, 'plan', { q: 'plan-fx-ext' })).items.find((i) => i.id === 'plan-fx-ext')!;
     expect(ext.info).toMatchObject({
       roles: ['extends'],
-      lines: [{ id: 'line-fx-one', role: 'extends' }],
+      lines: [{ id: 'line-fx-ext', role: 'extends' }],
       programs: [{ id: 'pp-fx-national-rail-4' }],
       shape: 'schematic',
     });
@@ -178,7 +177,7 @@ describe('listEntities', () => {
     expect((await listEntities(db, 'station', { address: 'partial' })).total).toBe(0);
     // 노선: 정거장 수·좌표 없는 정거장 수·선형
     const one = (await listEntities(db, 'line', { q: 'line-fx-one' })).items.find((i) => i.id === 'line-fx-one')!;
-    expect(one.info).toMatchObject({ station_count: 4, geometry: expect.any(String) });
+    expect(one.info).toMatchObject({ station_count: 3, geometry: expect.any(String) });
     const geo = one.info!.geometry as string;
     expect((await listEntities(db, 'line', { geometry: geo, limit: 200 })).items.map((i) => i.id)).toContain(
       'line-fx-one',
@@ -271,7 +270,8 @@ describe('본선 필터(v_line_branch)', () => {
       ],
     });
     const r = await listEntities(db, 'line', { line: 'line-fx-one' });
-    expect(r.items.map((i) => i.id)).toEqual(['line-fx-spur']);
+    // 연장 구간 노선(합칠 노선 = 시험 1호선)도 본선 필터에 나온다
+    expect(r.items.map((i) => i.id)).toEqual(['line-fx-ext', 'line-fx-spur']);
     const v = await db.query(`SELECT branch_of_line_id, basis FROM v_line_branch WHERE line_id = 'line-fx-spur'`);
     expect(v.rows).toEqual([{ branch_of_line_id: 'line-fx-one', basis: 'manual' }]);
   });
