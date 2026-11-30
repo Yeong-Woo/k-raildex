@@ -1,7 +1,8 @@
 // 0011 OSM(ODbL) — 자체 데이터와 분리된 osm 스키마
 import { bigint, boolean, char, integer, jsonb, pgSchema, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { tstz } from './columns';
-import { geometryLineString, geometryMultiPolygon, geometryPoint, numericArray } from './types';
+import { ingestRun } from './ingest';
+import { geometryAny, geometryLineString, geometryMultiPolygon, geometryPoint, numericArray } from './types';
 
 export const osmSchema = pgSchema('osm');
 
@@ -56,3 +57,17 @@ export const osmRelationMember = osmSchema.table(
   },
   (t) => [primaryKey({ columns: [t.relationId, t.seq] })],
 );
+
+/** OSM 수집 바뀐 점(0061): 실행별 교체 전·후 비교 */
+export const osmRunChange = osmSchema.table('run_change', {
+  id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  runId: bigint('run_id', { mode: 'number' })
+    .notNull()
+    .references(() => ingestRun.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  entityType: text('entity_type').notNull(),
+  entityId: text('entity_id').notNull(),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  geomBefore: geometryAny('geom_before'),
+  geomAfter: geometryAny('geom_after'),
+});

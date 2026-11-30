@@ -536,3 +536,37 @@ test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거
   });
   expect(del.ok(), await del.text()).toBe(true);
 });
+
+test('OSM 수집: 실행 기록 → 바뀐 점 표·종류 칩·지도(교체 전·후)', async ({ page }) => {
+  let runId = 0;
+  await withDb(async (c) => {
+    const r = await c.query(
+      `INSERT INTO ingest.run (task, trigger, status, started_at, finished_at, params, stats)
+       VALUES ('osm-rail', 'manual', 'done', now() - interval '10 minutes', now(), '{"live": true}', '{"ways": 3, "features": 2}')
+       RETURNING id`,
+    );
+    runId = Number(r.rows[0]!.id);
+    await c.query(
+      `INSERT INTO osm.run_change (run_id, kind, entity_type, entity_id, detail, geom_before, geom_after) VALUES
+         ($1, 'line_lost', 'line', 'line-fx-one', '{"km_before": 12.3}',
+          ST_GeomFromText('MULTILINESTRING((127.0 37.5, 127.1 37.45))', 4326), NULL),
+         ($1, 'station_osm_gained', 'station', 'stn-fx-a', '{"refs_before": [], "refs_after": ["n1"]}',
+          NULL, ST_GeomFromText('MULTIPOINT((127.0005 37.5))', 4326))`,
+      [runId],
+    );
+  });
+  try {
+    await page.goto('/osm');
+    await expect(page.getByTestId('osm-run-start')).toBeVisible();
+    await expect(page.getByTestId('osm-run-list')).toContainText(`#${runId}`);
+    await expect(page.getByTestId('osm-change-row')).toHaveCount(2);
+    await expect(page.getByTestId('osm-change-list')).toContainText('12.3km → 없음');
+    await page.getByTestId('osm-kind-station_osm_gained').click();
+    await expect(page.getByTestId('osm-change-row')).toHaveCount(1);
+    await expect(page.getByTestId('osm-change-row').first()).toContainText('없음 → n1');
+    await page.getByTestId('osm-change-row').first().click();
+    await expect(page.getByTestId('osm-change-map')).toBeVisible();
+  } finally {
+    await withDb((c) => c.query('DELETE FROM ingest.run WHERE id = $1', [runId]).then(() => undefined));
+  }
+});

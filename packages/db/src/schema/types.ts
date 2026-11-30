@@ -61,6 +61,8 @@ export const geometryPoint = geometryType('Point');
 
 export const geometryMultiPolygon = geometryType('MultiPolygon');
 
+export const geometryAny = geometryType('Geometry');
+
 export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
     return 'bytea';

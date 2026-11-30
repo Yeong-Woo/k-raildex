@@ -13,6 +13,7 @@ import {
   Map as MapIcon,
   Moon,
   Network,
+  Route as RouteIcon,
   Search,
   Settings2,
   Sheet,
@@ -158,6 +159,9 @@ export function Shell() {
           <div className="px-2 text-xs font-semibold text-fg-muted">운영</div>
           <NavLink to="/jobs">
             <Cog className="size-4" /> 작업
+          </NavLink>
+          <NavLink to="/osm">
+            <RouteIcon className="size-4" /> OSM 수집
           </NavLink>
           <NavLink to="/settings">
             <Settings2 className="size-4" /> 설정

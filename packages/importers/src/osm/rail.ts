@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { Queryable } from '@k-raildex/domain';
 import type { RunTrigger } from '../core/run';
 import { withRun } from '../core/run';
+import { snapshotOsmState, writeOsmChanges } from './diff';
 
 export const OSM_TASK = 'osm-rail';
 const DEFAULT_LEGACY_ROOT = '/home/kimyw/Git/future-rail-db';
@@ -778,10 +779,18 @@ export async function fetchOsmLive(
 // ---------------------------------------------------------------- 쓰기
 const BATCH = 2000;
 
-/** osm 스키마 전체 교체(한 트랜잭션). db 는 단일 연결 */
-export async function replaceOsmDataset(db: Queryable, ds: OsmDataset): Promise<Record<string, number>> {
+/**
+ * osm 스키마 전체 교체(한 트랜잭션). db 는 단일 연결.
+ * runId 가 있으면 교체 전·후를 비교해 바뀐 점을 osm.run_change 에 남긴다(0061) — 돌려주는 값에 changes(종류별 건수)
+ */
+export async function replaceOsmDataset(
+  db: Queryable,
+  ds: OsmDataset,
+  opts: { runId?: number | null } = {},
+): Promise<Record<string, number | Record<string, number>> & { changes?: Record<string, number> }> {
   await db.query('BEGIN');
   try {
+    if (opts.runId) await snapshotOsmState(db, 'b');
     const del = await db.query<{ ways: string; relations: string; extracts: string }>(
       `SELECT (SELECT count(*) FROM osm.way) AS ways, (SELECT count(*) FROM osm.relation) AS relations,
               (SELECT count(*) FROM osm.extract) AS extracts`,
@@ -861,6 +870,11 @@ export async function replaceOsmDataset(db: Queryable, ds: OsmDataset): Promise<
         ],
       );
     }
+    let changes: Record<string, number> | undefined;
+    if (opts.runId) {
+      await snapshotOsmState(db, 'a');
+      changes = await writeOsmChanges(db, opts.runId);
+    }
     await db.query('COMMIT');
     const d = del.rows[0]!;
     return {
@@ -869,6 +883,7 @@ export async function replaceOsmDataset(db: Queryable, ds: OsmDataset): Promise<
       deleted_extracts: Number(d.extracts),
       deleted_features: Number(delF.rows[0]!.n),
       inserted_features: ds.features.length,
+      ...(changes ? { changes } : {}),
       inserted_ways: ds.ways.length,
       inserted_relations: ds.relations.length,
       inserted_members: ds.members.length,
@@ -892,6 +907,29 @@ export async function osmCoverage(db: Queryable): Promise<Record<string, number>
             (SELECT count(DISTINCT facility_id) FROM osm.v_facility_feature) AS facilities_with_osm`,
   );
   return Object.fromEntries(Object.entries(r.rows[0]!).map(([k, v]) => [k, Number(v)]));
+}
+
+/** 실행 중 진행 상황(관리 앱 [OSM 수집] 화면) — ingest.run.stats.progress. 끝나면 finishRun 이 stats 를 덮어쓴다 */
+async function setProgress(db: Queryable, runId: number, progress: Record<string, unknown>): Promise<void> {
+  if (!runId) return;
+  await db
+    .query(
+      `UPDATE ingest.run SET stats = jsonb_build_object('progress', $2::jsonb) WHERE id = $1 AND status = 'running'`,
+      [runId, JSON.stringify(progress)],
+    )
+    .catch(() => {});
+}
+
+/** Overpass 질의 로그("[이름] N elements" · "HTTP 502 (시도 n)")를 진행 상황으로도 남긴다 */
+function progressLog(db: Queryable, runId: number, log: (m: string) => void): (m: string) => void {
+  const total = Object.keys(OSM_QUERIES).length;
+  let done = 0;
+  void setProgress(db, runId, { phase: 'fetch', done, total, message: 'Overpass 질의 시작' });
+  return (m: string) => {
+    log(m);
+    if (/ elements$/.test(m)) done++;
+    void setProgress(db, runId, { phase: 'fetch', done, total, message: m });
+  };
 }
 
 export interface OsmRunOptions {
@@ -921,7 +959,12 @@ export async function runOsmRail(
   };
   return withRun(db, OSM_TASK, { trigger: opts.trigger, params, dryRun: opts.dryRun }, async (run) => {
     const input = opts.live
-      ? await fetchOsmLive({ endpoint: opts.endpoint, post: opts.post, log, pauseMs: opts.pauseMs })
+      ? await fetchOsmLive({
+          endpoint: opts.endpoint,
+          post: opts.post,
+          log: progressLog(db, run.id, log),
+          pauseMs: opts.pauseMs,
+        })
       : readOsmRaw(dir!);
     const ds = buildOsmDataset(input);
     const stats: Record<string, unknown> = { ...ds.stats, extracts: ds.extracts.length, dry_run: !!opts.dryRun };
@@ -939,7 +982,17 @@ export async function runOsmRail(
       ...ds.extracts.map((e) => `- extract ${e.kind}: ${e.fetched_at} sha256 ${e.sha256.slice(0, 12)}…`),
     );
     if (opts.dryRun) return { stats };
-    Object.assign(stats, await replaceOsmDataset(db, ds));
+    await setProgress(db, run.id, { phase: 'replace', message: 'osm 스키마 교체·바뀐 점 비교 중' });
+    const rep = await replaceOsmDataset(db, ds, { runId: run.id || null });
+    Object.assign(stats, rep);
+    if (rep.changes)
+      run.log.push(
+        `- 바뀐 점: ${
+          Object.entries(rep.changes)
+            .map(([k, v]) => `${k} ${v}`)
+            .join(', ') || '없음'
+        }`,
+      );
     if (opts.refresh !== false) {
       await db.query('SELECT refresh_derived()');
       const cov = await osmCoverage(db);

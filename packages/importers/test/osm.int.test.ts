@@ -227,6 +227,43 @@ describe('osm-rail 수집기(DB)', () => {
     expect((await q(`SELECT 1 FROM osm.relation_member`)).length).toBe(4);
   });
 
+  it('바뀐 점(0061): way 가 없어지면 노선 선형 없어짐·지정 id 끊김, 되돌리면 생김', async () => {
+    const author = await ensureServiceUser(fx.client, 'system', 'test');
+    const setMap = (osm_map: Record<string, unknown>) =>
+      applyChangeset(fx.client, {
+        title: 'OSM 대응',
+        origin: 'admin_edit',
+        author_id: author,
+        ops: [{ op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map } }],
+      });
+    await setMap({ relation_ids: [9001], way_ids: [101] });
+    const without101 = writeDir({
+      'rail-ways.geojson': { ...WAYS, features: WAYS.features.filter((f) => f.id !== 101) },
+      // 공사 중 파일에도 같은 id(겹침) 가 있어 함께 뺀다
+      'rail-construction-kr.geojson': { ...CONSTRUCTION, features: CONSTRUCTION.features.filter((f) => f.id !== 101) },
+      'rail-routes.json': ROUTES,
+      'manifest.json': MANIFEST,
+    });
+    const changes = async (runId: number | null) =>
+      (
+        await q<{ kind: string; entity_id: string; detail: Record<string, unknown>; before: boolean; after: boolean }>(
+          `SELECT kind, entity_id, detail, geom_before IS NOT NULL AS before, geom_after IS NOT NULL AS after
+             FROM osm.run_change WHERE run_id = $1 ORDER BY kind, entity_id`,
+          [runId],
+        )
+      ).map((r) => [r.kind, r.entity_id, r.before, r.after, r.detail.ref ?? null, r.detail.new ?? null]);
+    const r1 = await runOsmRail(fx.client, { fromRaw: without101 });
+    expect(await changes(r1.runId)).toEqual([
+      ['line_lost', 'line-fx-two', true, false, null, null],
+      ['ref_missing', 'line-fx-one', true, false, 'w101', true],
+    ]);
+    expect(r1.stats.changes).toEqual({ line_lost: 1, ref_missing: 1 });
+    const r2 = await runOsmRail(fx.client, { fromRaw: dir });
+    expect(await changes(r2.runId)).toEqual([['line_gained', 'line-fx-two', false, true, null, null]]);
+    await setMap({ relation_ids: [9001] });
+    rmSync(without101, { recursive: true, force: true });
+  });
+
   it('공용 구간(share_with)·개별 way(way_ids): 먼저 차지한 노선이 있어도 함께 배정', async () => {
     const author = await ensureServiceUser(fx.client, 'system', 'test');
     await applyChangeset(fx.client, {

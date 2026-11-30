@@ -14,6 +14,8 @@ import {
   listJobs,
   listSettings,
   opsStatus,
+  osmRunChanges,
+  osmRuns,
   refetchDocument,
   setAgentBudget,
   validateAll,
@@ -96,6 +98,50 @@ export class OpsController {
       case JOB.cleanupApiCalls:
         return this.jobs.send(req.name, req.data);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // OSM 수집(관리 앱 [OSM 수집], 2026-11-30)
+  // -------------------------------------------------------------------------
+
+  /** osm-rail 실행 목록(진행 상황·요약·바뀐 점 수) + 대기 중인 수집 작업 */
+  @Get('osm/runs')
+  @RequireScope('admin:read')
+  async osmRuns(@Query() q: Q) {
+    const runs = await osmRuns(this.dbs.db, q.limit ? Number(q.limit) : 20);
+    const pending = await listJobs(this.dbs.db, { name: JOB.importerRun, state: 'pending', limit: '20' });
+    const queued = pending.items.filter(
+      (j) => (j.data as { task?: string } | null)?.task === 'osm-rail' && j.state !== 'active',
+    );
+    return { ...runs, queued: queued.map((j) => ({ id: j.id, state: j.state, created_at: j.created_at })) };
+  }
+
+  /** 한 실행의 바뀐 점(표 + 전·후 모양 GeoJSON, ODbL) */
+  @Get('osm/runs/:id/changes')
+  @RequireScope('admin:read')
+  async osmRunChanges(@Param('id') id: string, @Query() q: Q) {
+    const n = Number(id);
+    if (!Number.isSafeInteger(n)) throw new DomainError('validation', `실행 id 오류: ${id}`);
+    return osmRunChanges(this.dbs.db, n, q.kind || null);
+  }
+
+  /** OSM 다시 받기(Overpass 실시간) — 이미 실행·대기 중이면 거절 */
+  @Post('osm/runs')
+  @HttpCode(202)
+  @RequireScope('admin:write')
+  async osmRun() {
+    const runs = await osmRuns(this.dbs.db, 1);
+    const pending = await listJobs(this.dbs.db, { name: JOB.importerRun, state: 'pending', limit: '20' });
+    const busy =
+      runs.items[0]?.status === 'running' ||
+      pending.items.some((j) => (j.data as { task?: string } | null)?.task === 'osm-rail');
+    if (busy) throw new DomainError('invalid_state', 'OSM 수집이 이미 실행 중이거나 대기 중입니다');
+    const jobId = await this.jobs.send(
+      JOB.importerRun,
+      { task: 'osm-rail', options: { trigger: 'manual', live: true } },
+      { singletonKey: 'osm-rail' },
+    );
+    return { job: JOB.importerRun, job_id: jobId, deduplicated: jobId === null };
   }
 
   /** 대시보드 배너(Q64 C): 24시간 실패·마지막 백업·큐 길이 */

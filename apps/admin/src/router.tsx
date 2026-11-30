@@ -9,6 +9,7 @@ import { Trash } from './pages/Trash';
 import { Quality } from './pages/Quality';
 import { MapPage } from './pages/MapPage';
 import { Bulk } from './pages/Bulk';
+import { OsmRuns } from './pages/OsmRuns';
 import { External, type ExternalSearch } from './pages/External';
 import { SchemaPage, type SchemaSearch } from './pages/SchemaPage';
 
@@ -94,6 +95,7 @@ import { Jobs } from './pages/Jobs';
 import { Settings } from './pages/Settings';
 
 const jobs = createRoute({ getParentRoute: () => rootRoute, path: '/jobs', component: Jobs });
+const osmRuns = createRoute({ getParentRoute: () => rootRoute, path: '/osm', component: OsmRuns });
 const settings = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: Settings });
 const bulk = createRoute({ getParentRoute: () => rootRoute, path: '/bulk', component: Bulk });
 
@@ -132,6 +134,7 @@ const routeTree = rootRoute.addChildren([
   bulk,
   external,
   jobs,
+  osmRuns,
   settings,
 ]);
 
