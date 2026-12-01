@@ -90,6 +90,7 @@ const ADDRESS_STATE = (t: string) => `CASE
 const OSM_FAR_M = 300;
 const OSM_VIEW: Partial<Record<EntityType, [string, string]>> = {
   station: ['osm.v_station_feature', 'station_id'],
+  line_station: ['osm.v_line_station_feature', 'line_station_id'],
   facility: ['osm.v_facility_feature', 'facility_id'],
 };
 const OSM_STATE = (type: EntityType) => {
@@ -176,6 +177,8 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
       break;
     case 'line_station':
       joins.push('LEFT JOIN station ls_s ON ls_s.id = t.station_id');
+      // 0072: 정거장 위치·주소(빌린 정거장의 값 포함)
+      joins.push('LEFT JOIN v_line_station_point t_lp ON t_lp.line_station_id = t.id');
       label = 'coalesce(t.name_ko, ls_s.name_ko)';
       labelEn = 'coalesce(t.name_en, ls_s.name_en)';
       break;
@@ -186,6 +189,8 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
   let stage = 'NULL::text';
   if (type === 'station') {
     joins.push('LEFT JOIN v_station_status vss ON vss.station_id = t.id');
+    // 0072: 역 그룹 대표점·주소(대표 정거장의 값)
+    joins.push('LEFT JOIN v_station_point t_sp ON t_sp.station_id = t.id');
     status = 'coalesce(vss.status, t.own_status)';
   }
   if (type === 'plan') {
@@ -320,8 +325,9 @@ const LINE_GEOMETRY_STATE = `CASE
 const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
   station: `json_build_object(
     'kind', t.kind, 'region', (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code),
-    'address', ${ADDRESS_STATE('t')}, 'address_road', t.address_road, 'address_jibun', t.address_jibun,
-    'coord', ${COORD_STATE('t', true)}, 'coord_source', t.coord_source, 'coord_basis', t.coord_basis,
+    'address', ${ADDRESS_STATE('t_sp')}, 'address_road', t_sp.address_road, 'address_jibun', t_sp.address_jibun,
+    'coord', ${COORD_STATE('t_sp', false)}, 'coord_source', t_sp.coord_source, 'coord_basis', t_sp.coord_basis,
+    'rep_line_station_id', t_sp.line_station_id,
     'name_hanja', t.name_hanja IS NOT NULL, 'name_en', t.name_en IS NOT NULL,
     'lines', ${NAMES(`SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'status', x.status) ORDER BY l.name_ko, x.id)
                 FROM line_station x JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL WHERE x.station_id = t.id AND x.deleted_at IS NULL`)},
@@ -333,7 +339,10 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
     'station', json_build_object('id', ls_s.id, 'name_ko', ls_s.name_ko, 'kind', ls_s.kind),
     'station_code', t.station_code, 'km', t.km, 'branch', t.branch, 'korail_class', t.korail_class,
     'order_confirmed', t.order_confirmed, 'opened', t.opened_value, 'closed', t.closed_value,
-    'coord', ${COORD_STATE('ls_s', true)},
+    'coord', ${COORD_STATE('t', true)}, 'coord_source', t_lp.coord_source, 'coord_basis', t_lp.coord_basis,
+    'coord_same_as_id', t.coord_same_as_id,
+    'address', ${ADDRESS_STATE('t_lp')}, 'address_road', t_lp.address_road, 'address_jibun', t_lp.address_jibun,
+    'osm', ${OSM_STATE('line_station')}, 'osm_refs', ${OSM_REFS('line_station')},
     'operators', ${NAMES(`SELECT json_agg(DISTINCT o.name_ko) FROM v_line_station_operator vo JOIN operator o ON o.id = vo.operator_id
                     WHERE vo.line_station_id = t.id`)})`,
   line: `json_build_object(
@@ -341,8 +350,7 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
     'regions', ${NAMES(`SELECT json_agg(r.short_ko ORDER BY r.ord) FROM line_region lr JOIN ref_region r ON r.code = lr.region_code WHERE lr.line_id = t.id`)},
     'operators', ${NAMES(`SELECT json_agg(o.name_ko ORDER BY lo.ord, o.id) FROM line_operator lo JOIN operator o ON o.id = lo.operator_id WHERE lo.line_id = t.id`)},
     'station_count', (SELECT count(*)::int FROM line_station x WHERE x.line_id = t.id AND x.deleted_at IS NULL),
-    'stations_no_coord', (SELECT count(*)::int FROM line_station x JOIN station s ON s.id = x.station_id
-                            WHERE x.line_id = t.id AND x.deleted_at IS NULL AND s.geom IS NULL AND s.coord_same_as_id IS NULL),
+    'stations_no_coord', (SELECT count(*)::int FROM v_line_station_point p WHERE p.line_id = t.id AND p.geom IS NULL),
     'km_missing', (SELECT count(*)::int FROM line_station x WHERE x.line_id = t.id AND x.deleted_at IS NULL AND x.km IS NULL),
     'geometry', ${LINE_GEOMETRY_STATE})`,
   service: `json_build_object(
@@ -427,19 +435,21 @@ export async function listEntities(
     if (!ok.includes(query.coord)) throw badQuery('coord', `coord 는 ${ok.join('·')}`);
     const expr =
       type === 'station'
-        ? COORD_STATE('t', true)
+        ? COORD_STATE('t_sp', false)
         : type === 'facility'
           ? COORD_STATE('t', false)
           : type === 'line_station'
-            ? COORD_STATE('ls_s', true)
+            ? COORD_STATE('t', true)
             : null;
     if (!expr) throw badQuery('coord', `${type} 는 coord 필터를 지원하지 않음`);
     where.push(`(${expr}) = ${p.add(query.coord)}`);
   }
   if (query.address) {
-    if (type !== 'station' && type !== 'facility') throw badQuery('address', `${type} 는 address 필터를 지원하지 않음`);
-    if (query.address === 'partial') where.push(`(${ADDRESS_STATE('t')}) IN ('road', 'jibun')`);
-    else where.push(`(${ADDRESS_STATE('t')}) = ${p.add(query.address)}`);
+    if (type !== 'station' && type !== 'facility' && type !== 'line_station')
+      throw badQuery('address', `${type} 는 address 필터를 지원하지 않음`);
+    const at = type === 'station' ? 't_sp' : type === 'line_station' ? 't_lp' : 't';
+    if (query.address === 'partial') where.push(`(${ADDRESS_STATE(at)}) IN ('road', 'jibun')`);
+    else where.push(`(${ADDRESS_STATE(at)}) = ${p.add(query.address)}`);
   }
   if (query.geometry) {
     if (type !== 'line' && type !== 'service') throw badQuery('geometry', `${type} 는 geometry 필터를 지원하지 않음`);

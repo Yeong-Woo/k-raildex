@@ -76,8 +76,10 @@ describe('픽스처 적재', () => {
         stops: ['ls-fx-one--fx-a', 'ls-fx-one--fx-c'],
       },
     ]);
-    const st = await readEntity(db, 'station', 'stn-fx-d');
+    // 0072: 좌표는 정거장에(픽스처는 역 그룹의 첫 정거장으로 옮긴다)
+    const st = await readEntity(db, 'line_station', 'ls-fx-ext--fx-d');
     expect(st?.geom).toEqual({ lat: 37.42, lng: 127.15 });
+    expect(st).toMatchObject({ coord_source: 'derived', coord_basis: 'district' });
     // LG(0066): 자체 선형은 노선에
     const line = await readEntity(db, 'line', 'line-fx-replace');
     expect(line?.geometries).toMatchObject([

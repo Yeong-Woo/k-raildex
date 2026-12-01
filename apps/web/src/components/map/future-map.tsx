@@ -159,6 +159,15 @@ export function FutureMap({
       .then(setFacilityTracks)
       .catch(() => setFacilityTracks(null));
   }, [showDepots, depots, hash.facility]);
+  // 정거장 점(0072 — 현재 지도에서 확대하면 노선별 위치). 현재 지도를 처음 볼 때 한 번
+  const [stops, setStops] = useState<FC | null>(null);
+  const stopsWanted = at.mode === 'current';
+  useEffect(() => {
+    if (!stopsWanted || stops) return;
+    getJson<FC>('/api/map/stops/')
+      .then(setStops)
+      .catch(() => setStops(null));
+  }, [stopsWanted, stops]);
   // #facility= 로 들어오면 차량기지 층을 켠다
   useEffect(() => {
     if (hash.facility) setShowDepots(true);
@@ -599,6 +608,7 @@ export function FutureMap({
         <MapCanvas
           lines={data?.lines ?? null}
           stations={data?.stations ?? null}
+          stops={stopsWanted ? stops : null}
           depots={depotOn ? depots : null}
           facilityTracks={depotOn ? facilityTracks : null}
           service={serviceFc === 'loading' ? null : serviceFc}

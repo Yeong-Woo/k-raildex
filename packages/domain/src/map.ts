@@ -103,14 +103,16 @@ export async function currentMapStations(db: Queryable): Promise<FeatureCollecti
             json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'status', m.status,
               'coord_basis', m.coord_basis, 'snapped', m.snapped, 'line_ids', m.line_ids, 'kind', m.kind, 'stop_class', m.stop_class,
               -- 선형에 스냅한 역은 자체 좌표도 준다(편집 도구가 OSM 유래 좌표를 저장하지 않도록, C-6)
-              'own_coord', CASE WHEN m.snapped THEN json_build_array(round(ST_X(s.geom::geometry)::numeric, 6), round(ST_Y(s.geom::geometry)::numeric, 6)) END
+              'own_coord', CASE WHEN m.snapped THEN json_build_array(round(ST_X(s.geom::geometry)::numeric, 6), round(ST_Y(s.geom::geometry)::numeric, 6)) END,
+              -- 0072: 좌표를 고칠 정거장(역 그룹 대표 정거장)
+              'line_station_id', s.line_station_id
             ) AS properties
        FROM (SELECT station_id, name_ko, status, coord_basis, snapped, line_ids, geom, 'station'::text AS kind, 'station'::text AS stop_class
                FROM mv_map_station
              UNION ALL
              -- 여객역 아닌 역 그룹(신호장·신호소·조차장·화물역, 폐지 포함 — 0046)
              SELECT station_id, name_ko, status, coord_basis, snapped, line_ids, geom, kind, stop_class FROM v_map_stop_point) m
-       LEFT JOIN station s ON s.id = m.station_id AND m.snapped ORDER BY m.station_id`,
+       LEFT JOIN v_station_point s ON s.station_id = m.station_id ORDER BY m.station_id`,
   );
   return { type: 'FeatureCollection', features: collect(rows) };
 }
@@ -213,6 +215,8 @@ export interface OsmFeaturesQuery {
   bbox: MapBbox | null;
   station_id: string | null;
   facility_id: string | null;
+  /** 그 정거장에 대응한 객체(0072) */
+  line_station_id?: string | null;
   limit?: number;
 }
 
@@ -230,6 +234,8 @@ export async function osmFeatures(db: Queryable, q: OsmFeaturesQuery): Promise<F
                                             WHERE v.station_id = $5 AND v.osm_type = f.osm_type AND v.osm_id = f.osm_id))
           AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM osm.v_facility_feature v
                                             WHERE v.facility_id = $6 AND v.osm_type = f.osm_type AND v.osm_id = f.osm_id))
+          AND ($8::text IS NULL OR EXISTS (SELECT 1 FROM osm.v_line_station_feature v
+                                            WHERE v.line_station_id = $8 AND v.osm_type = f.osm_type AND v.osm_id = f.osm_id))
         ORDER BY f.osm_type, f.osm_id
         LIMIT $7
      )
@@ -242,6 +248,13 @@ export async function osmFeatures(db: Queryable, q: OsmFeaturesQuery): Promise<F
                                                                       'distance_m', v.distance_m) ORDER BY v.station_id)
                                       FROM osm.v_station_feature v JOIN station s ON s.id = v.station_id
                                      WHERE v.osm_type = f.osm_type AND v.osm_id = f.osm_id), '[]'::json),
+              -- 0072: 정거장 대응(근거 route_stop·line_stop·stop_area·auto_name·map_ref)
+              'stops', coalesce((SELECT json_agg(json_build_object('id', v.line_station_id, 'station_id', v.station_id,
+                                                                   'line_id', x.line_id, 'name_ko', coalesce(x.name_ko, s.name_ko),
+                                                                   'source', v.source, 'distance_m', v.distance_m) ORDER BY v.line_station_id)
+                                   FROM osm.v_line_station_feature v JOIN line_station x ON x.id = v.line_station_id
+                                   JOIN station s ON s.id = v.station_id
+                                  WHERE v.osm_type = f.osm_type AND v.osm_id = f.osm_id), '[]'::json),
               'facilities', coalesce((SELECT json_agg(json_build_object('id', v.facility_id, 'name_ko', x.name_ko, 'source', v.source,
                                                                         'distance_m', v.distance_m) ORDER BY v.facility_id)
                                         FROM osm.v_facility_feature v JOIN facility x ON x.id = v.facility_id
@@ -256,6 +269,7 @@ export async function osmFeatures(db: Queryable, q: OsmFeaturesQuery): Promise<F
       q.station_id,
       q.facility_id,
       limit + 1,
+      q.line_station_id ?? null,
     ],
   );
   const truncated = rows.length > limit;
@@ -345,11 +359,13 @@ export async function lineGeometry(db: Queryable, lineId: string): Promise<Featu
   );
   const ways = await osmWays(db, { bbox: null, line_id: lineId, unassigned: false });
   const stations = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT ls.id, ST_AsGeoJSON(s.geom::geometry, 6)::json AS geometry,
+    `SELECT ls.id, ST_AsGeoJSON(p.geom::geometry, 6)::json AS geometry,
             json_build_object('kind', 'station', 'line_station_id', ls.id, 'station_id', s.id,
-              'name_ko', coalesce(ls.name_ko, s.name_ko), 'seq', ls.seq, 'status', ls.status, 'coord_basis', s.coord_basis) AS properties
+              'name_ko', coalesce(ls.name_ko, s.name_ko), 'seq', ls.seq, 'status', ls.status, 'coord_basis', p.coord_basis,
+              'borrowed_from_id', p.borrowed_from_id) AS properties
        FROM line_station ls JOIN station s ON s.id = ls.station_id AND s.deleted_at IS NULL
-      WHERE ls.line_id = $1 AND ls.deleted_at IS NULL AND s.geom IS NOT NULL
+       JOIN v_line_station_point p ON p.line_station_id = ls.id   -- 0072: 정거장 위치
+      WHERE ls.line_id = $1 AND ls.deleted_at IS NULL AND p.geom IS NOT NULL
       ORDER BY ls.seq`,
     [lineId],
   );
@@ -485,11 +501,10 @@ export async function lineOwnGeometry(db: Queryable, lineId: string): Promise<Fe
     [lineId],
   );
   const via = await db.query<{ id: string; geometry: unknown; properties: Record<string, unknown> }>(
-    `SELECT 'station-' || s.id AS id, ST_AsGeoJSON(s.geom::geometry, 6)::json AS geometry,
-            json_build_object('kind', 'station', 'station_id', s.id, 'name_ko', s.name_ko, 'coord_basis', s.coord_basis) AS properties
-       FROM station s
+    `SELECT 'station-' || s.id AS id, ST_AsGeoJSON(p.geom::geometry, 6)::json AS geometry,
+            json_build_object('kind', 'station', 'station_id', s.id, 'name_ko', s.name_ko, 'coord_basis', p.coord_basis) AS properties
+       FROM station s JOIN v_station_point p ON p.station_id = s.id AND p.geom IS NOT NULL   -- 역 그룹 대표점(0072)
       WHERE s.id IN (SELECT unnest(via_station_ids) FROM line_geometry WHERE line_id = $1 AND deleted_at IS NULL)
-        AND s.geom IS NOT NULL
       ORDER BY s.id`,
     [lineId],
   );

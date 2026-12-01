@@ -55,12 +55,13 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     id: 'V-S02',
     title: '운영 중 여객역인데 좌표 없음 / 시·도 미상',
     sql: `SELECT 'station' AS entity_type, s.id AS entity_id,
-                 concat_ws(', ', CASE WHEN s.geom IS NULL AND s.coord_same_as_id IS NULL THEN '좌표 없음' END,
+                 concat_ws(', ', CASE WHEN p.geom IS NULL THEN '좌표 없음' END,
                                  CASE WHEN s.region_code IS NULL THEN '시·도 미상' END) AS detail,
                  s.name_ko || s.id AS sort_key
             FROM station s JOIN v_station_status st ON st.station_id = s.id
+            LEFT JOIN v_station_point p ON p.station_id = s.id   -- 0072: 좌표는 정거장, 역 그룹은 대표점
            WHERE s.deleted_at IS NULL AND s.kind = 'station' AND st.status = 'operating'
-             AND ((s.geom IS NULL AND s.coord_same_as_id IS NULL) OR s.region_code IS NULL)`,
+             AND (p.geom IS NULL OR s.region_code IS NULL)`,
   },
   {
     id: 'V-S03',
@@ -81,12 +82,13 @@ export const QUALITY_RULES: readonly QualityRule[] = [
               JOIN line_station ls ON ls.id = sps.line_station_id AND ls.deleted_at IS NULL
              GROUP BY ls.station_id
           ), seqd AS (
-            SELECT x.id, x.line_id, x.seq, x.km, s.geom, x.station_id, x.gap_confirmed_prev_id,
-                   lag(x.id) OVER w AS prev_id, lag(x.km) OVER w AS prev_km, lag(s.geom) OVER w AS prev_geom,
+            SELECT x.id, x.line_id, x.seq, x.km, p.geom, x.station_id, x.gap_confirmed_prev_id,
+                   lag(x.id) OVER w AS prev_id, lag(x.km) OVER w AS prev_km, lag(p.geom) OVER w AS prev_geom,
                    lag(x.station_id) OVER w AS prev_station_id, lag(s.name_ko) OVER w AS prev_name
               FROM line_station x
               JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
               JOIN station s ON s.id = x.station_id
+              JOIN v_line_station_point p ON p.line_station_id = x.id   -- 0072: 정거장 위치
              WHERE x.deleted_at IS NULL
             WINDOW w AS (PARTITION BY x.line_id, coalesce(x.branch, '') ORDER BY x.seq)
           ), lim AS (
@@ -123,11 +125,13 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     id: 'V-S06',
     title: '같은 이름의 역이 1km 안에 따로 있음(병합 후보)',
     sql: `SELECT 'station' AS entity_type, a.id AS entity_id,
-                 b.id || ' 와 ' || round(ST_Distance(a.geom, b.geom)::numeric) || 'm' AS detail, a.name_ko || a.id AS sort_key
+                 b.id || ' 와 ' || round(ST_Distance(pa.geom, pb.geom)::numeric) || 'm' AS detail, a.name_ko || a.id AS sort_key
             FROM station a JOIN station b ON b.name_ko = a.name_ko AND b.id > a.id
-           WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL AND a.geom IS NOT NULL AND b.geom IS NOT NULL
+            JOIN v_station_point pa ON pa.station_id = a.id AND pa.geom IS NOT NULL   -- 역 그룹 대표점(0072)
+            JOIN v_station_point pb ON pb.station_id = b.id AND pb.geom IS NOT NULL
+           WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL
              AND a.merge_into_id IS DISTINCT FROM b.id AND b.merge_into_id IS DISTINCT FROM a.id
-             AND ST_DWithin(a.geom, b.geom, 1000)
+             AND ST_DWithin(pa.geom, pb.geom, 1000)
              -- 별개 역으로 확인하면 어느 한쪽 내부 메모에 상대 id(2026-11-27 — X-station-near-other-name 과 같은 방식)
              AND position(b.id IN coalesce(a.editor_note, '')) = 0
              AND position(a.id IN coalesce(b.editor_note, '')) = 0`,
@@ -221,7 +225,9 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                       WHEN x.address_road IS NULL THEN '도로명 없음 — 지번: ' || x.address_jibun
                       ELSE '지번 없음 — 도로명: ' || x.address_road END AS detail,
                  x.name_ko || x.id AS sort_key
-            FROM (SELECT 'station' AS entity_type, id, name_ko, address_road, address_jibun FROM station WHERE deleted_at IS NULL
+            -- 0072: 주소는 정거장 — 역 그룹마다 대표 정거장(주소를 고칠 곳)으로 본다
+            FROM (SELECT 'line_station' AS entity_type, p.line_station_id AS id, s.name_ko, p.address_road, p.address_jibun
+                    FROM v_station_point p JOIN station s ON s.id = p.station_id AND s.deleted_at IS NULL
                   UNION ALL
                   SELECT 'facility', id, name_ko, address_road, address_jibun FROM facility WHERE deleted_at IS NULL) x
            WHERE x.address_road IS NULL OR x.address_jibun IS NULL`,
@@ -329,13 +335,15 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     id: 'X-station-near-other-name',
     title: '이름이 다른 역이 150m 안에 있음(같은 역·근사 좌표 확인)',
     sql: `SELECT 'station' AS entity_type, a.id AS entity_id,
-                 b.id || ' ' || b.name_ko || ' 와 ' || round(ST_Distance(a.geom, b.geom)::numeric) || 'm' AS detail,
+                 b.id || ' ' || b.name_ko || ' 와 ' || round(ST_Distance(pa.geom, pb.geom)::numeric) || 'm' AS detail,
                  a.name_ko || a.id AS sort_key
             FROM station a JOIN station b ON b.id > a.id AND b.name_ko <> a.name_ko
-           WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL AND a.geom IS NOT NULL AND b.geom IS NOT NULL
+            JOIN v_station_point pa ON pa.station_id = a.id AND pa.geom IS NOT NULL   -- 역 그룹 대표점(0072)
+            JOIN v_station_point pb ON pb.station_id = b.id AND pb.geom IS NOT NULL
+           WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL
              AND a.kind = 'station' AND b.kind = 'station'
              AND a.merge_into_id IS NULL AND b.merge_into_id IS NULL
-             AND ST_DWithin(a.geom, b.geom, 150)
+             AND ST_DWithin(pa.geom, pb.geom, 150)
              AND position(b.id IN coalesce(a.editor_note, '')) = 0
              AND position(a.id IN coalesce(b.editor_note, '')) = 0`,
   },
@@ -358,8 +366,8 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                  (SELECT string_agg(DISTINCT x.line_id, ', ') FROM line_station x WHERE x.station_id = s.id AND x.deleted_at IS NULL) AS detail,
                  s.name_ko || s.id AS sort_key
             FROM station s JOIN v_station_status st ON st.station_id = s.id
-           WHERE s.deleted_at IS NULL AND s.geom IS NULL AND s.coord_same_as_id IS NULL
-             AND EXISTS (SELECT 1 FROM line_station x WHERE x.station_id = s.id AND x.deleted_at IS NULL)`,
+            JOIN v_station_point p ON p.station_id = s.id   -- 정거장이 있는 역 그룹만 행이 있다
+           WHERE s.deleted_at IS NULL AND p.geom IS NULL`,
   },
   {
     // Q73 A(2026-11-26 사용자 지시로 검수 목록화): 공사 중 분리 정거장(merge_into_id) — 기존 역과 같은 역(환승역)인지 확인해
@@ -385,14 +393,17 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     // 2026-11-30 사용자 지시(0058): 자체 좌표(정확 좌표)와 대응한 OSM 역 객체가 300m 넘게 떨어졌다 — 좌표가 틀렸거나
     // 이름만 같은 다른 역에 자동 대응했을 수 있다. 상세 [OSM] 탭에서 대응을 제외·지정하거나 좌표를 고친다(OSM 좌표는 옮겨 적지 않음)
     id: 'X-station-osm-far',
-    title: '역 그룹 좌표와 대응한 OSM 역이 300m 넘게 떨어짐(좌표·대응 확인)',
-    sql: `SELECT 'station' AS entity_type, s.id AS entity_id,
-                 v.ref || ' ' || coalesce(v.name, '(이름 없음)') || ' · ' || v.distance_m || 'm' ||
-                 CASE v.source WHEN 'map_ref' THEN ' · 지정' ELSE ' · 이름 자동' END AS detail,
-                 lpad((100000 - least(v.distance_m, 99999))::text, 6, '0') || s.id AS sort_key
-            FROM station s
-            JOIN LATERAL (SELECT * FROM osm.v_station_feature v WHERE v.station_id = s.id ORDER BY v.distance_m LIMIT 1) v ON true
-           WHERE s.deleted_at IS NULL AND s.geom IS NOT NULL AND s.coord_basis IS NULL AND s.coord_same_as_id IS NULL
+    // 0072: 정거장 단위 — 자기 정확 좌표가 있는 정거장(빌린 좌표 제외)과 가장 가까운 대응 OSM 객체
+    title: '정거장 좌표와 대응한 OSM 역·승강장이 300m 넘게 떨어짐(좌표·대응 확인)',
+    sql: `SELECT 'line_station' AS entity_type, x.id AS entity_id,
+                 v.ref || ' ' || coalesce(v.name, '(이름 없음)') || ' · ' || v.distance_m || 'm · ' ||
+                 CASE v.source WHEN 'map_ref' THEN '지정' WHEN 'route_stop' THEN '노선 relation' WHEN 'line_stop' THEN '노선 선로 위'
+                               WHEN 'stop_area' THEN '역 묶음' ELSE '이름 자동' END AS detail,
+                 lpad((100000 - least(v.distance_m, 99999))::text, 6, '0') || x.id AS sort_key
+            FROM line_station x
+            JOIN station s ON s.id = x.station_id AND s.deleted_at IS NULL
+            JOIN LATERAL (SELECT * FROM osm.v_line_station_feature v WHERE v.line_station_id = x.id ORDER BY v.distance_m LIMIT 1) v ON true
+           WHERE x.deleted_at IS NULL AND x.geom IS NOT NULL AND x.coord_basis IS NULL
              AND v.distance_m > 300`,
   },
   // X-plan-osm-transfer(계획 OSM 계획 선로 → 노선 OSM 대응 이관)는 LG-5(2026-11-30)로 없앰 — 계획 선로는 처음부터 착공 전 노선의
@@ -462,6 +473,21 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                     FROM line_station x JOIN v_line_station_display d ON d.line_station_id = x.id
                    WHERE x.deleted_at IS NULL AND x.name_ko IS NOT NULL) x
            WHERE x.name_ko ~ '(신호장|신호소|조차장|화물역)$'`,
+  },
+  {
+    // 0072: 역 그룹 좌표를 대표 정거장으로 옮기며 나머지 정거장은 대표 정거장 좌표를 빌렸다 — 노선별 건물 좌표(공식 자료)로 보강할 목록.
+    // 같은 시설이 맞으면 정거장 메모(note)에 "같은 시설 확인"을 적어 목록에서 뺀다
+    id: 'X-stop-coord-borrowed',
+    title: '정거장 좌표를 같은 역 그룹 정거장에서 빌림(노선별 건물 좌표 미확인)',
+    sql: `SELECT 'line_station' AS entity_type, x.id AS entity_id,
+                 l.name_ko || ' ' || coalesce(x.name_ko, s.name_ko) || ' → ' || t.line_id || ' 정거장 좌표' AS detail,
+                 s.name_ko || x.id AS sort_key
+            FROM line_station x
+            JOIN line_station t ON t.id = x.coord_same_as_id
+            JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
+            JOIN station s ON s.id = x.station_id AND s.deleted_at IS NULL
+           WHERE x.deleted_at IS NULL AND x.status IN ('operating', 'suspended', 'under_construction')
+             AND coalesce(x.note, '') NOT LIKE '%같은 시설 확인%'`,
   },
   {
     // 2026-11-27 사용자 지시: 시설(차량기지) 좌표 — 역·시설 편집에서 지도에 찍는다(OSM 좌표는 저장하지 않음). 폐지·계획은 뺀다
@@ -614,7 +640,9 @@ export async function reviewList(db: Queryable, type: ReviewListType): Promise<{
   }
   const sql =
     type === 'station'
-      ? `SELECT s.id, s.name_ko, vs.status, s.kind, s.geom IS NOT NULL AS has_geom, NULL::int AS station_count, NULL::text AS color,
+      ? `SELECT s.id, s.name_ko, vs.status, s.kind,
+                EXISTS (SELECT 1 FROM v_line_station_point p WHERE p.station_id = s.id AND p.geom IS NOT NULL) AS has_geom,
+                NULL::int AS station_count, NULL::text AS color,
                 coalesce((SELECT array_agg(DISTINCT l.name_ko ORDER BY l.name_ko) FROM line_station x
                             JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
                            WHERE x.station_id = s.id AND x.deleted_at IS NULL), '{}') AS lines

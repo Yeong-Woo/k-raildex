@@ -58,6 +58,35 @@ export const osmRelationMember = osmSchema.table(
   (t) => [primaryKey({ columns: [t.relationId, t.seq] })],
 );
 
+/** 객체 구성원(0072): 역 묶음 relation(public_transport=stop_area) 등의 구성원 */
+export const osmFeatureMember = osmSchema.table(
+  'feature_member',
+  {
+    parentType: char('parent_type', { length: 1 }).notNull(),
+    parentId: bigint('parent_id', { mode: 'number' }).notNull(),
+    seq: integer('seq').notNull(),
+    memberType: char('member_type', { length: 1 }).notNull(),
+    memberId: bigint('member_id', { mode: 'number' }).notNull(),
+    role: text('role'),
+  },
+  (t) => [primaryKey({ columns: [t.parentType, t.parentId, t.seq] })],
+);
+
+/** 노선 relation 의 정차 구성원(0072, role stop*·platform*) */
+export const osmRouteStop = osmSchema.table(
+  'route_stop',
+  {
+    relationId: bigint('relation_id', { mode: 'number' })
+      .notNull()
+      .references(() => osmRelation.id, { onDelete: 'cascade' }),
+    seq: integer('seq').notNull(),
+    osmType: char('osm_type', { length: 1 }).notNull(),
+    osmId: bigint('osm_id', { mode: 'number' }).notNull(),
+    role: text('role'),
+  },
+  (t) => [primaryKey({ columns: [t.relationId, t.seq] })],
+);
+
 /** OSM 수집 바뀐 점(0061): 실행별 교체 전·후 비교 */
 export const osmRunChange = osmSchema.table('run_change', {
   id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),

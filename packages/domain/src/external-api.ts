@@ -1397,11 +1397,13 @@ export async function compareApiCall(
       lng: number | null;
       station_id: string | null;
     }>(
-      `SELECT s.id, s.name_ko AS name, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lng, s.id AS station_id
-         FROM station s WHERE s.id = ANY ($1::text[]) AND s.deleted_at IS NULL
+      `SELECT s.id, s.name_ko AS name, ST_Y(p.geom::geometry) AS lat, ST_X(p.geom::geometry) AS lng, s.id AS station_id
+         FROM station s LEFT JOIN v_station_point p ON p.station_id = s.id   -- 역 그룹 대표점(0072)
+        WHERE s.id = ANY ($1::text[]) AND s.deleted_at IS NULL
        UNION ALL
-       SELECT ls.id, coalesce(ls.name_ko, s.name_ko), ST_Y(coalesce(ls.geom, s.geom)::geometry), ST_X(coalesce(ls.geom, s.geom)::geometry), s.id
+       SELECT ls.id, coalesce(ls.name_ko, s.name_ko), ST_Y(p.geom::geometry), ST_X(p.geom::geometry), s.id
          FROM line_station ls JOIN station s ON s.id = ls.station_id
+         LEFT JOIN v_line_station_point p ON p.line_station_id = ls.id   -- 정거장 위치(0072)
         WHERE ls.id = ANY ($1::text[]) AND ls.deleted_at IS NULL`,
       [ids],
     );

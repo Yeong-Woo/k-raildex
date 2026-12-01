@@ -23,7 +23,19 @@ const MATCH_COLOR = '#DC2626';
 export const OSM_ODBL = '© OpenStreetMap contributors, ODbL 1.0 (openstreetmap.org/copyright) — 참고용, 저장하지 않음';
 
 /** 0058 osm.feature.kind 중 역 쪽(나머지는 시설 쪽) */
-const STATION_KINDS = ['station', 'halt', 'tram_stop', 'station_construction', 'station_proposed', 'station_disused'];
+const STATION_KINDS = [
+  'station',
+  'halt',
+  'tram_stop',
+  'station_construction',
+  'station_proposed',
+  'station_disused',
+  // 0072 정거장 시설
+  'platform',
+  'stop_position',
+  'stop_area',
+  'station_building',
+];
 const KIND_LABEL: Record<string, string> = {
   station: '역',
   halt: '간이역',
@@ -34,9 +46,20 @@ const KIND_LABEL: Record<string, string> = {
   rail_area: '철도 부지',
   yard: '조차장',
   signal_box: '신호 취급소',
+  platform: '승강장',
+  stop_position: '정차 위치',
+  stop_area: '역 묶음',
+  station_building: '역사 건물',
   other: '기타',
 };
-const SOURCE_LABEL: Record<string, string> = { map_ref: '지정', auto_name: '이름 자동', auto_area: '영역 안 자동' };
+const SOURCE_LABEL: Record<string, string> = {
+  map_ref: '지정',
+  route_stop: '노선 relation',
+  line_stop: '노선 선로 위',
+  stop_area: '역 묶음',
+  auto_name: '이름 자동',
+  auto_area: '영역 안 자동',
+};
 const OSM_URL: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
 
 const LAYERS: LayerSpec[] = [
@@ -185,8 +208,12 @@ function popupContent(p: Record<string, unknown>, pick: (kind: PickKind, id: str
   a.target = '_blank';
   a.rel = 'noreferrer';
   root.append(head, a);
+  // 0072: 정거장 대응(노선별) — 누르면 그 역 그룹을 고른다
+  const stops = parseList<Match & { station_id: string; line_id: string }>(p.stops);
   const matches = [
-    ...parseList<Match>(p.stations).map((m) => ['station', '역 그룹', m] as const),
+    ...(stops.length
+      ? stops.map((m) => ['station', `정거장(${m.line_id})`, { ...m, id: m.station_id }] as const)
+      : parseList<Match>(p.stations).map((m) => ['station', '역 그룹', m] as const)),
     ...parseList<Match>(p.facilities).map((m) => ['facility', '시설', m] as const),
   ];
   const list = el('ul', 'mt-1.5 flex flex-col gap-0.5');

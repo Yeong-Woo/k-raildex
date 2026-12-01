@@ -129,13 +129,7 @@ describe('station', () => {
     kind: 'station',
     region_code: '11',
     region_basis: 'address',
-    address_road: '서울특별시 용산구 한강대로 405',
-    geom: { lat: 37.5547, lng: 126.9706 },
-    coord_source: 'derived',
-    coord_basis: 'parcel',
-    coord_query: '한강대로 405',
-    coord_same_as_id: null,
-    coord_note: null,
+    rep_line_station_id: 'ls-gyeongbu--seoul',
     grade: '1',
     history_text: null,
     intro_text: null,
@@ -148,7 +142,7 @@ describe('station', () => {
     review_status: 'verified',
     editor_note: null,
     extra: { legacy: true },
-    sources: [{ source_id: SRC, field: 'geom', locator: 'p.3', note: null }],
+    sources: [{ source_id: SRC, field: 'name_hanja', locator: 'p.3', note: null }],
     names: [{ name: '경성', kind: 'former', valid_to: { value: '1946', precision: 'year' } }],
     external_refs: [{ system: 'rafis', code: '0001', is_primary: true }],
   };
@@ -156,7 +150,7 @@ describe('station', () => {
   it('accepts minimal and fills defaults', () => {
     const s = StationCreateSchema.parse(minimal);
     expect(s.kind).toBe('station');
-    expect(s.geom).toBeNull();
+    expect(s.rep_line_station_id).toBeNull();
     expect(s.own_opened).toBeNull();
     expect(s.review_status).toBe('unverified');
     expect(s.names).toEqual([]);
@@ -171,42 +165,16 @@ describe('station', () => {
     expect(StationReadSchema.safeParse({ ...full, ...recMeta }).success).toBe(true);
   });
 
-  it('geom ⇔ coord_source', () => {
-    expectFail(StationCreateSchema, { ...minimal, geom: { lat: 37.5, lng: 127 } }, 'coord_source');
-    expectFail(StationCreateSchema, { ...minimal, coord_source: 'official' }, 'coord_source');
-    expect(
-      StationCreateSchema.safeParse({ ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official' }).success,
-    ).toBe(true);
-  });
-
-  it('geom range', () => {
-    expectFail(StationCreateSchema, { ...minimal, geom: { lat: 40, lng: 127 }, coord_source: 'manual' }, 'geom.lat');
-    expectFail(StationCreateSchema, { ...minimal, geom: { lat: 37, lng: 133 }, coord_source: 'manual' }, 'geom.lng');
-  });
-
-  it("coord_basis only with coord_source 'derived'", () => {
-    expectFail(
-      StationCreateSchema,
-      { ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official', coord_basis: 'district' },
-      'coord_basis',
-    );
-    expectFail(StationCreateSchema, { ...minimal, coord_basis: 'district' }, 'coord_basis');
-  });
-
-  it('merge_into_id / coord_same_as_id ≠ id', () => {
+  it('merge_into_id ≠ id, 좌표 칸은 정거장으로 옮김(0072)', () => {
     expectFail(StationCreateSchema, { ...minimal, merge_into_id: 'stn-seoul' }, 'merge_into_id');
-    expectFail(StationCreateSchema, { ...minimal, coord_same_as_id: 'stn-seoul' }, 'coord_same_as_id');
     expect(StationCreateSchema.safeParse({ ...minimal, merge_into_id: 'stn-yongsan' }).success).toBe(true);
+    expectFail(StationCreateSchema, { ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official' }, '');
   });
 
   it('update is partial without id and without defaults', () => {
     expect(StationUpdateSchema.parse({ name_en: 'Seoul Station' })).toEqual({ name_en: 'Seoul Station' });
     expect(StationUpdateSchema.parse({})).toEqual({});
     expectFail(StationUpdateSchema, { id: 'stn-seoul' }, '');
-    // 관련 필드가 함께 있을 때만 교차 검사
-    expect(StationUpdateSchema.safeParse({ geom: { lat: 37.5, lng: 127 } }).success).toBe(true);
-    expectFail(StationUpdateSchema, { geom: { lat: 37.5, lng: 127 }, coord_source: null }, 'coord_source');
-    expectFail(StationUpdateSchema, { coord_source: 'manual', coord_basis: 'parcel' }, 'coord_basis');
     expectFail(StationUpdateSchema, { sources: [] }, 'sources');
   });
 
@@ -236,6 +204,14 @@ describe('line_station', () => {
     opened: { value: '1900-07-08', precision: 'day' },
     closed: null,
     geom: { lat: 37.5547, lng: 126.9706 },
+    coord_source: 'derived',
+    coord_basis: 'parcel',
+    coord_query: '한강대로 405',
+    coord_same_as_id: null,
+    coord_note: null,
+    address_road: '서울특별시 용산구 한강대로 405',
+    address_jibun: null,
+    osm_map: { feature_refs: ['n1'], names: [], exclude_refs: [], radius_m: null, auto: true, note: null },
     note: '승강장',
     sources: [{ source_id: SRC, field: 'geom' }],
     names: [{ name: '서울역', kind: 'source_raw' }],
@@ -254,6 +230,32 @@ describe('line_station', () => {
     expect(LineStationReadSchema.safeParse({ ...full, ...meta }).success).toBe(true);
     // REC 가 없으므로 checked_at 은 받지 않는다
     expectFail(LineStationCreateSchema, { ...minimal, checked_at: '2026-11-01' }, '');
+  });
+
+  it('위치: geom ⇔ coord_source, coord_basis 는 derived 만, 빌리면 자기 좌표 없음(0072)', () => {
+    expectFail(LineStationCreateSchema, { ...minimal, geom: { lat: 37.5, lng: 127 } }, 'coord_source');
+    expectFail(LineStationCreateSchema, { ...minimal, coord_source: 'official' }, 'coord_source');
+    expect(
+      LineStationCreateSchema.safeParse({ ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official' })
+        .success,
+    ).toBe(true);
+    expectFail(
+      LineStationCreateSchema,
+      { ...minimal, geom: { lat: 40, lng: 127 }, coord_source: 'manual' },
+      'geom.lat',
+    );
+    expectFail(
+      LineStationCreateSchema,
+      { ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official', coord_basis: 'district' },
+      'coord_basis',
+    );
+    expectFail(
+      LineStationCreateSchema,
+      { ...minimal, geom: { lat: 37.5, lng: 127 }, coord_source: 'official', coord_same_as_id: 'ls-seoul-1--seoul' },
+      'coord_same_as_id',
+    );
+    expectFail(LineStationCreateSchema, { ...minimal, coord_same_as_id: minimal.id }, 'coord_same_as_id');
+    expect(LineStationCreateSchema.safeParse({ ...minimal, coord_same_as_id: 'ls-seoul-1--seoul' }).success).toBe(true);
   });
 
   it('rejects bad refs', () => {

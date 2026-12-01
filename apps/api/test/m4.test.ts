@@ -305,11 +305,11 @@ describe('변경 묶음: 일부 승인·충돌·되돌리기', () => {
     const d2 = (
       await req('POST', '/v1/admin/changesets', {
         title: '수정',
-        ops: [{ op: 'update', entity_type: 'station', id: 'stn-api-1', data: { address_road: '제안' } }],
+        ops: [{ op: 'update', entity_type: 'station', id: 'stn-api-1', data: { intro_text: '제안' } }],
       })
     ).json().id;
     const cur = (await req('GET', '/v1/admin/station/stn-api-1')).json().version;
-    await req('PATCH', '/v1/admin/station/stn-api-1', { address_road: '직접' }, { 'if-match': String(cur) });
+    await req('PATCH', '/v1/admin/station/stn-api-1', { intro_text: '직접' }, { 'if-match': String(cur) });
     const conflict = await req('POST', `/v1/admin/changesets/${d2}/approve`, {});
     expect(conflict.statusCode).toBe(409);
     expect(conflict.json().error.details[0]).toMatchObject({ rule: 'base_data_version', entity_id: 'stn-api-1' });
@@ -332,14 +332,14 @@ describe('변경 묶음: 일부 승인·충돌·되돌리기', () => {
     // 다른 개체의 op 를 지정하면 422
     const v = (await req('GET', '/v1/admin/station/stn-fx-b')).json().version;
     const u = (
-      await req('PATCH', '/v1/admin/station/stn-fx-b', { address_road: '나주소' }, { 'if-match': String(v) })
+      await req('PATCH', '/v1/admin/station/stn-fx-b', { intro_text: '나주소' }, { 'if-match': String(v) })
     ).json();
     expect(
       (await req('POST', '/v1/admin/station/stn-fx-a/revert', { changeset_id: u.changeset_id, seq: 1 })).statusCode,
     ).toBe(422);
     const one = await req('POST', '/v1/admin/station/stn-fx-b/revert', { changeset_id: u.changeset_id, seq: 1 });
     expect(one.statusCode).toBe(200);
-    expect((await req('GET', '/v1/admin/station/stn-fx-b')).json().data.address_road).toBeNull();
+    expect((await req('GET', '/v1/admin/station/stn-fx-b')).json().data.intro_text).toBeNull();
     // 병합은 되돌릴 수 없음
     await req('POST', '/v1/admin/station', st('stn-api-m').data);
     const m = (await req('POST', '/v1/admin/stations/stn-api-m/merge', { into_id: 'stn-fx-e' })).json();

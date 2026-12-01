@@ -51,6 +51,33 @@ export async function publicMapDepots(db: Queryable, opts: { allKinds?: boolean 
   return rows[0]!.fc;
 }
 
+/**
+ * 정거장 점(0072 — 공개 지도를 확대하면 역 그룹 점 대신): 자기 좌표가 있는 정거장 = 물리 정차 지점 하나씩.
+ * 그 좌표를 빌리는 같은 역 그룹 정거장의 노선도 line_ids 에 모은다(같은 시설). 현재 지도만, 여객 역 그룹만(역 그룹 점과 같게)
+ */
+export async function publicMapStops(db: Queryable): Promise<FeatureCollection> {
+  const { rows } = await db.query<FRow>(
+    `SELECT m.line_station_id AS id, ST_AsGeoJSON(m.geom, 6)::json AS geometry,
+            json_build_object('line_station_id', m.line_station_id, 'station_id', m.station_id,
+              'name_ko', d.name_ko, 'display_name', d.display_name, 'status', m.status,
+              'approximate', m.coord_basis IS NOT NULL,
+              'line_ids', (SELECT array_agg(DISTINCT b.line_id ORDER BY b.line_id) FROM mv_map_stop b
+                            WHERE b.line_station_id = m.line_station_id OR b.borrowed_from_id = m.line_station_id)) AS properties,
+            m.snapped
+       FROM mv_map_stop m
+       JOIN station s ON s.id = m.station_id AND s.deleted_at IS NULL AND s.kind = 'station'
+       JOIN v_line_station_display d ON d.line_station_id = m.line_station_id
+      WHERE NOT m.borrowed AND m.status IN ('operating', 'suspended', 'under_construction')
+      ORDER BY m.line_station_id`,
+  );
+  const snapped = rows.some((r) => (r as FRow & { snapped: boolean }).snapped);
+  return {
+    type: 'FeatureCollection',
+    ...(snapped ? { attribution: OSM_ATTRIBUTION } : {}),
+    features: collect(rows.map(({ id, geometry, properties }) => ({ id, geometry, properties }))),
+  };
+}
+
 export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<FeatureCollection> {
   if (q.mode === 'current') {
     const { rows } = await db.query<FRow>(

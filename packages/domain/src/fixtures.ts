@@ -9,6 +9,49 @@ const D = '2026-11-20';
 const SRC = 'src-fixture-notice';
 const src = [{ source_id: SRC }];
 
+/**
+ * 0072: 좌표·주소는 정거장에 둔다. 픽스처는 읽기 쉽게 역 그룹에 적고, 여기서 이관 규칙대로 옮긴다 —
+ * 역 그룹의 첫 정거장(픽스처 순서)에 좌표·좌표 출처·근거·질의·주소, 같은 역 그룹의 나머지 정거장은 그 정거장을 빌린다.
+ * 정거장이 없는 역 그룹의 좌표는 버린다(정거장이 없으면 위치도 없다).
+ */
+const PLACE_KEYS = [
+  'geom',
+  'coord_source',
+  'coord_basis',
+  'coord_query',
+  'coord_note',
+  'address_road',
+  'address_jibun',
+] as const;
+export function placeOnStops(ops: Op[]): Op[] {
+  const place = new Map<string, Record<string, unknown>>();
+  for (const op of ops) {
+    if (op.op !== 'create' || op.entity_type !== 'station') continue;
+    const d = op.data as Record<string, unknown>;
+    const picked: Record<string, unknown> = {};
+    for (const k of PLACE_KEYS)
+      if (k in d) {
+        picked[k] = d[k];
+        delete d[k];
+      }
+    if (Object.keys(picked).length) place.set(String(d.id), picked);
+  }
+  const first = new Map<string, string>();
+  for (const op of ops) {
+    if (op.op !== 'create' || op.entity_type !== 'line_station') continue;
+    const d = op.data as Record<string, unknown>;
+    const sid = String(d.station_id);
+    const p = place.get(sid);
+    if (!p) continue;
+    const head = first.get(sid);
+    if (!head) {
+      first.set(sid, String(d.id));
+      Object.assign(d, p);
+    } else if (p.geom) d.coord_same_as_id = head;
+  }
+  return ops;
+}
+
 export function fixtureOps(): Op[] {
   const station = (
     id: string,
@@ -43,7 +86,7 @@ export function fixtureOps(): Op[] {
     entity_type: 'line_station',
     data: { id, line_id: line, station_id: stn, seq, status, ...extra },
   });
-  return [
+  return placeOnStops([
     {
       op: 'create',
       entity_type: 'source',
@@ -198,12 +241,18 @@ export function fixtureOps(): Op[] {
         status: 'under_construction',
         parent_line_id: 'line-fx-one',
         regions: ['41'],
-        geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-c', 'stn-fx-d'], source_id: SRC }],
         checked_at: D,
         sources: src,
       },
     },
     ls('ls-fx-ext--fx-d', 'line-fx-ext', 'stn-fx-d', 1, 'under_construction', { station_code: '104' }),
+    // 경유역 좌표는 정거장에 있으므로(0072) 정거장을 만든 뒤 개략 선형을 붙인다
+    {
+      op: 'update',
+      entity_type: 'line',
+      id: 'line-fx-ext',
+      data: { geometries: [{ kind: 'schematic', via_station_ids: ['stn-fx-c', 'stn-fx-d'], source_id: SRC }] },
+    },
     // 대체 신선: 착공 전 노선(상태 비움 = 계획에서 계산)이 도면 추출 선형을 갖는다
     {
       op: 'create',
@@ -295,7 +344,7 @@ export function fixtureOps(): Op[] {
         sources: src,
       },
     },
-  ];
+  ]);
 }
 
 /**
@@ -344,7 +393,7 @@ export function lgFixtureOps(): Op[] {
     entity_type: 'line_station',
     data: { id, line_id: line, station_id: stn, seq, status: 'planned' },
   });
-  return [
+  return placeOnStops([
     {
       op: 'create',
       entity_type: 'station',
@@ -392,5 +441,5 @@ export function lgFixtureOps(): Op[] {
       { line_id: 'line-fx-alt-b', role: 'new', is_representative: false },
     ]),
     plan('plan-fx-seg', '시험 1호선 추가 연장', [{ line_id: 'line-fx-one-seg', role: 'extends' }]),
-  ];
+  ]);
 }

@@ -555,6 +555,19 @@ async function softDelete(
   if (expectedVersion !== undefined && before.version !== expectedVersion) {
     throw new DomainError('version_conflict', `${id} 가 다른 변경으로 바뀜`, { current: before });
   }
+  // 0072: 지울 정거장의 좌표를 빌리던 (지우지 않는) 정거장이 있으면 좌표를 넘긴다 — 첫 정거장(id 순)이 값을 받고 나머지는 그 정거장을
+  // 빌린다(같은 시설 점은 남는다). 그래서 좌표 빌리기는 삭제를 막는 참조가 아니다
+  if (type === 'line_station' || type === 'line') {
+    const gone = (
+      await ctx.db.query<{ id: string }>(
+        type === 'line'
+          ? `SELECT id FROM line_station WHERE line_id = $1 AND deleted_at IS NULL`
+          : `SELECT id FROM line_station WHERE id = $1`,
+        [id],
+      )
+    ).rows.map((r) => r.id);
+    for (const heir of await handOffStopCoords(ctx.db, gone)) ctx.affected.add(heir);
+  }
   const refs = await findReferences(ctx.db, type, id, { activeOnly: true });
   if (type === 'line') {
     // 함께 휴지통으로 가는 정거장을 다른 개체(정차 패턴·시간표·계획 구간)가 가리키면 거부
@@ -577,6 +590,36 @@ async function softDelete(
   );
   const after = await readEntity(ctx.db, type, id, { includeDeleted: true });
   return { entity_type: type, entity_id: id, before, after, changed: true };
+}
+
+/**
+ * 지울 정거장(gone)의 좌표를 빌리던 남는 정거장에게 좌표·좌표 출처·근거·메모·주소를 넘긴다(0072). 바뀐 정거장 id 를 돌려준다.
+ * 상속자 = 빌리던 정거장 중 id 가 가장 앞선 것, 나머지는 상속자를 빌린다(같은 역 그룹 — V-H23 유지)
+ */
+async function handOffStopCoords(db: Queryable, gone: string[]): Promise<string[]> {
+  if (!gone.length) return [];
+  const { rows } = await db.query<{ src: string; heirs: string[] }>(
+    `SELECT b.coord_same_as_id AS src, array_agg(b.id ORDER BY b.id) AS heirs
+       FROM line_station b
+      WHERE b.coord_same_as_id = ANY ($1::text[]) AND b.deleted_at IS NULL AND NOT (b.id = ANY ($1::text[]))
+      GROUP BY b.coord_same_as_id`,
+    [gone],
+  );
+  const changed: string[] = [];
+  for (const r of rows) {
+    const [heir, ...rest] = r.heirs;
+    await db.query(
+      `UPDATE line_station h SET geom = x.geom, coord_source = x.coord_source, coord_basis = x.coord_basis,
+              coord_query = x.coord_query, coord_note = x.coord_note, coord_same_as_id = NULL,
+              address_road = coalesce(h.address_road, x.address_road), address_jibun = coalesce(h.address_jibun, x.address_jibun)
+         FROM line_station x WHERE x.id = $1 AND h.id = $2`,
+      [r.src, heir],
+    );
+    if (rest.length)
+      await db.query(`UPDATE line_station SET coord_same_as_id = $1 WHERE id = ANY ($2::text[])`, [heir, rest]);
+    changed.push(heir!, ...rest);
+  }
+  return changed;
 }
 
 async function restore(ctx: Ctx, type: EntityType, id: string): Promise<Omit<OpResult, 'seq' | 'op'>> {
@@ -696,6 +739,18 @@ async function mergeStation(
       await db.query(`UPDATE plan_line SET to_line_station_id = $2 WHERE to_line_station_id = $1`, [ls.id, t]);
       await db.query(`UPDATE line_station SET managed_by_id = $2 WHERE managed_by_id = $1 AND id <> $2`, [ls.id, t]);
       await db.query(`UPDATE line_station SET managed_by_id = NULL WHERE id = $1 AND managed_by_id = $2`, [t, ls.id]);
+      // 0072: 위치·주소 — 합칠 정거장에 자기 좌표가 없으면 이 정거장의 값을 옮기고, 이 정거장을 빌리던 정거장은 합칠 정거장을 빌린다
+      await db.query(
+        `UPDATE line_station t SET geom = x.geom, coord_source = x.coord_source, coord_basis = x.coord_basis,
+                coord_query = x.coord_query, coord_note = x.coord_note, coord_same_as_id = NULL,
+                address_road = coalesce(t.address_road, x.address_road), address_jibun = coalesce(t.address_jibun, x.address_jibun)
+           FROM line_station x WHERE x.id = $1 AND t.id = $2 AND t.geom IS NULL AND x.geom IS NOT NULL`,
+        [ls.id, t],
+      );
+      await db.query(`UPDATE line_station SET coord_same_as_id = $2 WHERE coord_same_as_id = $1 AND id <> $2`, [
+        ls.id,
+        t,
+      ]);
       await moveCommon(db, ls.id, t);
       await db.query(
         `UPDATE line_station SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4 WHERE id = $1`,
@@ -736,7 +791,6 @@ async function mergeStation(
   await db.query(`UPDATE timetable_entry SET dest_station_id = $2 WHERE dest_station_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE station SET merge_into_id = NULL WHERE id = $1`, [fromId]);
   await db.query(`UPDATE station SET merge_into_id = $2 WHERE merge_into_id = $1`, [fromId, intoId]);
-  await db.query(`UPDATE station SET coord_same_as_id = $2 WHERE coord_same_as_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE line SET start_station_id = $2 WHERE start_station_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE line SET end_station_id = $2 WHERE end_station_id = $1`, [fromId, intoId]);
   await db.query(

@@ -13,7 +13,7 @@ import {
   lineStopTable,
   mergeLinePreview,
   planAddLineOps,
-  stationCoordOps,
+  stopCoordOps,
   stopNeighbors,
   TRACE_ROOT_TYPES,
 } from '@k-raildex/domain';
@@ -29,13 +29,13 @@ const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
-const stationCoordsSchema = z
+const stopCoordsSchema = z
   .object({
     items: z
       .array(
         z
           .object({
-            id: idSchema('station'),
+            id: idSchema('line_station'),
             geom: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).strict(),
             version: z.number().int().positive().optional(),
           })
@@ -222,17 +222,17 @@ export class AdminExtraController {
   }
 
   /**
-   * 역 그룹 좌표 한꺼번에 고치기(2026-11-30, dry_run 지원): 노선 지도 편집 [정거장]의 좌표 고치기 — 옮긴 역 그룹들을 한 변경 묶음으로.
-   * 항목 version 이 다르면 409. 근사 좌표 표시·좌표 빌려 오기는 지운다
+   * 정거장 좌표 한꺼번에 고치기(2026-11-30 → 0072 정거장 단위, dry_run 지원): 노선 지도 편집 [정거장]의 좌표 고치기 — 옮긴 정거장들을
+   * 한 변경 묶음으로. 항목 version 이 다르면 409. 근사 좌표 표시·좌표 빌리기는 지운다(빌리던 다른 정거장은 따라간다)
    */
-  @Post('stations/coords')
+  @Post('line-stations/coords')
   @HttpCode(200)
   @RequireScope('admin:write')
-  async stationCoords(@Body() body: unknown, @Query() query: Q, @CurrentPrincipal() p: Principal) {
-    const input = stationCoordsSchema.parse(body ?? {});
+  async stopCoords(@Body() body: unknown, @Query() query: Q, @CurrentPrincipal() p: Principal) {
+    const input = stopCoordsSchema.parse(body ?? {});
     const opts = writeOptionsSchema.parse(query);
-    const ops = await stationCoordOps(this.svc.db, input);
-    const r = await this.svc.apply(p, ops, opts, `역 그룹 좌표 ${ops.length}곳 고치기`);
+    const ops = await stopCoordOps(this.svc.db, input);
+    const r = await this.svc.apply(p, ops, opts, `정거장 좌표 ${ops.length}곳 고치기`);
     return { ...this.svc.toWriteResponse(r, opts.dry_run), count: ops.length };
   }
 

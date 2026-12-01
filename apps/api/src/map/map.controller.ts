@@ -110,16 +110,17 @@ export class MapController {
     });
   }
 
-  /** OSM 역·시설 객체(0058, 참고·검증, ODbL): bbox · station_id · facility_id. 3000건 상한 */
+  /** OSM 역·시설 객체(0058, 참고·검증, ODbL): bbox · station_id · facility_id · line_station_id(0072). 3000건 상한 */
   @Get('osm-features')
   @RequireScope('admin:read')
   async osmFeatures(@Query() q: Q) {
-    if (!q.bbox && !q.station_id && !q.facility_id)
-      throw new DomainError('validation', 'bbox·station_id·facility_id 중 하나가 필요함');
+    if (!q.bbox && !q.station_id && !q.facility_id && !q.line_station_id)
+      throw new DomainError('validation', 'bbox·station_id·facility_id·line_station_id 중 하나가 필요함');
     return osmFeatures(this.dbs.db, {
       bbox: q.bbox ? parseBbox(q.bbox) : null,
       station_id: q.station_id || null,
       facility_id: q.facility_id || null,
+      line_station_id: q.line_station_id || null,
     });
   }
 

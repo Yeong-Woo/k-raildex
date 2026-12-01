@@ -177,6 +177,12 @@ export const publicStationLineSectionSchema = z
     status: pubStatus,
     opened: pubFuzzy,
     closed: pubFuzzy,
+    /** 이 노선 정거장의 좌표(0072 — 노선마다 건물이 다를 수 있다). 빌린 좌표면 coord_borrowed */
+    coord: z.object({ lat: z.number(), lng: z.number() }).strict().nullable(),
+    approximate: z.boolean(),
+    coord_borrowed: z.boolean(),
+    address_road: z.string().nullable(),
+    address_jibun: z.string().nullable(),
     operator: pubRefSchema.nullable(),
     prev: z.array(pubRefSchema),
     next: z.array(pubRefSchema),

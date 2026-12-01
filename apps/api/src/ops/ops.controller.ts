@@ -47,7 +47,7 @@ const osmObjectsQuery = z.object({
   offset: offsetParam,
 }) satisfies z.ZodType<{ category: OsmObjectCategory }>;
 const osmCandidatesQuery = z.object({
-  type: z.enum(['station', 'facility', 'line', 'plan']).optional(),
+  type: z.enum(['line_station', 'facility', 'line', 'plan']).optional(),
   q: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(30).optional(),
 });

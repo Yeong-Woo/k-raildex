@@ -5,7 +5,7 @@
  * PUT /v1/admin/lines/:id/stations(도메인 적용기, 행 version 확인) — editors/useLineStations.
  * 선은 현재 지도 물리화 뷰(mv_map_line, OSM)라 파생 갱신 뒤에 바뀐다. 역 점은 mv_map_station.
  * 좌표 없는 정거장(2026-11-29 사용자 지시): 행의 [좌표 찍기] → 지도 클릭(표식 끌어 다듬기) → [좌표 저장] =
- * 그 역 그룹 좌표(PATCH station, coord_source manual — 역 그룹 편집의 [지도에서 찍기]와 같다).
+ * 그 정거장 좌표(0072 — PATCH line_station, coord_source manual, 빌리기 풀림).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -166,12 +166,12 @@ export function LineMapEditor({
     }
     return m;
   }, [stations.data]);
-  /** 지도 역 점(여객역) → 없으면 역 자체 좌표(화물역·신호장·조차장은 지도 역 점에 없다) */
+  /** 0072: 이 노선 정거장의 위치(자기·빌린 좌표) → 없으면 역 그룹 지도 점. 옮긴·저장한 좌표는 정거장 id 로 */
   const coordOf = (r: LsRow): Coord | null =>
-    moved.get(r.station_id) ??
-    placed.get(r.station_id) ??
+    (r.id ? (moved.get(r.id) ?? placed.get(r.id)) : undefined) ??
+    (r.station_geom ? [r.station_geom.lng, r.station_geom.lat] : null) ??
     stationInfo.get(r.station_id)?.coord ??
-    (r.station_geom ? [r.station_geom.lng, r.station_geom.lat] : null);
+    null;
 
   const selFc = useMemo<FeatureCollection>(
     () =>
@@ -282,10 +282,11 @@ export function LineMapEditor({
     setPlacingId(null);
     setPendingCoord(null);
   };
+  // 0072: 좌표는 이 노선 정거장에 저장(id = 정거장 id — 저장 전 새 행은 정거장 순서를 먼저 저장해야 한다)
   const savePlace = useMutation({
     mutationFn: async ({ id, coord }: { id: string; coord: Coord }) => {
-      const st = await api<EntityResponse>(`/v1/admin/station/${encodeURIComponent(id)}`);
-      return api(`/v1/admin/station/${encodeURIComponent(id)}`, {
+      const st = await api<EntityResponse>(`/v1/admin/line_station/${encodeURIComponent(id)}`);
+      return api(`/v1/admin/line_station/${encodeURIComponent(id)}`, {
         method: 'PATCH',
         ifMatch: st.version,
         json: {
@@ -300,7 +301,8 @@ export function LineMapEditor({
       setPlaced((m) => new Map(m).set(id, coord));
       cancelPlacing();
       toast.success('좌표를 저장했습니다(수기 확인)');
-      await qc.invalidateQueries({ queryKey: ['entity', 'station', id] });
+      await qc.invalidateQueries({ queryKey: ['entity', 'line_station', id] });
+      await qc.invalidateQueries({ queryKey: ['entity', 'station'] });
       await qc.invalidateQueries({ queryKey: ['map'] });
       await qc.invalidateQueries({ queryKey: ['quality'] });
     },
@@ -323,7 +325,13 @@ export function LineMapEditor({
     }
     const info = infoRef.current;
     const idx = bestInsertIndex(
-      cur.map((r) => placed.get(r.station_id) ?? info.get(r.station_id)?.coord ?? null),
+      cur.map(
+        (r) =>
+          (r.id ? placed.get(r.id) : undefined) ??
+          (r.station_geom ? ([r.station_geom.lng, r.station_geom.lat] as Coord) : null) ??
+          info.get(r.station_id)?.coord ??
+          null,
+      ),
       info.get(id)?.coord ?? null,
     );
     const status = cur[idx - 1]?.status ?? cur[idx]?.status ?? 'operating';
@@ -568,7 +576,7 @@ export function LineMapEditor({
                               {r.station_name_ko ?? <StationName id={r.station_id} />}
                             </Link>
                             {!r.id ? <Badge tone="good">새 행</Badge> : null}
-                            {moved.has(r.station_id) ? (
+                            {r.id && moved.has(r.id) ? (
                               <Badge tone="warn" data-testid="lm-moved">
                                 좌표 바뀜
                               </Badge>
@@ -586,7 +594,7 @@ export function LineMapEditor({
                                     ? 'bg-primary text-primary-fg'
                                     : 'text-warn hover:bg-warn/10',
                                 )}
-                                title="역 그룹에 좌표가 없습니다 — 눌러서 지도에서 찍습니다"
+                                title="이 정거장에 좌표가 없습니다 — 눌러서 지도에서 찍습니다"
                                 data-testid="lm-place"
                                 disabled={!!placingId && placingId !== r.station_id}
                                 onClick={() => {
@@ -665,15 +673,16 @@ export function LineMapEditor({
                               </span>
                               <Button
                                 size="sm"
-                                disabled={savePlace.isPending}
+                                disabled={savePlace.isPending || !r.id}
+                                title={r.id ? undefined : '새 행 — 정거장 순서를 먼저 저장하세요'}
                                 data-testid="lm-place-save"
-                                onClick={() => savePlace.mutate({ id: r.station_id, coord: pendingCoord })}
+                                onClick={() => r.id && savePlace.mutate({ id: r.id, coord: pendingCoord })}
                               >
                                 {savePlace.isPending ? '저장 중…' : '좌표 저장'}
                               </Button>
                             </>
                           ) : (
-                            <span className="text-fg-muted">지도를 클릭해 이 역 그룹의 좌표를 찍으세요</span>
+                            <span className="text-fg-muted">지도를 클릭해 이 정거장의 좌표를 찍으세요</span>
                           )}
                           <Button size="sm" variant="ghost" onClick={cancelPlacing}>
                             취소

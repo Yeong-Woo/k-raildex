@@ -19,6 +19,9 @@ const NON_CODE_CHECKS = new Set([
   'api_endpoint_method_check',
   'document_publishable_chk', // licenseClass 의 부분 집합(공개 가능 라이선스)
   'feature_osm_type_check', // osm.feature OSM 요소 종류 n·w·r(코드값 아님, 0058)
+  'feature_member_parent_type_check', // osm.feature_member n·w·r(0072)
+  'feature_member_member_type_check',
+  'route_stop_osm_type_check', // osm.route_stop n·w·r(0072)
 ]);
 
 describe('codes ↔ DB CHECK 동기화', () => {
@@ -103,12 +106,11 @@ describe('핵심 제약', () => {
     );
   });
 
-  it('역 id 형식·좌표 범위·자기 병합 금지', async () => {
+  it('역 id 형식·자기 병합 금지(좌표는 정거장 — 아래 시험)', async () => {
     await curated(
       'stn-test-a',
       'station',
-      `INSERT INTO station (id, name_ko, geom, coord_source, checked_at)
-       VALUES ('stn-test-a', '테스트', ST_GeogFromText('POINT(127.0 37.5)'), 'manual', '2026-11-20')`,
+      `INSERT INTO station (id, name_ko, checked_at) VALUES ('stn-test-a', '테스트', '2026-11-20')`,
     );
     await expect(
       curated(
@@ -117,9 +119,6 @@ describe('핵심 제약', () => {
         `INSERT INTO station (id, name_ko, checked_at) VALUES ('stn-Bad', 'x', '2026-11-20')`,
       ),
     ).rejects.toThrow(/station_id_chk/);
-    await expect(
-      client.query(`UPDATE station SET geom = ST_GeogFromText('POINT(140 37)') WHERE id = 'stn-test-a'`),
-    ).rejects.toThrow(/station_geom_bbox_chk/);
     await expect(client.query(`UPDATE station SET merge_into_id = id WHERE id = 'stn-test-a'`)).rejects.toThrow(
       /station_merge_self_chk/,
     );
@@ -153,8 +152,19 @@ describe('핵심 제약', () => {
     );
     await client.query(`INSERT INTO entity (id, type) VALUES ('ls-test--test-a', 'line_station')`);
     await client.query(
-      `INSERT INTO line_station (id, line_id, station_id, seq, status) VALUES ('ls-test--test-a', 'line-test', 'stn-test-a', 1, 'operating')`,
+      `INSERT INTO line_station (id, line_id, station_id, seq, status, geom, coord_source)
+       VALUES ('ls-test--test-a', 'line-test', 'stn-test-a', 1, 'operating', ST_GeogFromText('POINT(127.0 37.5)'), 'manual')`,
     );
+    // 0072: 정거장 좌표 범위·좌표 출처 짝·빌리면 자기 좌표 없음
+    await expect(
+      client.query(`UPDATE line_station SET geom = ST_GeogFromText('POINT(140 37)') WHERE id = 'ls-test--test-a'`),
+    ).rejects.toThrow(/line_station_geom_bbox_chk/);
+    await expect(
+      client.query(`UPDATE line_station SET coord_source = NULL WHERE id = 'ls-test--test-a'`),
+    ).rejects.toThrow(/line_station_geom_source_chk/);
+    await expect(
+      client.query(`UPDATE line_station SET coord_same_as_id = id WHERE id = 'ls-test--test-a'`),
+    ).rejects.toThrow(/line_station_same_as/);
     await client.query(`UPDATE entity SET id = 'stn-test-b' WHERE id = 'stn-test-a'`);
     const { rows } = await client.query(`SELECT station_id FROM line_station WHERE id = 'ls-test--test-a'`);
     expect(rows[0].station_id).toBe('stn-test-b');

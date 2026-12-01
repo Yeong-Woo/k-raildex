@@ -119,8 +119,6 @@ test('품질 V-S04: 거리 초과 행을 [거리 맞음]으로 확인하면 목�
     id: 'stn-e2e-far',
     name_ko: '먼역',
     region_code: '41',
-    geom: { lat: 37.9, lng: 127.0 },
-    coord_source: 'official',
     checked_at: '2026-01-01',
     sources: [{ source_id: 'src-fixture-notice' }],
   });
@@ -130,6 +128,9 @@ test('품질 V-S04: 거리 초과 행을 [거리 맞음]으로 확인하면 목�
     station_id: 'stn-e2e-far',
     seq: 9,
     status: 'operating',
+    // 0072: 좌표는 정거장에
+    geom: { lat: 37.9, lng: 127.0 },
+    coord_source: 'official',
   });
   await page.goto('/quality?rule=V-S04');
   const row = page.getByTestId('quality-items').locator('tr', { hasText: 'ls-fx-two--e2e-far' });

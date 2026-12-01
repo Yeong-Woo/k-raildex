@@ -1,11 +1,11 @@
 /**
- * 지도 편집(FR-ADM-070~072): 현재 노선·역 레이어, 역 찾기·클릭 → 표식 끌기 → 좌표 저장(coord_source manual),
- * 역 고르기 목록(ReviewPicker: 노선명 병기, 검수 필요 빨강·정상 초록 태그와 필터, 좌표 없음 필터) → 지도에서 찍어 입력,
- * 또는 다른 역을 골라 그 좌표를 가져온다
- * (coord_source derived · coord_basis existing_station · coord_same_as_id = 그 역). OSM 선형은 그리기만 한다(저장 안 함).
+ * 지도 편집(FR-ADM-070~072 → 0072 정거장 단위): 역 그룹을 고르면 그 정거장들(노선별)이 나온다. 정거장을 고르고 표식을 끌거나
+ * 지도에서 찍으면 그 정거장 좌표를 저장한다(coord_source manual, 빌리기는 풀림). [같은 역 그룹 정거장 좌표 빌리기]는
+ * coord_same_as_id(같은 시설 — V-H23), [다른 역 좌표 쓰기]는 다른 역 그룹 대표점 값을 복사(derived · existing_station).
+ * 역 고르기 목록(ReviewPicker: 노선명 병기, 검수 태그·필터, 좌표 없음 필터). OSM 선형은 그리기만 한다(저장 안 함).
  * 고른 역 그룹에 대응한 OSM 객체는 빨강 "OSM" 표식과 거리로 보여 준다(참고 — OSM 좌표를 저장하지 않음, C-5).
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,7 +15,7 @@ import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CLOSED_LINE, CONSTRUCTION_LINE, PLAN_ONLY_LINE, STATUS_COLORS, STOP_KIND_STROKE } from '@k-raildex/map';
 import { Button, Card } from '@k-raildex/ui';
 import { Copy, Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
-import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
+import { api, apiOptional, errorText, qs, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
 import { round6 as round } from './geo';
 import { useLayerClick, useMapBusy, useMapClickOnce, type FeatureCollection } from './useMap';
@@ -29,10 +29,22 @@ import { KeepSplitButton, MergeStationButton } from '../editors/MergeStation';
 interface StationData {
   id: string;
   name_ko: string;
-  geom: { lat: number; lng: number } | null;
-  coord_source: string | null;
-  coord_basis: string | null;
   merge_into_id?: string | null;
+}
+type Pt = { lat: number; lng: number };
+/** 정거장(0072 — 좌표는 정거장에) */
+interface StopData {
+  id: string;
+  line_id: string;
+  name_ko: string | null;
+  geom: Pt | null;
+  coord_same_as_id: string | null;
+}
+interface StopDerived {
+  point?: Pt | null;
+  coord_source?: string | null;
+  coord_basis?: string | null;
+  borrowed_from_id?: string | null;
 }
 type LngLat = { lng: number; lat: number };
 /** from = 좌표를 가져온 역(있으면 "기존 역 좌표"로 저장) */
@@ -69,6 +81,32 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
     enabled: !!stationId,
     queryFn: () => api<EntityResponse<StationData>>(`/v1/admin/station/${encodeURIComponent(stationId!)}`),
   });
+  // 0072: 이 역 그룹의 정거장(노선별 위치)
+  const stopList = useQuery({
+    queryKey: ['list', 'line_station', { station_id: stationId }],
+    enabled: !!stationId,
+    queryFn: () =>
+      api<{ items: { id: string; info?: { line?: { name_ko?: string } } }[] }>(
+        `/v1/admin/line-station${qs({ station_id: stationId!, limit: 100 })}`,
+      ),
+  });
+  const stopDetails = useQueries({
+    queries: (stopList.data?.items ?? []).map((it) => ({
+      queryKey: ['entity', 'line_station', it.id],
+      queryFn: () => api<EntityResponse<StopData>>(`/v1/admin/line_station/${encodeURIComponent(it.id)}`),
+    })),
+  });
+  const stops = (stopList.data?.items ?? []).map((it, i) => ({
+    id: it.id,
+    line: it.info?.line?.name_ko ?? '',
+    entity: stopDetails[i]?.data,
+  }));
+  const repId = (station.data?.derived?.rep_line_station_id as string | null | undefined) ?? null;
+  const [stopId, setStopId] = useState<string | null>(null);
+  const selStop = stops.find((x) => x.id === stopId) ?? stops.find((x) => x.id === repId) ?? stops[0];
+  const selDerived = (selStop?.entity?.derived ?? {}) as StopDerived;
+  const selPoint: Pt | null = selDerived.point ?? null;
+  const groupPoint = (station.data?.derived?.point as Pt | null | undefined) ?? null;
 
   // 레이어(노선·역 그룹·시설)는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 역 그룹 표식만
   // 역 클릭 → 정보 팝업 + 옆 패널 선택(좌표 찍기 중에는 끔). 노선·시설 클릭 → 그 편집으로(useMapPick)
@@ -79,6 +117,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
 
   const select = (id: string | null) => {
     flyWanted.current = true;
+    setStopId(null);
     setPending(null);
     setPlacing(false);
     setPicking(false);
@@ -99,25 +138,27 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
     setPlacing(false);
   });
 
-  // 다른 역 좌표 가져오기(그 역에 좌표가 있어야 한다 — V-H08)
+  // 다른 역 그룹 대표점 값 복사(빌리기는 같은 역 그룹 안에서만 — 다른 역 그룹은 값을 복사, 0072)
   const takeFrom = async (fromId: string) => {
     setPicking(false);
-    if (fromId === stationIdRef.current) return void toast.error('같은 역입니다');
+    if (fromId === stationIdRef.current)
+      return void toast.error('같은 역 그룹입니다 — [같은 역 그룹 정거장 좌표 빌리기]를 쓰세요');
     try {
       const r = await qc.fetchQuery({
         queryKey: ['entity', 'station', fromId],
         queryFn: () => api<EntityResponse<StationData>>(`/v1/admin/station/${encodeURIComponent(fromId)}`),
       });
-      if (!r.data.geom) return void toast.error(`${r.data.name_ko}: 좌표가 없는 역입니다`);
-      setPending({ lng: r.data.geom.lng, lat: r.data.geom.lat, from: { id: fromId, name: r.data.name_ko } });
+      const pt = (r.derived?.point as Pt | null | undefined) ?? null;
+      if (!pt) return void toast.error(`${r.data.name_ko}: 좌표가 없는 역입니다`);
+      setPending({ lng: pt.lng, lat: pt.lat, from: { id: fromId, name: r.data.name_ko } });
     } catch (e) {
       toast.error(errorText(e));
     }
   };
-  // 선택한 역 표식(끌 수 있음)
+  // 선택한 정거장 표식(끌 수 있음)
   const data = station.data?.data;
-  const osm = useOsmMatchMarkers(map, 'station', stationId, data?.id === stationId && data?.geom ? data.geom : null);
-  const shown: LngLat | null = pending ?? (data?.geom ? { lng: data.geom.lng, lat: data.geom.lat } : null);
+  const osm = useOsmMatchMarkers(map, 'station', stationId, data?.id === stationId ? groupPoint : null);
+  const shown: LngLat | null = pending ?? (selPoint ? { lng: selPoint.lng, lat: selPoint.lat } : null);
   useEffect(() => {
     if (!map) return;
     if (!shown || !data) {
@@ -147,35 +188,61 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   const osmFirst = osm.matches?.[0]?.coord ?? null;
   useEffect(() => {
     if (!map || !data || data.id !== stationId || !flyWanted.current || flown.current === data.id) return;
-    const center: [number, number] | null = data.geom ? [data.geom.lng, data.geom.lat] : osmFirst;
+    const center: [number, number] | null = groupPoint ? [groupPoint.lng, groupPoint.lat] : osmFirst;
     if (!center) return;
     flown.current = data.id;
     map.flyTo({ center, zoom: Math.max(map.getZoom(), 14) });
   }, [map, data?.id, osmFirst?.[0], osmFirst?.[1]]);
 
+  const afterWrite = async () => {
+    await qc.invalidateQueries({ queryKey: ['entity', 'station', stationId] });
+    await qc.invalidateQueries({ queryKey: ['entity', 'line_station'] });
+    await qc.invalidateQueries({ queryKey: ['map'] });
+    await qc.invalidateQueries({ queryKey: ['quality'] });
+  };
+  // 고른 정거장에 좌표 저장(자기 좌표 — 빌리기는 풀림). 다른 역 그룹 값 복사면 추정 · 기존 역 좌표 + 메모
   const save = useMutation({
     mutationFn: () =>
-      api(`/v1/admin/station/${encodeURIComponent(stationId!)}`, {
+      api(`/v1/admin/line_station/${encodeURIComponent(selStop!.id)}`, {
         method: 'PATCH',
-        ifMatch: station.data!.version,
+        ifMatch: selStop!.entity!.version,
         json: {
           geom: { lat: pending!.lat, lng: pending!.lng },
+          coord_same_as_id: null,
           ...(pending!.from
-            ? { coord_source: 'derived', coord_basis: 'existing_station', coord_same_as_id: pending!.from.id }
-            : { coord_source: 'manual', coord_basis: null, coord_same_as_id: null }),
+            ? {
+                coord_source: 'derived',
+                coord_basis: 'existing_station',
+                coord_note: `역 그룹 ${pending!.from.id}(${pending!.from.name}) 대표점 좌표를 복사`,
+              }
+            : { coord_source: 'manual', coord_basis: null }),
         },
       }),
     onSuccess: async () => {
       toast.success(
-        pending?.from ? `좌표를 저장했습니다(${pending.from.name} 역 좌표)` : '좌표를 저장했습니다(수기 확인)',
+        pending?.from ? `좌표를 저장했습니다(${pending.from.name} 역 좌표 복사)` : '좌표를 저장했습니다(수기 확인)',
       );
       setPending(null);
-      await qc.invalidateQueries({ queryKey: ['entity', 'station', stationId] });
-      await qc.invalidateQueries({ queryKey: ['map'] });
-      await qc.invalidateQueries({ queryKey: ['quality'] });
+      await afterWrite();
     },
     onError: (e) => toast.error(errorText(e)),
   });
+  // 같은 역 그룹 정거장 좌표 빌리기(같은 시설 — 자기 좌표는 지운다)
+  const borrow = useMutation({
+    mutationFn: (fromStop: string) =>
+      api(`/v1/admin/line_station/${encodeURIComponent(selStop!.id)}`, {
+        method: 'PATCH',
+        ifMatch: selStop!.entity!.version,
+        json: { geom: null, coord_source: null, coord_basis: null, coord_same_as_id: fromStop },
+      }),
+    onSuccess: async () => {
+      toast.success('같은 역 그룹 정거장의 좌표를 빌립니다(같은 시설)');
+      setPending(null);
+      await afterWrite();
+    },
+    onError: (e) => toast.error(errorText(e)),
+  });
+  const lenders = stops.filter((x) => x.id !== selStop?.id && x.entity?.data.geom);
 
   const apiMissing = stations.data === null || lines.data === null;
 
@@ -209,20 +276,55 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
               <p className="mt-0.5 text-[11px] text-fg-muted">{selectedItem.lines.join(' · ')}</p>
             ) : null}
             {station.isLoading ? <p className="mt-2 text-fg-muted">불러오는 중…</p> : null}
-            {data ? (
+            {stops.length ? (
+              <div className="mt-2 flex flex-col gap-1" data-testid="map-station-stops">
+                <span className="text-[11px] font-semibold text-fg-muted">정거장(노선별 위치)</span>
+                {stops.map((x) => {
+                  const d = (x.entity?.derived ?? {}) as StopDerived;
+                  const on = x.id === selStop?.id;
+                  return (
+                    <button
+                      key={x.id}
+                      data-testid="map-stop-option"
+                      className={`rounded border px-2 py-1 text-left text-xs ${on ? 'border-primary bg-primary/10' : 'border-border'}`}
+                      onClick={() => {
+                        setStopId(x.id);
+                        setPending(null);
+                      }}
+                    >
+                      <span className="font-medium">{x.line || x.id}</span>
+                      {x.id === repId ? <span className="ml-1 text-fg-muted">대표</span> : null}
+                      <span className="ml-1 text-fg-muted">
+                        {!d.point
+                          ? '좌표 없음'
+                          : d.borrowed_from_id
+                            ? `빌림 ← ${stops.find((o) => o.id === d.borrowed_from_id)?.line ?? d.borrowed_from_id}`
+                            : d.coord_basis
+                              ? '근사'
+                              : '자기 좌표'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : stationId && !stopList.isLoading ? (
+              <p className="mt-2 text-xs text-warn">정거장이 없어 좌표를 둘 곳이 없습니다(좌표는 정거장에 — 0072).</p>
+            ) : null}
+            {data && selStop ? (
               <dl className="mt-2 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-y-0.5 text-xs">
                 <dt className="text-fg-muted">좌표</dt>
-                <dd>{data.geom ? `${data.geom.lat}, ${data.geom.lng}` : '없음'}</dd>
+                <dd>{selPoint ? `${selPoint.lat}, ${selPoint.lng}` : '없음'}</dd>
                 <dt className="text-fg-muted">좌표 출처</dt>
                 <dd>
-                  {data.coord_source && isCode('coordSource', data.coord_source)
-                    ? codeLabel('coordSource', data.coord_source)
+                  {selDerived.coord_source && isCode('coordSource', selDerived.coord_source)
+                    ? codeLabel('coordSource', selDerived.coord_source)
                     : '-'}
-                  {data.coord_basis && isCode('coordBasis', data.coord_basis)
-                    ? ` · ${codeLabel('coordBasis', data.coord_basis)}(근사)`
+                  {selDerived.coord_basis && isCode('coordBasis', selDerived.coord_basis)
+                    ? ` · ${codeLabel('coordBasis', selDerived.coord_basis)}(근사)`
                     : ''}
+                  {selDerived.borrowed_from_id ? ' · 같은 역 그룹 정거장에서 빌림' : ''}
                 </dd>
-                <OsmMatchRows matches={osm.matches} loading={osm.loading} hasCoord={!!data.geom} pending={pending} />
+                <OsmMatchRows matches={osm.matches} loading={osm.loading} hasCoord={!!selPoint} pending={pending} />
                 {pending ? (
                   <>
                     <dt className="font-semibold text-primary">새 좌표</dt>
@@ -245,7 +347,7 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
               </div>
             ) : null}
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" disabled={!pending || save.isPending} onClick={() => save.mutate()}>
+              <Button size="sm" disabled={!pending || !selStop?.entity || save.isPending} onClick={() => save.mutate()}>
                 {save.isPending ? '저장 중…' : '좌표 저장'}
               </Button>
               {pending ? (
@@ -274,6 +376,23 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
                 <Copy className="size-4" /> {picking ? '역 점을 클릭하세요' : '다른 역 좌표 쓰기'}
               </Button>
             </div>
+            {selStop?.entity && lenders.length ? (
+              <div className="mt-2 flex flex-wrap items-center gap-1 text-xs" data-testid="map-stop-borrow">
+                <span className="text-fg-muted">같은 역 그룹 정거장 좌표 빌리기(같은 시설):</span>
+                {lenders.map((x) => (
+                  <Button
+                    key={x.id}
+                    size="sm"
+                    variant="outline"
+                    className="h-6 px-2 text-xs"
+                    disabled={borrow.isPending || selStop.entity?.data.coord_same_as_id === x.id}
+                    onClick={() => borrow.mutate(x.id)}
+                  >
+                    {x.line || x.id}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             {picking ? (
               <div className="mt-2" data-testid="coord-from-station">
                 <label className="mb-1 block text-xs font-semibold text-fg-muted">좌표를 가져올 역</label>
@@ -282,10 +401,11 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
             ) : null}
             <details className="mt-2 text-[11px] text-fg-muted">
               <summary className="cursor-pointer select-none">도움말</summary>
-              표식을 끌거나 [지도에서 찍기] 뒤 지도를 클릭하면 새 좌표가 됩니다(저장하면 좌표 출처 = 수기 확인). [다른
-              역 좌표 쓰기] 뒤 지도의 역 점을 클릭하거나 위 칸에서 찾으면 그 역 좌표를 덮어씁니다(좌표 출처 = 추정 ·
-              기존 역 좌표, 좌표를 빌려 올 역 = 그 역). 덮어쓴 뒤 표식을 끌면 수기 확인으로 바뀝니다. 파랑 고리 = 저장된
-              우리 좌표, 빨강 = 대응한 OSM 객체(참고 — 저장하지 않음).
+              좌표는 정거장(노선별 건물·승강장)에 있습니다 — 위에서 정거장을 고르세요(기본 = 역 그룹 대표 정거장).
+              표식을 끌거나 [지도에서 찍기] 뒤 지도를 클릭하면 그 정거장의 새 좌표가 됩니다(좌표 출처 = 수기 확인,
+              빌리기는 풀림 — 이 정거장을 빌리던 정거장은 따라감). 같은 건물을 쓰면 [같은 역 그룹 정거장 좌표 빌리기].
+              [다른 역 좌표 쓰기]는 다른 역 그룹 대표점 값을 복사합니다(좌표 출처 = 추정 · 기존 역 좌표). 파랑 고리 =
+              저장된 우리 좌표, 빨강 = 대응한 OSM 객체(참고 — 저장하지 않음).
             </details>
           </Card>
         ) : (

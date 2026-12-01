@@ -4,7 +4,8 @@
  * 도메인 적용기를 거쳐 변경 이력에 남는다. OSM 좌표는 저장하지 않고 OSM id·참조만(C-5).
  *
  * 분류별로 무엇을 고치나:
- * - 역·시설(한 분류 — 역 그룹·시설 어느 쪽으로도, 기본은 객체 종류로): 그 개체 osm_map.feature_refs 에 객체 ref 를 넣고 exclude_refs 에서 뺀다. 끊기 = feature_refs 에서 빼고 exclude_refs 에 넣음
+ * - 역·시설(한 분류 — 정거장·시설 어느 쪽으로도, 기본은 정거장 — 2026-12-01 사용자 지시): 그 개체 osm_map.feature_refs 에 객체 ref 를
+ *   넣고 exclude_refs 에서 뺀다. 끊기 = feature_refs 에서 빼고 exclude_refs 에 넣음. 0072: 역 그룹이 아니라 정거장(노선별)에 잇는다
  * - 노선 relation → 노선: osm_map.relation_ids 에 relation id. 끊기 = relation_ids 에서 뺌(선로 공유는 그 노선 OSM 대응에서 정리)
  * - 계획 선로 → 착공 전 노선(계획·계획안, LG-5): osm_map.way_ids 에 묶음 선로 id(이름·범위 상자와 무관하게 정확히), exclude_way_ids 에서 뺌.
  *   끊기 = way_ids·way_names 에서 빼고 exclude_way_ids 에 넣음(이름 자동·relation 으로 다시 잡히지 않게)
@@ -25,7 +26,7 @@ type OsmMap = Record<string, unknown>;
 
 const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
   feature: [
-    ['station', '역 그룹'],
+    ['line_station', '역(정거장)'],
     ['facility', '시설'],
   ],
   line: [['line', '노선']],
@@ -35,7 +36,8 @@ const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
 /** 연결하면 어디에 무엇이 들어가는지 */
 const SAVES: Record<LinkCategory, Partial<Record<TargetType, string>>> = {
   feature: {
-    station: '역 그룹 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다',
+    line_station:
+      '정거장 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다(노선마다 — 같은 시설을 쓰는 정거장이면 각각 잇는다)',
     facility: '시설 OSM 대응의 지정(feature_refs)에 이 객체를 넣습니다',
   },
   line: {
@@ -85,7 +87,7 @@ export function unlinkPlan(
   m: OsmObjectMatch,
 ): { fn: (x: OsmMap) => OsmMap; note: string } | { fn: null; note: string } {
   const it = detail.item;
-  if (m.type === 'station' || m.type === 'facility')
+  if (m.type === 'line_station' || m.type === 'facility')
     return {
       fn: (x) => ({
         ...x,
@@ -126,7 +128,7 @@ export function unlinkPlan(
   return { fn: null, note: '선로 공유로 이어진 것입니다 — 그 노선 OSM 대응에서 정리합니다' };
 }
 
-/** 쓰기 뒤 다시 불러오기. 역 그룹 대응은 물리화 뷰(0059, worker 가 몇 초 뒤 갱신)라 두 번 더 */
+/** 쓰기 뒤 다시 불러오기. 정거장·역 그룹 대응은 물리화 뷰(0059·0072, worker 가 몇 초 뒤 갱신)라 두 번 더 */
 function useReload() {
   const qc = useQueryClient();
   return (type: TargetType) => {
@@ -137,7 +139,7 @@ function useReload() {
         ),
       );
     void reload();
-    if (type === 'station') for (const ms of [4000, 10000]) setTimeout(() => void reload(), ms);
+    if (type === 'line_station') for (const ms of [4000, 10000]) setTimeout(() => void reload(), ms);
   };
 }
 
@@ -149,7 +151,7 @@ export function useOsmMapWrite() {
       return v;
     },
     onSuccess: (v) => {
-      toast.success(v.type === 'station' ? `${v.done}(몇 초 뒤 반영)` : v.done);
+      toast.success(v.type === 'line_station' ? `${v.done}(몇 초 뒤 반영)` : v.done);
       reload(v.type);
     },
     onError: (e) => toast.error(errorText(e)),
@@ -167,25 +169,12 @@ const statusText = (type: TargetType, s: string | null) =>
         ? codeLabel('status', s)
         : s;
 
-/**
- * 역·시설 객체를 기본으로 이을 우리 개체(도메인 osmFeatureDefaultTarget 과 같은 규칙):
- * OSM 역 종류·신호소(signal_box — 우리 분류로는 신호장·신호소 = 역) → 역 그룹, 그 밖(차량기지·선로 구역 등) → 시설
- */
-const STATION_LIKE_KINDS = [
-  'station',
-  'halt',
-  'tram_stop',
-  'station_construction',
-  'station_proposed',
-  'station_disused',
-  'signal_box',
-];
-const defaultTarget = (cat: LinkCategory, detail: OsmObjectDetail): TargetType =>
-  cat === 'feature' ? (STATION_LIKE_KINDS.includes(detail.item.kind) ? 'station' : 'facility') : TARGETS[cat][0]![0];
+/** 기본으로 이을 우리 개체: 역·시설 객체는 언제나 역(정거장)부터(2026-12-01 사용자 지시), 그 밖은 분류의 첫 대상 */
+const defaultTarget = (cat: LinkCategory): TargetType => TARGETS[cat][0]![0];
 
 export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjectDetail }) {
   const targets = TARGETS[cat];
-  const [type, setType] = useState<TargetType>(() => defaultTarget(cat, detail));
+  const [type, setType] = useState<TargetType>(() => defaultTarget(cat));
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -193,7 +182,7 @@ export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjec
     return () => clearTimeout(t);
   }, [input]);
   useEffect(() => {
-    setType(defaultTarget(cat, detail));
+    setType(defaultTarget(cat));
     setInput('');
   }, [detail.item.ref]);
   const ref = detail.item.ref;
@@ -256,7 +245,7 @@ export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjec
                   <Link
                     to="/data/$type/$id"
                     params={{ type: c.type, id: c.id }}
-                    search={c.type === 'station' || c.type === 'facility' ? { tab: 'osm' } : {}}
+                    search={c.type === 'line_station' || c.type === 'facility' ? { tab: 'osm' } : {}}
                     className="font-medium hover:underline"
                   >
                     {c.name_ko}

@@ -1,8 +1,9 @@
 /**
- * 노선 지도 편집 [정거장]의 좌표 고치기(2026-11-30 사용자 지시 — 정거장 목록·선형을 보면서 역 그룹 위치를 자주 옮긴다).
- * 켜면 이 노선 정거장의 역 그룹 표식을 저장된 좌표(선형에 붙인 점이 아님)에 그리고 끌어서 옮긴다. 옛 위치는 흐린 점으로 남는다.
+ * 노선 지도 편집 [정거장]의 좌표 고치기(2026-11-30 사용자 지시 → 0072 정거장 단위 — 정거장 목록·선형을 보면서 이 노선 정거장 위치를 옮긴다).
+ * 켜면 이 노선 정거장 표식을 저장된 위치(자기 좌표 또는 같은 역 그룹 정거장에서 빌린 좌표 — 선형에 붙인 점이 아님)에 그리고 끌어서 옮긴다.
+ * 옛 위치는 흐린 점으로 남는다. 옮긴 정거장은 자기 좌표를 갖게 되고 빌리기가 풀린다(이 정거장을 빌리던 정거장은 따라간다).
  * 옮긴 것은 모아 두었다가 좌표 출처(기관 공개 좌표·수기 확인 — 고를 때까지 비움)·근거 출처와 함께 한 변경 묶음으로 저장한다
- * (POST /v1/admin/stations/coords, 역 그룹 version 확인). 저장 전 점검: 옮긴 거리·앞뒤 정거장 거리(30km 넘으면 경고 — V-S04 상한은
+ * (POST /v1/admin/line-stations/coords, 정거장 version 확인). 저장 전 점검: 옮긴 거리·앞뒤 정거장 거리(30km 넘으면 경고 — V-S04 상한은
  * 정차역 종류에 따라 30·50·80km)·노선 표시 선형까지 거리(300m 넘으면 경고)·대응한 OSM 역과의 거리(참고).
  * OSM 좌표는 비교만 — 표식을 OSM 위치에 붙이는 기능은 두지 않는다(C-5). 노선 표시 선형(v_line_shape)을 겹쳐 볼 수 있다.
  */
@@ -100,12 +101,12 @@ export function StopCoordFix({
   );
   useGeoJsonLayer(map, 'lm-fix-shape', shapeFc, SHAPE_LAYERS);
 
-  /** 역 그룹별 첫 순번·이름·저장 좌표(지선 행 포함, 같은 역 그룹은 한 표식) */
+  /** 정거장별 순번·이름·저장 위치(0072 — 정거장마다 한 표식, 키 = 정거장 id) */
   const stations = useMemo(() => {
     const m = new Map<string, { n: number; name: string; own: Coord }>();
     rows.forEach((r, i) => {
       const c = ownCoord(r);
-      if (c && !m.has(r.station_id)) m.set(r.station_id, { n: i + 1, name: r.station_name_ko ?? r.station_id, own: c });
+      if (c && r.id) m.set(r.id, { n: i + 1, name: r.station_name_ko ?? r.station_id, own: c });
     });
     return m;
   }, [rows]);
@@ -133,7 +134,7 @@ export function StopCoordFix({
       el.textContent = String(s.n);
       el.title = `${s.name} — 끌어서 옮기기`;
       el.dataset.testid = 'lm-fix-marker';
-      el.dataset.station = id;
+      el.dataset.stop = id;
       const mk = new Marker({ element: el, draggable: true }).setLngLat(now ?? s.own).addTo(map);
       mk.on('dragend', () => {
         const p = mk.getLngLat();
@@ -146,25 +147,25 @@ export function StopCoordFix({
     };
   }, [map, markerKey]);
 
-  // 대응한 OSM 역(참고 거리) — 옮긴 역 그룹만
+  // 대응한 OSM 객체(참고 거리) — 옮긴 정거장만
   const movedIds = [...moved.keys()];
   const osm = useQueries({
     queries: movedIds.map((id) => ({
-      queryKey: ['osm-features', 'station', id],
+      queryKey: ['osm-features', 'line_station', id],
       queryFn: () =>
         api<{ features: { geometry: { coordinates: Coord } }[] }>(
-          `/v1/admin/map/osm-features${qs({ station_id: id })}`,
+          `/v1/admin/map/osm-features${qs({ line_station_id: id })}`,
         ),
       staleTime: 60_000,
     })),
   });
 
   // 점검: 순서대로 지금 좌표(옮긴 것 우선)
-  const effective = (r: LsRow): Coord | null => moved.get(r.station_id) ?? ownCoord(r);
+  const effective = (r: LsRow): Coord | null => (r.id ? moved.get(r.id) : undefined) ?? ownCoord(r);
   const checks = movedIds.map((id, k) => {
     const s = stations.get(id)!;
     const c = moved.get(id)!;
-    const i = rows.findIndex((r) => r.station_id === id);
+    const i = rows.findIndex((r) => r.id === id);
     const r = rows[i]!;
     const neighbor = (d: number) => {
       for (let j = i + d; j >= 0 && j < rows.length; j += d)
@@ -196,29 +197,34 @@ export function StopCoordFix({
 
   const save = useMutation({
     mutationFn: async () => {
-      // 역 그룹 version(다른 곳에서 먼저 고쳤으면 409)
+      // 정거장 version(다른 곳에서 먼저 고쳤으면 409)
       const items = await Promise.all(
         movedIds.map(async (id) => {
-          const st = await api<EntityResponse>(`/v1/admin/station/${encodeURIComponent(id)}`);
+          const st = await api<EntityResponse>(`/v1/admin/line_station/${encodeURIComponent(id)}`);
           const c = moved.get(id)!;
           return { id, geom: { lat: c[1], lng: c[0] }, version: st.version };
         }),
       );
-      return api<{ changeset_id: string | null; count: number }>('/v1/admin/stations/coords', {
+      return api<{ changeset_id: string | null; count: number }>('/v1/admin/line-stations/coords', {
         method: 'POST',
         json: { items, coord_source: coordSource, source_id: sourceId, note: note.trim() || null },
       });
     },
     onSuccess: async (r) => {
       toast.success(
-        `역 그룹 좌표 ${r.count}곳을 저장했습니다(${r.changeset_id ?? ''}) — 지도 역 점은 파생 갱신 뒤 바뀝니다`,
+        `정거장 좌표 ${r.count}곳을 저장했습니다(${r.changeset_id ?? ''}) — 지도 점은 파생 갱신 뒤 바뀝니다`,
       );
       onSaved(new Map(moved));
       setMoved(new Map());
       await Promise.all(
-        [['entity', 'station'], ['line-stations'], ['map'], ['quality'], ['osm-features']].map((k) =>
-          qc.invalidateQueries({ queryKey: k }),
-        ),
+        [
+          ['entity', 'station'],
+          ['entity', 'line_station'],
+          ['line-stations'],
+          ['map'],
+          ['quality'],
+          ['osm-features'],
+        ].map((k) => qc.invalidateQueries({ queryKey: k })),
       );
     },
     onError: (e) => toast.error(errorText(e)),

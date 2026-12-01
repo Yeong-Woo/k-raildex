@@ -214,7 +214,16 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
         status: a.status as LineStationCreate['status'],
         opened,
         closed,
+        // 위치·주소는 아래에서 역 그룹 값을 대표 정거장으로 옮긴다(0072)
         geom: null,
+        coord_source: null,
+        coord_basis: null,
+        coord_query: null,
+        coord_same_as_id: null,
+        coord_note: null,
+        address_road: null,
+        address_jibun: null,
+        osm_map: null,
         note: null,
         // 노선의 출처와 다르면 정거장 출처로(기존 행의 provenance)
         sources: [...new Set(a.r.provenance.sources)].map((source_id) => ({
@@ -294,14 +303,7 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       kind: (s.kind === 'freight' ? 'freight' : 'station') as StationCreate['kind'],
       region_code: region,
       region_basis: null,
-      address_road: splitAddress(s.address).road,
-      address_jibun: splitAddress(s.address).jibun,
-      geom: hasGeom && s.coord_source ? { lat: s.lat!, lng: s.lng! } : null,
-      coord_source: hasGeom ? ((s.coord_source as StationCreate['coord_source']) ?? null) : null,
-      coord_basis: hasGeom ? ((s.coord_basis as StationCreate['coord_basis']) ?? null) : null,
-      coord_query: null,
-      coord_same_as_id: null,
-      coord_note: null,
+      rep_line_station_id: null,
       grade: s.grade ?? null,
       history_text: s.history ?? null,
       intro_text: s.intro ?? null,
@@ -309,15 +311,39 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       own_status: noLines ? (s.status as StationCreate['own_status']) : null,
       own_opened: noLines ? stOpened : null,
       own_closed: noLines ? stClosed : null,
-      osm_map: null,
       ...rec(s.provenance, { review: undefined, editorNote: input.stationsManual.notes.get(s.id) ?? null, extra }),
       names: aliasNames(s.aliases, s.name.ko),
       external_refs: stationRefs,
     });
+    // 0072: 좌표·주소는 정거장에 — 대표 정거장(상태 순 → id)에 넣고 같은 역 그룹의 나머지는 빌림
+    const geom = hasGeom && s.coord_source ? { lat: s.lat!, lng: s.lng! } : null;
+    const addr = splitAddress(s.address);
+    if (geom || addr.road || addr.jibun) {
+      const mine = lineStations.filter((x) => x.station_id === s.id);
+      const rank = (st: string) => ['operating', 'suspended', 'under_construction', 'planned', 'closed'].indexOf(st);
+      const repStop = [...mine].sort(
+        (a, b) => ((rank(a.status) + 9) % 9) - ((rank(b.status) + 9) % 9) || a.id.localeCompare(b.id),
+      )[0];
+      if (!repStop) report.add('정거장 없는 역의 좌표·주소(옮길 곳 없음, 0072)', s.id);
+      else {
+        repStop.address_road = addr.road;
+        repStop.address_jibun = addr.jibun;
+        if (geom) {
+          repStop.geom = geom;
+          repStop.coord_source = (s.coord_source as LineStationCreate['coord_source']) ?? null;
+          repStop.coord_basis = (s.coord_basis as LineStationCreate['coord_basis']) ?? null;
+          for (const x of mine) if (x !== repStop) x.coord_same_as_id = repStop.id;
+        }
+      }
+    }
     if (s.merge_into && !stationById.has(s.merge_into))
       report.add('merge_into 대상 역 없음', `${s.id} → ${s.merge_into}`);
   }
   for (const ls of lineStations) ls.external_refs = lsRefs.get(ls.id) ?? [];
+  // 좌표를 빌리는 정거장(coord_same_as_id — 즉시 검사 FK)은 빌려 주는 정거장 뒤에 만든다(안정 정렬 — 나머지 순서 유지)
+  const lenders = lineStations.filter((x) => !x.coord_same_as_id);
+  const borrowers = lineStations.filter((x) => x.coord_same_as_id);
+  lineStations.splice(0, lineStations.length, ...lenders, ...borrowers);
 
   // ---------------------------------------------------------------- 노선
   const fieldSources = new Map<string, SourceLink[]>();

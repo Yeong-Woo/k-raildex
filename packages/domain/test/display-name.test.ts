@@ -7,6 +7,7 @@ import {
   applyChangeset,
   ensureServiceUser,
   fixtureOps,
+  placeOnStops,
   publicLine,
   publicMapStations,
   publicStation,
@@ -55,7 +56,7 @@ beforeAll(async () => {
     title: '표시 이름 시험',
     origin: 'admin_edit',
     author_id: author,
-    ops: [
+    ops: placeOnStops([
       // 신호장 + 신호소 정거장이 함께인 역 그룹(모량처럼) → 역 그룹 접미사 = 신호장(더 높음)
       station('stn-fx-moryang', '모량', 'operational'),
       stop('ls-fx-one--fx-moryang', 'line-fx-one', 'stn-fx-moryang', 10, 'signal_post'),
@@ -70,12 +71,13 @@ beforeAll(async () => {
       stop('ls-fx-two--fx-yard', 'line-fx-two', 'stn-fx-yard', 12, null),
       // 부역명 병기·화물(이름의 일부)·이미 "역"으로 끝나는 노면전차 정거장 이름
       station('stn-fx-sub', '대사', 'station', '대사(충남대병원)'),
+      stop('ls-fx-one--fx-sub', 'line-fx-one', 'stn-fx-sub', 14, null), // 좌표는 정거장에(0072)
       station('stn-fx-freight', '군산화물', 'freight'),
       station('stn-fx-tram', '서대전역', 'station'),
       // 접미사를 저장 이름에 넣은 옛 표기(품질 X-stop-name-suffix)
       station('stn-fx-legacy', '전동신호장', 'operational'),
       stop('ls-fx-one--fx-legacy', 'line-fx-one', 'stn-fx-legacy', 13, 'signal_station'),
-    ],
+    ]),
   });
 });
 afterAll(async () => {

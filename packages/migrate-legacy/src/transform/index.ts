@@ -223,7 +223,8 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
     lines: new Map(build.lines.map((l) => [l.id, l])),
     stations: new Map(build.stations.map((s) => [s.id, s])),
     parentOf: new Map<string, string>(),
-    stationsWithGeom: new Set(net.stations.filter((s) => s.geom).map((s) => s.id)),
+    // 0072: 좌표는 정거장에(자기 좌표 또는 빌림)
+    stationsWithGeom: new Set(net.lineStations.filter((x) => x.geom || x.coord_same_as_id).map((x) => x.station_id)),
   };
   if (ctx.parentOf.size === 0) report.count('노선 parent_line_id(기존 데이터에 없음 → 연장 extends 판정 0)', 0);
   const plans = build.plans.map((p) =>

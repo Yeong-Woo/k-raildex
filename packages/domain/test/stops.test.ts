@@ -8,6 +8,7 @@ import {
   DomainError,
   ensureServiceUser,
   fixtureOps,
+  placeOnStops,
   lineStopTable,
   publicLine,
   stopNeighbors,
@@ -34,7 +35,7 @@ beforeAll(async () => {
     title: '정거장 시험',
     origin: 'admin_edit',
     author_id: author,
-    ops: [
+    ops: placeOnStops([
       km('ls-fx-one--fx-a', 0),
       km('ls-fx-one--fx-b', 2),
       km('ls-fx-one--fx-c', 5),
@@ -93,7 +94,7 @@ beforeAll(async () => {
           status: 'operating',
         },
       },
-    ],
+    ]),
   });
 });
 afterAll(async () => {

@@ -1,6 +1,7 @@
 /**
- * 역 그룹·시설 상세 [OSM] 탭(0058, 2026-11-30): 대응한 OSM 역·시설 객체(지정·이름 자동·영역 안)와 둘레 1km 의 대응 안 된 객체.
- * [제외](exclude_refs 에 더함)·[지정](feature_refs 에 더함)·[지정 해제] — 개체 PATCH { osm_map }(If-Match).
+ * 정거장·시설 상세 [OSM] 탭(0058 → 0072 정거장 단위): 대응한 OSM 객체(지정·노선 relation·노선 선로 위·역 묶음·이름 자동·영역 안)와
+ * 둘레 1km 의 대응 안 된 객체. [제외](exclude_refs 에 더함)·[지정](feature_refs 에 더함)·[지정 해제] — 개체 PATCH { osm_map }(If-Match).
+ * 역 그룹 상세는 정거장 대응을 모은 것을 읽기로만 보인다(고치기는 정거장 [OSM] 탭).
  * OSM 좌표는 표시·검증만(C-5) — 자체 좌표에 쓰지 않는다.
  */
 import { lazy, Suspense } from 'react';
@@ -31,6 +32,8 @@ interface FeatureProps {
   name: string | null;
   tags: Record<string, string>;
   stations: Match[];
+  /** 0072: 정거장 대응 */
+  stops: (Match & { line_id: string; station_id: string })[];
   facilities: Match[];
 }
 interface Fc {
@@ -39,7 +42,14 @@ interface Fc {
 
 const OSM_URL: Record<string, string> = { n: 'node', w: 'way', r: 'relation' };
 /** 대응 출처·OSM 객체 종류 라벨(OSM 객체 둘러보기와 함께 씀) */
-export const SOURCE: Record<string, string> = { map_ref: '지정', auto_name: '이름 자동', auto_area: '영역 안 자동' };
+export const SOURCE: Record<string, string> = {
+  map_ref: '지정',
+  route_stop: '노선 relation',
+  line_stop: '노선 선로 위',
+  stop_area: '역 묶음',
+  auto_name: '이름 자동',
+  auto_area: '영역 안 자동',
+};
 export const KIND: Record<string, string> = {
   station: '역',
   halt: '간이역',
@@ -50,9 +60,26 @@ export const KIND: Record<string, string> = {
   rail_area: '철도 부지',
   yard: '조차장',
   signal_box: '신호 취급소',
+  // 0072 정거장 시설
+  platform: '승강장',
+  stop_position: '정차 위치',
+  stop_area: '역 묶음',
+  station_building: '역사 건물',
   other: '기타',
 };
-const STATION_KINDS = ['station', 'halt', 'tram_stop', 'station_construction', 'station_proposed', 'station_disused'];
+const STATION_KINDS = [
+  'station',
+  'halt',
+  'tram_stop',
+  'station_construction',
+  'station_proposed',
+  'station_disused',
+  'signal_box',
+  'platform',
+  'stop_position',
+  'stop_area',
+  'station_building',
+];
 const SHOWN_TAGS = [
   'railway',
   'public_transport',
@@ -79,12 +106,15 @@ export function OsmFeaturesPanel({
   id,
   geom,
 }: {
-  type: 'station' | 'facility';
+  type: 'station' | 'line_station' | 'facility';
   id: string;
   geom: { lat: number; lng: number } | null;
 }) {
   const qc = useQueryClient();
-  const key = type === 'station' ? 'station_id' : 'facility_id';
+  const key = type === 'station' ? 'station_id' : type === 'line_station' ? 'line_station_id' : 'facility_id';
+  // 역 그룹은 정거장 대응을 모은 읽기 전용(0072)
+  const readOnly = type === 'station';
+  const stopLike = type !== 'facility';
   const matched = useQuery({
     queryKey: ['osm-features', type, id],
     queryFn: () => api<Fc>(`/v1/admin/map/osm-features${qs({ [key]: id })}`),
@@ -100,7 +130,7 @@ export function OsmFeaturesPanel({
   });
   const patch = useMutation({
     mutationFn: async (fn: (m: OsmMapLike) => OsmMapLike) => {
-      const path = `/v1/admin/${type === 'station' ? 'station' : 'facility'}/${encodeURIComponent(id)}`;
+      const path = `/v1/admin/${type}/${encodeURIComponent(id)}`;
       const cur = await api<EntityResponse<{ osm_map?: OsmMapLike | null }>>(path);
       return api(path, {
         method: 'PATCH',
@@ -110,7 +140,7 @@ export function OsmFeaturesPanel({
     },
     onSuccess: async () => {
       // 역 그룹 대응은 물리화 뷰(0059) — 파생 뷰 갱신(데이터 변경 2초 뒤) 뒤에 다시 불러온다
-      toast.success(type === 'station' ? 'OSM 대응을 고쳤습니다(몇 초 뒤 반영)' : 'OSM 대응을 고쳤습니다');
+      toast.success(stopLike ? 'OSM 대응을 고쳤습니다(몇 초 뒤 반영)' : 'OSM 대응을 고쳤습니다');
       const reload = () =>
         Promise.all([
           qc.invalidateQueries({ queryKey: ['osm-features'] }),
@@ -119,7 +149,7 @@ export function OsmFeaturesPanel({
           qc.invalidateQueries({ queryKey: ['entities'] }),
         ]);
       await reload();
-      if (type === 'station') for (const ms of [4000, 10000]) setTimeout(() => void reload(), ms);
+      if (stopLike) for (const ms of [4000, 10000]) setTimeout(() => void reload(), ms);
     },
     onError: (e) => toast.error(errorText(e)),
   });
@@ -134,16 +164,17 @@ export function OsmFeaturesPanel({
 
   const mine = matched.data?.features ?? [];
   const mineRefs = new Set(mine.map((f) => f.properties.ref));
-  const wantKinds = type === 'station' ? STATION_KINDS : ['rail_area', 'yard', 'signal_box', 'other'];
+  const wantKinds = stopLike ? STATION_KINDS : ['rail_area', 'yard', 'signal_box', 'other'];
   const others = (nearby.data?.features ?? []).filter(
     (f) => !mineRefs.has(f.properties.ref) && wantKinds.includes(f.properties.kind),
   );
 
   const row = (f: Fc['features'][number], matchedRow: boolean) => {
     const p = f.properties;
-    const m = (type === 'station' ? p.stations : p.facilities).find((x) => x.id === id);
+    const pool: Match[] = type === 'station' ? p.stations : type === 'line_station' ? (p.stops ?? []) : p.facilities;
+    const m = pool.find((x) => x.id === id);
     const dist = m?.distance_m ?? (geom ? distanceM(f.geometry.coordinates, geom) : null);
-    const others = (type === 'station' ? p.stations : p.facilities).filter((x) => x.id !== id);
+    const others = pool.filter((x) => x.id !== id);
     return (
       <tr key={p.ref} className="border-t border-border align-top" data-testid="osm-feature-row">
         <td className="px-2 py-1.5">
@@ -176,7 +207,7 @@ export function OsmFeaturesPanel({
         </td>
         <td className="px-2 py-1.5">{matchedRow && m ? (SOURCE[m.source] ?? m.source) : '-'}</td>
         <td className="px-2 py-1.5 whitespace-nowrap">
-          {matchedRow ? (
+          {readOnly ? null : matchedRow ? (
             m?.source === 'map_ref' ? (
               <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => remove('feature_refs', p.ref)}>
                 지정 해제
@@ -225,8 +256,14 @@ export function OsmFeaturesPanel({
   return (
     <div className="flex flex-col gap-4 text-xs" data-testid="osm-features-panel">
       <p className="text-fg-muted">
-        OSM(ODbL) 객체는 표시·검증용입니다 — 좌표를 이 개체에 옮겨 적지 않습니다. 자동 대응 = 이름이 같고{' '}
-        {type === 'station' ? '반경(정확 좌표 500m·근사 3000m) 안' : '좌표를 품은 철도 부지이거나 이름이 같고 반경 안'}.
+        OSM(ODbL) 객체는 표시·검증용입니다 — 좌표를 이 개체에 옮겨 적지 않습니다. 자동 대응 ={' '}
+        {stopLike
+          ? '그 노선 OSM relation 의 정차 구성원 · 그 노선 선로 50m 안의 정차 위치·승강장 · 역 묶음 · 이름이 같고 반경(정확 좌표 500m·근사 3000m) 안'
+          : '좌표를 품은 철도 부지이거나 이름이 같고 반경 안'}
+        .
+        {readOnly
+          ? ' 역 그룹은 정거장 대응을 모아 보여 줍니다 — 지정·제외는 정거장 [OSM] 탭에서 합니다(노선마다).'
+          : ''}
       </p>
       <section className="flex flex-col gap-1">
         <div className="text-fg-muted">

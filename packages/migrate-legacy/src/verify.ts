@@ -173,11 +173,17 @@ export async function reverseStations(db: Queryable): Promise<{ stations: Obj[];
   const c = await commonLinks(db);
   const st = await rows(
     db,
-    `SELECT s.*, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lng,
+    // 0072: 좌표 = 역 그룹 대표점(v_station_point), 주소 = 대표 정거장 우선으로 정거장 중 처음 있는 값(이관은 한 정거장에 넣는다)
+    `SELECT s.*, ST_Y(sp.geom::geometry) AS lat, ST_X(sp.geom::geometry) AS lng,
+            sp.coord_source AS pt_coord_source, sp.coord_basis AS pt_coord_basis,
+            (SELECT coalesce(x.address_road, x.address_jibun) FROM line_station x
+              WHERE x.station_id = s.id AND x.deleted_at IS NULL AND (x.address_road IS NOT NULL OR x.address_jibun IS NOT NULL)
+              ORDER BY x.id = sp.line_station_id DESC, x.id LIMIT 1) AS pt_address,
             v.status AS calc_status, v.opened_value AS c_ov, v.opened_precision AS c_op, v.closed_value AS c_cv, v.closed_precision AS c_cp,
             v.line_count, a.areas, lc.line_classes, rv.review_status AS inherited_review,
             (SELECT array_agg(DISTINCT ss.kind ORDER BY ss.kind) FROM v_station_service ss WHERE ss.station_id = s.id) AS service_kinds
        FROM station s JOIN v_station_status v ON v.station_id = s.id
+       LEFT JOIN v_station_point sp ON sp.station_id = s.id
        JOIN v_station_area a ON a.station_id = s.id JOIN v_station_line_class lc ON lc.station_id = s.id
        JOIN v_station_review rv ON rv.station_id = s.id
       WHERE s.deleted_at IS NULL ORDER BY s.id`,
@@ -199,11 +205,11 @@ export async function reverseStations(db: Queryable): Promise<{ stations: Obj[];
       status: s.calc_status,
       kind: s.kind === 'station' ? undefined : s.kind,
       region: s.region_code ? REGION_NAME.get(String(s.region_code)) : undefined,
-      address: s.address_road ?? s.address_jibun,
+      address: s.pt_address,
       lat: num(s.lat),
       lng: num(s.lng),
-      coord_source: s.coord_source,
-      coord_basis: s.coord_basis,
+      coord_source: s.pt_coord_source,
+      coord_basis: s.pt_coord_basis,
       opened_at: fz(s.c_ov, s.c_op),
       closed_at: fz(s.c_cv, s.c_cp),
       line_ids: sorted(lineIds),

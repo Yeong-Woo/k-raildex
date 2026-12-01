@@ -183,9 +183,9 @@ SELECT s.id, s.name_ko, sd.display_name, s.name_en, s.kind, st.status, ${fz('st.
        coalesce(vl.classes, ARRAY['conventional']) AS line_classes,
        coalesce(vs.kinds, '{}') AS service_kinds,
        coalesce(vl.codes, '{}') AS station_codes,
-       CASE WHEN s.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(s.geom::geometry)::numeric, 6)::float8,
-                                                                  'lng', round(ST_X(s.geom::geometry)::numeric, 6)::float8) END AS coord,
-       (s.coord_basis IS NOT NULL) AS approximate,
+       CASE WHEN sp.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(sp.geom::geometry)::numeric, 6)::float8,
+                                                                   'lng', round(ST_X(sp.geom::geometry)::numeric, 6)::float8) END AS coord,
+       coalesce(sp.approximate, false) AS approximate,
        -- v_station_review 와 같은 규칙(소속 노선 하나라도 verified 면 verified)
        CASE WHEN s.review_status = 'flagged' THEN 'flagged'
             WHEN s.review_status = 'verified' OR coalesce(vl.line_verified, false) THEN 'verified' ELSE 'unverified' END AS review_status
@@ -194,6 +194,7 @@ SELECT s.id, s.name_ko, sd.display_name, s.name_en, s.kind, st.status, ${fz('st.
   JOIN v_station_status st ON st.station_id = s.id
   JOIN v_station_area sa ON sa.station_id = s.id
   JOIN v_station_display sd ON sd.station_id = s.id
+  LEFT JOIN v_station_point sp ON sp.station_id = s.id   -- 역 그룹 대표점(0072)
   LEFT JOIN vl ON vl.station_id = s.id
   LEFT JOIN vs ON vs.station_id = s.id`;
 
@@ -247,10 +248,10 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
     `SELECT s.id, s.name_ko, sd.display_name, s.name_en, s.name_hanja, s.name_full, sd.display_name_full, s.kind, st.status, ${fz('st.opened')} AS opened,
             ${fz('st.closed')} AS closed, ${UNOPENED_JSON('ut')} AS target_open,
             (SELECT json_build_object('code', r.code, 'name_ko', r.name_ko, 'slug', r.slug) FROM ref_region r WHERE r.code = s.region_code) AS region,
-            s.address_road, s.address_jibun,
-            CASE WHEN s.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(s.geom::geometry)::numeric, 6)::float8,
-                                                                       'lng', round(ST_X(s.geom::geometry)::numeric, 6)::float8) END AS coord,
-            s.coord_source, s.coord_basis, (s.coord_basis IS NOT NULL) AS approximate, s.grade, s.history_text, s.intro_text,
+            sp.address_road, sp.address_jibun,
+            CASE WHEN sp.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(sp.geom::geometry)::numeric, 6)::float8,
+                                                                        'lng', round(ST_X(sp.geom::geometry)::numeric, 6)::float8) END AS coord,
+            sp.coord_source, sp.coord_basis, coalesce(sp.approximate, false) AS approximate, s.grade, s.history_text, s.intro_text,
             sa.areas, lc.line_classes, rv.review_status, ${REC_JSON('s')} AS meta
        FROM station s
        JOIN v_public_station ps ON ps.station_id = s.id
@@ -259,6 +260,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
        JOIN v_station_line_class lc ON lc.station_id = s.id
        JOIN v_station_review rv ON rv.station_id = s.id
        JOIN v_station_display sd ON sd.station_id = s.id
+       LEFT JOIN v_station_point sp ON sp.station_id = s.id   -- 역 그룹 대표점·주소(대표 정거장, 0072)
        LEFT JOIN v_unopened_target ut ON ut.entity_type = 'station' AND ut.entity_id = s.id
       WHERE s.id = $1 AND s.deleted_at IS NULL`,
     [id],
@@ -269,6 +271,11 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
     db.query<Row & { line_station_id: string }>(
       `SELECT v.line_station_id, v.line_id, l.name_ko AS line_name_ko, l.color AS line_color, v.rail_class, v.seq, v.branch,
               v.km::float8 AS km, v.station_code, v.name_ko, d.display_name, v.name_en, v.status, ${fz('v.opened')} AS opened, ${fz('v.closed')} AS closed,
+              -- 0072: 이 노선 정거장의 위치·주소(빌린 좌표면 borrowed)
+              CASE WHEN lp.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(lp.geom::geometry)::numeric, 6)::float8,
+                                                                          'lng', round(ST_X(lp.geom::geometry)::numeric, 6)::float8) END AS coord,
+              (lp.coord_basis IS NOT NULL) AS approximate, (lp.borrowed_from_id IS NOT NULL) AS coord_borrowed,
+              lp.address_road, lp.address_jibun,
               CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'name_ko', o.name_ko) END AS operator,
               coalesce((SELECT json_agg(json_build_object('id', n.station_id, 'name_ko', n.name_ko) ORDER BY n.seq DESC)
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq < v.seq
@@ -278,6 +285,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
                                    AND n.branch IS NOT DISTINCT FROM v.branch ORDER BY n.seq LIMIT 1) n), '[]'::json) AS next
          FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id
          JOIN v_line_station_display d ON d.line_station_id = v.line_station_id
+         LEFT JOIN v_line_station_point lp ON lp.line_station_id = v.line_station_id
          LEFT JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
         WHERE v.station_id = $1 ORDER BY l.rail_class, v.line_id, v.seq`,
       [id],

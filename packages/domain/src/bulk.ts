@@ -726,8 +726,13 @@ function buildData(
     out.targets = out.target_ids;
     delete out.target_ids;
   }
-  // 좌표를 넣었는데 좌표 출처 열이 없으면 수기 확인(manual)으로 본다
-  if (target === 'station' && out.geom !== undefined && out.coord_source === undefined && !mapped.has('coord_source'))
+  // 좌표를 넣었는데 좌표 출처 열이 없으면 수기 확인(manual)으로 본다(0072: 좌표는 정거장에)
+  if (
+    target === 'line_station' &&
+    out.geom !== undefined &&
+    out.coord_source === undefined &&
+    !mapped.has('coord_source')
+  )
     out.coord_source = 'manual';
   return out;
 }

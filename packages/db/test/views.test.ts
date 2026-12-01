@@ -57,25 +57,18 @@ beforeAll(async () => {
     id: 'stn-a',
     name_ko: '가역',
     region_code: '11',
-    geom: pt(127.0, 37.5),
-    coord_source: 'official',
     checked_at: D,
   });
   await put('station', {
     id: 'stn-b',
     name_ko: '나역',
     region_code: '41',
-    geom: pt(127.1, 37.4),
-    coord_source: 'official',
     checked_at: D,
   });
   await put('station', {
     id: 'stn-c',
     name_ko: '다역',
     region_code: '41',
-    geom: pt(127.2, 37.3),
-    coord_source: 'derived',
-    coord_basis: 'district',
     checked_at: D,
   });
   await put('station', {
@@ -121,6 +114,9 @@ beforeAll(async () => {
     opened_value: '1990-01-01',
     opened_precision: 'day',
     station_code: '101',
+    // 0072: 좌표는 정거장에
+    geom: pt(127.0, 37.5),
+    coord_source: 'official',
   });
   await put('line_station', {
     id: 'ls-one--b',
@@ -131,6 +127,8 @@ beforeAll(async () => {
     opened_value: '1990-01-01',
     opened_precision: 'day',
     station_code: '102',
+    geom: pt(127.1, 37.4),
+    coord_source: 'official',
   });
   await put('line_station', {
     id: 'ls-two--a',
@@ -141,6 +139,7 @@ beforeAll(async () => {
     opened_value: '2005-06',
     opened_precision: 'month',
     name_ko: '가역(이호선)',
+    coord_same_as_id: 'ls-one--a', // 같은 시설(같은 역 그룹 정거장의 좌표를 빌림)
   });
   // 운행 계통: 정차 패턴 없음 → 노선의 모든 역 정차로 가정
   await put('service', {
@@ -191,10 +190,6 @@ beforeAll(async () => {
     parent_line_id: 'line-one',
     checked_at: D,
   });
-  await db.query(
-    `INSERT INTO line_geometry (line_id, kind, via_station_ids, source_id) VALUES ('line-one-ext','schematic',ARRAY['stn-b','stn-c'],$1)`,
-    [SRC],
-  );
   // 연장 공사 구간의 신설 정거장은 구간 노선에(LG-3 — 개통 때 일호선에 합친다)
   await put('line_station', {
     id: 'ls-one--c',
@@ -202,7 +197,15 @@ beforeAll(async () => {
     station_id: 'stn-c',
     seq: 1,
     status: 'under_construction',
+    geom: pt(127.2, 37.3),
+    coord_source: 'derived',
+    coord_basis: 'district',
   });
+  // 경유역 좌표는 정거장에 있으므로(0072) 정거장 뒤에
+  await db.query(
+    `INSERT INTO line_geometry (line_id, kind, via_station_ids, source_id) VALUES ('line-one-ext','schematic',ARRAY['stn-b','stn-c'],$1)`,
+    [SRC],
+  );
   await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext','line-one-ext','extends')`);
   // 계획: 예타 철회로 되돌아간 사업, 휴면 사업, 노선 대체(이호선 대체)
   await put('plan', { id: 'plan-withdrawn', name_ko: '철회 사업', checked_at: D });
