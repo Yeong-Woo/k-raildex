@@ -118,11 +118,11 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
               ('tte-fx-now', 'op-fx-metro', 'fx_metro', '2026-01-01', 'revision', '현재 판', 'src-fixture-notice')`,
     );
     await db.query(`UPDATE timetable_edition SET valid_to = '2025-12-31' WHERE id = 'tte-fx-old'`);
-    const trip = async (edition: string, no: string, days: number, rule: string, stops: [string, number][]) => {
+    const trip = async (edition: string, no: string, days: number, stops: [string, number][]) => {
       const { rows } = await db.query<{ id: number }>(
-        `INSERT INTO train_trip (edition_id, operator_id, train_no, service_id, run_type, days, holiday_rule, days_raw)
-         VALUES ($1, 'op-fx-metro', $2, 'svc-fx-one', 'express', $3, $4, '시험') RETURNING id`,
-        [edition, no, days, rule],
+        `INSERT INTO train_trip (edition_id, operator_id, train_no, service_id, run_type, days, days_raw)
+         VALUES ($1, 'op-fx-metro', $2, 'svc-fx-one', 'express', $3, '시험') RETURNING id`,
+        [edition, no, days],
       );
       for (const [i, [ls, sec]] of stops.entries())
         await db.query(
@@ -131,25 +131,25 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
         );
       return rows[0]!.id;
     };
-    // 101·9101: 같은 정차·시각(중련 후보), 평일만(공휴일 = 일요일). 103: 반대 방향, 매일·공휴일에도
-    await trip('tte-fx-now', '101', 31, 'as_sunday', [
+    // 101·9101: 같은 정차·시각(중련 후보), 평일만. 103: 반대 방향, 매일(공휴일 포함 255)
+    await trip('tte-fx-now', '101', 31, [
       ['ls-fx-one--fx-a', 21600],
       ['ls-fx-one--fx-c', 22200],
     ]);
-    await trip('tte-fx-now', '9101', 31, 'as_sunday', [
+    await trip('tte-fx-now', '9101', 31, [
       ['ls-fx-one--fx-a', 21600],
       ['ls-fx-one--fx-c', 22200],
     ]);
-    await trip('tte-fx-now', '103', 127, 'also', [
+    await trip('tte-fx-now', '103', 255, [
       ['ls-fx-one--fx-c', 25200],
       ['ls-fx-one--fx-a', 25800],
     ]);
-    await trip('tte-fx-old', '101', 31, 'as_sunday', [
+    await trip('tte-fx-old', '101', 31, [
       ['ls-fx-one--fx-a', 3600],
       ['ls-fx-one--fx-c', 4200],
     ]);
     // 접속역을 지나는 열차: 시험선(씨 → 에이) → 둘째 선(에이 → 이) — 경로 = line-fx-one > stn-fx-a > line-fx-two
-    await trip('tte-fx-now', '105', 31, 'as_sunday', [
+    await trip('tte-fx-now', '105', 31, [
       ['ls-fx-one--fx-c', 30000],
       ['ls-fx-two--fx-e', 30600],
     ]);
@@ -181,18 +181,22 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
     ]);
   });
 
-  it('날짜로 다니는 열차는 요일만 본다(공휴일 계산 안 함, ST-35)', async () => {
-    const nos = async (d: string) =>
+  it('요일 구분별 열차: 평일·토요일·일요일/공휴일(공휴일 날짜는 계산하지 않음)', async () => {
+    const nos = async (t: string) =>
       (
         await db.query<{ train_no: string }>(
-          `SELECT t.train_no FROM train_trip t WHERE t.id IN (SELECT trips_on($1::date)) ORDER BY t.train_no`,
-          [d],
+          `SELECT t.train_no FROM train_trip t WHERE t.id IN (SELECT trips_for_day_type($1)) ORDER BY t.train_no`,
+          [t],
         )
       ).rows.map((r) => r.train_no);
-    expect(await nos('2026-12-24')).toEqual(['101', '103', '105', '9101']); // 목요일
-    expect(await nos('2026-12-25')).toEqual(['101', '103', '105', '9101']); // 공휴일이어도 요일대로
-    expect(await nos('2026-12-26')).toEqual(['103']); // 토요일
-    expect(await nos('2025-06-02')).toEqual(['101']); // 옛 판(월)
+    expect(await nos('weekday')).toEqual(['101', '103', '105', '9101']);
+    expect(await nos('saturday')).toEqual(['103']);
+    expect(await nos('holiday')).toEqual(['103']);
+    const { rows } = await db.query(
+      `SELECT trip_count, weekday_trip_count, saturday_trip_count, holiday_trip_count FROM v_service_route
+        WHERE service_id = 'svc-fx-one' AND direction = 'down' AND dest_station_id = 'stn-fx-a'`,
+    );
+    expect(rows).toEqual([{ trip_count: 1, weekday_trip_count: 1, saturday_trip_count: 1, holiday_trip_count: 1 }]);
   });
 
   it('운행 경로: 같은 노선은 그 노선, 다른 노선은 접속역에서 잇는다(ST-31)', async () => {

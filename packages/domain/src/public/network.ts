@@ -13,7 +13,19 @@ import {
   type PublicTimetable,
 } from '@k-raildex/contracts';
 import type { Queryable } from '../db';
-import { attachmentsOf, eventsOf, fz, namesOf, paginate, REC_JSON, sourcesOf, TARGET_JSON, type Page } from './common';
+import {
+  attachmentsOf,
+  eventsOf,
+  fz,
+  namesOf,
+  paginate,
+  REC_JSON,
+  sourcesOf,
+  TARGET_JSON,
+  withChildSources,
+  type Page,
+} from './common';
+import { legacySources, serviceTimetable, stationTripTimetable, summarizeSet } from './timetable';
 
 type Row = Record<string, unknown>;
 
@@ -303,8 +315,16 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
         WHERE ss.station_id = $1 GROUP BY sv.id, sv.name_ko, sv.kind ORDER BY sv.kind, sv.id`,
       [id],
     ),
-    db.query<Row & { day_note: string | null; set_id: string; source_id: string | null }>(
-      `SELECT ts.set_id, x.line_id, ts.service_id, ts.route_code, ts.day_type, ts.direction, ts.direction_label, s.day_note,
+    db.query<
+      Row & {
+        day_note: string | null;
+        set_id: string;
+        source_id: string | null;
+        line_station_id: string | null;
+        line_id: string | null;
+      }
+    >(
+      `SELECT ts.set_id, 'legacy_sets' AS kind, ts.line_station_id, NULL AS edition_id, x.line_id, ts.service_id, ts.route_code, ts.day_type, ts.direction, ts.direction_label, s.day_note,
               ts.data_as_of, s.source_id, ts.first_minute, ts.last_minute, ts.count, ts.by_hour
          FROM v_timetable_summary ts JOIN timetable_set s ON s.id = ts.set_id
          LEFT JOIN line_station x ON x.id = ts.line_station_id AND x.deleted_at IS NULL
@@ -326,18 +346,30 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
     ),
   ]);
   const lsIds = lines.rows.map((r) => r.line_station_id);
-  const [names, sources, attachments, events] = await Promise.all([
+  const [names, baseSources, attachments, events, trips] = await Promise.all([
     namesOf(db, [id]),
     sourcesOf(db, [id, ...lsIds]),
     attachmentsOf(db, [id]),
     eventsOf(db, id),
+    stationTripTimetable(db, id),
   ]);
-  const tts = timetables.rows.map((r) => ({ ...r, day_note: splitDayNote(r.day_note).shown }));
+  // ST-21: 정거장마다 하나 — 현재 판 열차 자료가 있는 정거장은 열차 단위 계산만, 나머지는 옛 세트
+  const legacy = timetables.rows.filter((r) => !r.line_station_id || !trips.tripLineStations.has(r.line_station_id));
+  const tts = [
+    ...trips.sets.map(summarizeSet),
+    ...legacy.map((r) => ({ ...r, day_note: splitDayNote(r.day_note).shown })),
+  ];
+  const sources = await withChildSources(
+    db,
+    baseSources,
+    trips.sources.flatMap((x) => x.editions.map((e) => e.source_id)),
+  );
   return {
     ...(stn as unknown as PublicStationDetail),
     lines: lines.rows.map(({ line_station_id: _ls, ...r }) => r) as PublicStationDetail['lines'],
     services: services.rows as PublicStationDetail['services'],
     timetables: tts as PublicStationDetail['timetables'],
+    timetable_sources: [...trips.sources, ...legacySources(legacy, trips.tripLineStations)],
     plans: plans.rows as PublicStationDetail['plans'],
     transfer_centers: centers.rows as PublicStationDetail['transfer_centers'],
     events,
@@ -417,14 +449,22 @@ export async function publicService(db: Queryable, id: string): Promise<PublicSe
       [id],
     ),
   ]);
-  const [names, sources, attachments, events] = await Promise.all([
+  const [names, baseSources, attachments, events, tt] = await Promise.all([
     namesOf(db, [id]),
     sourcesOf(db, [id]),
     attachmentsOf(db, [id]),
     eventsOf(db, id),
+    serviceTimetable(db, id, String(svc.kind)),
   ]);
+  // 판의 출처도 출처 절에(열차 단위 시간표의 근거)
+  const sources = await withChildSources(
+    db,
+    baseSources,
+    tt.timetable_editions.map((e) => e.source_id),
+  );
   return {
     ...(svc as unknown as PublicServiceDetail),
+    ...tt,
     lines: lines.rows as PublicServiceDetail['lines'],
     stop_patterns: patterns.rows as PublicServiceDetail['stop_patterns'],
     train_number_ranges: tnr.rows as PublicServiceDetail['train_number_ranges'],
@@ -443,19 +483,34 @@ export async function publicTimetable(db: Queryable, stationId: string): Promise
     [stationId],
   );
   if (!st.rows[0]) return null;
-  const { rows } = await db.query<Row & { day_note: string | null; set_id: string; source_id: string | null }>(
-    `SELECT s.id AS set_id, x.line_id, s.service_id, s.route_code, s.day_type, s.direction, s.direction_label, s.day_note,
+  const { rows } = await db.query<
+    Row & {
+      day_note: string | null;
+      set_id: string;
+      source_id: string | null;
+      line_station_id: string | null;
+      line_id: string | null;
+    }
+  >(
+    `SELECT s.id AS set_id, 'legacy_sets' AS kind, s.line_station_id, NULL AS edition_id, x.line_id, s.service_id, s.route_code, s.day_type, s.direction, s.direction_label, s.day_note,
             s.data_as_of, s.source_id,
             coalesce((SELECT json_agg(json_build_object('minute', e.minute, 'dest_name', e.dest_name, 'dest_station_id', e.dest_station_id,
-                                                        'train_no', e.train_no, 'note', e.note) ORDER BY e.minute, e.ord)
+                                                        'train_no', e.train_no, 'note', e.note, 'operator_id', NULL,
+                                                        'run_type', NULL, 'train_class', NULL) ORDER BY e.minute, e.ord)
                         FROM timetable_entry e WHERE e.set_id = s.id), '[]'::json) AS entries
        FROM timetable_set s LEFT JOIN line_station x ON x.id = s.line_station_id AND x.deleted_at IS NULL
       WHERE s.station_id = $1
       ORDER BY x.line_id NULLS LAST, s.route_code NULLS LAST, s.day_type, s.direction, s.id`,
     [stationId],
   );
-  const sets = rows.map((r) => ({ ...r, day_note: splitDayNote(r.day_note).shown }));
-  return { station: st.rows[0], sets: sets as PublicTimetable['sets'] };
+  const trips = await stationTripTimetable(db, stationId);
+  const legacy = rows.filter((r) => !r.line_station_id || !trips.tripLineStations.has(r.line_station_id));
+  const sets = [...trips.sets, ...legacy.map((r) => ({ ...r, day_note: splitDayNote(r.day_note).shown }))];
+  return {
+    station: st.rows[0],
+    sets: sets as PublicTimetable['sets'],
+    timetable_sources: [...trips.sources, ...legacySources(legacy, trips.tripLineStations)],
+  };
 }
 
 /** 시설 상세(0035) */

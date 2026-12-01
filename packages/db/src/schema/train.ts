@@ -121,7 +121,6 @@ export const trainTrip = pgTable('train_trip', {
   runType: text('run_type').notNull().default('local'),
   direction: text('direction'),
   days: smallint('days').notNull(),
-  holidayRule: text('holiday_rule').notNull().default('follow'),
   specialDays: text('special_days').array().notNull().default([]),
   daysRaw: text('days_raw').notNull(),
   originRaw: text('origin_raw'),

@@ -43,6 +43,7 @@ import {
   publicTimeline,
   publicTimetable,
   publicTrainClasses,
+  publicTrain,
   publicTrains,
   publicTransferCenter,
   publicTransferCenters,
@@ -276,6 +277,26 @@ export class PublicController {
   @Get('trains')
   async trains(@Req() req: Req_, @Res() rep: Rep) {
     return this.cache.serve(req, rep, () => publicTrains(this.db));
+  }
+
+  /** 열차(운영기관 + 열차번호, ST-36 — operator 는 운영기관 id 에서 `op-` 를 뗀 것): 현재 판 운행·개정 이력·메모. 없으면 404 */
+  @Get('trains/:operator/:trainNo')
+  async train(
+    @Req() req: Req_,
+    @Res() rep: Rep,
+    @Param('operator') operator: string,
+    @Param('trainNo') trainNo: string,
+  ) {
+    const p = z
+      .object({
+        operator: z
+          .string()
+          .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+          .max(80),
+        train_no: z.string().regex(/^[A-Za-z0-9-]{1,20}$/),
+      })
+      .parse({ operator, train_no: trainNo });
+    return this.cache.serve(req, rep, () => publicTrain(this.db, p.operator, p.train_no));
   }
 
   @Get('train-classes')

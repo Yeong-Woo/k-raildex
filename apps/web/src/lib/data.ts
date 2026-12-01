@@ -33,6 +33,7 @@ import {
   publicStationDetailSchema,
   publicStationListSchema,
   publicTimetableSchema,
+  publicTrainSchema,
   type PublicLineListItem,
   type PublicPlanListItem,
 } from '@k-raildex/contracts';
@@ -64,6 +65,7 @@ export type Term = z.infer<typeof publicTermListSchema>['items'][number];
 export type SourceItem = z.infer<typeof publicSourceListSchema>['items'][number];
 export type FeedEntry = z.infer<typeof publicFeedSchema>['items'][number];
 export type MapTimeline = z.infer<typeof publicMapTimelineSchema>;
+export type Train = z.infer<typeof publicTrainSchema>;
 
 const versionSchema = z.object({ data_version: z.number().int() }).strict();
 
@@ -200,6 +202,12 @@ export const getTimelineDecades = cache(
   async () => (await apiGet('/timeline', publicTimelineSchema, { query: { limit: 1 } })).decades,
 );
 export const getTrains = cache(() => apiGet('/trains', publicTrainsSchema));
+/** 열차(운영기관 주소 조각 + 열차번호, ST-36). 없으면 notFound() */
+export const getTrain = cache((operator: string, trainNo: string) =>
+  apiGet(`/trains/${encodeURIComponent(operator)}/${encodeURIComponent(trainNo)}`, publicTrainSchema, {
+    tags: [`kr-train:${operator}:${trainNo}`],
+  }),
+);
 export const getTrainClasses = cache(async () => (await apiGet('/train-classes', publicTrainClassListSchema)).items);
 export const searchNumber = cache((n: string) => apiGet('/numbers/search', publicNumberSearchSchema, { query: { n } }));
 export const getRouteMaps = cache(async () => (await apiGet('/route-maps', publicRouteMapListSchema)).items);

@@ -12,6 +12,7 @@ import {
   pubStatus,
   pubTargetSchema,
 } from './common';
+import { publicServiceTimetableFields, publicTimetableSourceSchema } from './timetable';
 
 const lineCommon = {
   id: z.string(),
@@ -193,7 +194,13 @@ export const publicStationLineSectionSchema = z
 
 export const publicTimetableSummarySchema = z
   .object({
+    /** 옛 세트면 세트 id, 열차 단위 계산이면 `trips-<정거장>-<계통>-<방향>-<요일 묶음>` */
     set_id: z.string(),
+    /** trips = 현재 판 열차 운행으로 계산(ST-3), legacy_sets = 옛 역별 시간표 세트(ST-21) — 정거장마다 하나 */
+    kind: z.enum(['trips', 'legacy_sets']),
+    line_station_id: z.string().nullable(),
+    /** 열차 단위일 때 판 id */
+    edition_id: z.string().nullable(),
     line_id: z.string().nullable(),
     service_id: z.string().nullable(),
     route_code: z.string().nullable(),
@@ -245,6 +252,8 @@ export const publicStationDetailSchema = z
     lines: z.array(publicStationLineSectionSchema),
     services: z.array(pubRefSchema.extend({ kind: z.string(), assumed: z.boolean() }).strict()),
     timetables: z.array(publicTimetableSummarySchema),
+    /** 정거장별 시간표 출처 종류와 판(ST-21) */
+    timetable_sources: z.array(publicTimetableSourceSchema),
     plans: z.array(publicPlanLinkSchema),
     transfer_centers: z.array(pubRefSchema.extend({ status: z.string() }).strict()),
     events: z.array(pubEventSchema),
@@ -316,6 +325,7 @@ export const publicServiceDetailSchema = z
         })
         .strict(),
     ),
+    ...publicServiceTimetableFields,
     events: z.array(pubEventSchema),
     ...pubDetailTail,
   })
@@ -339,12 +349,17 @@ export const publicTimetableSchema = z
                 dest_station_id: z.string().nullable(),
                 train_no: z.string().nullable(),
                 note: z.string().nullable(),
+                /** 열차 단위(kind trips)일 때만 — 옛 세트는 null */
+                operator_id: z.string().nullable(),
+                run_type: z.enum(codes.runType.values).nullable(),
+                train_class: pubRefSchema.nullable(),
               })
               .strict(),
           ),
         })
         .strict(),
     ),
+    timetable_sources: z.array(publicTimetableSourceSchema),
   })
   .strict();
 export type PublicTimetable = z.infer<typeof publicTimetableSchema>;

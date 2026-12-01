@@ -8,6 +8,8 @@ describe('경로는 끝 / 유지(FR-WEB-004)', () => {
     expect(paths.stationRegion('seoul')).toBe('/stations/region/seoul/');
     expect(paths.search('동탄')).toBe('/search/?q=%EB%8F%99%ED%83%84');
     expect(paths.futureMap()).toBe('/map/?at=future');
+    expect(paths.train('op-korail', '101')).toBe('/trains/korail/101/');
+    expect(paths.train('op-seoul-metro', 'K7501')).toBe('/trains/seoul-metro/K7501/');
     expect(paths.map('line=line-seoul-2')).toBe('/map/#line=line-seoul-2');
     expect(paths.document('0e0e0e0e-0000-4000-8000-000000000000')).toBe(
       '/api/documents/0e0e0e0e-0000-4000-8000-000000000000/',

@@ -4,3 +4,4 @@ export * from './network';
 export * from './plans';
 export * from './misc';
 export * from './map';
+export * from './timetable';

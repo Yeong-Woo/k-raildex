@@ -2,6 +2,9 @@
  * 수집기 CLI. DATABASE_URL 환경 변수.
  *   pnpm -F @k-raildex/importers run tago-timetable [--from-raw <dir>] [--dry-run] [--ids MTRS14409,…] [--area capital|all] [--limit N] [--max-calls N]
  *   pnpm -F @k-raildex/importers run kric-train-ops (--from-raw <json.gz dir> | --from-xlsx <xlsx|dir> [--download]) [--dry-run] [--line-nos S1102,…]
+ *   pnpm -F @k-raildex/importers importer train-timetable --format ktx|intercity|ops|seoul --file <경로> --source <src-id>
+ *       [--scope korail_ktx|…|kric_std_ops] [--valid-from YYYY-MM-DD] [--valid-basis revision|data_as_of] [--operator op-…]
+ *       [--report <.md 파일|디렉터리>] [--apply]   — 기본은 미리 보기(트랜잭션 안에서 넣고 보고서 뒤 되돌림)
  *   pnpm -F @k-raildex/importers run osm-rail [--from-raw <dir>(기본 LEGACY_ROOT/data/osm)] [--live [--endpoint <overpass>]] [--dry-run]
  * 실행 기록은 ingest.run(dry-run 은 기록하지 않음), 리포트(마크다운)는 표준 출력과 ingest.run.log.
  */
@@ -52,6 +55,33 @@ function parseArgs(argv: string[]): { task: string | undefined; options: Importe
         break;
       case '--endpoint':
         opt.endpoint = val(i++);
+        break;
+      case '--format':
+        opt.format = val(i++) as ImporterOptions['format'];
+        break;
+      case '--file':
+        opt.file = val(i++);
+        break;
+      case '--source':
+        opt.sourceId = val(i++);
+        break;
+      case '--scope':
+        opt.scope = val(i++);
+        break;
+      case '--valid-from':
+        opt.validFrom = val(i++);
+        break;
+      case '--valid-basis':
+        opt.validBasis = val(i++) as ImporterOptions['validBasis'];
+        break;
+      case '--operator':
+        opt.operatorId = val(i++);
+        break;
+      case '--report':
+        opt.report = val(i++);
+        break;
+      case '--apply':
+        opt.apply = true;
         break;
       case '--quiet':
         quiet = true;

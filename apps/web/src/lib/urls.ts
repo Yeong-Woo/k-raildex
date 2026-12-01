@@ -1,4 +1,5 @@
 /** 사이트 경로·앵커 도우미(순수 함수 — test/urls.test.ts). URL 은 끝 '/' 를 유지한다(FR-WEB-004). */
+import { operatorSlug } from '@k-raildex/contracts';
 
 const enc = encodeURIComponent;
 
@@ -32,6 +33,8 @@ export const paths = {
   /** 날짜를 모르는 기록(Q117 A) */
   timelineUnknown: () => '/timeline/unknown/',
   trains: () => '/trains/',
+  /** 열차 페이지(ST-36: 운영기관 id 에서 `op-` 를 뗌 — /trains/korail/101/) */
+  train: (operatorId: string, trainNo: string) => `/trains/${enc(operatorSlug(operatorId))}/${enc(trainNo)}/`,
   trainClasses: () => '/train-classes/',
   routeMaps: () => '/maps/',
   terms: () => '/terms/',

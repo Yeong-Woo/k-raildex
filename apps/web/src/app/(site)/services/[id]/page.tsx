@@ -1,15 +1,106 @@
-/** 운행 계통 상세(P1): 지나는 노선, 정차 패턴 비교표, 운행 시간·배차(기점·종점 역 시간표 요약), 열차번호대, 연혁, 출처 */
+/**
+ * 운행 계통 상세(P1): 지나는 노선, 운행구간(열차 단위 시간표 — 방향별 이름·열차 수·첫차·막차·등급, 간선은 열차번호),
+ * 정차 패턴 비교표, 운행 시간·배차(기점·종점 역 시간표 요약), 열차번호대, 연혁, 출처
+ */
 import type { Metadata } from 'next';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { FuzzyDateText, LineChip, ReviewBadge, StatusBadge } from '@/components/badges';
 import { AttachmentsSection, DetailBand, Fact, PagePanel, Section, SourcesSection, Toc } from '@/components/detail';
 import { EventList } from '@/components/events';
-import { findStation, getLineIndex, getService } from '@/lib/data';
+import { findStation, getLineIndex, getService, type ServiceDetail } from '@/lib/data';
 import { fmtMinute, fmtNum, serviceGroupOf } from '@/lib/format';
 import { compareDayType, serviceHoursAt, stopMatrix, type ServiceHours } from '@/lib/patterns';
 import { clip, pageMeta } from '@/lib/site';
 import { groupSources } from '@/lib/sources';
 import { paths, withQuery } from '@/lib/urls';
+
+type Route = ServiceDetail['routes'][number];
+type Edition = ServiceDetail['timetable_editions'][number];
+
+/** 판 한 줄: "시험 시간표 2026.11.1 개정 · 2026-11-01 시행" / "… · 2026-05-31 기준일 기준" */
+function editionText(e: Edition): string {
+  return `${e.title} · ${e.valid_from} ${e.valid_basis === 'revision' ? '시행' : '기준일 기준'}`;
+}
+
+function RouteTable({ routes }: { routes: Route[] }) {
+  const withTrains = routes.some((r) => r.trains && r.trains.length);
+  return (
+    <div className="table-wrap">
+      <table className="data cardify">
+        <thead>
+          <tr>
+            <th scope="col">운행구간</th>
+            <th scope="col" className="r">
+              열차
+            </th>
+            <th scope="col" className="r">
+              첫차·막차
+            </th>
+            <th scope="col">등급</th>
+            {withTrains ? <th scope="col">열차번호</th> : null}
+          </tr>
+        </thead>
+        <tbody>
+          {routes.map((r) => (
+            <tr key={`${r.origin.id}-${r.dest.id}-${r.run_type}-${r.path_key}`}>
+              <td>
+                <b>{r.label}</b>
+                <span className="name-sub">
+                  <a href={paths.station(r.origin.id)}>{r.origin.name_ko}</a> →{' '}
+                  <a href={paths.station(r.dest.id)}>{r.dest.name_ko}</a>
+                  {!r.is_major_path && r.lines.length ? ` · ${r.lines.map((l) => l.name_ko).join('·')}` : ''}
+                </span>
+              </td>
+              <td data-label="열차" className="r num">
+                {fmtNum(r.trip_count)}
+                <span className="name-sub">
+                  평일 {r.weekday_trip_count} · 토 {r.saturday_trip_count} · 휴일 {r.holiday_trip_count}
+                </span>
+              </td>
+              <td data-label="첫차·막차" className="r num nowrap">
+                {r.first_time ?? '—'}
+                {r.last_time && r.last_time !== r.first_time ? ` ~ ${r.last_time}` : ''}
+              </td>
+              <td data-label="등급" style={{ fontSize: 'var(--kr-text-sm)' }}>
+                {r.train_classes.length ? (
+                  r.train_classes.map((c, i) => (
+                    <span key={c.id}>
+                      {i ? ', ' : ''}
+                      <a href={`${paths.trainClasses()}#${c.id}`}>{c.name_ko}</a>
+                    </span>
+                  ))
+                ) : (
+                  <span className="muted">—</span>
+                )}
+              </td>
+              {withTrains ? (
+                <td data-label="열차번호" style={{ fontSize: 'var(--kr-text-sm)' }}>
+                  {r.trains?.length ? (
+                    <span className="chips" style={{ gap: '2px 8px' }}>
+                      {r.trains.map((x) => (
+                        <a
+                          key={`${x.operator_id}-${x.train_no}`}
+                          className="num"
+                          href={paths.train(x.operator_id, x.train_no)}
+                          title={x.first_time ? `${x.first_time} 출발` : undefined}
+                        >
+                          {x.train_no}
+                        </a>
+                      ))}
+                      {r.trains.length < r.trip_count ? <span className="muted">…</span> : null}
+                    </span>
+                  ) : (
+                    '—'
+                  )}
+                </td>
+              ) : null}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 type Params = Promise<{ id: string }>;
 
@@ -46,6 +137,10 @@ export default async function ServicePage({ params }: { params: Params }) {
         all.findIndex((x) => x.station_id === h.station_id && x.day_type === h.day_type && x.direction === h.direction),
     )
     .sort((a, b) => compareDayType(a.day_type, b.day_type) || a.station_name.localeCompare(b.station_name, 'ko'));
+
+  // 운행구간(열차 단위 시간표 — ST-2): 방향별로
+  const routeDirs = [...new Set(s.routes.map((r) => r.direction))];
+  const hasTrips = s.routes.length > 0 || s.via_trains.length > 0;
 
   return (
     <>
@@ -111,6 +206,7 @@ export default async function ServicePage({ params }: { params: Params }) {
       />
       <Toc
         items={[
+          ...(hasTrips ? [{ id: 'routes', label: '운행구간', count: s.routes.length }] : []),
           { id: 'patterns', label: '정차 패턴', count: rows.length },
           { id: 'hours', label: '운행 시간' },
           { id: 'numbers', label: '열차번호대', count: s.train_number_ranges.length },
@@ -121,6 +217,51 @@ export default async function ServicePage({ params }: { params: Params }) {
       />
       <div className="container two-col">
         <div>
+          {hasTrips ? (
+            <Section
+              id="routes"
+              title="운행구간"
+              sub={s.timetable_editions.length ? s.timetable_editions.map(editionText).join(' / ') : undefined}
+            >
+              {routeDirs.map((d) => (
+                <div key={d} style={{ marginBottom: 'var(--kr-space-4)' }}>
+                  <h3 className="fp-sub">{isCode('direction', d) ? codeLabel('direction', d) : d}</h3>
+                  <RouteTable routes={s.routes.filter((r) => r.direction === d)} />
+                </div>
+              ))}
+              {s.via_trains.length ? (
+                <div style={{ marginBottom: 'var(--kr-space-4)' }}>
+                  <h3 className="fp-sub">
+                    경유 열차 <span className="muted num">{s.via_trains.length}</span>
+                  </h3>
+                  <p className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
+                    다른 운행 계통 열차가 이 계통 구간을 함께 다닙니다(열차 수 통계에는 넣지 않음).
+                  </p>
+                  <div className="surface">
+                    {s.via_trains.map((v) => (
+                      <div className="svc" key={`${v.operator.id}-${v.train_no}`}>
+                        <a className="num" href={paths.train(v.operator.id, v.train_no)}>
+                          {v.train_no}
+                        </a>
+                        <span>
+                          {v.origin && v.dest ? `${v.origin.name_ko} → ${v.dest.name_ko}` : '—'}
+                          {v.first_time ? <span className="name-sub">{v.first_time} 출발</span> : null}
+                        </span>
+                        <span className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
+                          {v.service ? <a href={paths.service(v.service.id)}>{v.service.name_ko}</a> : '계통 미정'} ·{' '}
+                          {v.operator.name_ko}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              <p className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
+                운행구간은 열차 시간표에서 계산합니다(기점·종점·운행유형·경로가 같은 열차 묶음). 판의 출처는 아래 출처
+                절에 있습니다.
+              </p>
+            </Section>
+          ) : null}
           <Section id="patterns" title="정차 패턴 비교" sub="● 정차 · — 통과">
             {s.stops_assumed ? (
               <p className="note">정차 패턴 자료가 없어 지나는 노선의 모든 역으로 봤습니다(추정).</p>

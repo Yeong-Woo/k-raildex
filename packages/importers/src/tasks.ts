@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { OSM_TASK, runOsmRail } from './osm/rail';
 import { runKricTrainOps, KRIC_TASK } from './timetable/kric';
 import { runTagoTimetable, TAGO_TASK, type ImportResult } from './timetable/tago';
+import { runTrainTimetable, TRAIN_TASK } from './train/run';
 
 /** worker 큐 이름(pg-boss 큐 이름에는 ':' 를 못 쓴다) */
 export const IMPORTER_JOB = 'importer.run';
@@ -27,16 +28,29 @@ export const ImporterOptionsSchema = z
     /** osm-rail: Overpass 를 직접 부른다(기본은 --from-raw 추출 파일) */
     live: z.boolean().optional(),
     endpoint: z.url().optional(),
+    /** train-timetable: 자료 형식·파일·출처(존재 확인)·범위·판 시작일·운영기관·보고서 경로. 기본 dry-run, apply 로만 반영 */
+    format: z.enum(['ktx', 'intercity', 'ops', 'seoul']).optional(),
+    file: z.string().min(1).optional(),
+    sourceId: z.string().min(1).optional(),
+    scope: z
+      .string()
+      .regex(/^[a-z0-9_]+$/)
+      .optional(),
+    validFrom: z.iso.date().optional(),
+    validBasis: z.enum(['revision', 'data_as_of']).optional(),
+    operatorId: z.string().min(1).optional(),
+    report: z.string().min(1).optional(),
+    apply: z.boolean().optional(),
   })
   .strict();
 export type ImporterOptions = z.infer<typeof ImporterOptionsSchema>;
 
 export const ImporterJobSchema = z.object({
-  task: z.enum([TAGO_TASK, KRIC_TASK, OSM_TASK]),
+  task: z.enum([TAGO_TASK, KRIC_TASK, OSM_TASK, TRAIN_TASK]),
   options: ImporterOptionsSchema.default({}),
 });
 
-export const IMPORTER_TASKS = [TAGO_TASK, KRIC_TASK, OSM_TASK] as const;
+export const IMPORTER_TASKS = [TAGO_TASK, KRIC_TASK, OSM_TASK, TRAIN_TASK] as const;
 
 /** 과제 실행. db 는 단일 연결(트랜잭션을 연다) */
 export async function runImporter(
@@ -75,6 +89,25 @@ export async function runImporter(
         live: o.live,
         endpoint: o.endpoint,
         dryRun: o.dryRun,
+        trigger: o.trigger,
+        log,
+      });
+    case TRAIN_TASK:
+      if (!o.format || !o.file || !o.sourceId)
+        throw new Error(
+          'train-timetable: --format ktx|intercity|ops|seoul --file <경로> --source <src-id> 가 필요하다',
+        );
+      if (o.apply && o.dryRun) throw new Error('train-timetable: --apply 와 --dry-run 은 함께 쓸 수 없다');
+      return runTrainTimetable(db, {
+        format: o.format,
+        file: o.file,
+        sourceId: o.sourceId,
+        scope: o.scope,
+        validFrom: o.validFrom,
+        validBasis: o.validBasis,
+        operatorId: o.operatorId,
+        report: o.report,
+        apply: o.apply,
         trigger: o.trigger,
         log,
       });

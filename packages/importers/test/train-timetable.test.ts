@@ -1,0 +1,348 @@
+/**
+ * 열차 단위 시간표 수집기 단위 시험: 4형식 해석(합성 픽스처 test/fixtures/train — make.ts 로 생성),
+ * 00:00:00 건너뜀 · 글자 칸 → 메모 · 자정 넘김 · 요일 원문 → 운행일 비트 · 여러 시트 열차 합치기와 주 계통 규칙.
+ */
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import {
+  buildTrips,
+  cellTime,
+  decodeText,
+  editionId,
+  opsDays,
+  OpsRowParser,
+  parseSeoulCsvText,
+  parseTrainFile,
+  seoulDays,
+  timetableDays,
+  unwrapMidnight,
+  type TLineStation,
+  type TrainNetwork,
+} from '../src';
+
+const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'train');
+
+/** 작은 망: 노선 A(가·나·다), 노선 B(다·라), 계통 sa(A)·sb(B)·sab(A+B) */
+function net(over: Partial<TrainNetwork> = {}): TrainNetwork {
+  const ls = (id: string, line: string, stn: string, seq: number): [string, TLineStation] => [
+    id,
+    { id, line_id: line, station_id: stn, seq, status: 'operating', line_role: null },
+  ];
+  const lineStations = new Map([
+    ls('ls-a-ga', 'line-a', 'stn-ga', 1),
+    ls('ls-a-na', 'line-a', 'stn-na', 2),
+    ls('ls-a-da', 'line-a', 'stn-da', 3),
+    ls('ls-b-da', 'line-b', 'stn-da', 1),
+    ls('ls-b-ra', 'line-b', 'stn-ra', 2),
+  ]);
+  const nameIndex = new Map<string, Set<string>>([
+    ['가', new Set(['ls-a-ga'])],
+    ['나', new Set(['ls-a-na'])],
+    ['다', new Set(['ls-a-da', 'ls-b-da'])],
+    ['라', new Set(['ls-b-ra'])],
+    ['가락시장', new Set(['ls-a-ga'])],
+  ]);
+  return {
+    lineStations,
+    stationNames: new Map([
+      ['stn-ga', '가'],
+      ['stn-na', '나'],
+      ['stn-da', '다'],
+      ['stn-ra', '라'],
+    ]),
+    lineNames: new Map(),
+    services: new Map([
+      ['svc-a', { id: 'svc-a', name_ko: 'A', kind: 'intercity', line_ids: ['line-a'] }],
+      ['svc-b', { id: 'svc-b', name_ko: 'B', kind: 'intercity', line_ids: ['line-b'] }],
+    ]),
+    sourceRoutes: new Map([
+      ['korail_intercity_timetable|시험선', ['svc-a']],
+      ['korail_intercity_timetable|연장선', ['svc-b']],
+      ['korail_metro_ops|I0001', ['svc-b', 'svc-a']],
+    ]),
+    nameIndex,
+    classByName: new Map([
+      ['무궁화', 'tc-mugunghwa'],
+      ['itx새마을', 'tc-itx-saemaeul'],
+      ['ktx', 'tc-ktx'],
+      ['ktx이음', 'tc-ktx-eum'],
+    ]),
+    stockByName: new Map([['ktx산천', 'rsm-ktx-sancheon']]),
+    ranges: [],
+    lineCodeLines: new Map(),
+    lineOperators: new Map(),
+    operators: new Map([['op-korail', '한국철도공사']]),
+    sources: new Set(),
+    ...over,
+  };
+}
+
+describe('시각·운행일', () => {
+  it('셀 시각: 엑셀 시각·24시 넘는 Date·글자', () => {
+    expect(cellTime(0.25)).toEqual({ sec: 21600 });
+    expect(cellTime(new Date(Date.UTC(1899, 11, 31, 1, 0, 0)))).toEqual({ sec: 90000 });
+    expect(cellTime('25:10:00')).toEqual({ sec: 90600 });
+    expect(cellTime('충북선 경유')).toEqual({ text: '충북선 경유' });
+    expect(cellTime('')).toBeNull();
+  });
+
+  it('자정 넘김: 시각이 줄면 +86400', () => {
+    const s = [
+      { name: 'a', arr: null, dep: 86000 },
+      { name: 'b', arr: 100, dep: 130 },
+      { name: 'c', arr: 400, dep: null },
+    ];
+    unwrapMidnight(s);
+    expect(s.map((x) => [x.arr, x.dep])).toEqual([
+      [null, 86000],
+      [86500, 86530],
+      [86800, null],
+    ]);
+  });
+
+  it('시간표 비고 → 비트(매일 255, 요일 글자만, 빈칸 = 매일)', () => {
+    expect(timetableDays('매일')).toEqual({ days: 255, special_days: [] });
+    expect(timetableDays('금토일')?.days).toBe(16 | 32 | 64);
+    expect(timetableDays('월화수목')?.days).toBe(15);
+    expect(timetableDays('')?.days).toBe(255);
+    expect(timetableDays('중앙선 경유')).toBeNull();
+  });
+
+  it('운행정보 요일구분 → 비트(공휴일 128)', () => {
+    expect(opsDays('평일')?.days).toBe(31);
+    expect(opsDays('토요일')?.days).toBe(32);
+    expect(opsDays('일요일')?.days).toBe(192);
+    expect(opsDays('휴일')?.days).toBe(224);
+    expect(opsDays('토요일+공휴일')?.days).toBe(160);
+    expect(opsDays('토+공휴일')?.days).toBe(160);
+    expect(opsDays('공휴일')?.days).toBe(128);
+    expect(opsDays('토요일+일요일+공휴일')?.days).toBe(224);
+    expect(opsDays('주말+공휴일')?.days).toBe(224);
+    expect(opsDays('평일+토요일+공휴일')?.days).toBe(191);
+    expect(opsDays('명절')).toEqual({ days: 0, special_days: ['festival'] });
+    expect(opsDays('모름')).toBeNull();
+    expect([seoulDays('DAY')?.days, seoulDays('SAT')?.days, seoulDays('END')?.days]).toEqual([31, 32, 192]);
+  });
+
+  it('판 id: op- 를 떼고 범위의 _ 는 -', () => {
+    expect(editionId('op-korail', 'korail_ktx', '2026-11-01')).toBe('tte-korail-korail-ktx-20261101');
+  });
+});
+
+describe('KTX 시간표(열차 = 행)', () => {
+  it('하행·상행 표, 00:00:00 건너뜀, 마지막 역 도착, 글자 칸 → 메모, 편성', async () => {
+    const p = await parseTrainFile('ktx', join(FX, 'ktx.xlsx'));
+    const byNo = new Map(p.pieces.map((x) => [x.train_no, x]));
+    expect([...byNo.keys()].sort()).toEqual(['1', '2', '4', '9001']);
+    const t1 = byNo.get('1')!;
+    expect(t1).toMatchObject({ direction: 'down', days_raw: '매일', stock_raw: 'KTX', route_code: '시험선' });
+    // 나 = 00:00:00 → 정차 아님
+    expect(t1.stops).toEqual([
+      { name: '가', arr: null, dep: 18000 },
+      { name: '다', arr: 19830, dep: null },
+    ]);
+    expect(byNo.get('2')).toMatchObject({ direction: 'up', days_raw: '금토일', stock_raw: 'KTX-산천' });
+    expect(byNo.get('4')!.notes).toEqual(['경유 표시']);
+    expect(byNo.get('4')!.stops.map((s) => s.name)).toEqual(['다', '가']);
+  });
+
+  it('등급: 편성이 등급 이름과 맞으면(KTX-이음) 그 등급, 아니면 KTX. 차량 형식은 이름 정규화(KTX_산천)', async () => {
+    const p = await parseTrainFile('ktx', join(FX, 'ktx.xlsx'));
+    const [ed] = buildTrips(p, net(), {
+      format: 'ktx',
+      datasetKey: 'korail_ktx_timetable',
+      operatorId: 'op-korail',
+      defaultClassName: 'KTX',
+    });
+    const t = new Map(ed!.trips.map((x) => [x.train_no, x]));
+    expect(t.get('9001')!.train_class_id).toBe('tc-ktx-eum');
+    expect(t.get('2')!.train_class_id).toBe('tc-ktx');
+    expect(t.get('4')!.rolling_stock_model_id).toBe('rsm-ktx-sancheon');
+    expect(t.get('1')!.days).toBe(255);
+    expect(t.get('2')!.days).toBe(112);
+    // 자정 넘김(23:50 → 00:10 → 00:30)
+    expect(t.get('2')!.stops.map((s) => [s.arr_sec, s.dep_sec])).toEqual([
+      [null, 85800],
+      [null, 87000],
+      [88200, null],
+    ]);
+    // 대응표 없음 → 계통 없음, 보고서에 시트 이름
+    expect(t.get('1')!.service_id).toBeNull();
+    expect(ed!.diag.assign_fail.get('시험선')?.reason).toBe('대응표 없음');
+  });
+});
+
+describe('일반열차 시간표(열차 = 열)', () => {
+  it('보는방법 시트 무시, 도착·출발 행, 시발역·종착역, 비고 00:00:00 = 빈칸', async () => {
+    const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
+    expect(p.meta.sheets).toEqual(['시험선', '연장선']);
+    const a = p.pieces.find((x) => x.train_no === '1201' && x.route_code === '시험선')!;
+    expect(a).toMatchObject({ class_raw: '무궁화', origin_raw: '가', dest_raw: '라', days_raw: '', direction: 'down' });
+    expect(a.stops).toEqual([
+      { name: '가', arr: null, dep: 85200 },
+      { name: '나', arr: 86100, dep: 86220 },
+      { name: '다', arr: 600, dep: null },
+    ]);
+    const b = p.pieces.find((x) => x.train_no === '1203')!;
+    expect(b.days_raw).toBe('월화수목금');
+    expect(b.stops.map((s) => s.name)).toEqual(['가', '다']);
+    const c = p.pieces.find((x) => x.route_code === '연장선')!;
+    expect(c.notes).toEqual(['시험선 경유']);
+  });
+
+  it('여러 시트에 나온 열차 = 운행 하나(정차 합집합·자정 넘김), 주 계통 = 정차역 많은 시트, 나머지 = 경유', async () => {
+    const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
+    const [ed] = buildTrips(p, net(), {
+      format: 'intercity',
+      datasetKey: 'korail_intercity_timetable',
+      operatorId: 'op-korail',
+    });
+    expect(ed!.trips).toHaveLength(2);
+    expect(ed!.diag.merged_trips).toBe(1);
+    const t = ed!.trips.find((x) => x.train_no === '1201')!;
+    expect(t).toMatchObject({
+      service_id: 'svc-a',
+      via_service_ids: ['svc-b'],
+      train_class_id: 'tc-mugunghwa',
+      days: 255,
+      note: '시험선 경유',
+      origin_raw: '가',
+      dest_raw: '라',
+    });
+    // 다(접속역)는 두 시트 시각(00:10 도착, 00:12 출발)을 한 정차로, 다음 정차역(라 — 노선 B) 쪽 정거장
+    expect(t.stops).toEqual([
+      { seq: 1, line_station_id: 'ls-a-ga', raw_name: '가', arr_sec: null, dep_sec: 85200 },
+      { seq: 2, line_station_id: 'ls-a-na', raw_name: '나', arr_sec: 86100, dep_sec: 86220 },
+      { seq: 3, line_station_id: 'ls-b-da', raw_name: '다', arr_sec: 87000, dep_sec: 87120 },
+      { seq: 4, line_station_id: 'ls-b-ra', raw_name: '라', arr_sec: 88200, dep_sec: null },
+    ]);
+    expect(ed!.trips.find((x) => x.train_no === '1203')).toMatchObject({ train_class_id: 'tc-itx-saemaeul', days: 31 });
+  });
+
+  it('주 계통 = 열차번호대가 가리키는 계통(정차역 수보다 먼저)', async () => {
+    const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
+    const [ed] = buildTrips(
+      p,
+      net({
+        ranges: [
+          {
+            id: 'tnr-x',
+            operator_id: 'op-korail',
+            code_prefix: null,
+            range_from: 1200,
+            range_to: 1209,
+            train_class_id: null,
+            parity_rule: null,
+            service_ids: ['svc-b'],
+          },
+        ],
+      }),
+      { format: 'intercity', datasetKey: 'korail_intercity_timetable', operatorId: 'op-korail' },
+    );
+    expect(ed!.trips.find((x) => x.train_no === '1201')).toMatchObject({
+      service_id: 'svc-b',
+      via_service_ids: ['svc-a'],
+    });
+  });
+});
+
+describe('운행정보 표(행 = 열차 × 정거장)', () => {
+  it('머리글 행 찾기, 운행 키, 운행유형, 자정 넘김, 1행 = 열차 1편(순번 맞춤)', async () => {
+    const p = await parseTrainFile('ops', join(FX, 'ops.xlsx'));
+    expect(p.meta).toMatchObject({ header_row: 2, rows: 8 });
+    expect(p.data_as_of).toBe('2026-05-31');
+    const byNo = new Map(p.pieces.map((x) => [x.train_no, x]));
+    expect(byNo.get('K102')).toMatchObject({ run_type: 'express', days_raw: '토요일+공휴일' });
+    expect(byNo.get('K103')).toMatchObject({ run_type: 'through', dest_raw: '없는역' });
+    expect(byNo.get('K105')!.stops).toEqual([
+      { name: '가', arr: null, dep: 28800 },
+      { name: '나', arr: 28860, dep: 28920 },
+      { name: '다', arr: 29100, dep: null },
+    ]);
+    const [ed] = buildTrips(p, net(), { format: 'ops', datasetKey: 'korail_metro_ops', operatorId: 'op-korail' });
+    const t = new Map(ed!.trips.map((x) => [x.train_no, x]));
+    expect(t.get('K101')!.stops.map((s) => [s.raw_name, s.arr_sec, s.dep_sec, s.line_station_id])).toEqual([
+      ['가', 86280, 86340, 'ls-a-ga'],
+      ['나', 86520, 86550, 'ls-a-na'],
+      ['다역', 86700, 86700, 'ls-a-da'],
+    ]);
+    // 후보 계통 둘(svc-b, svc-a) 중 정차역이 노선에 많은 svc-a
+    expect(t.get('K101')!.service_id).toBe('svc-a');
+    expect(t.get('K102')!.days).toBe(160);
+    expect(t.get('K103')).toMatchObject({ days: 0, special_days: ['festival'] });
+    expect(ed!.diag.unresolved.get('없는역')?.count).toBe(1);
+  });
+
+  it('줄임 이름은 계통 노선 위 접두 일치(앞 숫자 제거)로 풀고 따로 센다', () => {
+    const r = new OpsRowParser();
+    r.push(1, ['열차번호', '노선번호', '요일구분', '운행구간정거장', '정거장도착시각', '정거장출발시각']);
+    for (const [i, st] of ['1가락시', '나'].entries())
+      r.push(2 + i, ['K1', 'I0001', '평일', st, '06:00:00', '06:00:30']);
+    const { pieces } = r.finish(1);
+    const [ed] = buildTrips({ format: 'ops', pieces, data_as_of: null, meta: {}, warnings: new Map() }, net(), {
+      format: 'ops',
+      datasetKey: 'korail_metro_ops',
+      operatorId: 'op-korail',
+    });
+    expect(ed!.trips[0]!.stops[0]!.line_station_id).toBe('ls-a-ga');
+    expect(ed!.diag.prefix.get('1가락시')?.count).toBe(1);
+  });
+});
+
+describe('서울교통공사 시각표 CSV', () => {
+  it('cp949 읽기, 시각 순 정렬, 00:00:00 = 없음, 24시 넘는 값, 방향·급행', async () => {
+    const p = await parseTrainFile('seoul', join(FX, 'seoul.csv'));
+    expect(p.meta).toMatchObject({ rows: 9, trips: 4 });
+    const t = p.pieces.find((x) => x.train_no === '2001')!;
+    expect(t).toMatchObject({ route_code: '2', days_raw: 'DAY', direction: 'down', origin_raw: '가', dest_raw: '다' });
+    expect(t.stops).toEqual([
+      { name: '가', arr: null, dep: 86280 },
+      { name: '나', arr: 86460, dep: 86490 },
+      { name: '다', arr: 86700, dep: null },
+    ]);
+    expect(p.pieces.find((x) => x.train_no === 'K201')).toMatchObject({ run_type: 'express', direction: 'up' });
+  });
+
+  it('UTF-8 도 읽는다', () => {
+    expect(decodeText(Buffer.from('호선,열차코드'))).toBe('호선,열차코드');
+  });
+
+  it('K 열차 = 코레일, 같은 코드가 이어지지 않는 두 호선이면 다른 열차(요일 원문에 자료 코드)', async () => {
+    const p = await parseTrainFile('seoul', join(FX, 'seoul.csv'));
+    const [ed] = buildTrips(p, net({ sourceRoutes: new Map() }), {
+      format: 'seoul',
+      datasetKey: 'seoul_metro_timetable',
+      operatorId: 'op-seoul-metro',
+      foreignPrefixes: { K: 'op-korail' },
+    });
+    expect(ed!.trips.find((x) => x.train_no === 'K201')!.operator_id).toBe('op-korail');
+    expect(ed!.trips.find((x) => x.train_no === '2001')!.operator_id).toBe('op-seoul-metro');
+    const five = ed!.trips.filter((x) => x.train_no === '5001').map((x) => x.days_raw);
+    expect(five.sort()).toEqual(['SAT', 'SAT #5']);
+    expect(ed!.diag.key_collisions).toHaveLength(1);
+  });
+
+  it('이어지는 조각(앞 끝 역 = 다음 첫 역)은 한 운행으로', () => {
+    const p = parseSeoulCsvText(
+      [
+        '호선,역사명,주중주말,방향,급행여부,열차코드,열차도착시간,열차출발시간,출발역,도착역',
+        '3,가,DAY,DOWN,0,3001,,06:00:00,가,라',
+        '3,다,DAY,DOWN,0,3001,06:10:00,,가,라',
+        '9,다,DAY,DOWN,0,3001,,06:11:00,가,라',
+        '9,라,DAY,DOWN,0,3001,06:20:00,,가,라',
+      ].join('\n'),
+    );
+    const [ed] = buildTrips(p, net({ sourceRoutes: new Map() }), {
+      format: 'seoul',
+      datasetKey: 'seoul_metro_timetable',
+      operatorId: 'op-seoul-metro',
+    });
+    expect(ed!.trips).toHaveLength(1);
+    expect(ed!.trips[0]!.stops.map((s) => [s.raw_name, s.arr_sec, s.dep_sec])).toEqual([
+      ['가', null, 21600],
+      ['다', 22200, 22260],
+      ['라', 22800, null],
+    ]);
+  });
+});

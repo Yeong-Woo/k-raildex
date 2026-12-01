@@ -484,6 +484,12 @@ export const IMPORTER_TASK_LIST: readonly { task: string; label: string; descrip
     description: 'KRIC 운행정보(노선번호별) → 운행정보 보강 세트 교체',
   },
   {
+    task: 'train-timetable',
+    label: '열차 단위 시간표',
+    description:
+      'KTX·일반열차 시간표·코레일 운행정보·서울교통공사 시각표 → 시간표 판(train_trip). 기본은 미리 보기(되돌림) — 운행정보 반영은 사용자 허락 뒤(ST-34)',
+  },
+  {
     task: 'osm-rail',
     label: 'OSM 철도 선형',
     description: 'OpenStreetMap 철도 선형·역 → osm 스키마(ODbL). worker 에 과제가 등록돼 있어야 실행된다',

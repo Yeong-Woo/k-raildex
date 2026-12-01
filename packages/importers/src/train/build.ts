@@ -1,0 +1,415 @@
+/**
+ * 자료 조각 → 판별 열차 운행(순수 함수, DB 는 망 정보만 읽음).
+ * - 조각마다 운영기관·계통(대응표 + 정차 정거장 검사, ST-15)·정거장(ST-33)을 정한다.
+ * - 같은 (운영기관, 열차번호, 요일 원문) 조각을 합친다(ST-23): KTX·일반열차는 늘 합치고(여러 노선축 시트에 실린 열차),
+ *   운행정보·서울 시각표는 이어지는 조각만(앞 조각 끝 역 = 다음 조각 첫 역, 1시간 안) 합친다 — 이어지지 않으면 다른 열차로 보고
+ *   열차 키가 겹치므로 요일 원문 뒤에 " #<자료 코드>" 를 붙이고 보고서에 남긴다.
+ * - 주 계통 = 열차번호대가 가리키는 계통(조각 계통 중), 없으면 정차역이 가장 많은 조각의 계통. 나머지 = 경유 계통.
+ */
+import { baseKey } from '../timetable/names';
+import {
+  opsDays,
+  seoulDays,
+  stopTime,
+  timetableDays,
+  unwrapMidnight,
+  type ParsedFile,
+  type RawPiece,
+  type RawStop,
+  type TrainFormat,
+  type TripDays,
+  type TripDirection,
+  type TripRunType,
+} from './model';
+import { looseKey, parityDirection, rangeOf, StopResolver, type StopFlag, type TrainNetwork } from './network';
+
+export interface BuildOptions {
+  format: TrainFormat;
+  /** 계통 대응표의 자료 종류(service_source_route.dataset_key) */
+  datasetKey: string;
+  /** 판 운영기관(표준데이터는 노선코드로 기관별 판을 나눈다) */
+  operatorId: string;
+  splitByOperator?: boolean;
+  /** 열차번호 접두 → 그 열차의 운영기관(서울교통공사 자료의 K 열차 = 코레일) */
+  foreignPrefixes?: Record<string, string>;
+  /** KTX 시간표: 편성이 등급 이름과 맞지 않을 때의 등급 이름 */
+  defaultClassName?: string;
+}
+
+export interface BuiltStop {
+  seq: number;
+  line_station_id: string | null;
+  raw_name: string;
+  arr_sec: number | null;
+  dep_sec: number | null;
+}
+
+export interface BuiltTrip {
+  operator_id: string;
+  train_no: string;
+  service_id: string | null;
+  via_service_ids: string[];
+  train_class_id: string | null;
+  rolling_stock_model_id: string | null;
+  run_type: TripRunType;
+  direction: TripDirection | null;
+  days: number;
+  special_days: string[];
+  days_raw: string;
+  origin_raw: string | null;
+  dest_raw: string | null;
+  note: string | null;
+  source_ref: string;
+  stops: BuiltStop[];
+}
+
+export interface NameStat {
+  count: number;
+  routes: Set<string>;
+}
+
+export interface Diagnostics {
+  pieces: number;
+  merged_trips: number;
+  unresolved: Map<string, NameStat>;
+  ambiguous: Map<string, NameStat>;
+  off_service: Map<string, NameStat>;
+  prefix: Map<string, NameStat & { station?: string }>;
+  /** 자료 코드 → 배정 실패 이유·조각 수 */
+  assign_fail: Map<string, { reason: string; pieces: number; label: string }>;
+  assign_ok: Map<string, Map<string, number>>;
+  day_fail: Map<string, number>;
+  class_unmapped: Map<string, number>;
+  stock_unmapped: Map<string, number>;
+  key_collisions: string[];
+  notes: string[];
+}
+
+export interface BuiltEdition {
+  operator_id: string;
+  trips: BuiltTrip[];
+  data_as_of: string | null;
+  diag: Diagnostics;
+}
+
+const newDiag = (): Diagnostics => ({
+  pieces: 0,
+  merged_trips: 0,
+  unresolved: new Map(),
+  ambiguous: new Map(),
+  off_service: new Map(),
+  prefix: new Map(),
+  assign_fail: new Map(),
+  assign_ok: new Map(),
+  day_fail: new Map(),
+  class_unmapped: new Map(),
+  stock_unmapped: new Map(),
+  key_collisions: [],
+  notes: [],
+});
+
+const bump = <K>(m: Map<K, number>, k: K) => m.set(k, (m.get(k) ?? 0) + 1);
+const bumpName = (m: Map<string, NameStat>, k: string, route: string) => {
+  const s = m.get(k) ?? { count: 0, routes: new Set<string>() };
+  m.set(k, s);
+  s.count++;
+  s.routes.add(route);
+};
+
+interface RStop extends RawStop {
+  ls: string | null;
+  station: string | null;
+  /** 조각이 겹친 접속역에서 다른 조각이 고른 정거장 */
+  alt?: string | null;
+}
+interface RPiece {
+  p: RawPiece;
+  operator_id: string;
+  service_id: string | null;
+  stops: RStop[];
+}
+
+export function daysOf(format: TrainFormat, raw: string): TripDays | null {
+  if (format === 'ops') return opsDays(raw);
+  if (format === 'seoul') return seoulDays(raw);
+  return timetableDays(raw);
+}
+
+export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOptions): BuiltEdition[] {
+  const resolver = new StopResolver(net);
+  const editions = new Map<string, { pieces: RPiece[]; diag: Diagnostics; asOf: string | null }>();
+  const edOf = (op: string) => {
+    let e = editions.get(op);
+    if (!e) editions.set(op, (e = { pieces: [], diag: newDiag(), asOf: null }));
+    return e;
+  };
+  const noOperator = new Map<string, number>();
+
+  // 자료 코드 → 운영기관 후보(표준데이터: 노선코드의 노선 · 대응표 계통의 노선 → 노선 운영기관)
+  const routeOperators = (code: string): string[] => {
+    const lines = new Set(net.lineCodeLines.get(code) ?? []);
+    for (const s of net.sourceRoutes.get(`${opts.datasetKey}|${code}`) ?? [])
+      for (const l of net.services.get(s)?.line_ids ?? []) lines.add(l);
+    const ops: string[] = [];
+    for (const l of lines) for (const o of net.lineOperators.get(l) ?? []) if (!ops.includes(o)) ops.push(o);
+    return ops;
+  };
+  const operatorOf = (p: RawPiece): string | null => {
+    if (p.operator_id) return p.operator_id;
+    for (const [pre, op] of Object.entries(opts.foreignPrefixes ?? {}))
+      if (p.train_no.toUpperCase().startsWith(pre.toUpperCase())) return op;
+    if (!opts.splitByOperator) return opts.operatorId;
+    const ops = routeOperators(p.route_code);
+    if (!ops.length) return null;
+    if (ops.length === 1) return ops[0]!;
+    const byRange = ops.filter((o) => rangeOf(net, p.train_no, o));
+    return byRange[0] ?? ops[0]!;
+  };
+
+  const scoreCache = new Map<string, string | null>();
+  for (const p of parsed.pieces) {
+    const op = operatorOf(p);
+    if (!op) {
+      bump(noOperator, `${p.route_code} ${p.route_label ?? ''}`.trim());
+      continue;
+    }
+    const ed = edOf(opts.splitByOperator ? op : opts.operatorId);
+    ed.diag.pieces++;
+    if (p.data_as_of && (!ed.asOf || p.data_as_of > ed.asOf)) ed.asOf = p.data_as_of;
+    unwrapMidnight(p.stops);
+    // 자정 넘김으로 범위(47:59:59)를 넘은 시각은 버렸다 — 시각이 하나도 없는 정차는 뺀다
+    const before = p.stops.length;
+    p.stops = p.stops.filter((s) => s.arr !== null || s.dep !== null);
+    if (p.stops.length < before)
+      ed.diag.notes.push(`시각 범위 밖 정차 ${before - p.stops.length}개 뺌: ${p.source_ref}`);
+    if (!p.stops.length) continue;
+    const names = p.stops.map((s) => s.name);
+    const cands = net.sourceRoutes.get(`${opts.datasetKey}|${p.route_code}`) ?? [];
+    let serviceId: string | null = null;
+    const label = p.route_label ?? '';
+    if (!cands.length) {
+      const f = ed.diag.assign_fail.get(p.route_code) ?? { reason: '대응표 없음', pieces: 0, label };
+      ed.diag.assign_fail.set(p.route_code, f);
+      f.pieces++;
+    } else {
+      const sk = `${p.route_code}|${names.join(',')}`;
+      if (!scoreCache.has(sk)) {
+        const scored = cands
+          .map((id, ord) => {
+            const lines = new Set(net.services.get(id)?.line_ids ?? []);
+            return { id, ord, n: names.filter((n) => resolver.candidates(n, lines, id).length > 0).length };
+          })
+          .sort((a, b) => b.n - a.n || a.ord - b.ord);
+        const top = scored[0]!;
+        // 같은 점수면 대응표 순서(ord)
+        scoreCache.set(sk, top.n === 0 ? null : top.id);
+      }
+      serviceId = scoreCache.get(sk) ?? null;
+      if (!serviceId) {
+        const f = ed.diag.assign_fail.get(p.route_code) ?? {
+          reason: `정차역이 후보 계통(${cands.join(', ')}) 노선에 없음`,
+          pieces: 0,
+          label,
+        };
+        ed.diag.assign_fail.set(p.route_code, f);
+        f.pieces++;
+      } else {
+        const m = ed.diag.assign_ok.get(p.route_code) ?? new Map<string, number>();
+        ed.diag.assign_ok.set(p.route_code, m);
+        bump(m, serviceId);
+      }
+    }
+    const lineOrder = serviceId ? (net.services.get(serviceId)?.line_ids ?? []) : null;
+    const r = resolver.resolve(names, lineOrder);
+    const stops: RStop[] = p.stops.map((s, i) => {
+      const ls = r.ids[i] ?? null;
+      const f: StopFlag = r.flags[i]!;
+      if (f === 'unresolved') bumpName(ed.diag.unresolved, s.name, p.route_code);
+      else if (f === 'ambiguous') bumpName(ed.diag.ambiguous, s.name, p.route_code);
+      else if (f === 'off_service') bumpName(ed.diag.off_service, s.name, p.route_code);
+      else if (f === 'prefix') {
+        bumpName(ed.diag.prefix, s.name, p.route_code);
+        if (ls) ed.diag.prefix.get(s.name)!.station = net.stationNames.get(net.lineStations.get(ls)!.station_id);
+      }
+      return { ...s, ls, station: ls ? net.lineStations.get(ls)!.station_id : null };
+    });
+    ed.pieces.push({ p, operator_id: op, service_id: serviceId, stops });
+  }
+
+  const out: BuiltEdition[] = [];
+  for (const [edOp, ed] of [...editions.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const groups = new Map<string, RPiece[]>();
+    for (const rp of ed.pieces) {
+      const k = `${rp.operator_id}|${rp.p.train_no}|${rp.p.days_raw}`;
+      (groups.get(k) ?? groups.set(k, []).get(k)!).push(rp);
+    }
+    const trips: BuiltTrip[] = [];
+    const seenKey = new Set<string>();
+    for (const [k, ps] of groups) {
+      const chains = opts.format === 'ktx' || opts.format === 'intercity' ? [ps] : chainPieces(ps);
+      for (const [ci, chain] of chains.entries()) {
+        const t = combine(chain, net, opts, ed.diag);
+        if (!t) continue;
+        if (chain.length > 1) ed.diag.merged_trips++;
+        let key = `${t.operator_id}|${t.train_no}|${t.days_raw}`;
+        if (ci > 0 || seenKey.has(key)) {
+          t.days_raw = `${t.days_raw} #${chain[0]!.p.route_code}`;
+          ed.diag.key_collisions.push(`${k} → "${t.days_raw}" (${t.source_ref})`);
+          key = `${t.operator_id}|${t.train_no}|${t.days_raw}`;
+        }
+        seenKey.add(key);
+        trips.push(t);
+      }
+    }
+    trips.sort(
+      (a, b) =>
+        a.operator_id.localeCompare(b.operator_id) ||
+        a.train_no.localeCompare(b.train_no, undefined, { numeric: true }) ||
+        a.days_raw.localeCompare(b.days_raw),
+    );
+    for (const [k, v] of noOperator) ed.diag.notes.push(`운영기관을 정하지 못한 자료 코드 ${k} (열차 ${v}) — 건너뜀`);
+    out.push({ operator_id: edOp, trips, data_as_of: ed.asOf ?? parsed.data_as_of, diag: ed.diag });
+  }
+  return out;
+}
+
+const firstT = (rp: RPiece) => Math.min(...rp.stops.map(stopTime).filter((x) => x >= 0));
+const lastT = (rp: RPiece) => Math.max(...rp.stops.map((s) => s.arr ?? s.dep ?? -1));
+const stopKey = (s: RStop) => s.station ?? `raw:${baseKey(s.name)}`;
+
+/** 이어지는 조각끼리 사슬로(앞 조각 끝 역 = 다음 조각 첫 역, 1시간 안) */
+function chainPieces(ps: RPiece[]): RPiece[][] {
+  if (ps.length === 1) return [ps];
+  const sorted = [...ps].sort((a, b) => firstT(a) - firstT(b));
+  const chains: RPiece[][] = [];
+  for (const rp of sorted) {
+    const ch = chains.find((c) => {
+      const last = c[c.length - 1]!;
+      const gap = firstT(rp) - lastT(last);
+      return gap >= -60 && gap <= 3600 && stopKey(last.stops[last.stops.length - 1]!) === stopKey(rp.stops[0]!);
+    });
+    if (ch) ch.push(rp);
+    else chains.push([rp]);
+  }
+  return chains;
+}
+
+function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: Diagnostics): BuiltTrip | null {
+  const head = chain[0]!;
+  let all: (RStop & { from: RPiece })[] = chain.flatMap((rp) => rp.stops.map((s) => ({ ...s, from: rp })));
+  if (!all.length) return null;
+  if (chain.length > 1) {
+    // 조각마다 자정 넘김을 따로 폈으므로, 합친 운행의 폭이 18시간을 넘으면 이른 시각을 다음 날로
+    const ts = all.flatMap((s) => [s.arr, s.dep]).filter((x): x is number => x !== null);
+    if (Math.max(...ts) - Math.min(...ts) > 18 * 3600)
+      all = all.map((s) => ({
+        ...s,
+        arr: s.arr !== null && s.arr < 43200 ? s.arr + 86400 : s.arr,
+        dep: s.dep !== null && s.dep < 43200 ? s.dep + 86400 : s.dep,
+      }));
+    all.sort(
+      (a, b) =>
+        Math.min(a.arr ?? Infinity, a.dep ?? Infinity) - Math.min(b.arr ?? Infinity, b.dep ?? Infinity) ||
+        stopTime(a) - stopTime(b),
+    );
+  }
+  // 이웃한 같은 역(조각이 겹치는 접속역)은 한 정차로
+  const merged: (RStop & { from: RPiece })[] = [];
+  for (const s of all) {
+    const prev = merged[merged.length - 1];
+    if (prev && prev.from !== s.from && stopKey(prev) === stopKey(s)) {
+      const ts = [prev.arr, prev.dep, s.arr, s.dep].filter((x): x is number => x !== null);
+      const lo = Math.min(...ts);
+      const hi = Math.max(...ts);
+      if (lo !== hi) {
+        prev.arr = lo;
+        prev.dep = hi;
+      } else if (prev.dep === null && s.dep !== null) prev.dep = s.dep;
+      if (!prev.ls && s.ls) {
+        prev.ls = s.ls;
+        prev.station = s.station;
+      } else if (prev.ls && s.ls && prev.ls !== s.ls) prev.alt = s.ls;
+      continue;
+    }
+    merged.push({ ...s });
+  }
+  // 접속역 정거장: 다음 정차역 노선과 같은 쪽(조각 경계)
+  const lineOf = (id: string | null | undefined) => (id ? net.lineStations.get(id)?.line_id : undefined);
+  merged.forEach((s, i) => {
+    const nextLine = lineOf(merged[i + 1]?.ls);
+    if (s.alt && nextLine && lineOf(s.alt) === nextLine && lineOf(s.ls) !== nextLine) s.ls = s.alt;
+  });
+  const stops: BuiltStop[] = merged.map((s, i) => ({
+    seq: i + 1,
+    line_station_id: s.ls,
+    raw_name: s.name,
+    arr_sec: s.arr,
+    dep_sec: s.dep,
+  }));
+  const last = stops[stops.length - 1]!;
+  if (stops.length > 1 && last.arr_sec === null) {
+    last.arr_sec = last.dep_sec;
+    last.dep_sec = null;
+  }
+  for (const s of stops)
+    if (s.arr_sec !== null && s.dep_sec !== null && s.dep_sec < s.arr_sec) {
+      diag.notes.push(`도착보다 이른 출발(바꿔 넣음): ${head.p.train_no} ${s.raw_name}`);
+      [s.arr_sec, s.dep_sec] = [s.dep_sec, s.arr_sec];
+    }
+
+  // 주 계통·경유 계통
+  const range = rangeOf(net, head.p.train_no, head.operator_id);
+  const svcStops = new Map<string, number>();
+  for (const rp of chain)
+    if (rp.service_id) svcStops.set(rp.service_id, (svcStops.get(rp.service_id) ?? 0) + rp.stops.length);
+  const bySize = [...svcStops.entries()].sort((a, b) => b[1] - a[1]);
+  const viaRange = bySize.find(([id]) => range?.service_ids.includes(id));
+  const primary = (viaRange ?? bySize[0])?.[0] ?? null;
+  const primaryPiece = chain.find((rp) => rp.service_id === primary) ?? head;
+
+  // 운행일
+  const days = daysOf(opts.format, head.p.days_raw);
+  if (!days) bump(diag.day_fail, head.p.days_raw);
+
+  // 등급·차량 형식
+  const stockRaw = chain.map((rp) => rp.p.stock_raw).find(Boolean) ?? null;
+  const classRaw = chain.map((rp) => rp.p.class_raw).find(Boolean) ?? null;
+  let classId: string | null;
+  if (opts.format === 'ktx') {
+    classId =
+      (stockRaw && net.classByName.get(looseKey(stockRaw))) ||
+      net.classByName.get(looseKey(opts.defaultClassName ?? 'KTX')) ||
+      null;
+  } else if (opts.format === 'intercity') {
+    classId = classRaw ? (net.classByName.get(looseKey(classRaw)) ?? null) : null;
+    if (classRaw && !classId) bump(diag.class_unmapped, classRaw);
+  } else classId = range?.train_class_id ?? null;
+  const stockId = stockRaw ? (net.stockByName.get(looseKey(stockRaw)) ?? null) : null;
+  if (stockRaw && !stockId) bump(diag.stock_unmapped, stockRaw);
+
+  const notes = [...new Set(chain.flatMap((rp) => rp.p.notes))];
+  const direction =
+    primaryPiece.p.direction ?? (opts.format === 'ops' ? parityDirection(range, head.p.train_no) : null);
+  return {
+    operator_id: head.operator_id,
+    train_no: head.p.train_no,
+    service_id: primary,
+    via_service_ids: bySize.map(([id]) => id).filter((id) => id !== primary),
+    train_class_id: classId,
+    rolling_stock_model_id: stockId,
+    run_type: primaryPiece.p.run_type,
+    direction,
+    days: days?.days ?? 0,
+    special_days: days?.special_days ?? [],
+    days_raw: head.p.days_raw,
+    origin_raw: chain.map((rp) => rp.p.origin_raw).find(Boolean) ?? null,
+    dest_raw:
+      [...chain]
+        .reverse()
+        .map((rp) => rp.p.dest_raw)
+        .find(Boolean) ?? null,
+    note: notes.length ? notes.join(' · ') : null,
+    source_ref: chain.map((rp) => rp.p.source_ref).join('; '),
+    stops,
+  };
+}

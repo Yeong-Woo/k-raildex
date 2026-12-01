@@ -1,8 +1,10 @@
 /**
  * 열차번호·차량번호 체계(P2 `/trains/`, 기존 D28): 열차번호(운행 번호)와 차량번호(차호)·편성번호는 서로 다른 번호다(C-3).
  * 번호 찾기 `?n=` 는 서버에서 공개 API `/numbers/search` 로(JS 없이 동작). 행 앵커 = 번호대 id(`#tnr-…`, `#rsn-…`, 기존 유지).
+ * 열차번호 검색(ST-36): 운영기관 + 번호(`?op=<운영기관 id>&no=<번호>`) → 열차 페이지 `/trains/<운영기관>/<번호>/` 로 보낸다.
  */
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 import { codeLabel, codes } from '@k-raildex/contracts';
 import { FuzzyDateText } from '@/components/badges';
 import { SourceMini } from '@/components/source-mini';
@@ -141,8 +143,15 @@ function RsrTable({ rows }: { rows: Rsr[] }) {
 
 export default async function TrainsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
+  const op = (firstParam(sp.op) ?? '').trim();
+  const no = (firstParam(sp.no) ?? '').trim();
+  if (/^op-[a-z0-9]+(-[a-z0-9]+)*$/.test(op) && /^[A-Za-z0-9-]{1,20}$/.test(no)) redirect(paths.train(op, no));
   const n = (firstParam(sp.n) ?? '').trim().slice(0, 20);
   const [t, found] = await Promise.all([getTrains(), n ? searchNumber(n).catch(() => null) : Promise.resolve(null)]);
+  // 열차번호 검색의 운영기관 = 열차번호대가 있는 운영기관
+  const operators = [...new Map(t.train_number_ranges.map((r) => [r.operator.id, r.operator])).values()].sort((a, b) =>
+    a.name_ko.localeCompare(b.name_ko, 'ko'),
+  );
   const tnrGroups = codes.tnrGroup.values
     .map((g) => ({ g, rows: t.train_number_ranges.filter((r) => r.group === g) }))
     .filter((x) => x.rows.length);
@@ -159,6 +168,35 @@ export default async function TrainsPage({ searchParams }: { searchParams: SP })
           용어는 <a href={paths.terms()}>용어</a>.
         </p>
       </div>
+      <form className="filters" action={paths.trains()} method="get" role="search" aria-label="열차번호 검색">
+        <div className="filter-row">
+          <label className="label" htmlFor="train-op">
+            열차 찾기
+          </label>
+          <select id="train-op" name="op" className="input" defaultValue={op || operators[0]?.id} required>
+            {operators.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name_ko}
+              </option>
+            ))}
+          </select>
+          <input
+            id="train-no"
+            name="no"
+            defaultValue={no}
+            inputMode="text"
+            pattern="[A-Za-z0-9\-]{1,20}"
+            placeholder="열차번호 예: 101"
+            aria-label="열차번호"
+            className="input"
+            required
+          />
+          <button className="btn" type="submit">
+            열차 보기
+          </button>
+        </div>
+        {op || no ? <p className="note">운영기관과 열차번호(영문·숫자 20자 이내)를 넣어 주세요.</p> : null}
+      </form>
       <form className="filters" action={paths.trains()} method="get" role="search">
         <div className="filter-row">
           <label className="label" htmlFor="num-q">

@@ -153,16 +153,20 @@ export const codes = {
     limited: { ko: '특급', desc: '특정 역만 정차(1호선 특급 등)' },
     through: { ko: '직통' },
   }),
-  /** 공휴일 운행 규칙(0075) — 원문 표기를 정규화한 표시 속성. 공휴일은 계산하지 않는다(ST-35, trips_on 은 요일만) */
-  holidayRule: table({
-    as_sunday: { ko: '공휴일은 일요일로', desc: '기본 — 휴일 다이아(평일 열차는 공휴일에 안 다님)' },
-    also: { ko: '공휴일에도 운행', desc: '"토요일+공휴일"처럼 요일과 별도로 공휴일에 운행' },
-    skip: { ko: '공휴일 운휴' },
-    ignore: { ko: '요일대로만', desc: '공휴일과 무관(매일 운행 열차 등)' },
-  }),
   /** 특수일(0075): 명절 등 원문이 밝힌 특수 운행일(표시 속성) */
   specialDay: table({
     festival: { ko: '명절' },
+  }),
+  /** 운행일(train_trip.days 비트 월=1 … 일=64 · 공휴일=128 의 표시 — DB 에는 비트로만 저장, 0077). 공휴일 날짜는 계산하지 않는다 */
+  runDay: table({
+    mon: { ko: '월' },
+    tue: { ko: '화' },
+    wed: { ko: '수' },
+    thu: { ko: '목' },
+    fri: { ko: '금' },
+    sat: { ko: '토' },
+    sun: { ko: '일' },
+    holiday: { ko: '공휴일' },
   }),
   /** 시간표 판 시작일 근거(0075, ST-19) */
   editionValidBasis: table({
