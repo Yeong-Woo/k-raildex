@@ -350,6 +350,26 @@ describe('외부 API: 호출', () => {
     }
   });
 
+  it('법제처 DRF 는 등록 도메인을 Referer 로 보낸다(없으면 "필수입력요소 검증 실패")', async () => {
+    await createApiEndpoint(
+      db,
+      {
+        id: 'test-law',
+        provider: 'law_go_kr',
+        name_ko: '시험 법제처',
+        base_url: 'https://law.example.test/DRF/lawSearch.do',
+        params: [{ name: 'query', label: '검색어' }],
+        key_param: 'OC',
+        key_env: 'LAW_GO_KR_OC',
+        response_format: 'json',
+      },
+      author,
+    );
+    const { fetchImpl, seen } = mockFetch(() => json({ LawSearch: { totalCnt: '0' } }));
+    await callEndpoint(db, 'test-law', { query: '철도' }, { fetchImpl, env: { LAW_GO_KR_OC: 'oc-test' } });
+    expect((seen[0]!.init.headers as Record<string, string>).referer).toBe('https://k-raildex.com/');
+  });
+
   it('키 주입·가림, 결과 코드, 행 자동 감지, 다음 쪽', async () => {
     const { fetchImpl, seen } = mockFetch((u) => {
       // 응답 본문에 키가 그대로 메아리치는 경우도 가려야 한다

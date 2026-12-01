@@ -49,6 +49,14 @@ export const PROVIDER_COMMON_KEY_ENV: Readonly<Record<ApiProvider, string | null
 };
 
 /** 키 변수 이름으로 쓸 수 있는 것: 외부 API 키 변수와 그 서비스별 변형만 */
+/**
+ * 기관이 요구하는 요청 머리글. 법제처 Open API(DRF)는 OC 를 신청할 때 등록한 도메인을 Referer 로 확인한다 —
+ * 없으면 "필수입력요소 검증에 실패하였습니다"(2026-12-01 확인). 도메인은 비밀값이 아니다(공개 사이트 주소).
+ */
+export const PROVIDER_HEADERS: Partial<Record<ApiProvider, Record<string, string>>> = {
+  law_go_kr: { referer: 'https://k-raildex.com/' },
+};
+
 export const KEY_ENV_PATTERN = /^(DATA_GO_KR_KEY|KRIC_KEY|VWORLD_API_KEY|SEOUL_OPEN_KEY|LAW_GO_KR_OC)(_[A-Z0-9]+)*$/;
 
 export const CALL_TIMEOUT_MS = 30_000;
@@ -844,6 +852,7 @@ async function fetchAllowed(
   method: string,
   allowedHost: string,
   timeoutMs: number,
+  extraHeaders: Record<string, string> = {},
 ): Promise<Response> {
   const signal = AbortSignal.timeout(timeoutMs);
   let cur = url;
@@ -856,7 +865,11 @@ async function fetchAllowed(
         method,
         redirect: 'manual',
         signal,
-        headers: { 'user-agent': 'k-raildex-admin/0.1', accept: 'application/json, application/xml, text/xml, */*' },
+        headers: {
+          'user-agent': 'k-raildex-admin/0.1',
+          accept: 'application/json, application/xml, text/xml, */*',
+          ...extraHeaders,
+        },
       });
     } catch (e) {
       const name = (e as Error)?.name;
@@ -997,7 +1010,14 @@ export async function callEndpoint(
   let body: Buffer | null = null;
   let failure: CallFailure | null = null;
   try {
-    const res = await fetchAllowed(fetchImpl, url, e.method, allowedHost, opts.timeoutMs ?? CALL_TIMEOUT_MS);
+    const res = await fetchAllowed(
+      fetchImpl,
+      url,
+      e.method,
+      allowedHost,
+      opts.timeoutMs ?? CALL_TIMEOUT_MS,
+      PROVIDER_HEADERS[e.provider] ?? {},
+    );
     status = res.status;
     contentType = res.headers.get('content-type');
     const buf = await readCapped(res, opts.maxBytes ?? CALL_MAX_BYTES);
