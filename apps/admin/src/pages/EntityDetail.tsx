@@ -320,7 +320,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           {!isNew && type === 'station' ? <TabsTrigger value="neighbors">앞뒤 정거장</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="line-stations">노선별</TabsTrigger> : null}
           {!isNew && type === 'line_station' ? <TabsTrigger value="managed">관리역</TabsTrigger> : null}
-          {!isNew && (type === 'station' || type === 'facility' || type === 'line') ? (
+          {!isNew && (type === 'station' || type === 'facility' || type === 'line' || type === 'line_station') ? (
             <TabsTrigger value="osm">OSM</TabsTrigger>
           ) : null}
           {!isNew && FOCUS_MAP_TYPES.includes(type) ? <TabsTrigger value="map">지도</TabsTrigger> : null}
@@ -370,12 +370,16 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
                 />
               </TabsContent>
             ) : null}
-            {type === 'station' || type === 'facility' ? (
+            {type === 'station' || type === 'facility' || type === 'line_station' ? (
               <TabsContent value="osm" className="pt-4">
                 <OsmFeaturesPanel
                   type={type}
                   id={id}
-                  geom={(q.data.data.geom as { lat: number; lng: number } | null | undefined) ?? null}
+                  // 0072: 정거장·역 그룹은 계산된 위치(빌린 좌표·대표점) — derived.point
+                  geom={
+                    ((q.data.derived?.point ?? q.data.data.geom) as { lat: number; lng: number } | null | undefined) ??
+                    null
+                  }
                 />
               </TabsContent>
             ) : null}

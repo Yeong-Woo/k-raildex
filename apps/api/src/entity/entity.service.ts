@@ -123,7 +123,18 @@ export class EntityService {
         const rev = await one<{ review_status: string }>(
           `SELECT review_status FROM v_station_review WHERE station_id = $1`,
         );
+        // 0072: 역 그룹 대표점·주소(대표 정거장의 값)
+        const sp = await one<AnyObject>(
+          `SELECT line_station_id, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lng, coord_source, coord_basis,
+                  address_road, address_jibun FROM v_station_point WHERE station_id = $1`,
+        );
         return {
+          rep_line_station_id: sp?.line_station_id ?? null,
+          point: sp?.lat != null ? { lat: Number(sp.lat), lng: Number(sp.lng) } : null,
+          coord_source: sp?.coord_source ?? null,
+          coord_basis: sp?.coord_basis ?? null,
+          address_road: sp?.address_road ?? null,
+          address_jibun: sp?.address_jibun ?? null,
           status: st?.status ?? null,
           opened: st ? fuzzy(st.opened_value, st.opened_precision) : null,
           closed: st ? fuzzy(st.closed_value, st.closed_precision) : null,
@@ -155,7 +166,21 @@ export class EntityService {
         const op = await one<{ operator_id: string | null; basis: string }>(
           `SELECT operator_id, basis FROM v_line_station_operator WHERE line_station_id = $1`,
         );
-        return { operator_id: op?.operator_id ?? null, operator_basis: op?.basis ?? null };
+        // 0072: 정거장 위치(자기 좌표 또는 같은 역 그룹 정거장에서 빌린 좌표)·주소
+        const lp = await one<AnyObject>(
+          `SELECT ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lng, coord_source, coord_basis, borrowed_from_id,
+                  address_road, address_jibun FROM v_line_station_point WHERE line_station_id = $1`,
+        );
+        return {
+          operator_id: op?.operator_id ?? null,
+          operator_basis: op?.basis ?? null,
+          point: lp?.lat != null ? { lat: Number(lp.lat), lng: Number(lp.lng) } : null,
+          coord_source: lp?.coord_source ?? null,
+          coord_basis: lp?.coord_basis ?? null,
+          borrowed_from_id: lp?.borrowed_from_id ?? null,
+          address_road: lp?.address_road ?? null,
+          address_jibun: lp?.address_jibun ?? null,
+        };
       }
       case 'line': {
         const area = await one<{ areas: string[] }>(`SELECT areas FROM v_line_area WHERE line_id = $1`);

@@ -10,6 +10,8 @@ export interface LsRow {
   /** 역 쪽 종류·좌표(읽기 전용, 서버가 붙임) */
   station_kind?: string | null;
   station_geom?: { lng: number; lat: number } | null;
+  /** 0072: 좌표를 빌려 온 정거장(읽기 전용) */
+  borrowed_from_id?: string | null;
   branch: string | null;
   /** 지선이 갈라져 나오는 정거장(지선 행만, 0042) */
   branch_from_id?: string | null;
@@ -36,6 +38,8 @@ const SERVER_FIELDS = new Set([
   'station_name_ko',
   'station_kind',
   'station_geom',
+  // 0072: 좌표를 빌려 온 정거장(계산값 — 저장하는 빌리기는 coord_same_as_id)
+  'borrowed_from_id',
 ]);
 
 /**

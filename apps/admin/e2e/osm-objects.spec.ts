@@ -82,16 +82,17 @@ test('OSM 객체: 역 목록 → 세부·지도, 노선 → 구성 선로', asyn
   const row = page.getByTestId('osm-object-row').filter({ hasText: '가역' });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('n880001');
-  await row.click();
+  // 줄 가운데에는 대응한 정거장 링크가 있다(0072 — 가 = 정거장 둘) — ref 칸을 눌러 고른다
+  await row.getByText('n880001').click();
   const detail = page.getByTestId('osm-object-detail');
   await expect(detail).toContainText('시험공사');
   await expect(detail.getByTestId('osm-object-tags')).toContainText('railway');
-  await expect(detail.getByTestId('osm-object-links').getByRole('link', { name: /^가$/ })).toBeVisible();
+  await expect(detail.getByTestId('osm-object-links').getByRole('link', { name: '가역 · 시험 1호선' })).toBeVisible();
   // 연결된 우리 데이터: 종류·id·연결 방식
-  const link = detail.getByTestId('osm-object-link-row');
+  // 0072: 역 쪽 대응은 정거장 단위(가 = 시험 1·2호선 정거장 둘)
+  const link = detail.getByTestId('osm-object-link-row').filter({ hasText: 'ls-fx-one--fx-a' });
   await expect(link).toHaveCount(1);
-  await expect(link).toContainText('역 그룹');
-  await expect(link).toContainText('stn-fx-a');
+  await expect(link).toContainText('정거장');
   await expect(link).toContainText('이름 자동');
   await waitSource(page, 'osm-object');
   await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-station.png' });
@@ -162,7 +163,7 @@ test('역·시설·노선 편집: 고른 역 그룹의 OSM 대응 표식·거리
   await page.mouse.click(box.x + p.x, box.y + p.y);
   const pop = page.getByTestId('osm-feature-popup');
   await expect(pop).toContainText('가역');
-  await expect(pop).toContainText('역 그룹');
+  await expect(pop).toContainText('정거장');
   await expect(pop.getByRole('link', { name: 'n880001' })).toHaveAttribute(
     'href',
     'https://www.openstreetmap.org/node/880001',
@@ -172,6 +173,9 @@ test('역·시설·노선 편집: 고른 역 그룹의 OSM 대응 표식·거리
   await expect(page.getByTestId('odbl-attribution')).toHaveCount(0);
   await expect(page.getByTestId('osm-match-marker')).toHaveCount(1);
 });
+
+const REFRESH_OSM =
+  'REFRESH MATERIALIZED VIEW osm.mv_line_station_feature; REFRESH MATERIALIZED VIEW osm.mv_station_feature';
 
 /** 개체 osm_map 읽기·되돌리기(API — 쓰기는 도메인 적용기) */
 async function osmMap(page: Page, type: string, id: string) {
@@ -187,35 +191,35 @@ async function restoreOsmMap(page: Page, type: string, id: string, value: Record
   expect(r.ok(), await r.text()).toBe(true);
 }
 
-test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, 계획 선로 → 착공 전 노선', async ({ page }) => {
+test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 정거장, 계획 선로 → 착공 전 노선', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
-  const stationBefore = (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map;
+  const stationBefore = (await osmMap(page, 'line_station', 'ls-fx-one--fx-b')).data.osm_map;
   const lineBefore = (await osmMap(page, 'line', 'line-fx-ext')).data.osm_map;
   try {
     // 역: 이름이 다른 OSM 역 → 둘레 추천에 "나"(약 15m) → 연결
-    // 옛 주소 cat=station 은 역·시설(feature)로 — 역 객체는 역 그룹이 기본, 시설로도 잇을 수 있다
+    // 옛 주소 cat=station 은 역·시설(feature)로 — 기본 = 역(정거장, 2026-12-01), 시설로도 잇을 수 있다
     await page.goto('/osm?view=objects&cat=station&ref=n880003');
     const panel = page.getByTestId('osm-link-panel');
     await expect(page.getByTestId('osm-object-cat-feature')).toHaveClass(/border-primary/);
-    await expect(panel.getByTestId('osm-link-target-station')).toHaveClass(/border-primary/);
+    await expect(panel.getByTestId('osm-link-target-line_station')).toHaveClass(/border-primary/);
     await expect(panel.getByTestId('osm-link-target-facility')).toBeVisible();
-    const cand = panel.getByTestId('osm-link-candidate').filter({ hasText: 'stn-fx-b' });
+    const cand = panel.getByTestId('osm-link-candidate').filter({ hasText: 'ls-fx-one--fx-b' });
     await expect(cand).toContainText('m');
     await cand.getByTestId('osm-link-add').click();
     await expect
-      .poll(async () => (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map?.feature_refs)
+      .poll(async () => (await osmMap(page, 'line_station', 'ls-fx-one--fx-b')).data.osm_map?.feature_refs)
       .toEqual(['n880003']);
-    // 역 그룹 대응은 물리화 뷰 — E2E 에는 worker 가 없어 직접 갱신
-    await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
+    // 정거장 대응은 물리화 뷰 — E2E 에는 worker 가 없어 직접 갱신
+    await withDb((c) => c.query(REFRESH_OSM));
     await page.reload();
     const row = page.getByTestId('osm-object-link-row');
-    await expect(row).toContainText('stn-fx-b');
+    await expect(row).toContainText('ls-fx-one--fx-b');
     await expect(row).toContainText('지정');
-    await panel.getByTestId('osm-link-candidate').filter({ hasText: 'stn-fx-b' }).getByText('연결됨').waitFor();
+    await panel.getByTestId('osm-link-candidate').filter({ hasText: 'ls-fx-one--fx-b' }).getByText('연결됨').waitFor();
     // 끊기 → 지정 해제 + 제외
     await row.getByTestId('osm-link-remove').click();
     await expect
-      .poll(async () => (await osmMap(page, 'station', 'stn-fx-b')).data.osm_map)
+      .poll(async () => (await osmMap(page, 'line_station', 'ls-fx-one--fx-b')).data.osm_map)
       .toMatchObject({
         feature_refs: [],
         exclude_refs: ['n880003'],
@@ -237,9 +241,9 @@ test('OSM 객체에서 우리 데이터와 연결·끊기: 역 → 역 그룹, �
       exclude_way_ids: [880203],
     });
   } finally {
-    await restoreOsmMap(page, 'station', 'stn-fx-b', stationBefore);
+    await restoreOsmMap(page, 'line_station', 'ls-fx-one--fx-b', stationBefore);
     await restoreOsmMap(page, 'line', 'line-fx-ext', lineBefore);
-    await withDb((c) => c.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature'));
+    await withDb((c) => c.query(REFRESH_OSM));
   }
 });
 
@@ -281,4 +285,25 @@ test('OSM 탭: 노선 [OSM](위치에서 분리)·역 그룹 [OSM] 좌표·OSM �
 
   await page.goto('/osm?view=objects&cat=way');
   await expect(page.getByTestId('osm-object-view-legend')).toContainText('지도 범위의 OSM 선로');
+});
+
+test('OSM 객체 [우리 데이터]: 정거장·시설·노선을 OSM 연결 상태로 거른다(2026-12-01)', async ({ page }) => {
+  await page.goto('/osm?view=objects&cat=feature');
+  await page.getByTestId('osm-object-side-ours').click();
+  await expect(page).toHaveURL(/side=ours/);
+  const box = page.getByTestId('osm-our-data');
+  // 기본 = 정거장 · 연결 없음
+  await expect(box.getByTestId('osm-our-type-line_station')).toHaveClass(/border-primary/);
+  await expect(box.getByTestId('osm-our-state')).toHaveValue('none');
+  // 연결됨 → 이름 자동으로 이어진 가(시험 1호선) 정거장
+  await box.getByTestId('osm-our-state').selectOption('matched');
+  const row = box.getByTestId('osm-our-row').filter({ hasText: 'ls-fx-one--fx-a' });
+  await expect(row).toContainText('연결됨');
+  await row.getByRole('link').click();
+  await expect(page).toHaveURL(/\/data\/line_station\/ls-fx-one--fx-a\?tab=osm/);
+  // 노선 분류 = 노선 선형 상태
+  await page.goto('/osm?view=objects&cat=line&side=ours');
+  await expect(page.getByTestId('osm-our-data')).toContainText('노선');
+  await page.getByTestId('osm-our-state').selectOption('');
+  await expect(page.getByTestId('osm-our-row').filter({ hasText: 'line-fx-one' })).toHaveCount(1);
 });

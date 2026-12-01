@@ -147,19 +147,6 @@ const FEATURE_KIND_COND = (category: OsmObjectCategory) =>
     : category === 'station'
       ? 'f.kind = ANY ($1::text[])'
       : 'NOT (f.kind = ANY ($1::text[]))';
-/** 정거장 쪽 OSM 객체 종류(0072): 역 종류 + 신호소 + 승강장·정차 위치·역 묶음·역사 건물 */
-const OSM_STOP_KINDS = [
-  ...OSM_STATION_KINDS,
-  'signal_box',
-  'platform',
-  'stop_position',
-  'stop_area',
-  'station_building',
-];
-/** 역·시설 객체를 기본으로 이을 우리 개체: 정거장 쪽 객체(신호소 — 우리 분류로는 신호장·신호소 = 정거장) → 정거장(0072), 그 밖 → 시설 */
-export const osmFeatureDefaultTarget = (kind: string): 'line_station' | 'facility' =>
-  OSM_STOP_KINDS.includes(kind) ? 'line_station' : 'facility';
-
 function badQuery(message: string): DomainError {
   return new DomainError('validation', message, { violations: [{ rule: 'query', path: 'query', message }] });
 }
@@ -737,7 +724,7 @@ export interface OsmLinkCandidate {
 
 /** 분류별 연결할 수 있는 우리 개체 종류(첫째가 기본) */
 export const OSM_LINK_TARGETS: Record<OsmObjectCategory, OsmLinkTargetType[]> = {
-  // 역·시설: 정거장·시설 어느 쪽으로도(기본은 객체 종류로 — osmFeatureDefaultTarget). 0072: 역 그룹 → 정거장
+  // 역·시설: 정거장·시설 어느 쪽으로도 — 기본은 정거장(2026-12-01 사용자 지시: 시설이 아니라 역부터). 0072: 역 그룹 → 정거장
   feature: ['line_station', 'facility'],
   station: ['line_station'],
   facility: ['facility'],
@@ -757,8 +744,7 @@ export async function osmLinkCandidates(
   opts: { type?: OsmLinkTargetType | null; q?: string | null; limit?: number } = {},
 ): Promise<{ items: OsmLinkCandidate[] }> {
   const detail = await osmObject(db, category, ref);
-  const type =
-    opts.type ?? (category === 'feature' ? osmFeatureDefaultTarget(detail.item.kind) : OSM_LINK_TARGETS[category][0]!);
+  const type = opts.type ?? OSM_LINK_TARGETS[category][0]!;
   if (!OSM_LINK_TARGETS[category].includes(type))
     throw badQuery(`${category} 는 ${OSM_LINK_TARGETS[category].join('·')} 와만 연결`);
   const limit = Math.min(Math.max(1, opts.limit ?? 10), 30);

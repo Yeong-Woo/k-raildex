@@ -340,6 +340,10 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
       report.add('merge_into 대상 역 없음', `${s.id} → ${s.merge_into}`);
   }
   for (const ls of lineStations) ls.external_refs = lsRefs.get(ls.id) ?? [];
+  // 좌표를 빌리는 정거장(coord_same_as_id — 즉시 검사 FK)은 빌려 주는 정거장 뒤에 만든다(안정 정렬 — 나머지 순서 유지)
+  const lenders = lineStations.filter((x) => !x.coord_same_as_id);
+  const borrowers = lineStations.filter((x) => x.coord_same_as_id);
+  lineStations.splice(0, lineStations.length, ...lenders, ...borrowers);
 
   // ---------------------------------------------------------------- 노선
   const fieldSources = new Map<string, SourceLink[]>();

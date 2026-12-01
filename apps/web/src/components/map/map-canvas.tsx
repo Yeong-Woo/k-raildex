@@ -217,6 +217,42 @@ function stationLayers(): LayerSpecification[] {
   ];
 }
 
+/** 정거장 점(0072, 현재 지도) — 확대하면 역 그룹 점 대신 노선별 위치. 이름표는 정거장 표시 이름 */
+function stopLayers(): LayerSpecification[] {
+  const approx = ['==', ['get', 'approximate'], true];
+  const future = ['==', ['get', 'status'], 'under_construction'];
+  return [
+    {
+      id: 'stop',
+      type: 'circle',
+      source: 'stops',
+      minzoom: STOP_MIN_ZOOM,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 5, 17, 7],
+        'circle-color': ['case', future, '#FFFFFF', approx, '#9AA3AD', '#161B21'],
+        'circle-stroke-color': ['case', future, STATUS_COLORS.under_construction!, approx, '#6B7480', '#FFFFFF'],
+        'circle-stroke-width': 2,
+        'circle-opacity': ['case', approx, 0.7, 1],
+      },
+    } as unknown as LayerSpecification,
+    {
+      id: 'stop-label',
+      type: 'symbol',
+      source: 'stops',
+      minzoom: STOP_MIN_ZOOM,
+      layout: {
+        'text-field': ['coalesce', ['get', 'display_name'], ['get', 'name_ko']],
+        'text-font': FONT,
+        'text-size': 12,
+        'text-offset': [0, 0.9],
+        'text-anchor': 'top',
+        'text-optional': true,
+      },
+      paint: { 'text-color': '#161B21', 'text-halo-color': '#FFFFFF', 'text-halo-width': 1.6 },
+    } as unknown as LayerSpecification,
+  ];
+}
+
 /** 차량기지(0034): 둥근 네모 대신 굵은 테두리 원 — 첫 담당 노선색, 없으면 회색. 현재 지도·"차량기지" 켬일 때만 */
 function depotLayers(): LayerSpecification[] {
   const color = ['case', ['!=', ['coalesce', ['get', 'color'], ''], ''], ['get', 'color'], '#6B7480'];
@@ -297,7 +333,9 @@ function serviceLayers(): LayerSpecification[] {
 const LINE_OPACITY = ['case', isSchematic, 0.75, 0.95];
 const LINE_OPACITY_DIM = ['case', isSchematic, 0.2, 0.28];
 
-const PICK_LAYERS = ['station', 'depot', 'line-solid', 'line-dashed_bold', 'line-dashed_thin'];
+/** 0072: 이 확대부터 역 그룹 점 대신 정거장 점(노선별 위치) */
+const STOP_MIN_ZOOM = 14;
+const PICK_LAYERS = ['station', 'stop', 'depot', 'line-solid', 'line-dashed_bold', 'line-dashed_thin'];
 
 function boundsOf(features: FC['features']): [[number, number], [number, number]] | null {
   let minX = Infinity;
@@ -356,6 +394,7 @@ const BASEMAP_DIM = { 'raster-saturation': -0.75, 'raster-contrast': -0.15, 'ras
 export default function MapCanvas({
   lines,
   stations,
+  stops = null,
   depots = null,
   facilityTracks = null,
   service = null,
@@ -370,6 +409,8 @@ export default function MapCanvas({
 }: {
   lines: FC | null;
   stations: FC | null;
+  /** 정거장 점(현재 지도만 — null 이면 확대해도 역 그룹 점) */
+  stops?: FC | null;
   /** 차량기지 점(null 이면 숨김) */
   depots?: FC | null;
   /** 시설 OSM 선로(차량기지와 함께 켬) */
@@ -463,6 +504,7 @@ export default function MapCanvas({
       }
       m.addSource('lines', { type: 'geojson', data: EMPTY as never, attribution: ODBL_ATTR });
       m.addSource('stations', { type: 'geojson', data: EMPTY as never });
+      m.addSource('stops', { type: 'geojson', data: EMPTY as never });
       m.addSource('service', { type: 'geojson', data: EMPTY as never });
       m.addSource('depots', { type: 'geojson', data: EMPTY as never });
       m.addSource('facility-tracks', { type: 'geojson', data: EMPTY as never, attribution: ODBL_ATTR });
@@ -481,6 +523,7 @@ export default function MapCanvas({
       } as never);
       for (const l of depotLayers()) m.addLayer(l);
       for (const l of stationLayers()) m.addLayer(l);
+      for (const l of stopLayers()) m.addLayer(l);
       readyRef.current = true;
       mapRef.current = m;
       (window as unknown as { __kraildexMap?: MlMap }).__kraildexMap = m;
@@ -499,7 +542,9 @@ export default function MapCanvas({
       const picks: Pick[] = [];
       for (const f of feats) {
         const p = f.properties as Record<string, unknown>;
-        const kind = f.layer.id === 'station' ? 'station' : f.layer.id === 'depot' ? 'depot' : 'line';
+        // 정거장 점은 그 역 그룹 고르기(station_id·name_ko 를 함께 실음)
+        const kind =
+          f.layer.id === 'station' || f.layer.id === 'stop' ? 'station' : f.layer.id === 'depot' ? 'depot' : 'line';
         const key =
           kind === 'line'
             ? `l:${String(p.feature_id)}`
@@ -536,6 +581,11 @@ export default function MapCanvas({
       if (!m) return;
       (m.getSource('lines') as GeoJSONSource | undefined)?.setData((lines ?? EMPTY) as never);
       (m.getSource('stations') as GeoJSONSource | undefined)?.setData((stations ?? EMPTY) as never);
+      (m.getSource('stops') as GeoJSONSource | undefined)?.setData((stops ?? EMPTY) as never);
+      // 정거장 점이 있으면 그 확대부터 역 그룹 점·이름표를 숨긴다(겹침 방지)
+      const hasStops = !!stops?.features.length;
+      m.setLayerZoomRange('station', 0, hasStops ? STOP_MIN_ZOOM : 24);
+      m.setLayerZoomRange('station-label', 10.5, hasStops ? STOP_MIN_ZOOM : 24);
       (m.getSource('depots') as GeoJSONSource | undefined)?.setData((depots ?? EMPTY) as never);
       (m.getSource('facility-tracks') as GeoJSONSource | undefined)?.setData((facilityTracks ?? EMPTY) as never);
     };
@@ -549,7 +599,7 @@ export default function MapCanvas({
       }, 50);
       return () => clearInterval(t);
     }
-  }, [lines, stations, depots, facilityTracks]);
+  }, [lines, stations, stops, depots, facilityTracks]);
 
   // 운행 계통 강조: 계통 선형을 위에, 나머지 선은 흐리게. 패널에서 고른 것만 그 범위로 이동
   const fittedService = useRef<string>('');

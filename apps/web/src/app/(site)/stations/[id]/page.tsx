@@ -230,6 +230,25 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                           <dd>{l.branch}</dd>
                         </>
                       ) : null}
+                      {/* 0072: 이 노선 정거장 위치가 역 대표 위치와 다를 때만(다른 건물·승강장) */}
+                      {l.coord &&
+                      !l.coord_borrowed &&
+                      (!s.coord || l.coord.lat !== s.coord.lat || l.coord.lng !== s.coord.lng) ? (
+                        <>
+                          <dt>이 노선 위치</dt>
+                          <dd className="num" style={l.approximate ? { color: 'var(--kr-fg-subtle)' } : undefined}>
+                            {l.coord.lat.toFixed(5)}, {l.coord.lng.toFixed(5)}
+                            {l.approximate ? <span className="name-sub">근사</span> : null}
+                          </dd>
+                        </>
+                      ) : null}
+                      {(l.address_road || l.address_jibun) &&
+                      (l.address_road !== s.address_road || l.address_jibun !== s.address_jibun) ? (
+                        <>
+                          <dt>이 노선 주소</dt>
+                          <dd>{l.address_road ?? l.address_jibun}</dd>
+                        </>
+                      ) : null}
                     </dl>
                   </article>
                 ))}
@@ -429,6 +448,13 @@ export default async function StationPage({ params, searchParams }: { params: Pa
         <aside className="aside" aria-label="역 정보">
           <div className="panel">
             <h3>위치</h3>
+            {s.lines.some(
+              (l) => l.coord && !l.coord_borrowed && (l.coord.lat !== s.coord?.lat || l.coord.lng !== s.coord?.lng),
+            ) ? (
+              <p className="muted" style={{ fontSize: 'var(--kr-text-sm)' }}>
+                대표 위치입니다. 노선마다 위치가 다르면 [노선별] 카드에 적었습니다.
+              </p>
+            ) : null}
             {s.address_road || s.address_jibun ? (
               <dl className="kv">
                 {s.address_road ? (

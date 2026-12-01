@@ -118,6 +118,8 @@ export interface OsmSearch {
   /** 노선만: OSM 구성 선로 상태 */
   state?: 'operating' | 'construction' | 'proposed' | 'disused';
   offset?: number;
+  /** 목록: OSM 객체(기본) 또는 우리 데이터(2026-12-01 — 우리 개체를 OSM 연결 상태로 거른다) */
+  side?: 'ours';
 }
 const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
 const osmRuns = createRoute({
@@ -141,6 +143,7 @@ const osmRuns = createRoute({
         ? s.state
         : undefined,
     offset: typeof s.offset === 'number' && s.offset > 0 ? s.offset : undefined,
+    side: s.side === 'ours' ? 'ours' : undefined,
   }),
   component: OsmRuns,
 });

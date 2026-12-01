@@ -617,7 +617,7 @@ test('상세 [지도] 탭: 노선을 강조하고 둘레 역 그룹 목록에서
   await expect(page.getByTestId('entity-focus-map')).toBeVisible();
 });
 
-test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거장을 지도에서 찍어 역 그룹 좌표로 저장한다', async ({
+test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거장을 지도에서 찍어 정거장 좌표로 저장한다', async ({
   page,
 }) => {
   const api = process.env.E2E_API_URL;
@@ -642,6 +642,7 @@ test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거
     'station_name_ko',
     'station_kind',
     'station_geom',
+    'borrowed_from_id',
   ];
   const strip = (it: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(it).filter(([k]) => !SKIP.includes(k)));
@@ -669,13 +670,15 @@ test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거
   await row.getByTestId('lm-place-save').click();
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: '좌표를 저장했습니다' }).first()).toBeVisible();
   await expect(row.getByTestId('lm-place')).toHaveCount(0);
-  // 정거장 순서는 저장할 것이 없다(좌표는 역 그룹에 바로 저장)
+  // 정거장 순서는 저장할 것이 없다(좌표는 정거장에 바로 저장)
   await expect(page.getByTestId('lm-dirty')).toHaveCount(0);
 
+  const stopId = (await items()).find((x) => x.station_id === 'stn-e2e-noxy')!.id as string;
+  const ls = await (await page.request.get(`${api}/v1/admin/line_station/${stopId}`)).json();
+  expect(ls.data.coord_source).toBe('manual');
+  expect(Math.abs(ls.data.geom.lat - 37.46)).toBeLessThan(0.01);
+  expect(Math.abs(ls.data.geom.lng - 127.08)).toBeLessThan(0.01);
   const d = await (await page.request.get(`${api}/v1/admin/station/stn-e2e-noxy`)).json();
-  expect(d.data.coord_source).toBe('manual');
-  expect(Math.abs(d.data.geom.lat - 37.46)).toBeLessThan(0.01);
-  expect(Math.abs(d.data.geom.lng - 127.08)).toBeLessThan(0.01);
 
   // 정리: 정거장 빼고 역 그룹 삭제
   await put((await items()).filter((x) => x.station_id !== 'stn-e2e-noxy'));
@@ -723,15 +726,16 @@ test('지도 편집 [노선] → [정거장] 좌표 고치기: 정거장 표식�
   page,
 }) => {
   const api = process.env.E2E_API_URL;
-  const before = (await (await page.request.get(`${api}/v1/admin/station/stn-fx-e`)).json()).data as {
-    geom: { lat: number; lng: number };
+  // 0072: 좌표는 정거장에
+  const before = (await (await page.request.get(`${api}/v1/admin/line_station/ls-fx-two--fx-e`)).json()).derived as {
+    point: { lat: number; lng: number };
   };
   await page.goto('/map?tab=edit&target=line&line=line-fx-two');
   await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
   await waitMapReady(page, 'current-stations');
   await page.getByTestId('lm-fix-toggle').click();
   await expect(page.getByTestId('lm-fix-panel')).toBeVisible();
-  const mk = page.locator('[data-testid="lm-fix-marker"][data-station="stn-fx-e"]');
+  const mk = page.locator('[data-testid="lm-fix-marker"][data-stop="ls-fx-two--fx-e"]');
   await expect(mk).toBeVisible();
   const box = (await mk.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -747,14 +751,16 @@ test('지도 편집 [노선] → [정거장] 좌표 고치기: 정거장 표식�
   await expect(page.getByTestId('lm-fix-save')).toBeDisabled();
   await page.getByLabel('좌표 출처').selectOption('manual');
   await page.getByTestId('lm-fix-save').click();
-  await expect(toast(page, '역 그룹 좌표 1곳을 저장했습니다')).toBeVisible();
+  await expect(toast(page, '정거장 좌표 1곳을 저장했습니다')).toBeVisible();
   await expect(page.getByTestId('lm-fix-row')).toHaveCount(0);
-  const after = (await (await page.request.get(`${api}/v1/admin/station/stn-fx-e`)).json()).data as {
+  const after = (await (await page.request.get(`${api}/v1/admin/line_station/ls-fx-two--fx-e`)).json()).data as {
     geom: { lat: number; lng: number };
     coord_source: string;
+    coord_same_as_id: string | null;
   };
   expect(after.coord_source).toBe('manual');
-  expect(after.geom).not.toEqual(before.geom);
+  expect(after.coord_same_as_id).toBeNull();
+  expect(after.geom).not.toEqual(before.point);
 });
 
 test('상세 [지도] 탭: OSM 선로가 없는 노선도 표시 선형(자체 선형·OSM 계획 선로)으로 그린다', async ({ page }) => {

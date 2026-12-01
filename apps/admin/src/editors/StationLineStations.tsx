@@ -1,4 +1,4 @@
-/** 역 그룹 상세 [노선별] 탭(FR-ADM-051): 이 역 그룹에 속한 정거장 카드(운영기관·코레일 정거장 등급·관리역 포함) + 계산된 상태(읽기 전용) */
+/** 역 그룹 상세 [노선별] 탭(FR-ADM-051): 이 역 그룹에 속한 정거장 카드(운영기관·코레일 정거장 등급·관리역·위치·주소 — 0072) + 계산된 상태(읽기 전용) */
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { codeLabel, formatFuzzy, isCode, type FuzzyDate } from '@k-raildex/contracts';
@@ -81,6 +81,9 @@ function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
   const mgr = useLabel('line_station', mgrId);
   const ext = (data.external_refs as { system: string; code: string }[] | undefined) ?? [];
   const geom = data.geom as { lat: number; lng: number } | null;
+  // 0072: 정거장 위치(자기 좌표 또는 빌린 좌표)·주소는 계산값
+  const pt = (derived.point as { lat: number; lng: number } | null | undefined) ?? null;
+  const borrowed = (derived.borrowed_from_id as string | null | undefined) ?? null;
   return (
     <Card className="p-4 text-sm" data-testid="line-station-card">
       <div className="mb-2 flex items-center gap-2">
@@ -137,8 +140,21 @@ function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
         </dd>
         <dt className="text-fg-muted">외부 코드</dt>
         <dd>{ext.length ? ext.map((e) => `${e.system}:${e.code}`).join(', ') : '-'}</dd>
-        <dt className="text-fg-muted">승강장 좌표</dt>
-        <dd>{geom ? `${geom.lat.toFixed(5)}, ${geom.lng.toFixed(5)}` : '-'}</dd>
+        <dt className="text-fg-muted">좌표</dt>
+        <dd data-testid="ls-coord">
+          {pt ? `${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}` : <span className="text-warn">없음</span>}
+          {borrowed ? (
+            <span className="text-fg-muted"> (같은 역 그룹 정거장 {borrowed} 에서 빌림)</span>
+          ) : geom && derived.coord_basis ? (
+            <span className="text-fg-muted"> (근사)</span>
+          ) : null}
+        </dd>
+        <dt className="text-fg-muted">주소</dt>
+        <dd>
+          {[derived.address_road, derived.address_jibun].filter(Boolean).join(' · ') || (
+            <span className="text-fg-muted">-</span>
+          )}
+        </dd>
       </dl>
     </Card>
   );

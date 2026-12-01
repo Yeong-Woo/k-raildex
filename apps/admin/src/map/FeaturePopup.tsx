@@ -79,12 +79,18 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
       api<{
         data: {
           name_en: string | null;
-          address_road: string | null;
-          address_jibun: string | null;
-          coord_source: string | null;
           grade: string | null;
         };
-        derived: { status?: string; opened?: FuzzyDate | null; closed?: FuzzyDate | null; line_count?: number };
+        // 0072: 주소·좌표 출처는 대표 정거장 값(derived)
+        derived: {
+          status?: string;
+          opened?: FuzzyDate | null;
+          closed?: FuzzyDate | null;
+          line_count?: number;
+          address_road?: string | null;
+          address_jibun?: string | null;
+          coord_source?: string | null;
+        };
       }>(`/v1/admin/station/${encodeURIComponent(id)}`),
   });
   const lineIds = arr(props.line_ids);
@@ -94,7 +100,7 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
       ? '선로 위로 옮긴 근사 위치'
       : props.approximate === true || props.approximate === 'true'
         ? '근사 위치'
-        : label('coordSource', st.data?.data.coord_source);
+        : label('coordSource', st.data?.derived.coord_source ?? null);
   return (
     <>
       <div className="text-sm font-semibold">
@@ -128,8 +134,8 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
       </Row>
       <Row k="개통">{st.data?.derived.opened ? formatFuzzy(st.data.derived.opened) : null}</Row>
       <Row k="폐지">{st.data?.derived.closed ? formatFuzzy(st.data.derived.closed) : null}</Row>
-      <Row k="도로명주소">{st.data?.data.address_road}</Row>
-      <Row k="지번주소">{st.data?.data.address_jibun}</Row>
+      <Row k="도로명주소">{st.data?.derived.address_road}</Row>
+      <Row k="지번주소">{st.data?.derived.address_jibun}</Row>
       <Row k="좌표">{coord}</Row>
       <div className="text-[11px] text-fg-muted">{id}</div>
       <EditLink type="station" id={id} text="역 편집" />
