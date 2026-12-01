@@ -214,6 +214,13 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       founded: f('설립', W.fuzzy, 'dates'),
       ended: f('종료', W.fuzzy, 'dates'),
       homepage: f('누리집', W.url, 'detail'),
+      // 0075: 열차번호 키의 메모·관계(전용 편집기 전까지 JSON)
+      train_notes: f('열차 메모', W.json, 'detail', {
+        help: '[{train_no, kind(note·first_run·last_run), date, text, source_id}] — 열차는 운영기관 + 열차번호 키(ST-14)',
+      }),
+      train_relations: f('열차 관계', W.json, 'detail', {
+        help: '[{train_no, related_train_no, kind(coupled·split·merge), valid_from, valid_to, source_id, note}] — 출처로 확인된 것만(ST-9)',
+      }),
       ...recFields,
     },
   },
@@ -380,6 +387,15 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       description: f('설명', W.md, 'detail'),
       lines: f('지나는 노선(순서)', { kind: 'refs', target: 'line' }, 'relations'),
       stop_patterns: f('정차 패턴', editor('stop_patterns'), 'relations'),
+      up_line_station_id: f('상행 방면 정거장', ref('line_station'), 'relations', {
+        help: '이 계통의 "상행"이 향하는 끝(1호선 = 연천). 비면 자료의 방향(ST-26)',
+      }),
+      source_routes: f('자료 대응표', W.json, 'relations', {
+        help: '[{dataset_key, source_code, label, note}] — 자료의 노선코드·시트 → 이 계통(ST-15)',
+      }),
+      route_labels: f('운행구간 이름', W.json, 'relations', {
+        help: '[{direction, origin_station_id, dest_station_id, run_type, path_key, name_ko}] — 계산 운행구간에 붙는 이름(ST-16)',
+      }),
       ...recFields,
     },
   },
@@ -491,7 +507,8 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       number_to: f('번호 끝', W.int, 'basic'),
       digits: f('자릿수', W.int, 'basic'),
       group: f('묶음', code('rsrGroup'), 'class'),
-      model: f('형식', W.text, 'class'),
+      model: f('형식(원문)', W.text, 'class'),
+      model_id: f('차량 형식', ref('rolling_stock_model'), 'class'),
       train_class_id: f('열차 등급', ref('train_class'), 'class'),
       number_rule: f('번호 규칙', W.textarea, 'detail'),
       status: f('상태', code('rsrStatus'), 'class'),
@@ -508,6 +525,23 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       note: f('메모', W.textarea, 'memo'),
       service_ids: f('운행 계통', refs('service'), 'relations'),
       line_ids: f('노선', refs('line'), 'relations'),
+      ...recFields,
+    },
+  },
+  rolling_stock_model: {
+    label: '차량 형식',
+    titleField: 'name_ko',
+    listColumns: ['id', 'name_ko', 'operator_id', 'train_class_id', 'status'],
+    groups: STD_GROUPS,
+    fields: {
+      ...idField('rsm-<슬러그>'),
+      ...nameFields(false),
+      operator_id: f('운영기관', ref('operator'), 'basic'),
+      train_class_id: f('주 등급', ref('train_class'), 'class'),
+      status: f('상태', code('trainClassStatus'), 'class'),
+      introduced: f('도입', W.fuzzy, 'dates'),
+      max_speed_kmh: f('최고 속도(km/h)', W.int, 'detail'),
+      description: f('설명', W.md, 'detail'),
       ...recFields,
     },
   },

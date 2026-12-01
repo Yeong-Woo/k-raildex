@@ -105,6 +105,7 @@ export function transformRollingStock(
   const f = r.formation;
   return {
     id: r.id,
+    model_id: null,
     operator_id: op,
     series: r.series,
     number_prefix: r.number_prefix ?? null,

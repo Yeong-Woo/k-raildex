@@ -154,6 +154,9 @@ export function transformService(
   return {
     id: s.id,
     ...(nameCols(s.name) as Names),
+    up_line_station_id: null,
+    source_routes: [],
+    route_labels: [],
     kind: s.kind as ServiceCreate['kind'],
     train_class_id: s.train_class_id ?? null,
     status: s.status as ServiceCreate['status'],

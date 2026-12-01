@@ -9,6 +9,7 @@ import { refArea, refRegion } from './reference';
 import { service, trainClass } from './service';
 import { document, source } from './source';
 import { entity } from './system';
+import { rollingStockModel } from './train';
 
 const sourceIdRequired = () =>
   text('source_id')
@@ -126,6 +127,8 @@ export const rollingStockRange = pgTable('rolling_stock_range', {
   note: text('note'),
   ...rec(),
   ...meta(),
+  /** 차량 형식(0075) */
+  modelId: text('model_id').references(() => rollingStockModel.id, { onUpdate: 'cascade' }),
 });
 
 export const rollingStockRangeService = pgTable(

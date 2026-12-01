@@ -37,6 +37,7 @@ export const codes = {
     glossary_term: { ko: '용어' },
     facility: { ko: '시설' },
     source_group: { ko: '출처 계열' },
+    rolling_stock_model: { ko: '차량 형식' },
   }),
   status: table({
     operating: { ko: '운영 중' },
@@ -142,6 +143,50 @@ export const codes = {
     express: { ko: '급행' },
     rapid: { ko: '쾌속' },
     limited: { ko: '특정 정차' },
+    through: { ko: '직통' },
+  }),
+  /** 운행유형(0075 — 열차 운행·운행구간, 자료의 일반·급행·쾌속·특급·직통). 정차 패턴 유형과 같은 값 */
+  runType: table({
+    local: { ko: '일반', desc: '각 역 정차(완행)' },
+    express: { ko: '급행' },
+    rapid: { ko: '쾌속' },
+    limited: { ko: '특급', desc: '특정 역만 정차(1호선 특급 등)' },
+    through: { ko: '직통' },
+  }),
+  /** 공휴일 판정(0075, ST-4). 요일 비트와 함께 trips_on(날짜)이 쓴다 */
+  holidayRule: table({
+    as_sunday: { ko: '공휴일은 일요일로', desc: '기본 — 휴일 다이아(평일 열차는 공휴일에 안 다님)' },
+    also: { ko: '공휴일에도 운행', desc: '"토요일+공휴일"처럼 요일과 별도로 공휴일에 운행' },
+    skip: { ko: '공휴일 운휴' },
+    ignore: { ko: '요일대로만', desc: '공휴일과 무관(매일 운행 열차 등)' },
+  }),
+  /** 특수일(0075): 명절 연휴 등 공휴일 달력의 festival 날짜에만 다니는 열차 */
+  specialDay: table({
+    festival: { ko: '명절' },
+  }),
+  /** 공휴일 종류(0075 holiday, ST-11) */
+  holidayKind: table({
+    public: { ko: '공휴일' },
+    substitute: { ko: '대체공휴일' },
+    temporary: { ko: '임시공휴일' },
+    festival: { ko: '명절 연휴', desc: '설·추석 연휴(명절 특별 수송 기간 판정용)' },
+  }),
+  /** 시간표 판 시작일 근거(0075, ST-19) */
+  editionValidBasis: table({
+    revision: { ko: '개정일' },
+    data_as_of: { ko: '데이터 기준일', desc: '개정일을 밝히지 않은 자료 — 기준일 기준으로 표시' },
+  }),
+  /** 열차 메모 종류(0075, 운영기관 하위 — 열차번호 키) */
+  trainNoteKind: table({
+    note: { ko: '메모' },
+    first_run: { ko: '첫 운행' },
+    last_run: { ko: '마지막 운행' },
+  }),
+  /** 열차 관계(0075, ST-9 — 출처로 확인된 것만) */
+  trainRelationKind: table({
+    coupled: { ko: '중련' },
+    split: { ko: '분할' },
+    merge: { ko: '병결' },
   }),
   trainClassTier: table({
     high_speed: { ko: '고속' },

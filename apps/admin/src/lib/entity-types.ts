@@ -11,6 +11,6 @@ export const fromSlug = (s: string): EntityType | null => {
 export const NAV_GROUPS: { label: string; types: EntityType[] }[] = [
   { label: '망', types: ['station', 'line_station', 'line', 'service', 'train_class', 'facility'] },
   { label: '계획', types: ['plan_program', 'plan', 'transfer_center'] },
-  { label: '연표·번호', types: ['event', 'train_number_range', 'rolling_stock_range'] },
+  { label: '연표·번호', types: ['event', 'train_number_range', 'rolling_stock_range', 'rolling_stock_model'] },
   { label: '기타', types: ['operator', 'source_group', 'source', 'route_map', 'glossary_term'] },
 ];

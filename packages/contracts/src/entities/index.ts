@@ -12,6 +12,11 @@ import { OperatorCreateSchema, OperatorReadSchema, OperatorUpdateSchema } from '
 import { PlanCreateSchema, PlanReadSchema, PlanUpdateSchema } from './plan';
 import { PlanProgramCreateSchema, PlanProgramReadSchema, PlanProgramUpdateSchema } from './plan-program';
 import {
+  RollingStockModelCreateSchema,
+  RollingStockModelReadSchema,
+  RollingStockModelUpdateSchema,
+} from './rolling-stock-model';
+import {
   RollingStockRangeCreateSchema,
   RollingStockRangeReadSchema,
   RollingStockRangeUpdateSchema,
@@ -78,6 +83,7 @@ export * from './transfer-center';
 export * from './route-map';
 export * from './glossary-term';
 export * from './facility';
+export * from './rolling-stock-model';
 export * from './document';
 export * from './timetable';
 
@@ -112,6 +118,11 @@ export const entityContracts = {
   glossary_term: { create: GlossaryTermCreateSchema, update: GlossaryTermUpdateSchema, read: GlossaryTermReadSchema },
   facility: { create: FacilityCreateSchema, update: FacilityUpdateSchema, read: FacilityReadSchema },
   source_group: { create: SourceGroupCreateSchema, update: SourceGroupUpdateSchema, read: SourceGroupReadSchema },
+  rolling_stock_model: {
+    create: RollingStockModelCreateSchema,
+    update: RollingStockModelUpdateSchema,
+    read: RollingStockModelReadSchema,
+  },
 } as const satisfies Record<EntityType, ContractSet>;
 
 export type EntityContracts = typeof entityContracts;

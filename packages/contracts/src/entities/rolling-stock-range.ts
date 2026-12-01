@@ -24,6 +24,8 @@ const shape = {
   digits: z.number().int().positive(),
   group: z.enum(codes.rsrGroup.values),
   model: optText(),
+  /** 차량 형식(0075) — model 은 원문 문자열로 남긴다 */
+  model_id: nullish(idSchema('rolling_stock_model')),
   train_class_id: nullish(idSchema('train_class')),
   number_rule: optText(),
   status: z.enum(codes.rsrStatus.values),

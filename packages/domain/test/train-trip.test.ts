@@ -1,0 +1,207 @@
+/** 운행 계통 재설계(0075, ST-1~ST-27): 차량 형식·계통 대응표·운행구간 이름·열차 메모(적용기) + 열차 운행 뷰(기계적 데이터) */
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import { freshDb, type FreshDb } from '@k-raildex/db/testing';
+import { applyChangeset, ensureServiceUser, fixtureOps, readEntity, type Op } from '../src';
+
+let fx: FreshDb;
+let db: pg.Client;
+let author: string;
+const apply = (ops: Op[]) => applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops });
+const src = [{ source_id: 'src-fixture-notice' }];
+
+beforeAll(async () => {
+  fx = await freshDb();
+  db = fx.client;
+  author = await ensureServiceUser(db, 'system', 'test');
+  await applyChangeset(db, { title: '픽스처', origin: 'legacy_migration', author_id: author, ops: fixtureOps() });
+});
+afterAll(async () => fx?.close());
+
+describe('사실(도메인 적용기)', () => {
+  it('차량 형식을 만들고 계통에 상행 방면·대응표·운행구간 이름, 운영기관에 열차 메모·관계를 둔다', async () => {
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'rolling_stock_model',
+        data: {
+          id: 'rsm-fx-emu',
+          name_ko: '시험 전동차',
+          operator_id: 'op-fx-metro',
+          checked_at: '2026-12-01',
+          sources: src,
+        },
+      },
+      {
+        op: 'update',
+        entity_type: 'service',
+        id: 'svc-fx-one',
+        data: {
+          up_line_station_id: 'ls-fx-one--fx-c',
+          source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1', label: '시험선' }],
+          route_labels: [
+            {
+              direction: 'up',
+              origin_station_id: 'stn-fx-a',
+              dest_station_id: 'stn-fx-c',
+              run_type: 'express',
+              name_ko: '씨행 급행',
+            },
+          ],
+        },
+      },
+      {
+        op: 'update',
+        entity_type: 'operator',
+        id: 'op-fx-metro',
+        data: {
+          train_notes: [
+            {
+              train_no: '101',
+              kind: 'first_run',
+              date: { value: '2026-11-01', precision: 'day' },
+              text: '첫 운행',
+              source_id: 'src-fixture-notice',
+            },
+          ],
+          train_relations: [
+            { train_no: '101', related_train_no: '9101', kind: 'coupled', source_id: 'src-fixture-notice' },
+          ],
+        },
+      },
+    ]);
+    expect(await readEntity(db, 'rolling_stock_model', 'rsm-fx-emu')).toMatchObject({
+      name_ko: '시험 전동차',
+      status: 'active',
+    });
+    const svc = await readEntity(db, 'service', 'svc-fx-one');
+    expect(svc).toMatchObject({
+      up_line_station_id: 'ls-fx-one--fx-c',
+      source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1', label: '시험선' }],
+      route_labels: [{ direction: 'up', run_type: 'express', path_key: '', name_ko: '씨행 급행' }],
+    });
+    const op = await readEntity(db, 'operator', 'op-fx-metro');
+    expect(op).toMatchObject({
+      train_notes: [{ train_no: '101', kind: 'first_run', text: '첫 운행' }],
+      train_relations: [{ train_no: '101', related_train_no: '9101', kind: 'coupled' }],
+    });
+  });
+
+  it('같은 자료 키를 두 계통에 둘 수 없다', async () => {
+    await expect(
+      apply([
+        {
+          op: 'create',
+          entity_type: 'service',
+          data: {
+            id: 'svc-fx-dup',
+            name_ko: '겹침',
+            kind: 'metro',
+            status: 'operating',
+            source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1' }],
+            checked_at: '2026-12-01',
+            sources: src,
+          },
+        },
+      ]),
+    ).rejects.toThrow();
+  });
+});
+
+describe('기계적 데이터: 판·열차 운행 뷰', () => {
+  beforeAll(async () => {
+    await db.query(
+      `INSERT INTO timetable_edition (id, operator_id, scope, valid_from, valid_basis, title, source_id)
+       VALUES ('tte-fx-old', 'op-fx-metro', 'fx_metro', '2020-01-01', 'data_as_of', '옛 판', 'src-fixture-notice'),
+              ('tte-fx-now', 'op-fx-metro', 'fx_metro', '2026-01-01', 'revision', '현재 판', 'src-fixture-notice')`,
+    );
+    await db.query(`UPDATE timetable_edition SET valid_to = '2025-12-31' WHERE id = 'tte-fx-old'`);
+    const trip = async (edition: string, no: string, days: number, rule: string, stops: [string, number][]) => {
+      const { rows } = await db.query<{ id: number }>(
+        `INSERT INTO train_trip (edition_id, operator_id, train_no, service_id, run_type, days, holiday_rule, days_raw)
+         VALUES ($1, 'op-fx-metro', $2, 'svc-fx-one', 'express', $3, $4, '시험') RETURNING id`,
+        [edition, no, days, rule],
+      );
+      for (const [i, [ls, sec]] of stops.entries())
+        await db.query(
+          `INSERT INTO train_trip_stop (trip_id, seq, line_station_id, raw_name, arr_sec, dep_sec) VALUES ($1, $2, $3, $3, $4, $4)`,
+          [rows[0]!.id, i + 1, ls, sec],
+        );
+      return rows[0]!.id;
+    };
+    // 101·9101: 같은 정차·시각(중련 후보), 평일만(공휴일 = 일요일). 103: 반대 방향, 매일·공휴일에도
+    await trip('tte-fx-now', '101', 31, 'as_sunday', [
+      ['ls-fx-one--fx-a', 21600],
+      ['ls-fx-one--fx-c', 22200],
+    ]);
+    await trip('tte-fx-now', '9101', 31, 'as_sunday', [
+      ['ls-fx-one--fx-a', 21600],
+      ['ls-fx-one--fx-c', 22200],
+    ]);
+    await trip('tte-fx-now', '103', 127, 'also', [
+      ['ls-fx-one--fx-c', 25200],
+      ['ls-fx-one--fx-a', 25800],
+    ]);
+    await trip('tte-fx-old', '101', 31, 'as_sunday', [
+      ['ls-fx-one--fx-a', 3600],
+      ['ls-fx-one--fx-c', 4200],
+    ]);
+    await db.query(
+      `INSERT INTO holiday (day, name, kind, source_id) VALUES ('2026-12-25', '기독탄신일', 'public', 'src-fixture-notice')`,
+    );
+  });
+
+  it('계통 방향은 상행 방면 정거장으로 정하고 운행구간은 현재 판만 묶어 이름을 붙인다', async () => {
+    const { rows } = await db.query(
+      `SELECT direction, origin_station_id, dest_station_id, run_type, trip_count, label_ko
+         FROM v_service_route WHERE service_id = 'svc-fx-one' ORDER BY direction`,
+    );
+    expect(rows).toEqual([
+      {
+        direction: 'down',
+        origin_station_id: 'stn-fx-c',
+        dest_station_id: 'stn-fx-a',
+        run_type: 'express',
+        trip_count: 1,
+        label_ko: null,
+      },
+      {
+        direction: 'up',
+        origin_station_id: 'stn-fx-a',
+        dest_station_id: 'stn-fx-c',
+        run_type: 'express',
+        trip_count: 2,
+        label_ko: '씨행 급행',
+      },
+    ]);
+  });
+
+  it('날짜로 다니는 열차: 평일 · 공휴일(일요일로 봄) · 토요일 · 옛 판', async () => {
+    const nos = async (d: string) =>
+      (
+        await db.query<{ train_no: string }>(
+          `SELECT t.train_no FROM train_trip t WHERE t.id IN (SELECT trips_on($1::date)) ORDER BY t.train_no`,
+          [d],
+        )
+      ).rows.map((r) => r.train_no);
+    expect(await nos('2026-12-24')).toEqual(['101', '103', '9101']); // 목요일
+    expect(await nos('2026-12-25')).toEqual(['103']); // 공휴일(금)
+    expect(await nos('2026-12-26')).toEqual(['103']); // 토요일
+    expect(await nos('2025-06-02')).toEqual(['101']); // 옛 판(월)
+  });
+
+  it('중련 후보는 같은 판·같은 정차 시각의 열차 쌍', async () => {
+    const { rows } = await db.query(`SELECT train_no, other_train_no FROM v_trip_coupling_candidate`);
+    expect(rows).toEqual([{ train_no: '101', other_train_no: '9101' }]);
+  });
+
+  it('시간표 표의 정차 시각은 초 단위, 출발이 도착보다 앞설 수 없다', async () => {
+    const { rows } = await db.query<{ id: number }>(`SELECT id FROM train_trip WHERE train_no = '103'`);
+    await expect(
+      db.query(
+        `INSERT INTO train_trip_stop (trip_id, seq, raw_name, arr_sec, dep_sec) VALUES ($1, 9, '시험', 100, 50)`,
+        [rows[0]!.id],
+      ),
+    ).rejects.toThrow();
+  });
+});

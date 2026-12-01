@@ -129,6 +129,8 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
       continue;
     }
     operators.push({
+      train_notes: [],
+      train_relations: [],
       id: def.id,
       name_ko: def.name_ko,
       name_en: null,

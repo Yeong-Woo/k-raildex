@@ -30,6 +30,8 @@ export const service = pgTable('service', {
   description: text('description'),
   ...rec(),
   ...meta(),
+  /** 상행 방면 정거장(0075, ST-26) */
+  upLineStationId: text('up_line_station_id').references(() => lineStation.id, { onUpdate: 'cascade' }),
 });
 
 export const serviceLine = pgTable(

@@ -59,7 +59,17 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     [{ field: 'documents', table: 'source_document', fk: 'source_id', kind: 'objects', orderBy: 'document_id' }],
     true, // REC 열(reviewed_at 등)이 있다. 출처 ≥1 요구는 없음(DB entity_table.curated = false)
   ),
-  operator: spec('operator'),
+  // 0075: 열차번호 키의 메모·관계(열차는 개체가 아님, ST-14)
+  operator: spec('operator', [
+    { field: 'train_notes', table: 'operator_train_note', fk: 'operator_id', kind: 'objects', orderColumn: 'ord' },
+    {
+      field: 'train_relations',
+      table: 'operator_train_relation',
+      fk: 'operator_id',
+      kind: 'objects',
+      orderColumn: 'ord',
+    },
+  ]),
   station: spec('station'),
   // 0072: 정거장 OSM 대응(옛 역 그룹 station_osm_map)
   line_station: spec(
@@ -92,6 +102,9 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
       orderColumn: 'seq',
     },
     // stop_patterns 는 2단(stop_pattern + stop_pattern_stop)이라 적용기·읽기에서 따로 처리한다
+    // 0075: 계통 대응표·운행구간 이름 보정
+    { field: 'source_routes', table: 'service_source_route', fk: 'service_id', kind: 'objects', orderColumn: 'ord' },
+    { field: 'route_labels', table: 'service_route_label', fk: 'service_id', kind: 'objects', orderColumn: 'ord' },
   ]),
   plan_program: spec('plan_program', [
     { field: 'notices', table: 'plan_program_notice', fk: 'program_id', kind: 'objects', orderColumn: 'seq' },
@@ -210,6 +223,7 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
   route_map: spec('route_map'),
   glossary_term: spec('glossary_term'),
   source_group: spec('source_group', [], true),
+  rolling_stock_model: spec('rolling_stock_model'),
   facility: spec('facility', [
     { field: 'lines', table: 'facility_line', fk: 'facility_id', kind: 'objects', orderColumn: 'ord' },
     { field: 'osm_map', table: 'facility_osm_map', fk: 'facility_id', kind: 'single' },

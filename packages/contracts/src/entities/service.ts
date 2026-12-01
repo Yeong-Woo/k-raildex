@@ -28,6 +28,32 @@ export const stopPatternSchema = z
   .strict();
 export type StopPattern = z.infer<typeof stopPatternSchema>;
 
+/** 계통 대응표 service_source_route(0075, ST-15): 자료의 노선코드·시트 → 이 계통 */
+export const serviceSourceRouteSchema = z
+  .object({
+    dataset_key: z.string().min(1),
+    source_code: z.string().min(1),
+    label: optText(),
+    note: optText(),
+  })
+  .strict();
+export type ServiceSourceRoute = z.infer<typeof serviceSourceRouteSchema>;
+
+/** 운행구간 이름 보정 service_route_label(0075, ST-2·ST-16): 계산 운행구간 키 → 이름("광운대행 급행") */
+export const serviceRouteLabelSchema = z
+  .object({
+    direction: z.enum(codes.direction.values),
+    origin_station_id: idSchema('station'),
+    dest_station_id: idSchema('station'),
+    run_type: z.enum(codes.runType.values),
+    path_key: z.string().default(''),
+    name_ko: z.string().min(1),
+    name_en: optText(),
+    note: optText(),
+  })
+  .strict();
+export type ServiceRouteLabel = z.infer<typeof serviceRouteLabelSchema>;
+
 const shape = {
   id: idSchema('service'),
   ...nameFields,
@@ -39,15 +65,27 @@ const shape = {
   closed: optFuzzy(),
   successor_id: nullish(idSchema('service')),
   description: optText(),
+  /** 상행 방면 정거장(0075, ST-26): 이 계통의 "상행"이 향하는 끝. 비면 자료의 방향 */
+  up_line_station_id: nullish(idSchema('line_station')),
   ...curatedFields,
   /** 소속 노선 id 순서(service_line.seq = 순서) */
   lines: z.array(idSchema('line')).default([]),
   stop_patterns: z.array(stopPatternSchema).default([]),
+  source_routes: z.array(serviceSourceRouteSchema).default([]),
+  route_labels: z.array(serviceRouteLabelSchema).default([]),
 };
 
 const contract = defineContract(shape, recReadFields, (row, ctx) => {
   checkUnique(row, ctx, 'lines');
   checkUnique(row, ctx, 'stop_patterns', keyBy('code'));
+  checkUnique(row, ctx, 'source_routes', (r) => {
+    const x = r as ServiceSourceRoute;
+    return `${x.dataset_key}|${x.source_code}`;
+  });
+  checkUnique(row, ctx, 'route_labels', (r) => {
+    const x = r as ServiceRouteLabel;
+    return [x.direction, x.origin_station_id, x.dest_station_id, x.run_type, x.path_key].join('|');
+  });
 });
 
 export const ServiceCreateSchema = contract.create;

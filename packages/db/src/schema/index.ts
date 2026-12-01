@@ -9,6 +9,7 @@ export * from './service';
 export * from './plan';
 export * from './misc';
 export * from './timetable';
+export * from './train';
 export * from './osm';
 export * from './ingest';
 export * from './types';
