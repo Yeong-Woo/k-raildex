@@ -124,8 +124,9 @@ describe('접미사·표시 이름 SQL 함수 = TS 구현', () => {
       expect(rows[0]!.f).toBe(displayNameFull(base, full, suffix as '역'));
     }
     expect(displayName('서대전역', '역')).toBe('서대전역');
-    expect(displayName('해운대(구)', '역')).toBe('해운대역(구)');
-    expect(displayName('옛길(구)', '신호장')).toBe('옛길신호장(구)');
+    expect(displayName('해운대(구)', '역')).toBe('(구)해운대역');
+    expect(displayName('옛길(구)', '신호장')).toBe('(구)옛길신호장');
+    expect(displayName('방림(양림역사문화마을)', '역')).toBe('방림역(양림역사문화마을)');
     expect(displayName('114정거장 (장지1교)', '역')).toBe('114정거장 (장지1교)');
     expect(displayName('SB08 (화서동)', '역')).toBe('SB08 (화서동)');
     expect(displayNameFull('대사', '대사(충남대병원)', '역')).toBe('대사역(충남대병원)');

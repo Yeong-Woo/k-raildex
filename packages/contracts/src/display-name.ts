@@ -41,19 +41,24 @@ export function stationNameSuffix(
 
 const TAIL_PAREN = /^(.*?)(\s*\([^()]*\))$/;
 const PROVISIONAL_CODE = /^[A-Z]{1,3}[0-9]+$/;
+const OLD_MARK = /\s*\(구\)$/;
 
 /**
  * 표시 이름 = 저장 이름 + 접미사(0069·0070).
- * - 끝의 괄호(옛 역 "(구)"·부역명) 앞에 끼운다: 해운대(구) → 해운대역(구)
+ * - 옛 역 구분 "(구)"는 앞으로 뺀다: 해운대(구) → (구)해운대역(0071)
+ * - 끝의 다른 괄호(부역명) 앞에 끼운다: 방림(양림역사문화마을) → 방림역(양림역사문화마을)
  * - "역"은 이미 "역"으로 끝나는 이름(노면전차 "서대전역")·임시 이름(계획 정거장 번호 "114정거장", 부호 "SB08")에 붙이지 않는다
  */
 export function displayName(base: string, suffix: StopNameSuffix): string {
   if (!base) return base;
-  const m = TAIL_PAREN.exec(base);
-  const core = m ? m[1]! : base;
+  // 옛 역 구분 "(구)"는 앞으로(0071): 해운대(구) → (구)해운대역
+  const old = OLD_MARK.test(base);
+  const b = old ? base.replace(OLD_MARK, '') : base;
+  const m = TAIL_PAREN.exec(b);
+  const core = m ? m[1]! : b;
   const tail = m ? m[2]! : '';
-  if (suffix === '역' && (core.endsWith('역') || core.includes('정거장') || PROVISIONAL_CODE.test(core))) return base;
-  return core + suffix + tail;
+  const keep = suffix === '역' && (core.endsWith('역') || core.includes('정거장') || PROVISIONAL_CODE.test(core));
+  return (old ? '(구)' : '') + (keep ? b : core + suffix + tail);
 }
 
 /** 부역명 병기 정식 이름(name_full)에 접미사 끼우기: "대사(충남대병원)" → "대사역(충남대병원)" */
