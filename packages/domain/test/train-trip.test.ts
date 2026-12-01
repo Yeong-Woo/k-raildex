@@ -148,7 +148,7 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
       ['ls-fx-one--fx-a', 3600],
       ['ls-fx-one--fx-c', 4200],
     ]);
-    // 접속역을 지나는 열차: 시험선(씨 → 에이) → 둘째 선(에이 → 이) — 경로 = line-fx-one > stn-fx-a > line-fx-two
+    // 노선을 바꾸는 열차: 시험선 씨 → 둘째 선 이 — 경로 = line-fx-one > (씨~이 사이) > line-fx-two
     await trip('tte-fx-now', '105', 31, [
       ['ls-fx-one--fx-c', 30000],
       ['ls-fx-two--fx-e', 30600],
@@ -199,16 +199,21 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
     expect(rows).toEqual([{ trip_count: 1, weekday_trip_count: 1, saturday_trip_count: 1, holiday_trip_count: 1 }]);
   });
 
-  it('운행 경로: 같은 노선은 그 노선, 다른 노선은 접속역에서 잇는다(ST-31)', async () => {
+  it('운행 경로 = 정차역 노선 순서, 바뀌는 자리는 앞뒤 정차역(0078 — 분기점에 역이 없어도 됨)', async () => {
     const { rows } = await db.query(
-      `SELECT t.train_no, p.path_key, p.path_unknown FROM mv_trip_path p JOIN train_trip t ON t.id = p.trip_id
+      `SELECT t.train_no, p.path_key, p.change_from_station_ids, p.change_to_station_ids FROM mv_trip_path p JOIN train_trip t ON t.id = p.trip_id
         WHERE t.edition_id = 'tte-fx-now' ORDER BY t.train_no`,
     );
     expect(rows).toEqual([
-      { train_no: '101', path_key: 'line-fx-one', path_unknown: false },
-      { train_no: '103', path_key: 'line-fx-one', path_unknown: false },
-      { train_no: '105', path_key: 'line-fx-one>stn-fx-a>line-fx-two', path_unknown: false },
-      { train_no: '9101', path_key: 'line-fx-one', path_unknown: false },
+      { train_no: '101', path_key: 'line-fx-one', change_from_station_ids: [], change_to_station_ids: [] },
+      { train_no: '103', path_key: 'line-fx-one', change_from_station_ids: [], change_to_station_ids: [] },
+      {
+        train_no: '105',
+        path_key: 'line-fx-one>stn-fx-c~stn-fx-e>line-fx-two',
+        change_from_station_ids: ['stn-fx-c'],
+        change_to_station_ids: ['stn-fx-e'],
+      },
+      { train_no: '9101', path_key: 'line-fx-one', change_from_station_ids: [], change_to_station_ids: [] },
     ]);
   });
 

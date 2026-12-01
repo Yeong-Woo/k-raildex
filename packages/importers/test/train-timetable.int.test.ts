@@ -176,10 +176,10 @@ describe('train-timetable 수집기(DB)', () => {
     ]);
     const run = await q(`SELECT task, status FROM ingest.run WHERE id = $1`, [r.runId]);
     expect(run).toEqual([{ task: 'train-timetable', status: 'done' }]);
-    const path = await q<{ path_key: string; path_unknown: boolean }>(
-      `SELECT p.path_key, p.path_unknown FROM mv_trip_path p JOIN train_trip t ON t.id = p.trip_id WHERE t.train_no = 'K101'`,
+    const path = await q<{ path_key: string }>(
+      `SELECT p.path_key FROM mv_trip_path p JOIN train_trip t ON t.id = p.trip_id WHERE t.train_no = 'K101'`,
     );
-    expect(path).toEqual([{ path_key: 'line-fx-one', path_unknown: false }]);
+    expect(path).toEqual([{ path_key: 'line-fx-one' }]);
     const routes = await q<{
       origin_station_id: string;
       dest_station_id: string;

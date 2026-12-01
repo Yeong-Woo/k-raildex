@@ -265,11 +265,13 @@ export async function publicTrain(db: Queryable, operator: string, trainNo: stri
           [ids],
         ),
         db.query<Row & { trip_id: string }>(
-          `SELECT p.trip_id::text AS trip_id, p.path_key, coalesce(p.path_unknown, false) AS path_unknown,
+          `SELECT p.trip_id::text AS trip_id, p.path_key,
                   ${LINES_JSON('p.line_ids')} AS lines,
-                  coalesce((SELECT json_agg(json_build_object('id', s.id, 'name_ko', s.name_ko) ORDER BY u.n)
-                              FROM unnest(p.junction_station_ids) WITH ORDINALITY AS u(id, n)
-                              JOIN station s ON s.id = u.id AND s.deleted_at IS NULL), '[]'::json) AS junctions
+                  -- 노선이 바뀌는 자리(앞 노선 마지막 정차 ~ 뒤 노선 첫 정차, 0078)
+                  coalesce((SELECT json_agg(json_build_object('from', json_build_object('id', f.id, 'name_ko', f.name_ko),
+                                                              'to', json_build_object('id', t.id, 'name_ko', t.name_ko)) ORDER BY u.n)
+                              FROM unnest(p.change_from_station_ids, p.change_to_station_ids) WITH ORDINALITY AS u(fid, tid, n)
+                              JOIN station f ON f.id = u.fid JOIN station t ON t.id = u.tid), '[]'::json) AS changes
              FROM mv_trip_path p WHERE p.trip_id = ANY ($1::bigint[])`,
           [ids],
         ),
@@ -326,8 +328,7 @@ export async function publicTrain(db: Queryable, operator: string, trainNo: stri
         ? {
             path_key: p.path_key as string,
             lines: p.lines as { id: string; name_ko: string; color: string | null }[],
-            junctions: p.junctions as { id: string; name_ko: string }[],
-            path_unknown: p.path_unknown as boolean,
+            changes: p.changes as { from: { id: string; name_ko: string }; to: { id: string; name_ko: string } }[],
           }
         : null,
       number_ranges: (rangeMap.get(r.trip_id) ?? []) as PublicTrainTrip['number_ranges'],

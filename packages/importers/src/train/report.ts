@@ -1,7 +1,7 @@
 /**
  * 미리 보기 보고서(ST-34): 판 하나를 트랜잭션 안에서 넣은 뒤 뷰를 읽어 마크다운으로.
  * 열차 운행 수(계통·등급·요일 원문별) · 미해석 역명(건수·비슷한 이름) · 계통 배정 실패 · 운행구간(v_service_route) ·
- * 경로 미상(mv_trip_path) · 중련 후보(v_trip_coupling_candidate) · 옛 역별 시간표 대조(ST-21).
+ * 운행 경로(mv_trip_path) · 중련 후보(v_trip_coupling_candidate) · 옛 역별 시간표 대조(ST-21).
  */
 import { serviceRouteName } from '@k-raildex/contracts';
 import type { Queryable } from '@k-raildex/domain';
@@ -231,37 +231,27 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
   } else md.push('계통이 배정된 열차가 없어 운행구간이 없다(대응표 없음).');
   md.push('');
 
-  // 5) 경로 미상
-  const p = await db.query<{ total: number; with_path: number; unknown: number }>(
-    `SELECT count(*)::int AS total, count(p.trip_id)::int AS with_path, count(*) FILTER (WHERE p.path_unknown)::int AS unknown
+  // 5) 운행 경로(정차역 노선 순서, 0078)
+  const p = await db.query<{ total: number; with_path: number; multi: number }>(
+    `SELECT count(*)::int AS total, count(p.trip_id)::int AS with_path,
+            count(*) FILTER (WHERE cardinality(p.line_ids) > 1)::int AS multi
        FROM train_trip t LEFT JOIN mv_trip_path p ON p.trip_id = t.id WHERE t.edition_id = $1`,
     [ed.id],
   );
   const pu = p.rows[0]!;
   md.push(
-    '## 5. 운행 경로(mv_trip_path)',
+    '## 5. 운행 경로(mv_trip_path — 정차역이 속한 노선의 순서)',
     '',
-    `열차 ${pu.total} 중 경로 계산 ${pu.with_path}(정거장 해석된 정차가 둘 이상), **경로 미상 ${pu.unknown}**.`,
+    `열차 ${pu.total} 중 경로 계산 ${pu.with_path}(정거장 해석된 정차가 하나 이상), 노선을 바꾸는 열차 ${pu.multi}.`,
     '',
   );
-  if (pu.unknown) {
-    const ex = await db.query<{ train_no: string; days_raw: string; path_key: string; service_id: string | null }>(
-      `SELECT t.train_no, t.days_raw, p.path_key, t.service_id FROM train_trip t JOIN mv_trip_path p ON p.trip_id = t.id
-        WHERE t.edition_id = $1 AND p.path_unknown ORDER BY t.train_no LIMIT 15`,
-      [ed.id],
-    );
-    md.push('| 열차 | 요일 | 계통 | 경로 키 |', '|---|---|---|---|');
-    for (const e of ex.rows)
-      md.push(
-        `| ${e.train_no} | ${esc(e.days_raw)} | ${e.service_id ?? '-'} | ${esc(e.path_key.replace(/line-/g, ''))} |`,
-      );
-    const keys = await db.query<{ k: string; n: number }>(
-      `SELECT p.path_key AS k, count(*)::int AS n FROM train_trip t JOIN mv_trip_path p ON p.trip_id = t.id
-        WHERE t.edition_id = $1 AND p.path_unknown GROUP BY 1 ORDER BY 2 DESC LIMIT 10`,
-      [ed.id],
-    );
-    md.push('', '경로 미상 경로 키 상위:', '', ...keys.rows.map((k) => `- ${esc(k.k.replace(/line-/g, ''))} — ${k.n}`));
-  }
+  const keys = await db.query<{ k: string; n: number }>(
+    `SELECT array_to_string(p.line_ids, ' > ') AS k, count(*)::int AS n FROM train_trip t JOIN mv_trip_path p ON p.trip_id = t.id
+      WHERE t.edition_id = $1 AND cardinality(p.line_ids) > 1 GROUP BY 1 ORDER BY 2 DESC LIMIT 15`,
+    [ed.id],
+  );
+  if (keys.rows.length)
+    md.push('노선을 바꾸는 경로 상위:', '', ...keys.rows.map((k) => `- ${esc(k.k.replace(/line-/g, ''))} — ${k.n}`));
   md.push('');
 
   // 6) 중련 후보
@@ -402,7 +392,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     ambiguous_names: diag.ambiguous.size,
     assign_fail_codes: diag.assign_fail.size,
     service_routes: routeRows,
-    path_unknown: pu.unknown,
+    line_change_trips: pu.multi,
     coupling_candidates: cc.rows.length,
     old_compare_rows: withOld.length,
     key_collisions: diag.key_collisions.length,

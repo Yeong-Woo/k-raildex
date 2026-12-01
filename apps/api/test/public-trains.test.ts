@@ -243,7 +243,7 @@ describe('계통 상세: 판·운행구간·경유 열차', () => {
     expect(s.routes[0]).toMatchObject({
       label: '마행',
       is_major_path: true,
-      path_key: 'line-fx-one>stn-fx-a>line-fx-two',
+      path_key: 'line-fx-one>stn-fx-a~stn-fx-e>line-fx-two',
       trains: [{ operator_id: 'op-fx-metro', train_no: '201', first_time: '10:00' }],
     });
     expect(s.routes[0]!.lines.map((l) => l.id)).toEqual(['line-fx-one', 'line-fx-two']);
@@ -269,9 +269,8 @@ describe('열차 엔드포인트', () => {
       ['stn-fx-e', '10:20:00', null, null],
     ]);
     expect(trip.path).toMatchObject({
-      path_key: 'line-fx-one>stn-fx-a>line-fx-two',
-      junctions: [{ id: 'stn-fx-a', name_ko: '가' }],
-      path_unknown: false,
+      path_key: 'line-fx-one>stn-fx-a~stn-fx-e>line-fx-two',
+      changes: [{ from: { id: 'stn-fx-a', name_ko: '가' }, to: { id: 'stn-fx-e', name_ko: '마' } }],
     });
     expect(trip.number_ranges.map((r) => r.id)).toEqual(['tnr-fx-axis']);
     expect(tr.history).toEqual([

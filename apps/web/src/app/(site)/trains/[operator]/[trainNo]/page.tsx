@@ -113,13 +113,15 @@ function TripBlock({ trip, idx }: { trip: Trip; idx: number }) {
                   <span key={`${l.id}-${i}`} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
                     {i ? (
                       <span className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
-                        {trip.path!.junctions[i - 1] ? `${trip.path!.junctions[i - 1]!.name_ko}에서` : ''} →
+                        {trip.path!.changes[i - 1]
+                          ? `${trip.path!.changes[i - 1]!.from.name_ko}~${trip.path!.changes[i - 1]!.to.name_ko} 사이`
+                          : ''}{' '}
+                        →
                       </span>
                     ) : null}
                     <LineChip line={l} />
                   </span>
                 ))}
-                {trip.path.path_unknown ? <span className="badge outline">경로 일부 미상</span> : null}
               </span>
             ) : (
               <span className="muted">미계산</span>

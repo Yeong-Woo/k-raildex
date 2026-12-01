@@ -130,8 +130,8 @@ export const publicTrainTripSchema = z
       .object({
         path_key: z.string(),
         lines: z.array(lineRefSchema),
-        junctions: z.array(pubRefSchema),
-        path_unknown: z.boolean(),
+        /** 노선이 바뀌는 자리: 앞 노선의 마지막 정차 역 그룹 ~ 뒤 노선의 첫 정차 역 그룹(0078 — 분기점 위치는 계산하지 않음) */
+        changes: z.array(z.object({ from: pubRefSchema, to: pubRefSchema }).strict()),
       })
       .strict()
       .nullable(),
