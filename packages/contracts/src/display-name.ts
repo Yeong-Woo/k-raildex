@@ -39,11 +39,21 @@ export function stationNameSuffix(
   return pool.map((s) => stopNameSuffix(s.korail_class)).sort((a, b) => rank(a) - rank(b))[0]!;
 }
 
-/** 표시 이름 = 저장 이름 + 접미사(이미 "역"으로 끝나면 "역"을 덧붙이지 않음) */
+const TAIL_PAREN = /^(.*?)(\s*\([^()]*\))$/;
+const PROVISIONAL_CODE = /^[A-Z]{1,3}[0-9]+$/;
+
+/**
+ * 표시 이름 = 저장 이름 + 접미사(0069·0070).
+ * - 끝의 괄호(옛 역 "(구)"·부역명) 앞에 끼운다: 해운대(구) → 해운대역(구)
+ * - "역"은 이미 "역"으로 끝나는 이름(노면전차 "서대전역")·임시 이름(계획 정거장 번호 "114정거장", 부호 "SB08")에 붙이지 않는다
+ */
 export function displayName(base: string, suffix: StopNameSuffix): string {
   if (!base) return base;
-  if (suffix === '역' && base.endsWith('역')) return base;
-  return base + suffix;
+  const m = TAIL_PAREN.exec(base);
+  const core = m ? m[1]! : base;
+  const tail = m ? m[2]! : '';
+  if (suffix === '역' && (core.endsWith('역') || core.includes('정거장') || PROVISIONAL_CODE.test(core))) return base;
+  return core + suffix + tail;
 }
 
 /** 부역명 병기 정식 이름(name_full)에 접미사 끼우기: "대사(충남대병원)" → "대사역(충남대병원)" */
