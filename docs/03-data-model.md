@@ -635,7 +635,7 @@ CREATE TABLE stop_pattern_stop (           -- 정차역 = 정거장 (Q72 A)
 - 정차 패턴 역 ≥ 2. 정차 패턴이 없으면 소속 노선 모든 역 정차로 가정하는 규칙은 뷰에서 유지.
 - **재설계(0075, 2026-12-01 ST-1~ST-27 — `design/service-timetable-redesign.md`)**: 간선 계통은 KTX / 일반열차 × 노선축(코레일 시간표 시트 단위 — "KTX 경부선", "경부선"), 등급은 열차 운행의 속성(`train_class_id` 는 도시·광역 계통의 대표 등급만). 정차 패턴은 열차 자료가 없는 계통(관광열차·계획)에만 남긴다(ST-12). 기존 등급 × 노선축·수서발 계통의 병합은 데이터 작업(미실시).
   - `service.up_line_station_id` 상행 방면 정거장(ST-26 — 이 계통의 "상행"이 향하는 끝, 1호선 = 연천). 비면 자료의 방향.
-  - `service_source_route(service_id, dataset_key, source_code, label, note, ord)` 계통 대응표(ST-15) — 자료의 노선코드·시트·호선 → 계통, `(dataset_key, source_code)` 는 전체에서 하나. 계약 `service.source_routes`.
+  - `service_source_route(service_id, dataset_key, source_code, label, note, ord)` 계통 대응표(ST-15) — 자료의 노선코드·시트·호선 → 후보 계통. 같은 `(dataset_key, source_code)` 에 후보가 여럿일 수 있다(0076 — 코레일 운행정보 I4101 = 1호선 + 대경선 열차): 수집기가 정차 정거장이 계통 노선 위에 있는 쪽을 고른다. 계약 `service.source_routes`.
   - `service_route_label(service_id, direction, origin_station_id, dest_station_id, run_type, path_key, name_ko, name_en, ord, note)` 운행구간 이름 보정(ST-2·ST-16 — "종점행 + 유형", 기점만 다르면 "(용산발)"). 키는 계산 운행구간 `v_service_route` 와 같다. 계약 `service.route_labels`.
   - `stop_pattern.type` 에 `through`(직통) — 운행유형과 같은 목록.
 
@@ -942,13 +942,13 @@ CREATE TABLE train_trip_stop (             -- 서는 정거장만(시간표 표�
   stops boolean NOT NULL DEFAULT true,     -- false = 자료가 통과를 밝힐 때만
   PRIMARY KEY (trip_id, seq)
 );
-CREATE TABLE holiday (day date PRIMARY KEY, name text NOT NULL, kind text NOT NULL,   -- public|substitute|temporary|festival
-  source_id text NOT NULL REFERENCES source(id), import_run_id bigint);   -- 공휴일 달력(기계적 수집, ST-11)
 ```
 
-- **공휴일 판정**(`holiday_rule`, ST-4): `as_sunday` 공휴일은 일요일로 봄(기본 — 휴일 다이아) · `also` 공휴일에도 운행("토요일+공휴일") · `skip` 공휴일 운휴 · `ignore` 요일대로만. 명절(`holiday.kind = festival`)에는 `special_days` 에 festival 이 있는 열차가 더 다닌다. 함수 `trips_on(date)` 가 그날 다니는 열차 운행 id 를 돌려준다(판 유효 기간 포함).
+- **공휴일은 계산하지 않는다**(ST-35, 0076 — 0075 의 `holiday` 표는 없앰). `holiday_rule`(`as_sunday` 공휴일은 일요일 다이아 · `also` 공휴일에도 운행 · `skip` 공휴일 운휴 · `ignore` 요일대로만)·`special_days` 는 원문을 정규화한 **표시 속성**. 함수 `trips_on(date)` 는 판 유효 기간과 요일 비트만 본다.
 - **원천 우선순위**(ST-24): 같은 열차를 두 자료가 주면(서울교통공사 시각표·코레일 운행정보의 직통 열차) 비교해서 다르면 **최신 자료**. 역 단위만 있는 기관(대구·광주)은 열차 단위 자료가 생길 때까지 담지 않는다(ST-25).
-- 경로 계산(ST-5 — 정차 정거장 → 물리 노선 구간, 경로 키)은 다음 단계: 그때까지 `v_service_route.path_key` 와 `service_route_label.path_key` 는 빈 값.
+- **운행 경로**(ST-31, 0076 — 구체화 뷰 `mv_trip_path(trip_id, path_key, line_ids, junction_station_ids, path_unknown)`, 시간표 writer 가 `refresh_trip_path()`): 연속 두 정차역이 같은 노선이면 그 노선, 다른 노선이면 두 노선이 만나는 **접속역**(같은 역 그룹에 두 노선 정거장) 중 거리 합(km, 없으면 정거장 순서 차)이 가장 짧은 곳에서 잇는다. 그 밖(노선이 둘 이상 끼는 경우)은 `path_unknown`(접속역 자리 `?`). 경로 키 = `노선>접속역>노선…`.
+- **운행구간**(`v_service_route`, 0076): 현재 판 열차를 (계통, 계통 방향, 기점·종점 역 그룹, 운행유형, 경로 키)로 묶는다. 같은 계통·방향·기점·종점·유형에서 열차가 가장 많은 경로가 **기본 경로**(`is_major_path`). 이름 재료: `dest_name`·`origin_name`·`origin_qualify`(같은 방향·종점·유형에 기점이 둘 이상 → "(기점발)") · `via_name`/`via_kind`(기본 경로가 아니면 기본 경로에 없는 첫 정차역 `station`, 없으면 첫 노선 `line` — "수원 경유"·"충북선 경유", ST-32). 이름 문자열은 화면이 "종점행 + 운행유형 라벨"로 만든다(라벨은 contracts). 수기 이름 `service_route_label` 은 경로 키가 같은 것, 없으면 경로 키가 빈 이름을 기본 경로에.
+- **계통 병합 `merge_service`**(적용기 op, 0076 — ST-28·ST-30): A 의 노선(B 에 없는 것만 끝에)·출처·번호대 연결·대응표·운행구간 이름·열차 운행(주·경유)·역별 시간표 세트·연표 대상·후속 계통·외부 코드·첨부를 B 로, A 의 정차 패턴은 버리고 이름은 옮기지 않는다. **리다이렉트 없음**(옛 주소 404, id 는 등록부에 예약). 되돌릴 수 없음.
 
 ### 4-18. 용어 `glossary_term` (Q34 B → Q86 A: 처음부터 DB 가 원천)
 

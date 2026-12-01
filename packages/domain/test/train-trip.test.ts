@@ -87,24 +87,26 @@ describe('사실(도메인 적용기)', () => {
     });
   });
 
-  it('같은 자료 키를 두 계통에 둘 수 없다', async () => {
-    await expect(
-      apply([
-        {
-          op: 'create',
-          entity_type: 'service',
-          data: {
-            id: 'svc-fx-dup',
-            name_ko: '겹침',
-            kind: 'metro',
-            status: 'operating',
-            source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1' }],
-            checked_at: '2026-12-01',
-            sources: src,
-          },
+  it('같은 자료 키를 여러 계통에 둘 수 있다(정차 정거장으로 고름, ST-15)', async () => {
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'service',
+        data: {
+          id: 'svc-fx-dup',
+          name_ko: '겹침',
+          kind: 'metro',
+          status: 'operating',
+          source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1' }],
+          checked_at: '2026-12-01',
+          sources: src,
         },
-      ]),
-    ).rejects.toThrow();
+      },
+    ]);
+    const { rows } = await db.query(
+      `SELECT service_id FROM service_source_route WHERE dataset_key = 'fx_ops' AND source_code = 'L1' ORDER BY 1`,
+    );
+    expect(rows.map((r) => r.service_id)).toEqual(['svc-fx-dup', 'svc-fx-one']);
   });
 });
 
@@ -146,15 +148,18 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
       ['ls-fx-one--fx-a', 3600],
       ['ls-fx-one--fx-c', 4200],
     ]);
-    await db.query(
-      `INSERT INTO holiday (day, name, kind, source_id) VALUES ('2026-12-25', '기독탄신일', 'public', 'src-fixture-notice')`,
-    );
+    // 접속역을 지나는 열차: 시험선(씨 → 에이) → 둘째 선(에이 → 이) — 경로 = line-fx-one > stn-fx-a > line-fx-two
+    await trip('tte-fx-now', '105', 31, 'as_sunday', [
+      ['ls-fx-one--fx-c', 30000],
+      ['ls-fx-two--fx-e', 30600],
+    ]);
+    await db.query(`SELECT refresh_trip_path()`);
   });
 
   it('계통 방향은 상행 방면 정거장으로 정하고 운행구간은 현재 판만 묶어 이름을 붙인다', async () => {
     const { rows } = await db.query(
       `SELECT direction, origin_station_id, dest_station_id, run_type, trip_count, label_ko
-         FROM v_service_route WHERE service_id = 'svc-fx-one' ORDER BY direction`,
+         FROM v_service_route WHERE service_id = 'svc-fx-one' AND dest_station_id <> 'stn-fx-e' ORDER BY direction`,
     );
     expect(rows).toEqual([
       {
@@ -176,7 +181,7 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
     ]);
   });
 
-  it('날짜로 다니는 열차: 평일 · 공휴일(일요일로 봄) · 토요일 · 옛 판', async () => {
+  it('날짜로 다니는 열차는 요일만 본다(공휴일 계산 안 함, ST-35)', async () => {
     const nos = async (d: string) =>
       (
         await db.query<{ train_no: string }>(
@@ -184,10 +189,23 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
           [d],
         )
       ).rows.map((r) => r.train_no);
-    expect(await nos('2026-12-24')).toEqual(['101', '103', '9101']); // 목요일
-    expect(await nos('2026-12-25')).toEqual(['103']); // 공휴일(금)
+    expect(await nos('2026-12-24')).toEqual(['101', '103', '105', '9101']); // 목요일
+    expect(await nos('2026-12-25')).toEqual(['101', '103', '105', '9101']); // 공휴일이어도 요일대로
     expect(await nos('2026-12-26')).toEqual(['103']); // 토요일
     expect(await nos('2025-06-02')).toEqual(['101']); // 옛 판(월)
+  });
+
+  it('운행 경로: 같은 노선은 그 노선, 다른 노선은 접속역에서 잇는다(ST-31)', async () => {
+    const { rows } = await db.query(
+      `SELECT t.train_no, p.path_key, p.path_unknown FROM mv_trip_path p JOIN train_trip t ON t.id = p.trip_id
+        WHERE t.edition_id = 'tte-fx-now' ORDER BY t.train_no`,
+    );
+    expect(rows).toEqual([
+      { train_no: '101', path_key: 'line-fx-one', path_unknown: false },
+      { train_no: '103', path_key: 'line-fx-one', path_unknown: false },
+      { train_no: '105', path_key: 'line-fx-one>stn-fx-a>line-fx-two', path_unknown: false },
+      { train_no: '9101', path_key: 'line-fx-one', path_unknown: false },
+    ]);
   });
 
   it('중련 후보는 같은 판·같은 정차 시각의 열차 쌍', async () => {
@@ -203,5 +221,43 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
         [rows[0]!.id],
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe('계통 병합(merge_service, ST-28·ST-30)', () => {
+  it('노선·출처·열차 운행을 옮기고 정차 패턴은 버리며 리다이렉트 없이 지운다', async () => {
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'service',
+        data: {
+          id: 'svc-fx-axis',
+          name_ko: '시험 노선축',
+          kind: 'intercity',
+          status: 'operating',
+          lines: ['line-fx-two'],
+          checked_at: '2026-12-01',
+          sources: src,
+        },
+      },
+    ]);
+    await apply([{ op: 'merge_service', entity_type: 'service', id: 'svc-fx-one', into_id: 'svc-fx-axis' }]);
+    const b = await readEntity(db, 'service', 'svc-fx-axis');
+    expect(b).toMatchObject({
+      lines: ['line-fx-two', 'line-fx-one'],
+      stop_patterns: [],
+      source_routes: [{ dataset_key: 'fx_ops', source_code: 'L1' }],
+      route_labels: [{ name_ko: '씨행 급행' }],
+    });
+    const { rows } = await db.query(`SELECT DISTINCT service_id FROM train_trip`);
+    expect(rows).toEqual([{ service_id: 'svc-fx-axis' }]);
+    const gone = await db.query(`SELECT deleted_at IS NOT NULL AS deleted FROM service WHERE id = 'svc-fx-one'`);
+    expect(gone.rows[0]).toEqual({ deleted: true });
+    expect((await db.query(`SELECT count(*)::int AS n FROM id_redirect WHERE old_id = 'svc-fx-one'`)).rows[0]).toEqual({
+      n: 0,
+    });
+    expect(
+      (await db.query(`SELECT count(*)::int AS n FROM stop_pattern WHERE service_id = 'svc-fx-one'`)).rows[0],
+    ).toEqual({ n: 0 });
   });
 });

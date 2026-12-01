@@ -1,5 +1,5 @@
 // 0075 운행 계통 재설계(ST-1~ST-27): 차량 형식(개체) · 계통 대응표·운행구간 이름 · 열차 메모·관계 ·
-// 기계적 데이터(시간표 판·열차 운행·정차·공휴일)
+// 기계적 데이터(시간표 판·열차 운행·정차) — 공휴일 표는 0076 에서 뺌(ST-35)
 import { bigint, boolean, date, integer, pgTable, primaryKey, smallint, text } from 'drizzle-orm/pg-core';
 import { dateStr, entityPk, fuzzy, meta, names, rec } from './columns';
 import { ingestRun } from './ingest';
@@ -145,13 +145,3 @@ export const trainTripStop = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tripId, t.seq] })],
 );
-
-export const holiday = pgTable('holiday', {
-  day: date('day', dateStr).primaryKey(),
-  name: text('name').notNull(),
-  kind: text('kind').notNull(),
-  sourceId: text('source_id')
-    .notNull()
-    .references(() => source.id, { onUpdate: 'cascade' }),
-  importRunId: bigint('import_run_id', { mode: 'number' }).references(() => ingestRun.id),
-});

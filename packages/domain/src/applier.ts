@@ -50,6 +50,15 @@ export type Op =
       /** 계획 연결 역할: extends(신설 → 연장으로 바꿈, 기본) · keep(그대로) */
       link_role?: 'extends' | 'keep';
       reason?: string;
+    }
+  | {
+      /** 운행 계통 병합(0076, ST-28): id 의 노선·출처·번호대 연결·대응표·운행구간 이름·열차 운행을 into_id 로 옮기고 id 를 지운다.
+       * 정차 패턴은 버린다(ST-30), 리다이렉트는 두지 않는다(ST-28 — id 는 등록부에 예약) */
+      op: 'merge_service';
+      entity_type: 'service';
+      id: string;
+      into_id: string;
+      reason?: string;
     };
 
 export interface ChangesetInput {
@@ -309,7 +318,7 @@ async function checkBaseConflicts(db: Queryable, base: number, ops: Op[]): Promi
   for (const op of ops) {
     const id = opTargetId(op);
     if (id) targets.add(id);
-    if (op.op === 'merge_station' || op.op === 'merge_line') targets.add(op.into_id);
+    if (op.op === 'merge_station' || op.op === 'merge_line' || op.op === 'merge_service') targets.add(op.into_id);
   }
   if (!targets.size) return;
   const { rows } = await db.query<{ version: string; changeset_id: string | null; ids: string[] }>(
@@ -485,6 +494,8 @@ async function runOp(ctx: Ctx, op: Op): Promise<Omit<OpResult, 'seq' | 'op'>> {
       return mergeStation(ctx, op.id, op.into_id, op.reason, op.source_id);
     case 'merge_line':
       return mergeLine(ctx, op);
+    case 'merge_service':
+      return mergeService(ctx, op);
   }
 }
 
@@ -824,6 +835,87 @@ async function mergeStation(
   ctx.affected.add(intoId);
   for (const ls of fromLs.rows) ctx.affected.add(ls.id);
   return { entity_type: 'station', entity_id: intoId, before: { from, into: intoBefore }, after, changed: true };
+}
+
+/**
+ * 운행 계통 병합(0076 — 2026-12-01 ST-28·ST-30): A 를 B 에 합친다(간선 등급별 계통 → 노선축 계통).
+ * 노선(B 끝에 없는 것만 순서대로)·출처·번호대 연결(합집합)·대응표·운행구간 이름(겹치면 B 쪽)·열차 운행(주·경유 계통)·
+ * 역별 시간표 세트·연표 대상·후속 계통·첨부·외부 코드를 B 로. A 의 정차 패턴은 버리고(ST-30) 이름은 옮기지 않는다.
+ * 리다이렉트는 두지 않는다(ST-28). A 는 소프트 삭제(id 영구 예약). 되돌릴 수 없음.
+ */
+async function mergeService(ctx: Ctx, op: Extract<Op, { op: 'merge_service' }>): Promise<Omit<OpResult, 'seq' | 'op'>> {
+  const { id: aId, into_id: bId } = op;
+  if (aId === bId) throw new DomainError('validation', '같은 계통으로 합칠 수 없음');
+  const db = ctx.db;
+  const a = await requireEntity(db, 'service', aId, { forUpdate: true });
+  const bBefore = await requireEntity(db, 'service', bId, { forUpdate: true });
+  await db.query(
+    `INSERT INTO service_line (service_id, line_id, seq)
+     SELECT $2, x.line_id, coalesce((SELECT max(seq) FROM service_line WHERE service_id = $2), 0) + row_number() OVER (ORDER BY x.seq)
+       FROM service_line x WHERE x.service_id = $1
+        AND NOT EXISTS (SELECT 1 FROM service_line y WHERE y.service_id = $2 AND y.line_id = x.line_id)`,
+    [aId, bId],
+  );
+  await db.query(`DELETE FROM service_line WHERE service_id = $1`, [aId]);
+  for (const [table, keyCol] of [
+    ['train_number_range_service', 'range_id'],
+    ['rolling_stock_range_service', 'range_id'],
+  ] as const) {
+    await db.query(
+      `DELETE FROM ${table} a USING ${table} b WHERE a.service_id = $1 AND b.service_id = $2 AND a.${keyCol} = b.${keyCol}`,
+      [aId, bId],
+    );
+    await db.query(`UPDATE ${table} SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
+  }
+  await db.query(
+    `DELETE FROM service_route_label a USING service_route_label b
+      WHERE a.service_id = $1 AND b.service_id = $2 AND a.direction = b.direction AND a.origin_station_id = b.origin_station_id
+        AND a.dest_station_id = b.dest_station_id AND a.run_type = b.run_type AND a.path_key = b.path_key`,
+    [aId, bId],
+  );
+  await db.query(`UPDATE service_route_label SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
+  await db.query(`UPDATE service_source_route SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
+  await db.query(`DELETE FROM stop_pattern WHERE service_id = $1`, [aId]);
+  await db.query(`UPDATE train_trip SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
+  await db.query(
+    `UPDATE train_trip SET via_service_ids = array_remove(array_replace(via_service_ids, $1, $2), service_id)
+      WHERE $1 = ANY (via_service_ids)`,
+    [aId, bId],
+  );
+  await db.query(`UPDATE timetable_set SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
+  await db.query(
+    `DELETE FROM event_target a USING event_target b WHERE a.entity_id = $1 AND b.entity_id = $2 AND a.event_id = b.event_id`,
+    [aId, bId],
+  );
+  await db.query(`UPDATE event_target SET entity_id = $2 WHERE entity_id = $1`, [aId, bId]);
+  await db.query(`UPDATE service SET successor_id = $2 WHERE successor_id = $1 AND id <> $2`, [aId, bId]);
+  await db.query(`UPDATE service SET successor_id = NULL WHERE id = $1 AND successor_id = $2`, [bId, aId]);
+  await db.query(
+    `INSERT INTO record_source (entity_id, source_id, field, locator, note, ord)
+     SELECT $2, source_id, field, locator, note, ord + 500 FROM record_source r WHERE entity_id = $1 AND field IS NULL
+        AND NOT EXISTS (SELECT 1 FROM record_source x WHERE x.entity_id = $2 AND x.source_id = r.source_id AND x.field IS NULL)`,
+    [aId, bId],
+  );
+  await db.query(
+    `INSERT INTO external_ref (entity_id, system, code, label, is_primary, source_id, note)
+     SELECT $2, system, code, label, false, source_id, note FROM external_ref WHERE entity_id = $1 ON CONFLICT DO NOTHING`,
+    [aId, bId],
+  );
+  await db.query(`DELETE FROM external_ref WHERE entity_id = $1`, [aId]);
+  await db.query(`UPDATE entity_attachment SET entity_id = $2 WHERE entity_id = $1`, [aId, bId]);
+  await db.query(
+    `UPDATE service SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4 WHERE id = $1`,
+    [aId, ctx.authorId, op.reason ?? `계통 병합 → ${bId}`, ctx.changesetId],
+  );
+  await db.query(`UPDATE service SET last_changeset_id = $2, updated_by = $3 WHERE id = $1`, [
+    bId,
+    ctx.changesetId,
+    ctx.authorId,
+  ]);
+  const after = await requireEntity(db, 'service', bId);
+  ctx.affected.add(aId);
+  ctx.affected.add(bId);
+  return { entity_type: 'service', entity_id: bId, before: { from: a, into: bBefore }, after, changed: true };
 }
 
 /** 정거장 참조를 다른 정거장으로(같은 역 그룹 정거장 합치기) */

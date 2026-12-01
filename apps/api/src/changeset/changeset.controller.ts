@@ -74,6 +74,15 @@ const opSchema = z.discriminatedUnion('op', [
       reason: z.string().optional(),
     })
     .strict(),
+  z
+    .object({
+      op: z.literal('merge_service'),
+      entity_type: z.literal('service'),
+      id: z.string().min(1),
+      into_id: z.string().min(1),
+      reason: z.string().optional(),
+    })
+    .strict(),
 ]);
 
 const submitSchema = z

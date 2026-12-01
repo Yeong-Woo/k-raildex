@@ -153,23 +153,16 @@ export const codes = {
     limited: { ko: '특급', desc: '특정 역만 정차(1호선 특급 등)' },
     through: { ko: '직통' },
   }),
-  /** 공휴일 판정(0075, ST-4). 요일 비트와 함께 trips_on(날짜)이 쓴다 */
+  /** 공휴일 운행 규칙(0075) — 원문 표기를 정규화한 표시 속성. 공휴일은 계산하지 않는다(ST-35, trips_on 은 요일만) */
   holidayRule: table({
     as_sunday: { ko: '공휴일은 일요일로', desc: '기본 — 휴일 다이아(평일 열차는 공휴일에 안 다님)' },
     also: { ko: '공휴일에도 운행', desc: '"토요일+공휴일"처럼 요일과 별도로 공휴일에 운행' },
     skip: { ko: '공휴일 운휴' },
     ignore: { ko: '요일대로만', desc: '공휴일과 무관(매일 운행 열차 등)' },
   }),
-  /** 특수일(0075): 명절 연휴 등 공휴일 달력의 festival 날짜에만 다니는 열차 */
+  /** 특수일(0075): 명절 등 원문이 밝힌 특수 운행일(표시 속성) */
   specialDay: table({
     festival: { ko: '명절' },
-  }),
-  /** 공휴일 종류(0075 holiday, ST-11) */
-  holidayKind: table({
-    public: { ko: '공휴일' },
-    substitute: { ko: '대체공휴일' },
-    temporary: { ko: '임시공휴일' },
-    festival: { ko: '명절 연휴', desc: '설·추석 연휴(명절 특별 수송 기간 판정용)' },
   }),
   /** 시간표 판 시작일 근거(0075, ST-19) */
   editionValidBasis: table({
@@ -569,6 +562,7 @@ export const codes = {
     purge: { ko: '영구 삭제' },
     merge_station: { ko: '역 병합' },
     merge_line: { ko: '노선 흡수' },
+    merge_service: { ko: '계통 병합' },
     rename_id: { ko: 'ID 변경' },
     replace_children: { ko: '하위 목록 교체' },
   }),
