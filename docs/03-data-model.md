@@ -372,30 +372,21 @@ CREATE TABLE operator (
 ```sql
 CREATE TABLE station (
   id              text PRIMARY KEY REFERENCES entity(id),   -- stn-… (공개 역 페이지)
-  name_ko, name_en, name_hanja, name_full,                  -- 대표 이름
-  kind            text NOT NULL DEFAULT 'station',          -- station|freight (0039: 신호장·조차장·차량기지는 facility, 분기점·연결선은 line)
-  region_code     text REFERENCES ref_region(code),
+  name_ko, name_en, name_hanja, name_full,                  -- 대표 이름(접미사 없이, 2-4절)
+  kind            text NOT NULL DEFAULT 'station',          -- station|freight|operational
+  region_code     text REFERENCES ref_region(code),         -- 시·도(대표점 기준, 2026-12-01 — 역 그룹에 유지)
   region_basis    text,            -- address|interpolated|manual
-  address_road    text,            -- 도로명주소(0050 — 옛 address 를 모양으로 나눔)
-  address_jibun   text,            -- 지번주소. 둘 중 하나라도 비면 V-S15
-  geom            geography(Point,4326),   -- 대표 좌표
-  coord_source    text,            -- official|manual|derived (osm 금지, C-6)
-  coord_basis     text,            -- parcel|district|township|existing_station
-  coord_query     text,
-  coord_same_as_id text REFERENCES station(id),
-  coord_note      text,
+  rep_line_station_id text REFERENCES line_station(id),     -- 대표 정거장 수동 지정(0072, 비우면 규칙 — 4-6-1절, V-H24)
   grade           text, history_text text, intro_text text,   -- 철도역 정보 원문
   merge_into_id   text REFERENCES station(id),   -- 공사 중 분리 정거장(환승 미확정) → 개통 때 병합할 역 (Q73 A)
-  -- 단독 상태: 정거장이 하나도 없는 역(71곳: 폐역·시설 등)에서만 쓴다. 정거장이 있으면 NULL(V-H13)
+  -- 단독 상태: 정거장이 하나도 없는 역에서만 쓴다. 정거장이 있으면 NULL(V-H13)
   own_status      text,
   FUZZY(own_opened), FUZZY(own_closed),
   REC,
-  CHECK ((geom IS NULL) = (coord_source IS NULL)),
-  CHECK (coord_basis IS NULL OR coord_source = 'derived'),
   CHECK (merge_into_id <> id)
 );
-CREATE INDEX ON station USING gist (geom);
-
+-- 좌표·주소·OSM 대응(옛 geom·coord_*·address_*·station_osm_map)은 0072 에서 정거장으로 옮겼다(4-6-1절).
+-- 역 그룹의 대표점·주소는 뷰 v_station_point(대표 정거장의 값)
 CREATE INDEX ON station USING gin (name_ko gin_trgm_ops);
 ```
 
@@ -428,16 +419,52 @@ CREATE TABLE line_station (
   managed_by_id   text REFERENCES line_station(id),   -- 이 정거장을 관할하는 관리역(정거장, 예: 경인선 부천)
   status          text NOT NULL,             -- 이 노선에서의 상태(연장 공사 구간 표현 = Q22 A)
   FUZZY(opened), FUZZY(closed),              -- 이 노선에서의 영업 개시·종료
-  geom            geography(Point,4326),     -- 승강장 위치(알 때만, 출처 field='geom')
+  -- 위치·주소(0072, 4-6-1절 — 2026-12-01 역 그룹에서 옮김)
+  geom            geography(Point,4326),     -- 이 정거장(노선 건물·승강장)의 좌표, 출처 field='geom'
+  coord_source    text,                      -- official|manual|derived (osm·구글 금지, C-5)
+  coord_basis     text,                      -- parcel|district|township|existing_station(derived 일 때만)
+  coord_query     text,
+  coord_same_as_id text REFERENCES line_station(id),   -- 같은 시설을 쓰는 같은 역 그룹 정거장의 좌표·주소를 빌림(V-H23)
+  coord_note      text,
+  address_road    text,                      -- 도로명주소(노선별 역사 건물)
+  address_jibun   text,                      -- 지번주소
   note            text,
   META,
-  UNIQUE (line_id, seq) DEFERRABLE INITIALLY DEFERRED
+  UNIQUE (line_id, seq) DEFERRABLE INITIALLY DEFERRED,
+  CHECK ((geom IS NULL) = (coord_source IS NULL)),
+  CHECK (coord_basis IS NULL OR coord_source = 'derived'),
+  CHECK (coord_same_as_id IS NULL OR geom IS NULL),     -- 빌리면 자기 좌표 없음
+  CHECK (coord_same_as_id <> id)
 );
 CREATE INDEX ON line_station (station_id);
+CREATE INDEX ON line_station USING gist (geom);
+-- 정거장 OSM 대응(0072 — 옛 station_osm_map 을 옮김, 계약 line_station.osm_map)
+CREATE TABLE line_station_osm_map (
+  line_station_id text PRIMARY KEY REFERENCES line_station(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  feature_refs text[] NOT NULL DEFAULT '{}',   -- 지정 'n123'·'w45'·'r6'
+  names        text[] NOT NULL DEFAULT '{}',   -- 자동 대응에 더 쓸 이름
+  exclude_refs text[] NOT NULL DEFAULT '{}',
+  radius_m     int,                            -- 비우면 정확 좌표 300 · 근사 좌표 3000
+  auto         boolean NOT NULL DEFAULT true,
+  note         text, META
+);
 ```
 
 - 공개 URL 은 없고 역 페이지의 "노선별" 절·노선 페이지의 정거장 순서에 보인다.
 - 별칭·외부 코드·출처·첨부는 `ls-` id 로 공통 테이블에.
+
+### 4-6-1. 정거장 위치·주소·OSM 대응 (2026-12-01 사용자 결정, 0072)
+
+**역 그룹은 논리 계층, 정거장은 물리 계층이다.** 한 역 그룹의 정거장들은 노선마다 건물·승강장이 달라 좌표·주소가 다를 수 있고(서울역 1호선·4호선·공항철도), 여러 정거장이 같은 시설을 함께 쓰기도 한다(경부선·경의선 서울역). 그래서 좌표·주소·OSM 대응은 정거장에 두고 역 그룹은 계산한다. 스키마(역 그룹·정거장 두 단계)는 그대로다.
+
+- **정거장 좌표**: `geom` + `coord_source`·`coord_basis`·`coord_query`·`coord_note`(규칙은 옛 역 그룹 좌표와 같음 — 공식·수기·추정, 추정만 근거). 출처는 정거장 `sources` 의 field `geom`.
+- **같은 시설 빌리기**: `coord_same_as_id` = 같은 역 그룹의 다른 정거장(V-H23 — 그 정거장은 자기 좌표가 있고 빌리지 않음, 연쇄 없음). 빌린 정거장은 자기 좌표를 두지 않고 대상의 좌표·주소를 쓴다(대상을 고치면 함께 바뀜). 다른 역 그룹의 좌표를 쓰려면 값을 복사하고 `derived` + `existing_station` 으로 적는다(메모에 대상).
+- **정거장 주소**: `address_road`·`address_jibun`(노선별 역사 건물 주소). 빌린 정거장은 비우면 대상의 주소.
+- **정거장 위치 뷰** `v_line_station_point(line_station_id, station_id, line_id, geom, coord_source, coord_basis, borrowed_from_id, address_road, address_jibun)` — 자기 값, 없으면 빌린 정거장의 값.
+- **역 그룹 대표점** `v_station_point(station_id, line_station_id, geom, coord_source, coord_basis, approximate, address_road, address_jibun)` — 대표 정거장의 위치. 대표 정거장 = `station.rep_line_station_id`(V-H24 — 그 역 그룹의 정거장, 위치가 있을 때) 또는 규칙: 위치 있는 정거장 중 ① 상태(운영 > 휴업 > 공사 > 계획 > 폐지·폐기) ② 여객 정거장(조차장·신호장·신호소 등급이 아님) ③ 자기 좌표(빌리지 않음) ④ 노선 법적 분류(고속철도 > 일반철도 > 도시철도) ⑤ 정거장 id. 목록·권역·역 그룹 거리 비교(V-S09 등)·멀리서 보는 지도·공개 역 좌표는 이 점을 쓴다. 시·도(`region_code`)는 역 그룹에 유지한다(대표점 기준).
+- **OSM 대응**: `line_station_osm_map`(옛 `station_osm_map` 과 같은 칸). 결과 `osm.v_line_station_feature(line_station_id, station_id, osm_type, osm_id, ref, source, kind, name, distance_m, geom)` — 지정(`map_ref`) ∪ 자동(아래) − 제외. 역 그룹 대응 `osm.v_station_feature` 는 정거장 대응을 모은 것(같은 객체는 한 번). 같은 OSM 객체를 여러 정거장이 가리켜도 된다(같은 시설).
+  - 자동 대응 근거(강한 것부터): `route_stop`(그 노선 OSM relation 의 정차 구성원 — role stop·platform·stop_entry_only 등, 이름이 맞고 반경 안) · `line_stop`(그 노선에 배정된 OSM 선로에서 50m 안의 정차 위치·승강장, 이름이 맞음) · `stop_area`(이름이 맞는 역 묶음 relation 과 그 구성원) · `auto_name`(역 종류 객체, 이름·반경 — 옛 규칙). 반경은 `radius_m`, 없으면 정확 좌표 300m·근사 3000m(옛 역 그룹 500m — 정거장 단위라 좁힘).
+- **이관(0072, 구조 이관 — 사실 변경 아님, 0050 주소 나누기와 같은 기계적 옮김)**: 역 그룹 좌표·좌표 출처·근거·메모·주소와 그 필드 출처(`record_source` field geom·address_road·address_jibun)를 **대표 정거장**(위 규칙, 정거장 위치가 아직 없으므로 ③ 제외)으로, 같은 역 그룹의 나머지 정거장은 대표 정거장을 빌림(`coord_same_as_id`). 다른 역 그룹 좌표를 빌리던 역 그룹(옛 `station.coord_same_as_id`)은 값을 복사해 `derived` + `existing_station`. `station_osm_map` → 대표 정거장의 `line_station_osm_map`. 삭제된 역 그룹·정거장도 같은 규칙(되살릴 때 위치 유지). 정거장이 하나도 없는(삭제된 정거장 포함) 역 그룹에 좌표·주소가 있으면 이관을 멈춘다 — 2026-12-01 기준 없음(SB08 화서동은 정거장 목록 교체로 지운 정거장으로 옮긴다). 품질 `X-stop-coord-borrowed`(빌린 좌표 — 정거장별 건물 좌표 미확인)가 노선별 공식 좌표로 보강할 목록이다.
 
 ### 4-7. 노선 `line`
 
@@ -916,6 +943,7 @@ CREATE TABLE plan_osm_map (plan_id text PRIMARY KEY REFERENCES plan(id) ON DELET
   - 역 그룹 대응은 전체 계산이 무거워(약 4초) 계산 뷰 `osm.v_station_feature_calc` 의 결과를 `osm.mv_station_feature` 에 물리화하고 `osm.v_station_feature` 는 그 얇은 뷰다(0059). `refresh_derived()` 가 갱신하므로 규칙을 고친 결과는 몇 초 뒤 반영된다.
   - **목록 선형 요약 물리화(0062, 성능)**: 관리 앱 계획·노선 목록의 선형 열·필터와 품질 규칙(V-S12·X-plan-no-line·X-construction-no-geometry)·고르기 목록이 행마다 `v_plan_shape`·`v_line_plan_shape`·`osm.v_line_geometry` 를 다시 계산해 수 초씩 걸렸다(계획 목록 4.7초). 선형 없이 요약만 물리화한다 — `mv_plan_shape_quality(plan_id, quality, odbl)`, `mv_line_plan_shape_quality(line_id, plan_id, quality)`, `osm.mv_line_geometry_kind(line_id, has_osm, has_construction)`(좌표 없음). `refresh_derived()` 끝에 갱신하므로 목록·품질의 선형 열은 몇 초 뒤 반영된다. 지도·계획 선형 편집기·공개 사이트는 계속 계산 뷰를 읽는다.
   - 관리 앱 목록 OSM 열(있음 = 가장 가까운 대응 객체 300m 안·멀리·없음)·필터 `osm`, 상세 [OSM] 탭, 검수 `X-station-osm-far`(정확 좌표와 대응 OSM 역이 300m 넘게 떨어짐).
+- **정거장 시설 객체(0072, 2026-12-01 사용자 지시)**: 수집기가 더 받는다 — 승강장(`railway=platform`·`public_transport=platform` → kind `platform`), 정차 위치(`public_transport=stop_position` 의 철도 정차 점 → `stop_position`), 역사 건물(`building=train_station` → `station_building`), 역 묶음 relation(`public_transport=stop_area` → `stop_area`, 구성원은 `osm.feature_member(parent_type, parent_id, member_type, member_id, role, seq)`). 노선 relation(`route=subway|light_rail|train|tram`)의 정차 구성원(role `stop*`·`platform*` 노드·way)은 `osm.route_stop(relation_id, seq, osm_type, osm_id, role)`. 모두 `osm` 스키마에만(C-5) — 정거장 자동 대응·관리 앱 OSM 객체 화면에 쓴다.
 - 근사 좌표 역의 선형 스냅(parcel 1km·district 3km·township 10km)은 지도 API 가 질의 시 계산.
 
 ### 4-19-1. 외부 API 카탈로그·호출 기록 (`ingest` 스키마, 2026-11-20 추가)
@@ -1143,7 +1171,7 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-H05 | 정차 패턴 역 ≥ 2, 정차역(정거장)의 노선은 그 운행 계통 노선이어야 함(예외 플래그 허용)                                 |
 | V-H06 | `line.start/end_station_id` 는 그 노선의 정거장에 있어야 함                                                            |
 | V-H07 | `plan_geometry.via_station_ids` 역 존재·좌표 보유                                                                      |
-| V-H08 | `coord_same_as_id` 대상 좌표 보유, 자기 자신 아님                                                                      |
+| V-H08 | (0072 에서 정거장 V-H23 으로 — 역 그룹 좌표 칸이 없어짐)                                                               |
 | V-H09 | `successor_id` 순환 금지                                                                                               |
 | V-H10 | 퍼지 날짜 `closed ≥ opened`                                                                                            |
 | V-H11 | operating 이면 `closed` 없음                                                                                           |
@@ -1157,6 +1185,8 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-H20 | `plan_line` 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장, 개량·선로 공용 구간은 시작·끝을 함께(0052)              |
 | V-H21 | 착공 전 노선(`status` 비움)은 신설·연장 계획 연결이 하나 이상(LG-2, 상태를 계획에서 계산)                              |
 | V-H22 | 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모)(LG-1)                                                    |
+| V-H23 | 정거장 좌표 빌리기(`coord_same_as_id`)는 같은 역 그룹의 다른 정거장, 그 정거장은 자기 좌표가 있고 빌리지 않음(0072)    |
+| V-H24 | 역 그룹 대표 정거장(`rep_line_station_id`)은 그 역 그룹의 정거장(0072)                                                 |
 
 ### 8-3. Soft (경고, 품질 대시보드)
 

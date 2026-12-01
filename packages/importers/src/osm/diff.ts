@@ -17,7 +17,7 @@ const REFS_SQL = `
   UNION ALL SELECT 'line', m.line_id, 'r' || u, 'relation_ids' FROM line_osm_map m CROSS JOIN LATERAL unnest(m.relation_ids) AS u
   UNION ALL SELECT 'facility', m.facility_id, 'w' || u, 'way_ids' FROM facility_osm_map m CROSS JOIN LATERAL unnest(m.way_ids) AS u
   UNION ALL SELECT 'facility', m.facility_id, u, 'feature_refs' FROM facility_osm_map m CROSS JOIN LATERAL unnest(m.feature_refs) AS u
-  UNION ALL SELECT 'station', m.station_id, u, 'feature_refs' FROM station_osm_map m CROSS JOIN LATERAL unnest(m.feature_refs) AS u`;
+  UNION ALL SELECT 'line_station', m.line_station_id, u, 'feature_refs' FROM line_station_osm_map m CROSS JOIN LATERAL unnest(m.feature_refs) AS u`;
 
 /** 참조 → 현재 osm 스키마의 모양(없으면 NULL). 'w' 는 선로 way 또는 시설 객체 way */
 const REF_GEOM = (ref: string) => `CASE left(${ref}, 1)
@@ -41,8 +41,9 @@ export async function snapshotOsmState(db: Queryable, t: 'b' | 'a'): Promise<voi
   await tmp('plan', `SELECT plan_id, quality, geom, ST_Length(geom::geography) / 1000 AS km FROM v_plan_shape`);
   await tmp(
     'station',
-    `SELECT station_id, array_agg(ref ORDER BY ref) AS refs, ST_Collect(geom) AS geom
-       FROM osm.v_station_feature_calc GROUP BY station_id`,
+    // 0072: 역 그룹 대응 = 정거장 대응을 모은 것. 물리화 뷰는 교체 트랜잭션 안에서 낡았으므로 계산 뷰를 직접 본다
+    `SELECT station_id, array_agg(DISTINCT ref ORDER BY ref) AS refs, ST_Collect(geom) AS geom
+       FROM osm.v_line_station_feature_calc GROUP BY station_id`,
   );
   await tmp(
     'facility',

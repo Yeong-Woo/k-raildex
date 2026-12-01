@@ -232,31 +232,41 @@ describe('사용자 정의 형식', () => {
     // 레코드 출처 요구는 커밋 시점 검사 — 트랜잭션 안에서 확인하고 롤백한다
     await client.query('BEGIN');
     try {
+      // 0072: 역 그룹에는 좌표가 없다 — 퍼지 날짜·extra 는 역 그룹, 점은 시설로 본다
       await db.insert(schema.entity).values({ id: 'stn-drizzle-a', type: 'station' });
       await db.insert(schema.station).values({
         id: 'stn-drizzle-a',
         nameKo: '드리즐',
-        geom: { lat: 37.5547, lng: 126.9707 },
-        coordSource: 'manual',
         checkedAt: '2026-11-20',
         ownOpenedValue: '1900-07',
         ownOpenedPrecision: 'month',
       });
+      await db.insert(schema.entity).values({ id: 'fac-drizzle-a', type: 'facility' });
+      await db.insert(schema.facility).values({
+        id: 'fac-drizzle-a',
+        nameKo: '드리즐 기지',
+        geom: { lat: 37.5547, lng: 126.9707 },
+        coordSource: 'manual',
+        checkedAt: '2026-11-20',
+      });
+      const [pt] = await db
+        .select({ geom: schema.facility.geom, lat: schema.latOf(schema.facility.geom) })
+        .from(schema.facility)
+        .where(eq(schema.facility.id, 'fac-drizzle-a'));
       const [row] = await db
         .select({
-          geom: schema.station.geom,
-          lat: schema.latOf(schema.station.geom),
           from: schema.station.ownOpenedFrom,
           to: schema.station.ownOpenedTo,
           extra: schema.station.extra,
         })
         .from(schema.station)
         .where(eq(schema.station.id, 'stn-drizzle-a'));
-      expect(row?.geom).toEqual({ lat: 37.5547, lng: 126.9707 });
-      expect(Number(row?.lat)).toBeCloseTo(37.5547, 6);
-      expect(row?.from).toBe('1900-07-01');
-      expect(row?.to).toBe('1900-07-31');
-      expect(row?.extra).toEqual({});
+      const r2 = { ...row, ...pt };
+      expect(r2.geom).toEqual({ lat: 37.5547, lng: 126.9707 });
+      expect(Number(r2.lat)).toBeCloseTo(37.5547, 6);
+      expect(r2.from).toBe('1900-07-01');
+      expect(r2.to).toBe('1900-07-31');
+      expect(r2.extra).toEqual({});
     } finally {
       await client.query('ROLLBACK');
     }

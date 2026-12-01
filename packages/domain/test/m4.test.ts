@@ -216,18 +216,16 @@ describe('되돌리기', () => {
     expect(await readEntity(db, 'station', 'stn-rv-1')).toBeNull();
     await domainError(revertChangeset(db, created.changeset_id, author), 'invalid_state');
 
-    const upd = await apply([
-      { op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: '주소1' } },
-    ]);
+    const upd = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { intro_text: '주소1' } }]);
     const r = await revertChangeset(db, upd.changeset_id, author);
     expect(r.kind).toBe('entity');
-    expect((await readEntity(db, 'station', 'stn-fx-b'))!.address_road).toBeNull();
+    expect((await readEntity(db, 'station', 'stn-fx-b'))!.intro_text).toBeNull();
     const cs = await db.query(`SELECT origin, reverts_changeset_id FROM changeset WHERE id = $1`, [r.changeset_id]);
     expect(cs.rows[0]).toEqual({ origin: 'revert', reverts_changeset_id: upd.changeset_id });
 
     // 같은 필드가 그 뒤에 다시 바뀌면 409
-    const u1 = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: 'A' } }]);
-    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { address_road: 'B' } }]);
+    const u1 = await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { intro_text: 'A' } }]);
+    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { intro_text: 'B' } }]);
     await domainError(revertChangeset(db, u1.changeset_id, author), 'version_conflict');
 
     const ren = await apply([{ op: 'rename_id', entity_type: 'station', id: 'stn-fx-c', new_id: 'stn-fx-c2' }]);
@@ -248,13 +246,13 @@ describe('되돌리기', () => {
 
   it('op 하나만(seq)', async () => {
     const two = await apply([
-      { op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { address_road: '가주소' } },
-      { op: 'update', entity_type: 'station', id: 'stn-fx-e', data: { address_road: '마주소' } },
+      { op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { intro_text: '가주소' } },
+      { op: 'update', entity_type: 'station', id: 'stn-fx-e', data: { intro_text: '마주소' } },
     ]);
     await domainError(revertChangeset(db, two.changeset_id, author, { seq: 2, entity_id: 'stn-fx-a' }), 'validation');
     await revertChangeset(db, two.changeset_id, author, { seq: 2, entity_id: 'stn-fx-e' });
-    expect((await readEntity(db, 'station', 'stn-fx-e'))!.address_road).toBeNull();
-    expect((await readEntity(db, 'station', 'stn-fx-a'))!.address_road).toBe('가주소');
+    expect((await readEntity(db, 'station', 'stn-fx-e'))!.intro_text).toBeNull();
+    expect((await readEntity(db, 'station', 'stn-fx-a'))!.intro_text).toBe('가주소');
     await domainError(revertChangeset(db, two.changeset_id, author, { seq: 2 }), 'invalid_state');
   });
 });
@@ -301,14 +299,14 @@ describe('승인: 일부·충돌', () => {
       title: '수정 제안',
       origin: 'agent',
       author_id: author,
-      ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address_road: '제안' } }],
+      ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { intro_text: '제안' } }],
     });
-    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { address_road: '직접' } }]);
+    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-d', data: { intro_text: '직접' } }]);
     const e = await domainError(approveDraft(db, id, author), 'version_conflict');
     expect(e.details.violations?.[0]).toMatchObject({ rule: 'base_data_version', entity_id: 'stn-fx-d' });
     expect((await db.query(`SELECT status FROM changeset WHERE id = $1`, [id])).rows[0].status).toBe('draft');
     await approveDraft(db, id, author, { force: true });
-    expect((await readEntity(db, 'station', 'stn-fx-d'))!.address_road).toBe('제안');
+    expect((await readEntity(db, 'station', 'stn-fx-d'))!.intro_text).toBe('제안');
   });
 });
 
@@ -335,13 +333,20 @@ describe('품질·지도(픽스처)', () => {
       {
         op: 'create',
         entity_type: 'station',
+        data: { id: 'stn-q-dup', name_ko: '나', checked_at: '2020-01-01', sources: SRC },
+      },
+      // 0072: 좌표는 정거장에
+      {
+        op: 'create',
+        entity_type: 'line_station',
         data: {
-          id: 'stn-q-dup',
-          name_ko: '나',
+          id: 'ls-fx-one--q-dup',
+          line_id: 'line-fx-one',
+          station_id: 'stn-q-dup',
+          seq: 20,
+          status: 'operating',
           geom: { lat: 37.4801, lng: 127.0501 },
           coord_source: 'official',
-          checked_at: '2020-01-01',
-          sources: SRC,
         },
       },
       { op: 'update', entity_type: 'line_station', id: 'ls-fx-two--fx-e', data: { order_confirmed: false } },
@@ -436,20 +441,20 @@ describe('품질·지도(픽스처)', () => {
       {
         op: 'create',
         entity_type: 'station',
-        data: {
-          id: 'stn-q-far',
-          name_ko: '먼역',
-          region_code: '41',
-          geom: { lat: 37.9, lng: 127.0 },
-          coord_source: 'official',
-          checked_at: '2026-01-01',
-          sources: SRC,
-        },
+        data: { id: 'stn-q-far', name_ko: '먼역', region_code: '41', checked_at: '2026-01-01', sources: SRC },
       },
       {
         op: 'create',
         entity_type: 'line_station',
-        data: { id: 'ls-fx-two--q-far', line_id: 'line-fx-two', station_id: 'stn-q-far', seq: 3, status: 'operating' },
+        data: {
+          id: 'ls-fx-two--q-far',
+          line_id: 'line-fx-two',
+          station_id: 'stn-q-far',
+          seq: 3,
+          status: 'operating',
+          geom: { lat: 37.9, lng: 127.0 },
+          coord_source: 'official',
+        },
       },
     ]);
     const [h] = await hits();

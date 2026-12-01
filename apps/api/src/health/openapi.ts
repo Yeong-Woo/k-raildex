@@ -425,6 +425,7 @@ export function buildOpenApi(): Json {
       'publicMapStationsSchema',
       ['at', 'stage_min', 'include_undated'],
     ],
+    ['/v1/public/map/stops.geojson', '정거장 점(현재 지도 확대용, 0072)', 'publicMapStopsSchema', []],
     [
       '/v1/public/map/lines.geojson',
       '노선 지도(OSM 선형이면 ODbL attribution)',

@@ -10,6 +10,7 @@ import { applyChangeset, ensureServiceUser, fixtureOps, type Queryable } from '@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildOsmDataset,
+  featureKind,
   fetchOsmLive,
   isConstructionTags,
   OSM_QUERIES,
@@ -85,6 +86,18 @@ function writeDir(files: Record<string, unknown>): string {
   for (const [k, v] of Object.entries(files)) writeFileSync(join(dir, k), JSON.stringify(v));
   return dir;
 }
+
+describe('featureKind(0072 정거장 시설)', () => {
+  it('승강장·정차 위치·역 묶음·역사 건물, 역 종류가 먼저', () => {
+    expect(featureKind({ railway: 'platform' })).toBe('platform');
+    expect(featureKind({ public_transport: 'platform', train: 'yes' })).toBe('platform');
+    expect(featureKind({ public_transport: 'stop_position', subway: 'yes' })).toBe('stop_position');
+    expect(featureKind({ railway: 'stop' })).toBe('stop_position');
+    expect(featureKind({ public_transport: 'stop_area', name: '서울역' })).toBe('stop_area');
+    expect(featureKind({ building: 'train_station' })).toBe('station_building');
+    expect(featureKind({ building: 'train_station', railway: 'station' })).toBe('station');
+  });
+});
 
 describe('buildOsmDataset', () => {
   it('way·relation·member 정규화', () => {
@@ -212,7 +225,10 @@ describe('osm-rail 수집기(DB)', () => {
     const snap = await q<{ snapped: boolean }>(`SELECT snapped FROM mv_map_station WHERE station_id = 'stn-fx-d'`);
     expect(snap[0]!.snapped).toBe(true);
     // 자체 테이블의 좌표는 그대로(C-6)
-    const own = await q<{ x: number }>(`SELECT ST_X(geom::geometry) AS x FROM station WHERE id = 'stn-fx-d'`);
+    // 0072: 좌표는 정거장에(픽스처는 라의 첫 정거장 ls-fx-ext--fx-d)
+    const own = await q<{ x: number }>(
+      `SELECT ST_X(geom::geometry) AS x FROM line_station WHERE id = 'ls-fx-ext--fx-d'`,
+    );
     expect(own[0]!.x).toBeCloseTo(127.15, 6);
     const assigned = await q<{ line_id: string; way_id: string }>(
       `SELECT line_id, way_id FROM osm.v_line_way ORDER BY way_id`,
@@ -687,8 +703,11 @@ describe('osm-rail 수집기(DB)', () => {
     };
     // 재시도 대기(기본 15초×n)를 줄여 부른다
     const input = await fetchOsmLive({ post, pauseMs: 0, retry: { attempts: 3, waitMs: 1 } });
-    expect(calls.length).toBe(12);
+    // 0072: 역 묶음(stop_areas_kr) 쿼리가 하나 늘었다
+    expect(calls.length).toBe(13);
     const ds = buildOsmDataset(input);
+    // 0072: 노선 relation 의 정차 구성원(role stop)은 route_stop 으로, 선로(way)가 아니다
+    expect(ds.routeStops).toEqual([expect.objectContaining({ osm_type: 'n', osm_id: 5, role: 'stop', seq: 1 })]);
     expect(ds.ways.map((w) => [w.id, w.is_construction])).toEqual([
       [101, false],
       [102, true],

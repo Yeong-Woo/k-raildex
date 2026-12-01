@@ -36,7 +36,8 @@ export interface MergePreview {
 
 async function station(db: Queryable, id: string): Promise<MergePreviewStation> {
   const r = await db.query<{ id: string; name_ko: string; merge_into_id: string | null; has_geom: boolean }>(
-    `SELECT id, name_ko, merge_into_id, geom IS NOT NULL AS has_geom FROM station WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT s.id, s.name_ko, s.merge_into_id, (p.geom IS NOT NULL) AS has_geom
+       FROM station s LEFT JOIN v_station_point p ON p.station_id = s.id WHERE s.id = $1 AND s.deleted_at IS NULL`,
     [id],
   );
   const s = r.rows[0];
@@ -69,15 +70,16 @@ export async function mergePreview(db: Queryable, fromId: string, intoId: string
        UNION ALL SELECT 'timetable_set', count(*) FROM timetable_set WHERE station_id = $1
        UNION ALL SELECT 'timetable_entry', count(*) FROM timetable_entry WHERE dest_station_id = $1
        UNION ALL SELECT 'line(시종점)', count(*) FROM line WHERE (start_station_id = $1 OR end_station_id = $1) AND deleted_at IS NULL
-       UNION ALL SELECT 'station(병합할 역·좌표 같음)', count(*) FROM station
-                  WHERE (merge_into_id = $1 OR coord_same_as_id = $1) AND id <> $1 AND deleted_at IS NULL
+       UNION ALL SELECT 'station(병합할 역)', count(*) FROM station
+                  WHERE merge_into_id = $1 AND id <> $1 AND deleted_at IS NULL
        UNION ALL SELECT 'line_geometry(경유 역)', count(*) FROM line_geometry WHERE $1 = ANY (via_station_ids) AND deleted_at IS NULL
        UNION ALL SELECT 'entity_attachment', count(*) FROM entity_attachment WHERE entity_id = $1
      ) q WHERE c > 0`,
     [fromId],
   );
   const dist = await db.query<{ d: number | null }>(
-    `SELECT round(ST_Distance(a.geom, b.geom))::int AS d FROM station a, station b WHERE a.id = $1 AND b.id = $2`,
+    `SELECT round(ST_Distance(a.geom, b.geom))::int AS d FROM v_station_point a, v_station_point b
+      WHERE a.station_id = $1 AND b.station_id = $2`,
     [fromId, intoId],
   );
   return {

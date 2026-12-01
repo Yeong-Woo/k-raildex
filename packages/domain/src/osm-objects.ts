@@ -61,7 +61,8 @@ export interface OsmObjectsQuery {
  *   계획 선로 분류에서는 osm.v_line_proposed_way 의 map_relation·map_name·map_way·auto_name
  */
 export interface OsmObjectMatch {
-  type: 'station' | 'facility' | 'line' | 'plan';
+  /** 0072: 역 그룹 대신 정거장(line_station) */
+  type: 'line_station' | 'facility' | 'line' | 'plan';
   id: string;
   name_ko: string;
   source: string;
@@ -146,9 +147,18 @@ const FEATURE_KIND_COND = (category: OsmObjectCategory) =>
     : category === 'station'
       ? 'f.kind = ANY ($1::text[])'
       : 'NOT (f.kind = ANY ($1::text[]))';
-/** 역·시설 객체를 기본으로 이을 우리 개체: OSM 역 종류·신호소(signal_box — 우리 분류로는 신호장·신호소 = 역) → 역 그룹, 그 밖 → 시설 */
-export const osmFeatureDefaultTarget = (kind: string): 'station' | 'facility' =>
-  (OSM_STATION_KINDS as readonly string[]).includes(kind) || kind === 'signal_box' ? 'station' : 'facility';
+/** 정거장 쪽 OSM 객체 종류(0072): 역 종류 + 신호소 + 승강장·정차 위치·역 묶음·역사 건물 */
+const OSM_STOP_KINDS = [
+  ...OSM_STATION_KINDS,
+  'signal_box',
+  'platform',
+  'stop_position',
+  'stop_area',
+  'station_building',
+];
+/** 역·시설 객체를 기본으로 이을 우리 개체: 정거장 쪽 객체(신호소 — 우리 분류로는 신호장·신호소 = 정거장) → 정거장(0072), 그 밖 → 시설 */
+export const osmFeatureDefaultTarget = (kind: string): 'line_station' | 'facility' =>
+  OSM_STOP_KINDS.includes(kind) ? 'line_station' : 'facility';
 
 function badQuery(message: string): DomainError {
   return new DomainError('validation', message, { violations: [{ rule: 'query', path: 'query', message }] });
@@ -163,8 +173,13 @@ const FEATURE_MATCHES_CTE = `m AS (
   SELECT x.osm_type, x.osm_id,
          json_agg(json_build_object('type', x.type, 'id', x.id, 'name_ko', x.name_ko, 'source', x.source, 'distance_m', x.distance_m)
                   ORDER BY x.distance_m NULLS LAST, x.id) AS matches
-    FROM (SELECT v.osm_type, v.osm_id, 'station' AS type, s.id, s.name_ko, v.source, v.distance_m
-            FROM osm.v_station_feature v JOIN station s ON s.id = v.station_id AND s.deleted_at IS NULL
+    -- 0072: 정거장 대응(노선별) — 이름은 "표시 이름 · 노선"
+    FROM (SELECT v.osm_type, v.osm_id, 'line_station' AS type, v.line_station_id AS id,
+                 d.display_name || ' · ' || l.name_ko AS name_ko, v.source, v.distance_m
+            FROM osm.v_line_station_feature v
+            JOIN v_line_station_display d ON d.line_station_id = v.line_station_id
+            JOIN line_station x ON x.id = v.line_station_id
+            JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
           UNION ALL
           SELECT v.osm_type, v.osm_id, 'facility', x.id, x.name_ko, v.source, v.distance_m
             FROM osm.v_facility_feature v JOIN facility x ON x.id = v.facility_id AND x.deleted_at IS NULL) x
@@ -585,12 +600,13 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
     properties: { role: 'osm_point', ref, name: item.name, kind: item.kind },
   });
   // 대응한 자체 개체의 자체 좌표(비교용 — OSM 좌표가 아님)
-  const st = item.matches.filter((x) => x.type === 'station').map((x) => x.id);
+  const st = item.matches.filter((x) => x.type === 'line_station').map((x) => x.id);
   const fa = item.matches.filter((x) => x.type === 'facility').map((x) => x.id);
   if (st.length || fa.length) {
     const own = await db.query<{ type: string; id: string; name_ko: string; geometry: unknown }>(
-      `SELECT 'station' AS type, s.id, s.name_ko, ST_AsGeoJSON(s.geom, 6)::json AS geometry
-         FROM station s WHERE s.id = ANY ($1::text[]) AND s.geom IS NOT NULL
+      `SELECT 'line_station' AS type, p.line_station_id AS id, d.display_name AS name_ko, ST_AsGeoJSON(p.geom, 6)::json AS geometry
+         FROM v_line_station_point p JOIN v_line_station_display d ON d.line_station_id = p.line_station_id
+        WHERE p.line_station_id = ANY ($1::text[]) AND p.geom IS NOT NULL
        UNION ALL
        SELECT 'facility', x.id, x.name_ko, ST_AsGeoJSON(x.geom, 6)::json
          FROM facility x WHERE x.id = ANY ($2::text[]) AND x.geom IS NOT NULL`,
@@ -701,13 +717,13 @@ const WAY_ROLE: Record<OsmObjectMember['state'], string> = {
 // 노선·계획 사업 = 이름 유사도(pg_trgm, 별칭 포함) 순. q 가 있으면 이름 검색(역·시설은 거리순).
 // ---------------------------------------------------------------------------
 
-export type OsmLinkTargetType = 'station' | 'facility' | 'line' | 'plan';
+export type OsmLinkTargetType = 'line_station' | 'facility' | 'line' | 'plan';
 
 export interface OsmLinkCandidate {
   type: OsmLinkTargetType;
   id: string;
   name_ko: string;
-  /** 역 그룹: 지나는 노선·시·도 · 시설: 종류·시·도 · 노선: 상태 · 계획: 현재 단계 */
+  /** 정거장: 노선·시·도 · 시설: 종류·시·도 · 노선: 상태 · 계획: 현재 단계 */
   sublabel: string | null;
   status: string | null;
   /** 역·시설: OSM 객체와의 거리(m), 좌표 없으면 null */
@@ -721,9 +737,9 @@ export interface OsmLinkCandidate {
 
 /** 분류별 연결할 수 있는 우리 개체 종류(첫째가 기본) */
 export const OSM_LINK_TARGETS: Record<OsmObjectCategory, OsmLinkTargetType[]> = {
-  // 역·시설: 역 그룹·시설 어느 쪽으로도(기본은 객체 종류로 — osmFeatureDefaultTarget)
-  feature: ['station', 'facility'],
-  station: ['station'],
+  // 역·시설: 정거장·시설 어느 쪽으로도(기본은 객체 종류로 — osmFeatureDefaultTarget). 0072: 역 그룹 → 정거장
+  feature: ['line_station', 'facility'],
+  station: ['line_station'],
   facility: ['facility'],
   line: ['line'],
   // 선로 묶음: 노선 OSM 대응의 way_ids 에(relation 없이 way 몇 개로 된 노선)
@@ -754,31 +770,51 @@ export async function osmLinkCandidates(
 
   type R = Omit<OsmLinkCandidate, 'linked' | 'type'>;
   let rows: R[];
-  if (type === 'station' || type === 'facility') {
+  if (type === 'line_station') {
+    // 0072: 정거장 — 위치(자기·빌린 좌표)로 거리, 이름은 표시 이름(역 그룹 이름·정거장 이름·별칭으로 찾음), 부제 = 노선·시·도
     const [lng, lat] = detail.item.point ?? [null, null];
-    const t = type === 'station' ? 'station' : 'facility';
-    const norm = type === 'station' ? 'osm.norm_station_name' : 'osm.norm_name';
-    const sub =
-      type === 'station'
-        ? `concat_ws(' · ', (SELECT string_agg(DISTINCT l.name_ko, '·') FROM line_station x
-                               JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
-                              WHERE x.station_id = t.id AND x.deleted_at IS NULL),
-                    (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code))`
-        : `concat_ws(' · ', t.kind, (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code))`;
     ({ rows } = await db.query<R>(
       `WITH o AS (SELECT ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326) AS geom)
-       SELECT t.id, ${type === 'station' ? 'coalesce(sd.display_name, t.name_ko)' : 't.name_ko'} AS name_ko, ${sub} AS sublabel, ${type === 'station' ? 'vs.status' : 't.status'} AS status,
+       SELECT x.id, d.display_name AS name_ko,
+              concat_ws(' · ', l.name_ko, (SELECT r.short_ko FROM ref_region r WHERE r.code = s.region_code)) AS sublabel,
+              x.status,
+              CASE WHEN p.geom IS NULL OR $1::float8 IS NULL THEN NULL
+                   ELSE round(ST_Distance(p.geom::geography, o.geom::geography))::int END AS distance_m,
+              coalesce(osm.norm_station_name(d.name_ko) = osm.norm_station_name($3), false) AS name_match, NULL::float8 AS score
+         FROM line_station x CROSS JOIN o
+         JOIN station s ON s.id = x.station_id AND s.deleted_at IS NULL
+         JOIN line l ON l.id = x.line_id AND l.deleted_at IS NULL
+         JOIN v_line_station_display d ON d.line_station_id = x.id
+         LEFT JOIN v_line_station_point p ON p.line_station_id = x.id
+        WHERE x.deleted_at IS NULL
+          AND (CASE WHEN $4::text IS NULL
+                    THEN p.geom IS NOT NULL AND $1::float8 IS NOT NULL
+                         AND ST_DWithin(p.geom::geography, o.geom::geography, ${CANDIDATE_RADIUS_M})
+                    ELSE regexp_replace(d.name_ko, '\\s', '', 'g') ILIKE $4 OR regexp_replace(d.display_name, '\\s', '', 'g') ILIKE $4
+                         OR x.id ILIKE $4 OR s.id ILIKE $4
+                         OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id IN (s.id, x.id)
+                                                                   AND regexp_replace(n.name, '\\s', '', 'g') ILIKE $4) END)
+        ORDER BY name_match DESC, distance_m NULLS LAST, d.name_ko, l.name_ko, x.id
+        LIMIT $5`,
+      [lng, lat, name, like, limit],
+    ));
+  } else if (type === 'facility') {
+    const [lng, lat] = detail.item.point ?? [null, null];
+    const t = 'facility';
+    const norm = 'osm.norm_name';
+    const sub = `concat_ws(' · ', t.kind, (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code))`;
+    ({ rows } = await db.query<R>(
+      `WITH o AS (SELECT ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326) AS geom)
+       SELECT t.id, t.name_ko, ${sub} AS sublabel, t.status,
               CASE WHEN t.geom IS NULL OR $1::float8 IS NULL THEN NULL
                    ELSE round(ST_Distance(t.geom::geography, o.geom::geography))::int END AS distance_m,
               coalesce(${norm}(t.name_ko) = ${norm}($3), false) AS name_match, NULL::float8 AS score
          FROM ${t} t CROSS JOIN o
-         ${type === 'station' ? 'LEFT JOIN v_station_status vs ON vs.station_id = t.id LEFT JOIN v_station_display sd ON sd.station_id = t.id' : ''}
         WHERE t.deleted_at IS NULL
           AND (CASE WHEN $4::text IS NULL
                     THEN t.geom IS NOT NULL AND $1::float8 IS NOT NULL
                          AND ST_DWithin(t.geom::geography, o.geom::geography, ${CANDIDATE_RADIUS_M})
                     ELSE regexp_replace(t.name_ko, '\\s', '', 'g') ILIKE $4 OR t.id ILIKE $4
-                         ${type === 'station' ? `OR regexp_replace(sd.display_name, '\\s', '', 'g') ILIKE $4` : ''}
                          OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND regexp_replace(n.name, '\\s', '', 'g') ILIKE $4) END)
         ORDER BY name_match DESC, distance_m NULLS LAST, t.name_ko, t.id
         LIMIT $5`,

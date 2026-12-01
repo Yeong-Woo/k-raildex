@@ -69,7 +69,11 @@ describe('osmObjects', () => {
     expect(all.kinds).toEqual({ station: 2, station_construction: 1 });
     const ga = all.items.find((i) => i.ref === 'n1')!;
     expect(ga).toMatchObject({ name: '가역', name_en: 'Ga', ref_tag: 'K1', point: [127.0005, 37.5] });
-    expect(ga.matches).toEqual([expect.objectContaining({ type: 'station', id: 'stn-fx-a', source: 'auto_name' })]);
+    // 0072: 정거장 대응 — 가의 시험 1호선·2호선 정거장(같은 좌표)
+    expect(ga.matches.map((m) => [m.type, m.id, m.source]).sort()).toEqual([
+      ['line_station', 'ls-fx-one--fx-a', 'auto_name'],
+      ['line_station', 'ls-fx-two--fx-a', 'auto_name'],
+    ]);
     const refs = async (q: Parameters<typeof osmObjects>[1]) => (await osmObjects(db, q)).items.map((i) => i.ref);
     expect(await refs({ category: 'station', match: 'matched' })).toEqual(['n1']);
     expect((await refs({ category: 'station', match: 'unmatched' })).sort()).toEqual(['n2', 'n3']);
@@ -160,15 +164,16 @@ describe('osmObjects', () => {
 });
 
 describe('osmObject', () => {
-  it('역: 태그·대응 + 지도(OSM 점 + 대응 역 그룹의 자체 좌표)', async () => {
+  it('역: 태그·대응 + 지도(OSM 점 + 대응 정거장의 자체 좌표)', async () => {
     const d = await osmObject(db, 'station', 'n1');
     expect(d.tags).toMatchObject({ name: '가역', railway: 'station' });
     const roles = d.geojson.features.map((f) => f.properties?.role);
     expect(roles).toContain('osm_point');
-    expect(d.geojson.features.find((f) => f.properties?.role === 'entity')?.properties).toMatchObject({
-      entity_type: 'station',
-      id: 'stn-fx-a',
-    });
+    const own = d.geojson.features.filter((f) => f.properties?.role === 'entity').map((f) => f.properties);
+    expect(own.map((p) => [p?.entity_type, p?.id]).sort()).toEqual([
+      ['line_station', 'ls-fx-one--fx-a'],
+      ['line_station', 'ls-fx-two--fx-a'],
+    ]);
   });
 
   it('시설: 영역이 있으면 영역도', async () => {
@@ -193,14 +198,16 @@ describe('osmObject', () => {
 });
 
 describe('osmLinkCandidates', () => {
-  it('역: 둘레 5km 역 그룹, 이름 같은 것 먼저, 이미 연결된 것 표시', async () => {
+  it('역: 둘레 5km 정거장(0072), 이름 같은 것 먼저, 이미 연결된 것 표시', async () => {
     const r = await osmLinkCandidates(db, 'station', 'n1');
-    expect(r.items[0]).toMatchObject({ type: 'station', id: 'stn-fx-a', name_match: true, linked: true });
+    expect(r.items[0]).toMatchObject({ type: 'line_station', name_match: true, linked: true });
+    expect(['ls-fx-one--fx-a', 'ls-fx-two--fx-a']).toContain(r.items[0]!.id);
+    expect(r.items[0]!.name_ko).toBe('가역');
     expect(r.items[0]!.distance_m).toBeLessThan(100);
     // 둘레에 역 그룹이 없으면 추천 없음, 이름 검색은 거리와 무관
     expect((await osmLinkCandidates(db, 'station', 'n2')).items).toEqual([]);
     const q = await osmLinkCandidates(db, 'station', 'n2', { q: '가' });
-    expect(q.items.map((i) => i.id)).toContain('stn-fx-a');
+    expect(q.items.map((i) => i.id)).toContain('ls-fx-one--fx-a');
   });
 
   it('노선 relation: 노선 후보(이름 유사도), 연결 종류 제한(계획 사업은 없음, LG-5)', async () => {
@@ -208,7 +215,7 @@ describe('osmLinkCandidates', () => {
     expect(lines.items.find((i) => i.id === 'line-fx-one')).toMatchObject({ type: 'line', linked: true });
     const pre = await osmLinkCandidates(db, 'line', 'r9902', { q: '대체' });
     expect(pre.items.find((i) => i.id === 'line-fx-replace')).toMatchObject({ type: 'line', linked: true });
-    await expect(osmLinkCandidates(db, 'line', 'r9901', { type: 'station' })).rejects.toBeInstanceOf(DomainError);
+    await expect(osmLinkCandidates(db, 'line', 'r9901', { type: 'line_station' })).rejects.toBeInstanceOf(DomainError);
     await expect(osmLinkCandidates(db, 'line', 'r9902', { type: 'plan' })).rejects.toBeInstanceOf(DomainError);
   });
 
@@ -288,7 +295,7 @@ describe('선로 묶음(relation 없이 way 몇 개로 된 노선, 2026-11-30)',
 describe('연결 후보 검색은 띄어쓰기를 무시한다(2026-11-30)', () => {
   it('역 그룹·노선 이름을 띄어 써도·붙여 써도 찾는다', async () => {
     const st = await osmLinkCandidates(db, 'station', 'n2', { q: '가 역' });
-    expect(st.items.map((i) => i.id)).toContain('stn-fx-a');
+    expect(st.items.map((i) => i.id)).toContain('ls-fx-one--fx-a');
     const ln = await osmLinkCandidates(db, 'line', 'r9901', { q: '시험1 호선' });
     expect(ln.items.map((i) => i.id)).toContain('line-fx-one');
   });
@@ -301,7 +308,7 @@ describe('역·시설 한 분류(feature, 2026-11-30)', () => {
     const fa = await osmObjects(db, { category: 'facility' });
     expect(all.total).toBe(st.total + fa.total);
     const def = await osmLinkCandidates(db, 'feature', 'n2', { q: '가' });
-    expect(def.items[0]?.type).toBe('station');
+    expect(def.items[0]?.type).toBe('line_station');
     const asFacility = await osmLinkCandidates(db, 'feature', 'n2', { type: 'facility' });
     expect(asFacility.items.every((i) => i.type === 'facility')).toBe(true);
     await expect(osmLinkCandidates(db, 'feature', 'n2', { type: 'line' })).rejects.toThrow();

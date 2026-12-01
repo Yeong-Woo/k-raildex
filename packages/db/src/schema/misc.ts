@@ -3,7 +3,7 @@ import { bigint, boolean, integer, numeric, pgTable, primaryKey, text, uuid } fr
 import { sql } from 'drizzle-orm';
 import { entityPk, fuzzy, meta, names, rec } from './columns';
 import { geographyPoint } from './types';
-import { line, operator, station } from './network';
+import { line, lineStation, operator, station } from './network';
 import { plan, planProgram } from './plan';
 import { refArea, refRegion } from './reference';
 import { service, trainClass } from './service';
@@ -325,11 +325,11 @@ export const facilityOsmMap = pgTable('facility_osm_map', {
   featureAuto: boolean('feature_auto').notNull().default(true),
 });
 
-/** 역 그룹 OSM 역 대응(0058): 지정·제외 객체, 자동 대응 이름·반경 */
-export const stationOsmMap = pgTable('station_osm_map', {
-  stationId: text('station_id')
+/** 정거장 OSM 대응(0072 — 옛 역 그룹 station_osm_map 을 옮김): 지정·제외 객체, 자동 대응 이름·반경 */
+export const lineStationOsmMap = pgTable('line_station_osm_map', {
+  lineStationId: text('line_station_id')
     .primaryKey()
-    .references(() => station.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    .references(() => lineStation.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
   featureRefs: text('feature_refs')
     .array()
     .notNull()

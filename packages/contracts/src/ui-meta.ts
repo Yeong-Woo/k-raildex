@@ -228,18 +228,8 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       kind: f('역 종류', code('stationKind'), 'class'),
       region_code: f('시·도', W.region, 'location'),
       region_basis: f('시·도 근거', code('regionBasis'), 'location'),
-      address_road: f('도로명주소', W.text, 'location', {
-        help: '예: 서울특별시 용산구 한강대로 405 — [주소 변환]으로 지번주소·좌표를 찾는다',
-      }),
-      address_jibun: f('지번주소', W.text, 'location', { help: '예: 서울특별시 용산구 동자동 43-205' }),
-      geom: f('대표 좌표', W.point, 'location'),
-      coord_source: f('좌표 출처', code('coordSource'), 'location'),
-      coord_basis: f('근사 좌표 근거', code('coordBasis'), 'location', { help: '역 자체 위치가 아닌 대표점일 때' }),
-      coord_query: f('근사 위치 질의', W.text, 'location', { help: '고시 지번·법정동 — 지오코더 입력' }),
-      coord_same_as_id: f('좌표를 빌려 올 역', ref('station'), 'location'),
-      coord_note: f('좌표 메모', W.textarea, 'location'),
-      osm_map: f('OSM 역 대응', editor('station_osm_map'), 'location', {
-        help: 'OSM 역 객체(n123·w45). 이름이 같고 반경(정확 좌표 500m·근사 3000m) 안이면 자동, 틀린 자동 대응은 제외에. 표시·검증만(ODbL)',
+      rep_line_station_id: f('대표 정거장', ref('line_station'), 'location', {
+        help: '역 그룹 대표점(목록·멀리서 보는 지도·권역)으로 쓸 정거장. 비우면 규칙(운영·여객·자기 좌표 정거장 먼저). 좌표·주소는 정거장에 있다',
       }),
       grade: f('역등급(KRIC 철도역 정보 원문)', W.text, 'detail', { help: '코레일 정거장 등급과 다른 체계(0~3)' }),
       history_text: f('역연혁(원문)', W.textarea, 'detail'),
@@ -284,7 +274,21 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       status: f('상태', code('status'), 'class'),
       opened: f('개통일', W.fuzzy, 'dates'),
       closed: f('폐지일', W.fuzzy, 'dates'),
-      geom: f('승강장 좌표', W.point, 'location'),
+      address_road: f('도로명주소', W.text, 'location', {
+        help: '이 노선 역사 건물 주소. 예: 서울특별시 용산구 한강대로 405 — [주소 변환]으로 지번주소·좌표를 찾는다',
+      }),
+      address_jibun: f('지번주소', W.text, 'location', { help: '예: 서울특별시 용산구 동자동 43-205' }),
+      geom: f('좌표', W.point, 'location', { help: '이 노선 건물·승강장의 좌표(출처 field geom)' }),
+      coord_source: f('좌표 출처', code('coordSource'), 'location'),
+      coord_basis: f('근사 좌표 근거', code('coordBasis'), 'location', { help: '정거장 자체 위치가 아닌 대표점일 때' }),
+      coord_query: f('근사 위치 질의', W.text, 'location', { help: '고시 지번·법정동 — 지오코더 입력' }),
+      coord_same_as_id: f('좌표를 빌려 올 정거장', ref('line_station'), 'location', {
+        help: '같은 시설을 쓰는 같은 역 그룹의 정거장(그 정거장의 좌표·주소를 씀 — 자기 좌표는 비움)',
+      }),
+      coord_note: f('좌표 메모', W.textarea, 'location'),
+      osm_map: f('OSM 대응', editor('stop_osm_map'), 'location', {
+        help: 'OSM 역·승강장·정차 위치 객체(n123·w45·r6). 노선 relation 정차 구성원·노선 선로 위 정차 위치·이름이 같고 반경(정확 좌표 500m·근사 3000m) 안이면 자동, 틀린 자동 대응은 제외에. 표시·검증만(ODbL)',
+      }),
       note: f('메모', W.textarea, 'memo'),
       ...commonLinks,
     },

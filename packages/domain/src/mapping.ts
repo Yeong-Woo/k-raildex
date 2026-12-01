@@ -60,8 +60,13 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     true, // REC 열(reviewed_at 등)이 있다. 출처 ≥1 요구는 없음(DB entity_table.curated = false)
   ),
   operator: spec('operator'),
-  station: spec('station', [{ field: 'osm_map', table: 'station_osm_map', fk: 'station_id', kind: 'single' }]),
-  line_station: spec('line_station', [], false),
+  station: spec('station'),
+  // 0072: 정거장 OSM 대응(옛 역 그룹 station_osm_map)
+  line_station: spec(
+    'line_station',
+    [{ field: 'osm_map', table: 'line_station_osm_map', fk: 'line_station_id', kind: 'single' }],
+    false,
+  ),
   line: spec('line', [
     {
       field: 'regions',

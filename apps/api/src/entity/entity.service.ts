@@ -237,17 +237,19 @@ export class EntityService {
 
   async lineStations(lineId: string): Promise<AnyObject[]> {
     await requireEntity(this.db, 'line', lineId);
-    // 역 쪽 종류·좌표도 함께(지도 역 점 mv_map_station 은 여객역만이라 화물역·신호장 좌표를 지도 편집기가 못 찾았다)
+    // 역 그룹 종류·정거장 위치(0072 — 자기 좌표 또는 같은 역 그룹 정거장에서 빌린 좌표)도 함께
     const { rows } = await this.db.query<{
       id: string;
       station_name_ko: string | null;
       station_kind: string | null;
       lng: number | null;
       lat: number | null;
+      borrowed_from_id: string | null;
     }>(
       `SELECT x.id, s.name_ko AS station_name_ko, s.kind AS station_kind,
-              ST_X(s.geom::geometry) AS lng, ST_Y(s.geom::geometry) AS lat
+              ST_X(p.geom::geometry) AS lng, ST_Y(p.geom::geometry) AS lat, p.borrowed_from_id
          FROM line_station x LEFT JOIN station s ON s.id = x.station_id
+         LEFT JOIN v_line_station_point p ON p.line_station_id = x.id
         WHERE x.line_id = $1 AND x.deleted_at IS NULL ORDER BY x.seq`,
       [lineId],
     );
@@ -259,7 +261,9 @@ export class EntityService {
           ...ls,
           station_name_ko: r.station_name_ko,
           station_kind: r.station_kind,
+          // 정거장 위치(자기 좌표 또는 빌린 좌표). 이름은 옛 관리 앱 호환(station_geom)
           station_geom: r.lng != null && r.lat != null ? { lng: r.lng, lat: r.lat } : null,
+          borrowed_from_id: r.borrowed_from_id,
         });
     }
     return out;

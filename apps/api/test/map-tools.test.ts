@@ -62,6 +62,8 @@ beforeAll(async () => {
           station_id: 'stn-fx-d',
           seq: 4,
           status: 'under_construction',
+          // 0072: 같은 역 그룹 정거장(연장 구간 노선의 라)의 좌표를 빌린다
+          coord_same_as_id: 'ls-fx-ext--fx-d',
         },
       },
     ],

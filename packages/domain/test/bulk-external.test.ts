@@ -92,12 +92,19 @@ describe('여러 건 입력: 표 읽기·값 변환', () => {
       'status',
       null,
     ]);
+    // 0072: 좌표는 정거장에 — 역 그룹 여러 건 입력은 위도·경도 열을 받지 않고, 정거장은 받는다
     expect(guessMapping('station', ['id', '이름', '위도', '경도', '확인일'])).toEqual([
       'id',
       'name_ko',
+      null,
+      null,
+      'checked_at',
+    ]);
+    expect(guessMapping('line_station', ['노선', '역명', '위도', '경도'])).toEqual([
+      'line_id',
+      'station_id',
       'geom.lat',
       'geom.lng',
-      'checked_at',
     ]);
     expect(bulkFields('plan_milestones').map((f) => f.name)).toContain('expected');
   });
@@ -158,13 +165,10 @@ describe('여러 건 입력: 파싱·제출', () => {
     expect(await readEntity(db, 'line_station', 'ls-fx-two--fx-a-2')).toMatchObject({ seq: 3 });
   });
 
-  it('역: 공통 출처·확인일 기본값, 위도·경도 열, 참/거짓, 중복 id', async () => {
-    const text = [
-      'ID\t이름\t위도\t경도\t시·도',
-      'stn-bulk-x\t벌크역\t37.1\t127.1\t경기',
-      'stn-bulk-x\t중복\t\t\t서울',
-      'stn-fx-a\t기존\t\t\t',
-    ].join('\n');
+  it('역: 공통 출처·확인일 기본값, 참/거짓, 중복 id', async () => {
+    const text = ['ID\t이름\t시·도', 'stn-bulk-x\t벌크역\t경기', 'stn-bulk-x\t중복\t서울', 'stn-fx-a\t기존\t'].join(
+      '\n',
+    );
     const r = await parseBulk(db, 'station', {
       text,
       defaults: { source_id: 'src-fixture-notice', checked_at: '2026-11-21' },
@@ -173,8 +177,6 @@ describe('여러 건 입력: 파싱·제출', () => {
     expect(r.rows[0]!.data).toMatchObject({
       id: 'stn-bulk-x',
       name_ko: '벌크역',
-      geom: { lat: 37.1, lng: 127.1 },
-      coord_source: 'manual',
       region_code: '41',
       sources: [{ source_id: 'src-fixture-notice' }],
       checked_at: '2026-11-21',

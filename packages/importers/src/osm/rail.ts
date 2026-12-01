@@ -41,6 +41,18 @@ const FEATURE_SELECTORS = [
   'nwr(area.kr)["disused:railway"~"^(station|halt)$"];',
   'nwr(area.kr)["abandoned:railway"~"^(station|halt)$"];',
   'nwr(area.kr)["landuse"="railway"]["name"];',
+  // 0072 정거장 시설: 승강장·정차 위치·역사 건물(정거장 자동 대응 근거)
+  'nwr(area.kr)["railway"="platform"];',
+  'nwr(area.kr)["public_transport"="platform"]["train"="yes"];',
+  'nwr(area.kr)["public_transport"="platform"]["subway"="yes"];',
+  'nwr(area.kr)["public_transport"="platform"]["light_rail"="yes"];',
+  'nwr(area.kr)["public_transport"="platform"]["tram"="yes"];',
+  'node(area.kr)["public_transport"="stop_position"]["train"="yes"];',
+  'node(area.kr)["public_transport"="stop_position"]["subway"="yes"];',
+  'node(area.kr)["public_transport"="stop_position"]["light_rail"="yes"];',
+  'node(area.kr)["public_transport"="stop_position"]["tram"="yes"];',
+  'node(area.kr)["railway"="stop"];',
+  'nwr(area.kr)["building"="train_station"];',
 ].join('\n  ');
 
 /** fetch-osm-rail.ts 의 쿼리(전국 대한민국 행정 경계). 노면전차(railway=tram — 위례선 등) 포함(2026-11-28) */
@@ -109,6 +121,11 @@ out geom;`,
 area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
 way(area.kr)["railway"="construction"][!"service"];
 out geom;`,
+  /** 역 묶음 relation(0072) — 구성원(역사·승강장·정차 위치)과 중심점 */
+  stop_areas_kr: `[out:json][timeout:300];
+area["ISO3166-1"="KR"]["admin_level"="2"]->.kr;
+rel(area.kr)["public_transport"="stop_area"];
+out body center;`,
 } as const;
 
 // ---------------------------------------------------------------- 입력 형식(fetch-osm-rail.ts)
@@ -130,6 +147,8 @@ export interface OsmRoute {
   tags: Record<string, string>;
   way_ids: number[];
   relation_ids?: number[];
+  /** 정차 구성원(0072): role stop*·platform* 의 노드·way */
+  stops?: { type: 'n' | 'w' | 'r'; ref: number; role: string }[];
 }
 export interface OsmRoutesFile {
   routes: OsmRoute[];
@@ -142,6 +161,8 @@ export interface OsmFeatureInput {
   tags: Record<string, string>;
   point: Coord;
   area?: Coord[] | null;
+  /** relation 구성원(0072 — 역 묶음 stop_area) */
+  members?: { type: 'n' | 'w' | 'r'; ref: number; role: string }[];
 }
 export interface OsmFeaturesFile {
   features: OsmFeatureInput[];
@@ -208,12 +229,31 @@ export interface OsmMemberRow {
   role: string | null;
   seq: number;
 }
+/** 노선 relation 의 정차 구성원(0072, osm.route_stop) */
+export interface OsmRouteStopRow {
+  relation_id: number;
+  seq: number;
+  osm_type: 'n' | 'w' | 'r';
+  osm_id: number;
+  role: string;
+}
+/** 객체 구성원(0072, osm.feature_member — 역 묶음) */
+export interface OsmFeatureMemberRow {
+  parent_type: 'n' | 'w' | 'r';
+  parent_id: number;
+  seq: number;
+  member_type: 'n' | 'w' | 'r';
+  member_id: number;
+  role: string | null;
+}
 export interface OsmDataset {
   extracts: OsmExtractRow[];
   ways: OsmWayRow[];
   relations: OsmRelationRow[];
   members: OsmMemberRow[];
   features: OsmFeatureRow[];
+  routeStops: OsmRouteStopRow[];
+  featureMembers: OsmFeatureMemberRow[];
   stats: {
     features: number;
     features_by_kind: Record<string, number>;
@@ -299,8 +339,13 @@ export function featureKind(t: Record<string, string>): string {
     return 'station_disused';
   if (r === 'yard') return 'yard';
   if (r === 'signal_box') return 'signal_box';
+  // 0072 정거장 시설
+  if (t.public_transport === 'stop_area') return 'stop_area';
+  if (r === 'platform' || t.public_transport === 'platform') return 'platform';
+  if (t.public_transport === 'stop_position' || r === 'stop') return 'stop_position';
   if (t.landuse === 'railway') return 'rail_area';
   if (t.public_transport === 'station') return 'station';
+  if (t.building === 'train_station') return 'station_building';
   return 'other';
 }
 
@@ -370,6 +415,7 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
 
   const relations = new Map<number, OsmRelationRow>();
   const members: OsmMemberRow[] = [];
+  const routeStops: OsmRouteStopRow[] = [];
   for (const r of input.routes.data.routes ?? []) {
     const id = Number(r.osm_id);
     if (!Number.isSafeInteger(id) || id <= 0 || relations.has(id)) continue;
@@ -381,6 +427,11 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
       if (!ways.has(wid)) stats.members_missing_way++;
     }
     stats.sub_relation_members_skipped += r.relation_ids?.length ?? 0;
+    let sseq = 0;
+    for (const st of r.stops ?? []) {
+      if (!['n', 'w', 'r'].includes(st.type) || !Number.isSafeInteger(st.ref) || st.ref <= 0) continue;
+      routeStops.push({ relation_id: id, seq: ++sseq, osm_type: st.type, osm_id: st.ref, role: st.role });
+    }
   }
   stats.relations = relations.size;
   stats.relation_members = members.length;
@@ -425,6 +476,7 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
     note: `${input.origin}: ${input.routes.name} (OSM 기준 ${base({})})`,
   });
   const features = new Map<string, OsmFeatureRow>();
+  const featureMembers: OsmFeatureMemberRow[] = [];
   for (const f of input.features?.data.features ?? []) {
     const id = Number(f.id);
     if (!['n', 'w', 'r'].includes(f.type) || !Number.isSafeInteger(id) || id <= 0 || !validCoord(f.point)) continue;
@@ -439,6 +491,18 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
       point: [f.point[0], f.point[1]],
       area: closedRing(f.area?.filter(validCoord) ?? null),
     });
+    let mseq = 0;
+    for (const m of f.members ?? []) {
+      if (!['n', 'w', 'r'].includes(m.type) || !Number.isSafeInteger(m.ref) || m.ref <= 0) continue;
+      featureMembers.push({
+        parent_type: f.type,
+        parent_id: id,
+        seq: ++mseq,
+        member_type: m.type,
+        member_id: m.ref,
+        role: m.role || null,
+      });
+    }
   }
   const sortedFeatures = [...features.values()].sort((a, b) =>
     a.type === b.type ? a.id - b.id : a.type < b.type ? -1 : 1,
@@ -463,6 +527,8 @@ export function buildOsmDataset(input: OsmInput): OsmDataset {
     ways: sortedWays,
     relations: [...relations.values()].sort((a, b) => a.id - b.id),
     members,
+    routeStops,
+    featureMembers,
     stats,
   };
 }
@@ -567,6 +633,7 @@ const WAY_TAGS = [
 ] as const;
 /** 역·시설 객체(0058)에 남기는 태그 */
 const FEATURE_TAGS = [
+  'building',
   'railway',
   'public_transport',
   'train',
@@ -692,7 +759,8 @@ export async function fetchOsmLive(
         el.geometry.map((p) => [Math.round(p.lon * 1e6) / 1e6, Math.round(p.lat * 1e6) / 1e6] as Coord),
       );
   const featureList: OsmFeatureInput[] = [];
-  for (const el of r.features_points_kr.json.elements) {
+  const T = (x: string) => (x === 'node' ? 'n' : x === 'way' ? 'w' : x === 'relation' ? 'r' : null);
+  for (const el of [...r.features_points_kr.json.elements, ...r.stop_areas_kr.json.elements]) {
     const t = el.type === 'node' ? 'n' : el.type === 'way' ? 'w' : el.type === 'relation' ? 'r' : null;
     const pt = el.type === 'node' ? (el.lat != null && el.lon != null ? el : null) : (el.center ?? null);
     if (!t || !pt || pt.lat == null || pt.lon == null) continue;
@@ -704,6 +772,13 @@ export async function fetchOsmLive(
       tags,
       point: [Math.round(pt.lon * 1e6) / 1e6, Math.round(pt.lat * 1e6) / 1e6],
       area: t === 'w' ? (areaOf.get(el.id) ?? null) : null,
+      ...(t === 'r' && el.members?.length
+        ? {
+            members: el.members
+              .map((m) => ({ type: T(m.type), ref: m.ref, role: m.role }))
+              .filter((m): m is { type: 'n' | 'w' | 'r'; ref: number; role: string } => m.type !== null),
+          }
+        : {}),
     });
   }
   const routes: OsmRoute[] = [...rels.values()]
@@ -714,8 +789,15 @@ export async function fetchOsmLive(
       return {
         osm_id: rel.id,
         tags,
-        way_ids: (rel.members ?? []).filter((x) => x.type === 'way').map((x) => x.ref),
+        way_ids: (rel.members ?? [])
+          .filter((x) => x.type === 'way' && !/^(stop|platform)/.test(x.role))
+          .map((x) => x.ref),
         relation_ids: (rel.members ?? []).filter((x) => x.type === 'relation').map((x) => x.ref),
+        // 0072: 정차 구성원(정거장 자동 대응 route_stop)
+        stops: (rel.members ?? [])
+          .filter((x) => /^(stop|platform)/.test(x.role))
+          .map((x) => ({ type: T(x.type), ref: x.ref, role: x.role }))
+          .filter((x): x is { type: 'n' | 'w' | 'r'; ref: number; role: string } => x.type !== null),
       };
     });
   return {
@@ -757,14 +839,14 @@ export async function fetchOsmLive(
       sha256: hash('routes_capital', 'routes_tracks_kr'),
     },
     features: {
-      name: 'overpass features_points_kr+features_areas_kr',
+      name: 'overpass features_points_kr+features_areas_kr+stop_areas_kr',
       data: {
         features: featureList,
         extracted_at: fetchedAt,
-        osm_base_timestamp: base('features_points_kr', 'features_areas_kr'),
-        query: `${OSM_QUERIES.features_points_kr}\n\n${OSM_QUERIES.features_areas_kr}`,
+        osm_base_timestamp: base('features_points_kr', 'features_areas_kr', 'stop_areas_kr'),
+        query: `${OSM_QUERIES.features_points_kr}\n\n${OSM_QUERIES.features_areas_kr}\n\n${OSM_QUERIES.stop_areas_kr}`,
       },
-      sha256: hash('features_points_kr', 'features_areas_kr'),
+      sha256: hash('features_points_kr', 'features_areas_kr', 'stop_areas_kr'),
     },
     manifest: {
       extracted_at: fetchedAt,
@@ -797,6 +879,8 @@ export async function replaceOsmDataset(
     );
     const delF = await db.query<{ n: string }>(`SELECT count(*) AS n FROM osm.feature`);
     await db.query('DELETE FROM osm.feature');
+    await db.query('DELETE FROM osm.feature_member');
+    await db.query('DELETE FROM osm.route_stop');
     await db.query('DELETE FROM osm.relation_member');
     await db.query('DELETE FROM osm.relation');
     await db.query('DELETE FROM osm.way');
@@ -845,6 +929,36 @@ export async function replaceOsmDataset(
           chunk.map((m) => m.way_id),
           chunk.map((m) => m.role),
           chunk.map((m) => m.seq),
+        ],
+      );
+    }
+    // 0072: 노선 relation 정차 구성원·역 묶음 구성원
+    for (let i = 0; i < ds.routeStops.length; i += BATCH * 5) {
+      const chunk = ds.routeStops.slice(i, i + BATCH * 5);
+      await db.query(
+        `INSERT INTO osm.route_stop (relation_id, seq, osm_type, osm_id, role)
+         SELECT * FROM unnest($1::bigint[], $2::int[], $3::text[], $4::bigint[], $5::text[])`,
+        [
+          chunk.map((m) => m.relation_id),
+          chunk.map((m) => m.seq),
+          chunk.map((m) => m.osm_type),
+          chunk.map((m) => m.osm_id),
+          chunk.map((m) => m.role),
+        ],
+      );
+    }
+    for (let i = 0; i < ds.featureMembers.length; i += BATCH * 5) {
+      const chunk = ds.featureMembers.slice(i, i + BATCH * 5);
+      await db.query(
+        `INSERT INTO osm.feature_member (parent_type, parent_id, seq, member_type, member_id, role)
+         SELECT * FROM unnest($1::text[], $2::bigint[], $3::int[], $4::text[], $5::bigint[], $6::text[])`,
+        [
+          chunk.map((m) => m.parent_type),
+          chunk.map((m) => m.parent_id),
+          chunk.map((m) => m.seq),
+          chunk.map((m) => m.member_type),
+          chunk.map((m) => m.member_id),
+          chunk.map((m) => m.role),
         ],
       );
     }

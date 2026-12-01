@@ -226,17 +226,17 @@ describe('쓰기', () => {
   });
 
   it('PATCH: If-Match 없음 428, 오래된 version 409, 성공 시 version+1', async () => {
-    const none = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'a' });
+    const none = await req('PATCH', '/v1/admin/station/stn-fx-new', { intro_text: 'a' });
     expect(none.statusCode).toBe(428);
     expect(none.json().error.code).toBe('precondition_required');
-    const ok = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'a' }, { 'if-match': 'W/"1"' });
+    const ok = await req('PATCH', '/v1/admin/station/stn-fx-new', { intro_text: 'a' }, { 'if-match': 'W/"1"' });
     expect(ok.statusCode).toBe(200);
-    expect(ok.json()).toMatchObject({ version: 2, data: { address_road: 'a' } });
+    expect(ok.json()).toMatchObject({ version: 2, data: { intro_text: 'a' } });
     expect(ok.headers.etag).toBe('W/"2"');
-    const stale = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'b' }, { 'if-match': '1' });
+    const stale = await req('PATCH', '/v1/admin/station/stn-fx-new', { intro_text: 'b' }, { 'if-match': '1' });
     expect(stale.statusCode).toBe(409);
     expect(stale.json().error).toMatchObject({ code: 'version_conflict', current_version: 2 });
-    const garbage = await req('PATCH', '/v1/admin/station/stn-fx-new', { address_road: 'b' }, { 'if-match': 'abc' });
+    const garbage = await req('PATCH', '/v1/admin/station/stn-fx-new', { intro_text: 'b' }, { 'if-match': 'abc' });
     expect(garbage.statusCode).toBe(400);
   });
 
@@ -244,6 +244,7 @@ describe('쓰기', () => {
     const good = await req('POST', '/v1/admin/station/validate', stationBody('stn-fx-val', '검증'));
     expect(good.statusCode).toBe(200);
     expect(good.json().valid).toBe(true);
+    // 0072: 역 그룹에는 좌표 칸이 없다
     const bad = await req('POST', '/v1/admin/station/validate?id=stn-fx-new', { geom: { lat: 37.5, lng: 127 } });
     expect(bad.json()).toMatchObject({ valid: false, error: { code: 'validation' } });
     expect((await req('GET', '/v1/admin/station/stn-fx-val')).statusCode).toBe(404);
@@ -286,7 +287,7 @@ describe('쓰기', () => {
 
   it('이력', async () => {
     await req('POST', '/v1/admin/station', stationBody('stn-fx-hist', '이력'));
-    await req('PATCH', '/v1/admin/station/stn-fx-hist', { address_road: 'x' }, { 'if-match': '1' });
+    await req('PATCH', '/v1/admin/station/stn-fx-hist', { intro_text: 'x' }, { 'if-match': '1' });
     const h = (await req('GET', '/v1/admin/station/stn-fx-hist/history')).json();
     expect(h.total).toBe(2);
     expect(h.items.map((i: { op: string }) => i.op)).toEqual(['update', 'create']);
@@ -479,30 +480,40 @@ describe('계획에 노선 더하기(LG.6, plans/:id/lines)', () => {
   });
 });
 
-describe('역 그룹 좌표 한꺼번에 고치기(stations/coords)', () => {
-  it('여러 역 그룹을 한 변경 묶음으로, 근사 표시는 지우고 근거 출처는 geom 필드로, 오래된 version 은 409', async () => {
-    const ver = async (id: string) => (await req('GET', `/v1/admin/station/${id}`)).json().version as number;
-    const stale = await req('POST', '/v1/admin/stations/coords', {
-      items: [{ id: 'stn-fx-b', geom: { lat: 37.481, lng: 127.051 }, version: (await ver('stn-fx-b')) + 9 }],
+describe('정거장 좌표 한꺼번에 고치기(line-stations/coords, 0072)', () => {
+  it('여러 정거장을 한 변경 묶음으로, 근사 표시·빌리기는 지우고 근거 출처는 geom 필드로, 오래된 version 은 409', async () => {
+    const ver = async (id: string) => (await req('GET', `/v1/admin/line_station/${id}`)).json().version as number;
+    const stale = await req('POST', '/v1/admin/line-stations/coords', {
+      items: [
+        { id: 'ls-fx-one--fx-b', geom: { lat: 37.481, lng: 127.051 }, version: (await ver('ls-fx-one--fx-b')) + 9 },
+      ],
       coord_source: 'manual',
     });
     expect(stale.statusCode).toBe(409);
-    const r = await req('POST', '/v1/admin/stations/coords', {
+    const r = await req('POST', '/v1/admin/line-stations/coords', {
       items: [
-        { id: 'stn-fx-b', geom: { lat: 37.481, lng: 127.051 }, version: await ver('stn-fx-b') },
-        { id: 'stn-fx-d', geom: { lat: 37.421, lng: 127.151 } },
+        { id: 'ls-fx-one--fx-b', geom: { lat: 37.481, lng: 127.051 }, version: await ver('ls-fx-one--fx-b') },
+        { id: 'ls-fx-ext--fx-d', geom: { lat: 37.421, lng: 127.151 } },
+        // 빌리던 정거장(시험 2호선 가)은 자기 좌표를 갖고 빌리기가 풀린다
+        { id: 'ls-fx-two--fx-a', geom: { lat: 37.5001, lng: 127.0001 } },
       ],
       coord_source: 'official',
       source_id: 'src-fixture-notice',
       note: '시험: 노선도 대조',
     });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toMatchObject({ count: 2 });
+    expect(r.json()).toMatchObject({ count: 3 });
     const cs = (await req('GET', `/v1/admin/changesets/${r.json().changeset_id}`)).json();
-    expect(cs.ops.map((o: { entity_id: string }) => o.entity_id).sort()).toEqual(['stn-fx-b', 'stn-fx-d']);
-    const d = (await req('GET', '/v1/admin/station/stn-fx-d')).json().data;
+    expect(cs.ops.map((o: { entity_id: string }) => o.entity_id).sort()).toEqual([
+      'ls-fx-ext--fx-d',
+      'ls-fx-one--fx-b',
+      'ls-fx-two--fx-a',
+    ]);
+    const d = (await req('GET', '/v1/admin/line_station/ls-fx-ext--fx-d')).json().data;
     expect(d).toMatchObject({ geom: { lat: 37.421, lng: 127.151 }, coord_source: 'official', coord_basis: null });
-    const b = (await req('GET', '/v1/admin/station/stn-fx-b')).json().data;
+    const b = (await req('GET', '/v1/admin/line_station/ls-fx-one--fx-b')).json().data;
     expect(b.sources).toContainEqual(expect.objectContaining({ source_id: 'src-fixture-notice', field: 'geom' }));
+    const a2 = (await req('GET', '/v1/admin/line_station/ls-fx-two--fx-a')).json().data;
+    expect(a2).toMatchObject({ coord_same_as_id: null, coord_source: 'official' });
   });
 });

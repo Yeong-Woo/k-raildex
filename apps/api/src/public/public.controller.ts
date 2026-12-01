@@ -21,6 +21,7 @@ import {
   publicMapPlans,
   publicMapService,
   publicMapStations,
+  publicMapStops,
   publicMapDepots,
   facilityTracks,
   publicFacility,
@@ -312,6 +313,12 @@ export class PublicController {
       kind: at.mode === 'current' ? 'mv' : 'map',
       contentType: GEOJSON,
     });
+  }
+
+  /** 정거장 점(현재 지도, 0072 — 확대하면 역 그룹 점 대신) */
+  @Get('map/stops.geojson')
+  async mapStops(@Req() req: Req_, @Res() rep: Rep) {
+    return this.cache.serve(req, rep, () => publicMapStops(this.db), { kind: 'mv', contentType: GEOJSON });
   }
 
   /** 차량기지(현재, 0034) */

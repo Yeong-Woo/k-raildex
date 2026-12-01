@@ -42,6 +42,21 @@ export const publicMapStationsSchema = collection(
     .strict(),
 );
 
+/** 정거장 점(0072 — 확대 지도): 자기 좌표가 있는 정거장, line_ids = 그 좌표를 쓰는 노선(빌린 정거장 포함) */
+export const publicMapStopsSchema = collection(
+  z
+    .object({
+      line_station_id: z.string(),
+      station_id: z.string(),
+      name_ko: z.string(),
+      display_name: z.string(),
+      status: z.string(),
+      approximate: z.boolean(),
+      line_ids: z.array(z.string()),
+    })
+    .strict(),
+);
+
 export const publicMapLinesSchema = collection(
   z
     .object({

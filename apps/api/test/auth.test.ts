@@ -148,7 +148,7 @@ describe('API 토큰', () => {
       payload: {
         title: '에이전트 제안',
         origin: 'admin_edit',
-        ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { address_road: '시험로 1' } }],
+        ops: [{ op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { intro_text: '시험로 1' } }],
       },
     });
     expect(draft.statusCode).toBe(201);
@@ -215,7 +215,7 @@ describe('API 토큰', () => {
       method: 'PATCH',
       url: '/v1/admin/station/stn-fx-b',
       headers: { authorization: `Bearer ${cli.token}`, 'if-match': '1' },
-      payload: { address_road: 'CLI 로 수정' },
+      payload: { intro_text: 'CLI 로 수정' },
     });
     expect(r.statusCode).toBe(200);
     expect(r.json().version).toBe(2);

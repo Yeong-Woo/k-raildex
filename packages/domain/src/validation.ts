@@ -53,11 +53,28 @@ export const HARD_RULES: HardRule[] = [
            WHERE l.id = ANY($1) AND l.deleted_at IS NULL AND s IS NOT NULL
              AND NOT EXISTS (SELECT 1 FROM line_station x WHERE x.line_id = l.id AND x.station_id = s AND x.deleted_at IS NULL)`,
   },
+  // V-H08(역 그룹 coord_same_as_id 대상 좌표)은 0072 에서 정거장 V-H23 으로 바뀜 — id 는 재사용하지 않는다(C-7)
   {
-    id: 'V-H08',
-    message: '좌표를 빌려 올 역(coord_same_as_id)에 좌표가 없음',
-    sql: `SELECT s.id AS entity_id, s.coord_same_as_id AS detail FROM station s JOIN station t ON t.id = s.coord_same_as_id
-           WHERE s.id = ANY($1) AND s.deleted_at IS NULL AND t.geom IS NULL`,
+    // 0072: 빌리기는 같은 역 그룹의 다른 정거장, 그 정거장은 자기 좌표가 있고 빌리지 않음(연쇄 없음).
+    // 대상 쪽을 고쳐도(좌표를 지우거나 다른 정거장을 빌리면) 잡도록 대상 id 도 본다
+    id: 'V-H23',
+    message:
+      '정거장 좌표 빌리기(coord_same_as_id)는 같은 역 그룹의 다른 정거장으로, 그 정거장은 자기 좌표가 있고 다시 빌리지 않아야 함',
+    sql: `SELECT x.id AS entity_id, x.coord_same_as_id AS detail FROM line_station x
+            LEFT JOIN line_station t ON t.id = x.coord_same_as_id
+           WHERE (x.id = ANY($1) OR x.coord_same_as_id = ANY($1) OR x.station_id = ANY($1)) AND x.deleted_at IS NULL
+             AND x.coord_same_as_id IS NOT NULL
+             AND (t.id IS NULL OR t.deleted_at IS NOT NULL OR t.station_id <> x.station_id OR t.geom IS NULL
+                  OR t.coord_same_as_id IS NOT NULL)`,
+  },
+  {
+    id: 'V-H24',
+    message: '역 그룹 대표 정거장(rep_line_station_id)은 그 역 그룹의 정거장이어야 함',
+    sql: `SELECT s.id AS entity_id, s.rep_line_station_id AS detail FROM station s
+            LEFT JOIN line_station x ON x.id = s.rep_line_station_id
+           WHERE (s.id = ANY($1) OR s.rep_line_station_id = ANY($1)) AND s.deleted_at IS NULL
+             AND s.rep_line_station_id IS NOT NULL
+             AND (x.id IS NULL OR x.deleted_at IS NOT NULL OR x.station_id <> s.id)`,
   },
   {
     id: 'V-H09',

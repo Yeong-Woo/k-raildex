@@ -13,8 +13,11 @@ const D = '2026-11-30';
 const apply = (ops: Parameters<typeof applyChangeset>[1]['ops']) =>
   applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops });
 const rows = async (sql: string) => (await db.query(sql)).rows;
-/** 역 그룹 대응은 물리화(0059) — 데이터 변경 뒤 갱신 */
-const refresh = () => db.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature');
+/** 정거장 대응(0072)·역 그룹 대응(0059)은 물리화 — 데이터 변경 뒤 차례로 갱신 */
+const refresh = async () => {
+  await db.query('REFRESH MATERIALIZED VIEW osm.mv_line_station_feature');
+  await db.query('REFRESH MATERIALIZED VIEW osm.mv_station_feature');
+};
 
 beforeAll(async () => {
   fx = await freshDb();
@@ -48,31 +51,100 @@ beforeAll(async () => {
 });
 afterAll(async () => fx?.close());
 
-describe('역 그룹 ↔ OSM 역(osm.v_station_feature)', () => {
-  it('자동: 이름("역" 떼고 비교)이 같고 반경 500m 안만', async () => {
+describe('정거장 ↔ OSM 역(osm.v_line_station_feature, 0072) · 역 그룹 모음(osm.v_station_feature)', () => {
+  it('자동: 이름("역" 떼고 비교)이 같고 반경 500m 안만 — 역 그룹은 정거장 대응을 모은다', async () => {
+    // 가는 시험 1호선·2호선 정거장이 같은 좌표(2호선이 1호선 정거장을 빌림)
+    expect(
+      await rows(
+        `SELECT line_station_id, ref, source, distance_m FROM osm.v_line_station_feature ORDER BY line_station_id, ref`,
+      ),
+    ).toEqual([
+      { line_station_id: 'ls-fx-one--fx-a', ref: 'n1', source: 'auto_name', distance_m: 44 },
+      { line_station_id: 'ls-fx-two--fx-a', ref: 'n1', source: 'auto_name', distance_m: 44 },
+    ]);
     expect(
       await rows(`SELECT station_id, ref, source, distance_m FROM osm.v_station_feature ORDER BY station_id, ref`),
     ).toEqual([{ station_id: 'stn-fx-a', ref: 'n1', source: 'auto_name', distance_m: 44 }]);
   });
 
-  it('지정·제외·반경·이름 추가', async () => {
+  it('지정·제외·반경·이름 추가(정거장마다)', async () => {
+    const map = (id: string, osm_map: Record<string, unknown>) => ({
+      op: 'update' as const,
+      entity_type: 'line_station' as const,
+      id,
+      data: { osm_map },
+    });
     await apply([
-      {
-        op: 'update',
-        entity_type: 'station',
-        id: 'stn-fx-a',
-        data: { osm_map: { exclude_refs: ['n1'], radius_m: 6000 } },
-      },
-      { op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { osm_map: { feature_refs: ['n3'] } } },
+      map('ls-fx-one--fx-a', { exclude_refs: ['n1'], radius_m: 6000 }),
+      map('ls-fx-two--fx-a', { exclude_refs: ['n1'], radius_m: 6000 }),
+      map('ls-fx-one--fx-b', { feature_refs: ['n3'] }),
     ]);
     await refresh();
     expect(await rows(`SELECT station_id, ref, source FROM osm.v_station_feature ORDER BY station_id, ref`)).toEqual([
       { station_id: 'stn-fx-a', ref: 'n2', source: 'auto_name' },
       { station_id: 'stn-fx-b', ref: 'n3', source: 'map_ref' },
     ]);
-    await apply([{ op: 'update', entity_type: 'station', id: 'stn-fx-a', data: { osm_map: { auto: false } } }]);
+    // 한 정거장만 자동을 끄면 다른 정거장 대응은 남는다
+    await apply([map('ls-fx-one--fx-a', { auto: false })]);
+    await refresh();
+    expect(
+      await rows(
+        `SELECT line_station_id, ref FROM osm.v_line_station_feature WHERE station_id = 'stn-fx-a' ORDER BY 1`,
+      ),
+    ).toEqual([{ line_station_id: 'ls-fx-two--fx-a', ref: 'n2' }]);
+    await apply([map('ls-fx-two--fx-a', { auto: false })]);
     await refresh();
     expect(await rows(`SELECT ref FROM osm.v_station_feature WHERE station_id = 'stn-fx-a'`)).toEqual([]);
+  });
+
+  it('노선 relation 정차 구성원·노선 선로 위 정차 위치(이름 없는 것도 150m 안)·역 묶음(0072)', async () => {
+    // 나(127.05, 37.48): 시험 1호선 OSM 선로 + relation 정차 구성원 n11, 선로 옆 이름 없는 정차 위치 n12, 역 묶음 r13
+    await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
+      (951, '{"railway":"subway","name":"시험 1호선"}', false, ST_GeomFromText('LINESTRING(127.049 37.4795, 127.051 37.4805)', 4326))`);
+    await db.query(
+      `INSERT INTO osm.relation (id, tags) VALUES (9951, '{"type":"route","route":"subway","name":"시험 1호선"}')`,
+    );
+    await db.query(`INSERT INTO osm.relation_member (relation_id, way_id, seq) VALUES (9951, 951, 1)`);
+    await db.query(`INSERT INTO osm.feature (osm_type, osm_id, kind, tags, geom) VALUES
+      ('n', 11, 'stop_position', '{"public_transport":"stop_position","name":"나"}', ST_SetSRID(ST_MakePoint(127.0502, 37.4801), 4326)),
+      ('n', 12, 'stop_position', '{"public_transport":"stop_position"}', ST_SetSRID(ST_MakePoint(127.0498, 37.4799), 4326)),
+      ('r', 13, 'stop_area', '{"public_transport":"stop_area","name":"나역"}', ST_SetSRID(ST_MakePoint(127.0503, 37.4802), 4326))`);
+    await db.query(
+      `INSERT INTO osm.route_stop (relation_id, seq, osm_type, osm_id, role) VALUES (9951, 1, 'n', 11, 'stop')`,
+    );
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'line',
+        id: 'line-fx-one',
+        data: {
+          osm_map: {
+            relation_ids: [9951],
+            way_names: [],
+            bbox: null,
+            priority: 0,
+            include_construction: false,
+            share_with: [],
+            way_ids: [],
+            connect_terminals: false,
+            exclude_way_ids: [],
+            auto: true,
+            note: null,
+          },
+        },
+      },
+    ]);
+    await refresh();
+    expect(
+      await rows(
+        `SELECT ref, source FROM osm.v_line_station_feature WHERE line_station_id = 'ls-fx-one--fx-b' ORDER BY ref`,
+      ),
+    ).toEqual([
+      { ref: 'n11', source: 'route_stop' },
+      { ref: 'n12', source: 'line_stop' },
+      { ref: 'n3', source: 'map_ref' },
+      { ref: 'r13', source: 'stop_area' },
+    ]);
   });
 });
 
