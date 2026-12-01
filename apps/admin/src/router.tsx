@@ -12,6 +12,8 @@ import { Bulk } from './pages/Bulk';
 import { OsmRuns } from './pages/OsmRuns';
 import { External, type ExternalSearch } from './pages/External';
 import { SchemaPage, type SchemaSearch } from './pages/SchemaPage';
+import { Trains, type TrainsSearch } from './pages/Trains';
+import { TrainDetail } from './pages/TrainDetail';
 
 const rootRoute = createRootRoute({ component: Shell });
 
@@ -172,7 +174,31 @@ const schemaRoute = createRoute({
   component: SchemaPage,
 });
 
+/** 열차 탭(ST-37): 목록 · 상세(운영기관 id + 열차번호) */
+const PROBLEMS = ['any', 'unresolved_stop', 'no_service', 'no_number_range', 'coupling'] as const;
+const trains = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/trains',
+  validateSearch: (s: Record<string, unknown>): TrainsSearch => ({
+    edition: str(s.edition),
+    operator_id: str(s.operator_id),
+    service_id: str(s.service_id),
+    train_class_id: str(s.train_class_id),
+    q: typeof s.q === 'string' || typeof s.q === 'number' ? String(s.q) || undefined : undefined,
+    problem: (PROBLEMS as readonly unknown[]).includes(s.problem) ? (s.problem as TrainsSearch['problem']) : undefined,
+    offset: typeof s.offset === 'number' && s.offset > 0 ? s.offset : undefined,
+  }),
+  component: Trains,
+});
+const trainDetail = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/trains/$operator/$trainNo',
+  component: TrainDetail,
+});
+
 const routeTree = rootRoute.addChildren([
+  trains,
+  trainDetail,
   schemaRoute,
   dashboard,
   list,

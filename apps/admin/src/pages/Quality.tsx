@@ -51,6 +51,19 @@ const ROW_TOOLS: Record<string, (it: QualityItem) => { label: string; href: stri
     label: '지도',
     href: `/map?tab=edit&station=${encodeURIComponent(it.entity_id)}`,
   }),
+  // 열차 단위 시간표(ST-37): entity = 운영기관, action_ref = 열차번호 → 열차 탭 상세
+  ...Object.fromEntries(
+    ['X-trip-unresolved-stop', 'X-trip-no-service', 'X-trip-no-number-range', 'X-trip-coupling-candidate'].map((r) => [
+      r,
+      (it: QualityItem) =>
+        it.action_ref
+          ? {
+              label: '열차',
+              href: `/trains/${encodeURIComponent(it.entity_id)}/${encodeURIComponent(it.action_ref)}`,
+            }
+          : null,
+    ]),
+  ),
   'V-S12': (it) => ({ label: '계획 선형', href: `/map?tool=geometry&plan=${encodeURIComponent(it.entity_id)}` }),
   'X-construction-no-geometry': (it) =>
     it.entity_type === 'plan'

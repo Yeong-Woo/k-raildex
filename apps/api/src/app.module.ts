@@ -25,6 +25,7 @@ import { BulkModule } from './bulk/bulk.module';
 import { ExternalModule } from './external/external.module';
 import { OpsModule } from './ops/ops.module';
 import { PublicModule } from './public/public.module';
+import { TrainsModule } from './trains/trains.module';
 import { ACCESS_KEYS, CONFIG, EXTERNAL_HTTP, JOB_QUEUE, OBJECT_STORE, PG_POOL, type ExternalHttp } from './tokens';
 
 export interface AppModuleOptions {
@@ -84,6 +85,7 @@ export class AppModule {
         DocumentModule,
         AttachmentModule,
         QualityModule,
+        TrainsModule,
         AddressModule,
         MapModule,
         EntityModule,

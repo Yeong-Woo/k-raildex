@@ -450,7 +450,7 @@ describe('캐시·인증·원문(6.6)', () => {
   it('ETag = 데이터 판: If-None-Match 이면 304, 쓰기 뒤에는 새 판', async () => {
     const r1 = await get('/v1/public/lines/line-fx-one');
     const etag = r1.headers.etag as string;
-    expect(etag).toMatch(/^W\/"v\d+-s\d+o\d+-\d{4}-\d{2}-\d{2}"$/);
+    expect(etag).toMatch(/^W\/"v\d+-s\d+o\d+t\d+r\d+f\d+-\d{4}-\d{2}-\d{2}"$/);
     expect(r1.headers['x-data-version']).toBeDefined();
     expect(r1.headers['cache-control']).toContain('max-age=30');
     const r2 = await get('/v1/public/lines/line-fx-one', { 'if-none-match': etag });
@@ -469,6 +469,24 @@ describe('캐시·인증·원문(6.6)', () => {
       expect(r5.headers.etag).not.toBe(r4.headers.etag);
     } finally {
       await t.fx.client.query(`DELETE FROM schema_migration WHERE name = '9999_test_rule.sql'`);
+    }
+    // 시간표 판(기계적 데이터 — 데이터 판이 오르지 않음)을 하나 더하면 옛 ETag 는 304 가 아니다(ST-44)
+    const r6 = await get('/v1/public/lines/line-fx-one');
+    const src = (await t.fx.client.query<{ id: string }>(`SELECT id FROM source WHERE deleted_at IS NULL LIMIT 1`))
+      .rows[0]!.id;
+    const op = (await t.fx.client.query<{ id: string }>(`SELECT id FROM operator WHERE deleted_at IS NULL LIMIT 1`))
+      .rows[0]!.id;
+    await t.fx.client.query(
+      `INSERT INTO timetable_edition (id, operator_id, scope, valid_from, valid_basis, title, source_id)
+       VALUES ('tte-test-etag-20260101', $1, 'test_etag', '2026-01-01', 'revision', '시험 판', $2)`,
+      [op, src],
+    );
+    try {
+      const r7 = await get('/v1/public/lines/line-fx-one', { 'if-none-match': r6.headers.etag as string });
+      expect(r7.statusCode).toBe(200);
+      expect(r7.headers.etag).not.toBe(r6.headers.etag);
+    } finally {
+      await t.fx.client.query(`DELETE FROM timetable_edition WHERE id = 'tte-test-etag-20260101'`);
     }
     // 검색(물리화 뷰)은 본문 해시 ETag
     const s1 = await get('/v1/public/search?q=103');

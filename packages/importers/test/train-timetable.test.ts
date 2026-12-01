@@ -7,6 +7,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   buildTrips,
+  decideAlias,
+  nameScore,
+  prefixOperator,
+  rawVariants,
+  type NameStat,
+  type TRange,
   cellTime,
   decodeText,
   editionId,
@@ -77,6 +83,109 @@ function net(over: Partial<TrainNetwork> = {}): TrainNetwork {
     ...over,
   };
 }
+
+/** 번호대 접두(ST-42): K = 코레일(넓은 범위), S = 서울교통공사, B = 코레일·네오트랜스(번호로 가름) */
+const rg = (id: string, op: string, prefix: string | null, from: number, to: number): TRange => ({
+  id,
+  operator_id: op,
+  code_prefix: prefix,
+  range_from: from,
+  range_to: to,
+  train_class_id: null,
+  parity_rule: null,
+  service_ids: [],
+});
+const RANGES: TRange[] = [
+  rg('tnr-k', 'op-korail', 'K', 1, 9999),
+  rg('tnr-s', 'op-seoul-metro', 'S', 11, 5907),
+  rg('tnr-b1', 'op-korail', 'B', 3001, 8999),
+  rg('tnr-b2', 'op-neotrans', 'B', 2, 344),
+  rg('tnr-none', 'op-korail', null, 1, 9999),
+];
+
+describe('열차 운영기관 = 열차번호 접두(ST-42)', () => {
+  it('접두의 번호대 운영기관, 같은 접두가 여러 기관이면 번호 범위로, 접두 없음·대응 없음은 null', () => {
+    expect(prefixOperator({ ranges: RANGES }, 'K7501')).toBe('op-korail');
+    expect(prefixOperator({ ranges: RANGES }, 'S902')).toBe('op-seoul-metro');
+    expect(prefixOperator({ ranges: RANGES }, 'S9999')).toBe('op-seoul-metro'); // 범위 밖이어도 접두 기관이 하나
+    expect(prefixOperator({ ranges: RANGES }, 'B100')).toBe('op-neotrans');
+    expect(prefixOperator({ ranges: RANGES }, 'B5000')).toBe('op-korail');
+    expect(prefixOperator({ ranges: RANGES }, 'B9500')).toBeNull();
+    expect(prefixOperator({ ranges: RANGES }, '1001')).toBeNull();
+    expect(prefixOperator({ ranges: RANGES }, 'Q12')).toBeNull();
+  });
+
+  it('코레일 운행정보의 S 열차 = 서울교통공사(판 운영기관은 코레일 그대로)', () => {
+    const r = new OpsRowParser();
+    r.push(1, ['열차번호', '노선번호', '요일구분', '운행구간정거장', '정거장도착시각', '정거장출발시각']);
+    for (const [i, [no, st]] of [
+      ['S4001', '가'],
+      ['S4001', '나'],
+      ['K1', '가'],
+      ['K1', '나'],
+      ['1001', '가'],
+      ['1001', '나'],
+    ].entries())
+      r.push(2 + i, [no, 'I0001', '평일', st, '06:00:00', '06:00:30']);
+    const { pieces } = r.finish(1);
+    const eds = buildTrips(
+      { format: 'ops', pieces, data_as_of: null, meta: {}, warnings: new Map() },
+      net({ ranges: RANGES }),
+      {
+        format: 'ops',
+        datasetKey: 'korail_metro_ops',
+        operatorId: 'op-korail',
+      },
+    );
+    expect(eds.map((e) => e.operator_id)).toEqual(['op-korail']);
+    expect(Object.fromEntries(eds[0]!.trips.map((t) => [t.train_no, t.operator_id]))).toEqual({
+      '1001': 'op-korail',
+      K1: 'op-korail',
+      S4001: 'op-seoul-metro',
+    });
+  });
+});
+
+describe('원문 역명 별칭 제안 판단(ST-39)', () => {
+  const stat = (services: string[], resolved?: [string, number][]): NameStat => ({
+    count: 3,
+    routes: new Set(['I0001']),
+    services: new Set(services),
+    resolved: resolved ? new Map(resolved) : undefined,
+  });
+  it('이름 유사도: 같음 > 앞부분 > 포함 > 글자 순서', () => {
+    expect(nameScore('가락', '가락')).toBe(100);
+    expect(nameScore('가락', '가락시장')).toBe(80);
+    expect(nameScore('로데오', '압구정로데오')).toBe(60);
+    expect(nameScore('평지제', '평택지제')).toBe(40);
+    expect(nameScore('과천청', '정부과천청사')).toBe(60);
+    expect(nameScore('시흥청', '정왕시흥시청')).toBe(30);
+    expect(nameScore('없음', '가락시장')).toBe(0);
+    expect(rawVariants('미아4').map((v) => v.v)).toEqual(['미아4', '미아']);
+  });
+  it('확실한 후보 하나 → 그 정거장, 같은 점수 여럿·후보 없음·계통 없음 → 수기 확인', () => {
+    const n = net();
+    // "가락시" — 계통 sa 노선 위 "가락시장"(별칭) 앞부분 → ls-a-ga
+    const a = decideAlias('가락시', stat(['svc-a']), 'unresolved', n);
+    expect(a).toMatchObject({ manual: null, station_id: 'stn-ga', line_station_ids: ['ls-a-ga'] });
+    // 계통 sb 노선(다·라) 위에는 비슷한 이름 없음
+    expect(decideAlias('가락시', stat(['svc-b']), 'unresolved', n).manual).toMatch(/비슷한 이름 없음/);
+    expect(decideAlias('가락시', stat([]), 'unresolved', n).manual).toMatch(/계통이 배정되지 않은/);
+    // 같은 점수(앞부분 일치 둘)
+    const tie = net({
+      nameIndex: new Map([
+        ['동대문', new Set(['ls-a-ga'])],
+        ['동대입구', new Set(['ls-a-na'])],
+      ]),
+    });
+    expect(decideAlias('1동대', stat(['svc-a']), 'unresolved', tie).manual).toMatch(/같은 점수/);
+    // 접두 일치로 푼 이름은 그 정거장
+    expect(decideAlias('1가락시', stat(['svc-a'], [['ls-a-ga', 3]]), 'prefix', n)).toMatchObject({
+      manual: null,
+      line_station_ids: ['ls-a-ga'],
+    });
+  });
+});
 
 describe('시각·운행일', () => {
   it('셀 시각: 엑셀 시각·24시 넘는 Date·글자', () => {
@@ -308,13 +417,12 @@ describe('서울교통공사 시각표 CSV', () => {
     expect(decodeText(Buffer.from('호선,열차코드'))).toBe('호선,열차코드');
   });
 
-  it('K 열차 = 코레일, 같은 코드가 이어지지 않는 두 호선이면 다른 열차(요일 원문에 자료 코드)', async () => {
+  it('K 열차 = 코레일(번호대 접두, ST-42), 같은 코드가 이어지지 않는 두 호선이면 다른 열차(요일 원문에 자료 코드)', async () => {
     const p = await parseTrainFile('seoul', join(FX, 'seoul.csv'));
-    const [ed] = buildTrips(p, net({ sourceRoutes: new Map() }), {
+    const [ed] = buildTrips(p, net({ sourceRoutes: new Map(), ranges: RANGES }), {
       format: 'seoul',
       datasetKey: 'seoul_metro_timetable',
       operatorId: 'op-seoul-metro',
-      foreignPrefixes: { K: 'op-korail' },
     });
     expect(ed!.trips.find((x) => x.train_no === 'K201')!.operator_id).toBe('op-korail');
     expect(ed!.trips.find((x) => x.train_no === '2001')!.operator_id).toBe('op-seoul-metro');

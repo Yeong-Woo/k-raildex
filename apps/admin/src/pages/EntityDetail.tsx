@@ -25,6 +25,7 @@ import { emptyRecord, FormEngine } from '../form/FormEngine';
 import { LineStationsEditor } from '../editors/LineStationsEditor';
 import { StopNeighbors } from '../editors/StopNeighbors';
 import { StationLineStations } from '../editors/StationLineStations';
+import { StationTimetable } from '../editors/StationTimetable';
 import { ManagedStations } from '../editors/ManagedStations';
 import { AttachmentsTab } from '../editors/AttachmentsTab';
 import { MergeLineButton } from '../editors/MergeLine';
@@ -319,6 +320,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           {!isNew && type === 'line' ? <TabsTrigger value="stations">정거장 순서</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="neighbors">앞뒤 정거장</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="line-stations">노선별</TabsTrigger> : null}
+          {!isNew && type === 'station' ? <TabsTrigger value="timetable">시간표</TabsTrigger> : null}
           {!isNew && type === 'line_station' ? <TabsTrigger value="managed">관리역</TabsTrigger> : null}
           {!isNew && (type === 'station' || type === 'facility' || type === 'line' || type === 'line_station') ? (
             <TabsTrigger value="osm">OSM</TabsTrigger>
@@ -360,6 +362,11 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
             {type === 'station' ? (
               <TabsContent value="line-stations" className="pt-4">
                 <StationLineStations stationId={id} derived={q.data.derived} />
+              </TabsContent>
+            ) : null}
+            {type === 'station' ? (
+              <TabsContent value="timetable" className="pt-4">
+                <StationTimetable stationId={id} />
               </TabsContent>
             ) : null}
             {type === 'line_station' ? (

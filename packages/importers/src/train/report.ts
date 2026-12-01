@@ -367,8 +367,60 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     );
   }
 
-  // 8) 해석 메모
-  md.push('## 8. 자료 해석 메모', '');
+  // 8) 다른 판과 겹치는 열차(ST-24 — 같은 운영기관·열차번호, 요일 비트가 겹치는 운행)
+  const ov = await db.query<{
+    edition_id: string;
+    valid_from: string;
+    data_as_of: string | null;
+    pairs: number;
+    trips: number;
+    differ: number;
+    no_common: number;
+    samples: string[] | null;
+  }>(
+    `WITH pair AS (
+       SELECT a.id AS a_id, b.id AS b_id, b.edition_id, a.train_no, a.days_raw,
+              (SELECT count(*) FROM train_trip_stop sa JOIN line_station la ON la.id = sa.line_station_id
+                 JOIN train_trip_stop sb ON sb.trip_id = b.id
+                 JOIN line_station lb ON lb.id = sb.line_station_id AND lb.station_id = la.station_id
+                WHERE sa.trip_id = a.id)::int AS common,
+              (SELECT count(*) FROM train_trip_stop sa JOIN line_station la ON la.id = sa.line_station_id
+                 JOIN train_trip_stop sb ON sb.trip_id = b.id
+                 JOIN line_station lb ON lb.id = sb.line_station_id AND lb.station_id = la.station_id
+                WHERE sa.trip_id = a.id
+                  AND coalesce(sa.dep_sec, sa.arr_sec) IS DISTINCT FROM coalesce(sb.dep_sec, sb.arr_sec))::int AS diff
+         FROM train_trip a JOIN train_trip b
+           ON b.operator_id = a.operator_id AND b.train_no = a.train_no AND b.edition_id <> a.edition_id
+          AND ((b.days & a.days) <> 0 OR (a.days = 0 AND b.days = 0 AND b.special_days && a.special_days))
+        WHERE a.edition_id = $1
+     )
+     SELECT p.edition_id, to_char(e.valid_from, 'YYYY-MM-DD') AS valid_from, to_char(e.data_as_of, 'YYYY-MM-DD') AS data_as_of,
+            count(*)::int AS pairs, count(DISTINCT p.a_id)::int AS trips,
+            count(*) FILTER (WHERE p.diff > 0)::int AS differ, count(*) FILTER (WHERE p.common = 0)::int AS no_common,
+            (array_agg(p.train_no || '(' || p.days_raw || ') ' || p.diff || '/' || p.common ORDER BY p.diff DESC, p.train_no)
+              FILTER (WHERE p.diff > 0))[1:8] AS samples
+       FROM pair p JOIN timetable_edition e ON e.id = p.edition_id
+      GROUP BY 1, 2, 3 ORDER BY 1`,
+    [ed.id],
+  );
+  md.push('## 8. 다른 판과 겹치는 열차(ST-24)', '');
+  if (!ov.rows.length) md.push('DB 의 다른 판에 같은 (운영기관, 열차번호, 요일)의 운행이 없다.', '');
+  else {
+    md.push(
+      '같은 운영기관·열차번호이고 운행일 비트가 겹치는(운행일 0 이면 특수일이 겹치는) 운행 쌍. 비교는 같은 역 그룹의 정차 시각(출발, 없으면 도착 — 초). "최신 우선" 선택은 공개 읽기 쪽 일(보고만).',
+      '',
+      '| 다른 판 | 시작일·기준일 | 쌍 | 이 판 열차 | 시각 다른 쌍 | 공통 정차 없음 | 예(열차(요일) 다른 정차/공통 정차) |',
+      '|---|---|---:|---:|---:|---:|---|',
+      ...ov.rows.map(
+        (r) =>
+          `| ${r.edition_id} | ${r.valid_from} · ${r.data_as_of ?? '-'} | ${r.pairs} | ${r.trips} | ${r.differ} | ${r.no_common} | ${esc((r.samples ?? []).join(', '))} |`,
+      ),
+      '',
+    );
+  }
+
+  // 9) 해석 메모
+  md.push('## 9. 자료 해석 메모', '');
   for (const [k, v] of Object.entries(x.parseMeta))
     md.push(
       `- ${k}: ${Array.isArray(v) ? (v.length > 12 ? `${v.slice(0, 12).join(' / ')} … (${v.length})` : v.join(' / ')) : JSON.stringify(v)}`,
@@ -397,6 +449,8 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     old_compare_rows: withOld.length,
     key_collisions: diag.key_collisions.length,
     day_fail: [...diag.day_fail.values()].reduce((a, b) => a + b, 0),
+    overlap_pairs: ov.rows.reduce((a, r) => a + r.pairs, 0),
+    overlap_differ: ov.rows.reduce((a, r) => a + r.differ, 0),
   };
   return { markdown: md.join('\n'), summary };
 }

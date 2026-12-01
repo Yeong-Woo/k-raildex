@@ -588,7 +588,7 @@ ALTER TABLE plan_line
 CREATE TABLE train_class (
   id text PRIMARY KEY REFERENCES entity(id),
   name_ko, name_en, name_hanja, name_full,
-  tier text NOT NULL, status text NOT NULL DEFAULT 'active',
+  tier text, status text NOT NULL DEFAULT 'active',   -- tier: 공식 근거가 없으면 비움(미확인, 0079 — 누리로)
   successor_id text REFERENCES train_class(id),
   max_speed_kmh integer,
   FUZZY(started), FUZZY(ended),
@@ -1298,6 +1298,8 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-S17 | 지방자치단체 계열 출처인데 `region_code`(시·도) 없음(0051)                                                                                                                                                                                                                           |
 
 이관 검수 목록(같은 틀, 07 문서): `X-milestone-auto`(기대 일정 출처 자동 선택, Q100 A) · `X-stage-override`(현재 단계 수동 지정) · `X-plan-abandoned-evidence`(stage_override = abandoned 인데 단계 이력에 폐기 항목 없음 — "폐기 근거 필요", Q101 A) · `X-service-dropped-stops`(운행 계통 `extra.dropped_stops` 의 정차역 중 아직 그 패턴에 그 역의 정차역이 없는 것, Q105 A) · `X-source-license-unknown`.
+
+열차 단위 시간표 검수 목록(같은 틀, ST-37 — 2026-12-02. 오늘 유효하거나 앞으로 시작할 판만, entity = 운영기관, `action_ref` = 열차번호 → 관리 앱 열차 상세. 관리 앱 열차 목록의 "문제" 필터와 같은 조건): `X-trip-unresolved-stop`(정차의 자료 역명을 정거장으로 풀지 못함 — 판·원문 역명별 한 행, 정거장 별칭 source_raw 제안으로 해소, ST-33·ST-39) · `X-trip-no-service`(주 계통 미배정 — 판·열차번호별, 계통 대응표 보강) · `X-trip-no-number-range`(열차번호가 `v_trip_number_range` 에 없음) · `X-trip-coupling-candidate`(`v_trip_coupling_candidate` 쌍 중 `operator_train_relation` 으로 아직 기록하지 않은 것 — 관계를 적으면 빠짐, ST-9).
 
 ## 9. 삭제·복구·병합 (Q37 B → Q74 A)
 

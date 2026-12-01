@@ -15,7 +15,13 @@ export const metadata: Metadata = pageMeta(
 
 export default async function TrainClassesPage() {
   const items = await getTrainClasses();
-  const tiers = codes.trainClassTier.values.filter((t) => items.some((c) => c.tier === t));
+  // 등급 구분이 비어 있는(미확인, 0079) 등급은 끝 묶음으로
+  const groups: { key: string; label: string; tier: (typeof items)[number]['tier'] }[] = [
+    ...codes.trainClassTier.values
+      .filter((t) => items.some((c) => c.tier === t))
+      .map((t) => ({ key: t, label: codeLabel('trainClassTier', t), tier: t })),
+    ...(items.some((c) => c.tier == null) ? [{ key: 'unknown', label: '등급 구분 미확인', tier: null }] : []),
+  ];
   return (
     <div className="container" style={{ paddingBottom: 'var(--kr-space-12)' }}>
       <div className="page-head">
@@ -26,20 +32,20 @@ export default async function TrainClassesPage() {
         </p>
       </div>
       <nav className="chips" aria-label="등급 묶음">
-        {tiers.map((t) => (
-          <a key={t} className="chip" href={`#tier-${t}`} style={{ paddingLeft: '0.6em' }}>
-            {codeLabel('trainClassTier', t)}
+        {groups.map((g) => (
+          <a key={g.key} className="chip" href={`#tier-${g.key}`} style={{ paddingLeft: '0.6em' }}>
+            {g.label}
           </a>
         ))}
       </nav>
-      {tiers.map((t) => (
-        <section key={t} id={`tier-${t}`} className="section" aria-labelledby={`tier-${t}-h`}>
+      {groups.map((g) => (
+        <section key={g.key} id={`tier-${g.key}`} className="section" aria-labelledby={`tier-${g.key}-h`}>
           <div className="section-head">
-            <h2 id={`tier-${t}-h`}>{codeLabel('trainClassTier', t)}</h2>
+            <h2 id={`tier-${g.key}-h`}>{g.label}</h2>
           </div>
           <div className="cards">
             {items
-              .filter((c) => c.tier === t)
+              .filter((c) => (c.tier ?? null) === g.tier)
               .map((c) => (
                 <article key={c.id} id={c.id} className={`card${c.status === 'retired' ? ' nocolor' : ''}`}>
                   <h3>

@@ -214,12 +214,12 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       founded: f('설립', W.fuzzy, 'dates'),
       ended: f('종료', W.fuzzy, 'dates'),
       homepage: f('누리집', W.url, 'detail'),
-      // 0075: 열차번호 키의 메모·관계(전용 편집기 전까지 JSON)
-      train_notes: f('열차 메모', W.json, 'detail', {
-        help: '[{train_no, kind(note·first_run·last_run), date, text, source_id}] — 열차는 운영기관 + 열차번호 키(ST-14)',
+      // 0075: 열차번호 키의 메모·관계 — 전용 편집기(관리 앱 TrainNotesEditor, 열차 탭 상세에서도 그 열차번호만)
+      train_notes: f('열차 메모', editor('train_notes'), 'detail', {
+        help: '열차는 운영기관 + 열차번호 키(ST-14). 출처 필수. 열차 탭 상세에서 그 열차번호만 고칠 수도 있다',
       }),
-      train_relations: f('열차 관계', W.json, 'detail', {
-        help: '[{train_no, related_train_no, kind(coupled·split·merge), valid_from, valid_to, source_id, note}] — 출처로 확인된 것만(ST-9)',
+      train_relations: f('열차 관계', editor('train_relations'), 'detail', {
+        help: '중련·분할·병결 — 출처로 확인된 것만(ST-9)',
       }),
       ...recFields,
     },

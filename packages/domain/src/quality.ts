@@ -6,6 +6,7 @@
 import type { EntityType } from '@k-raildex/contracts';
 import type { Queryable } from './db';
 import { DomainError } from './errors';
+import { ACTIVE_EDITION_SQL, RELATION_RECORDED_SQL } from './admin-trains';
 import { entityLabels } from './list';
 import { ENTITY_SPECS } from './mapping';
 import { QUALITY_GUIDE_COMMON, QUALITY_GUIDES, type QualityGuide } from './quality-guide';
@@ -503,6 +504,52 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     title: '라이선스 미상(unknown) 출처',
     sql: `SELECT 'source' AS entity_type, s.id AS entity_id, s.title AS detail, s.id AS sort_key
             FROM source s WHERE s.deleted_at IS NULL AND s.license_class = 'unknown'`,
+  },
+  // 열차 단위 시간표(ST-37 — 0075~0078). 열차는 개체가 아니라 운영기관 + 열차번호 키라 entity = 운영기관, action_ref = 열차번호
+  // (관리 앱 [열차] 탭 링크). 오늘 유효하거나 앞으로 시작할 판만 본다. 관리 앱 열차 목록의 "문제 있음" 필터와 같은 조건(admin-trains.ts)
+  {
+    id: 'X-trip-unresolved-stop',
+    title: '열차 정차의 자료 역명을 정거장으로 해석하지 못함(판·원문 역명별)',
+    sql: `SELECT 'operator' AS entity_type, t.operator_id AS entity_id,
+                 '원문 역명 "' || s.raw_name || '" — ' || t.edition_id || ' 운행 ' || count(DISTINCT t.id) || '개(예 ' || min(t.train_no) || ')' AS detail,
+                 t.operator_id || t.edition_id || s.raw_name AS sort_key, min(t.train_no) AS action_ref
+            FROM train_trip_stop s JOIN train_trip t ON t.id = s.trip_id
+            JOIN timetable_edition e ON e.id = t.edition_id AND ${ACTIVE_EDITION_SQL('e')}
+           WHERE s.line_station_id IS NULL
+           GROUP BY t.operator_id, t.edition_id, s.raw_name`,
+    actionRef: true,
+  },
+  {
+    id: 'X-trip-no-service',
+    title: '열차 운행의 주 계통을 배정하지 못함(계통 대응표 없음)',
+    sql: `SELECT 'operator' AS entity_type, t.operator_id AS entity_id,
+                 '열차 ' || t.train_no || ' — ' || t.edition_id || ' (' || string_agg(DISTINCT t.days_raw, '·') || ')' AS detail,
+                 t.operator_id || t.edition_id || lpad(t.train_no, 20, '0') AS sort_key, t.train_no AS action_ref
+            FROM train_trip t JOIN timetable_edition e ON e.id = t.edition_id AND ${ACTIVE_EDITION_SQL('e')}
+           WHERE t.service_id IS NULL
+           GROUP BY t.operator_id, t.edition_id, t.train_no`,
+    actionRef: true,
+  },
+  {
+    id: 'X-trip-no-number-range',
+    title: '열차번호가 어느 열차번호대에도 들지 않음',
+    sql: `SELECT 'operator' AS entity_type, t.operator_id AS entity_id,
+                 '열차 ' || t.train_no || ' — ' || t.edition_id AS detail,
+                 t.operator_id || t.edition_id || lpad(t.train_no, 20, '0') AS sort_key, t.train_no AS action_ref
+            FROM train_trip t JOIN timetable_edition e ON e.id = t.edition_id AND ${ACTIVE_EDITION_SQL('e')}
+           WHERE NOT EXISTS (SELECT 1 FROM v_trip_number_range r WHERE r.trip_id = t.id)
+           GROUP BY t.operator_id, t.edition_id, t.train_no`,
+    actionRef: true,
+  },
+  {
+    id: 'X-trip-coupling-candidate',
+    title: '중련 후보(같은 판에서 정차·시각이 모두 같은 열차 쌍, 열차 관계 미기록)',
+    sql: `SELECT 'operator' AS entity_type, c.operator_id AS entity_id,
+                 '열차 ' || c.train_no || ' ↔ ' || c.other_train_no || ' — ' || c.edition_id || ' (' || c.days_raw || ')' AS detail,
+                 c.operator_id || c.edition_id || lpad(c.train_no, 20, '0') || c.other_train_no AS sort_key, c.train_no AS action_ref
+            FROM v_trip_coupling_candidate c JOIN timetable_edition e ON e.id = c.edition_id AND ${ACTIVE_EDITION_SQL('e')}
+           WHERE NOT ${RELATION_RECORDED_SQL('c')}`,
+    actionRef: true,
   },
 ];
 

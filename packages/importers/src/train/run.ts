@@ -5,14 +5,20 @@
  *   실행 기록(ingest.run)도 남기지 않는다.
  * - --apply: ingest.run 을 열고 같은 트랜잭션을 COMMIT(운행정보 반영 보류 중에는 쓰지 않는다 — 사용자 허락 뒤).
  * - 판 id `tte-<운영기관 id 에서 op- 뗀 것>-<범위(_ → -)>-<yyyymmdd>`. 표준데이터는 노선코드의 운영기관별로 판을 나눈다.
+ *   판 운영기관 = 자료를 낸 곳, 열차 운영기관 = 열차번호 접두의 번호대 운영기관(ST-42, build.ts).
+ * - 표준데이터(kric_std_ops): 기관별 판의 완전성(옛 역별 시간표 대조, ST-43)이 기준 미만이거나 코레일 부분이면 그 판은 쓰지 않는다
+ *   (미리 보기·--apply 같은 규칙, completeness.ts).
+ * - --propose-aliases: 트랜잭션이 끝난 뒤 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(ST-39, aliases.ts).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import type { Queryable } from '@k-raildex/domain';
+import { ensureServiceUser, type Queryable } from '@k-raildex/domain';
 import type { RunTrigger } from '../core/run';
 import { withRun } from '../core/run';
 import type { ImportResult } from '../timetable/tago';
+import { aliasReportMarkdown, proposeSourceRawAliases, type AliasProposalResult } from './aliases';
 import { buildTrips, type BuildOptions } from './build';
+import { completenessMarkdown, DEFAULT_MIN_COMPLETENESS, stdCompleteness, type Completeness } from './completeness';
 import type { ParsedFile, TrainFormat } from './model';
 import { loadTrainNetwork, StopResolver } from './network';
 import { parseIntercityGrids, parseKtxGrids, readXlsxGrids } from './parse-matrix';
@@ -23,7 +29,7 @@ import { refreshTripPath, writeEditionNoTx, type EditionInput, type TrainWriteSt
 
 export const TRAIN_TASK = 'train-timetable';
 
-/** 코레일(KTX·일반열차·광역 운행정보의 열차, 서울교통공사 자료의 K 열차) */
+/** 코레일(KTX·일반열차·광역 운행정보 판의 운영기관) */
 const KORAIL = 'op-korail';
 
 interface FormatDefaults {
@@ -68,6 +74,10 @@ export interface TrainRunOptions {
   /** 보고서 경로: .md 파일(판이 하나일 때) 또는 디렉터리(<판 id>.md) */
   report?: string;
   apply?: boolean;
+  /** 못 푼·접두 일치 원문 역명 → 정거장 source_raw 별칭 제안 draft 제출(ST-39) */
+  proposeAliases?: boolean;
+  /** 표준데이터 기관별 판 완전성 기준(0~1, 기본 0.9 — ST-43) */
+  minCompleteness?: number;
   trigger?: RunTrigger;
   log?: (m: string) => void;
   /** 이미 읽은 자료(시험용) */
@@ -115,6 +125,8 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     valid_from: opts.validFrom ?? null,
     operator_id: opts.operatorId ?? null,
     apply: !!opts.apply,
+    propose_aliases: !!opts.proposeAliases,
+    min_completeness: opts.minCompleteness ?? null,
   };
   return withRun(db, TRAIN_TASK, { trigger: opts.trigger, params, dryRun: !opts.apply }, async (run) => {
     const net = await loadTrainNetwork(db);
@@ -129,7 +141,6 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
       datasetKey,
       operatorId,
       splitByOperator: fmt === 'ops' && scope === 'kric_std_ops',
-      foreignPrefixes: fmt === 'seoul' ? { K: KORAIL } : undefined,
       defaultClassName: 'KTX',
     };
     const built = buildTrips(parsed, net, bo);
@@ -155,18 +166,26 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
       };
       return { ed, b };
     });
+    // 표준데이터 완전성(ST-43): 기준 미만·코레일 부분 판은 쓰지 않는다
+    const minRatio = opts.minCompleteness ?? DEFAULT_MIN_COMPLETENESS;
+    const completeness = new Map<string, Completeness>();
+    if (scope === 'kric_std_ops')
+      for (const { ed, b } of editions) completeness.set(ed.id, await stdCompleteness(db, b, net, minRatio));
+    const skipped = editions.filter(({ ed }) => completeness.get(ed.id)?.skip);
+    const used = editions.filter(({ ed }) => !completeness.get(ed.id)?.skip);
+    for (const { ed } of skipped) log(`판 ${ed.id}: 건너뜀 — ${completeness.get(ed.id)!.skip}`);
     const resolver = new StopResolver(net);
     const writes: TrainWriteStats[] = [];
     const reports: { id: string; markdown: string; summary: Record<string, unknown> }[] = [];
     await db.query('BEGIN');
     try {
-      for (const { ed, b } of editions) {
+      for (const { ed, b } of used) {
         log(`판 ${ed.id}: 열차 ${b.trips.length} 넣는 중`);
         writes.push(await writeEditionNoTx(db, ed, b.trips, opts.apply ? run.id : null));
       }
       log('운행 경로 갱신(refresh_trip_path)');
       await refreshTripPath(db);
-      for (const [i, { ed, b }] of editions.entries()) {
+      for (const [i, { ed, b }] of used.entries()) {
         const r = await editionReport({
           db,
           edition: ed,
@@ -180,12 +199,51 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
           parseMeta: parsed.meta,
           parseWarnings: parsed.warnings,
         });
+        const c = completeness.get(ed.id);
+        if (c) {
+          r.markdown += '\n' + completenessMarkdown(c, minRatio);
+          r.summary.completeness = c.ratio;
+        }
         reports.push({ id: ed.id, ...r });
+      }
+      for (const { ed, b } of skipped) {
+        const c = completeness.get(ed.id)!;
+        reports.push({
+          id: ed.id,
+          markdown: [
+            `# 열차 시간표 판 미리 보기 — ${ed.id}`,
+            '',
+            `> **건너뜀** — ${c.skip}. 이 판은 넣지 않는다(${opts.apply ? '--apply' : 'dry-run'}).`,
+            '',
+            `- 제목: ${ed.title}`,
+            `- 자료 조각 ${b.diag.pieces} → 열차 운행 ${b.trips.length}`,
+            '',
+            completenessMarkdown(c, minRatio),
+          ].join('\n'),
+          summary: { edition: ed.id, trips: b.trips.length, skipped: c.skip, completeness: c.ratio },
+        });
       }
       await db.query(opts.apply ? 'COMMIT' : 'ROLLBACK');
     } catch (e) {
       await db.query('ROLLBACK').catch(() => {});
       throw e;
+    }
+    // 별칭 제안(ST-39) — 트랜잭션 밖(submitDraft 가 스스로 연다). 건너뛴 판은 넣지 않는다
+    let aliases: AliasProposalResult | null = null;
+    if (opts.proposeAliases && used.length) {
+      aliases = await proposeSourceRawAliases(db, {
+        datasetKey,
+        sourceId: opts.sourceId,
+        editionIds: used.map(({ ed }) => ed.id),
+        unresolved: used.map(({ b }) => b.diag.unresolved),
+        prefix: used.map(({ b }) => b.diag.prefix),
+        net,
+        submit: true,
+        authorId: await ensureServiceUser(db, 'system', TRAIN_TASK),
+      });
+      log(
+        `별칭 제안: draft ${aliases.changeset_id ?? '(없음)'} — op ${aliases.ops.length}, 수기 확인 필요 ${aliases.manual.length}, 건너뜀 ${aliases.skipped.length}`,
+      );
     }
     const files: string[] = [];
     if (opts.report) {
@@ -196,13 +254,28 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         writeFileSync(path, r.markdown + '\n');
         files.push(path);
       }
+      if (aliases) {
+        const md = aliasReportMarkdown(aliases, true);
+        const path = single ? opts.report : join(opts.report, `aliases-${datasetKey}.md`);
+        mkdirSync(dirname(path), { recursive: true });
+        if (single) writeFileSync(path, reports[0]!.markdown + '\n\n' + md + '\n');
+        else {
+          writeFileSync(path, md + '\n');
+          files.push(path);
+        }
+      }
     }
     run.log.push(
       `# ${TRAIN_TASK} ${opts.apply ? `run ${run.id}` : '(dry-run — 되돌림)'}`,
       '',
-      `- ${fmt} ${opts.file} → 판 ${editions.length}`,
+      `- ${fmt} ${opts.file} → 판 ${editions.length}${skipped.length ? `(건너뜀 ${skipped.length})` : ''}`,
       ...reports.map((r) => `- ${r.id}: ${JSON.stringify(r.summary)}`),
       ...files.map((f) => `- 보고서: ${f}`),
+      ...(aliases
+        ? [
+            `- 별칭 제안 draft ${aliases.changeset_id ?? '(없음)'}: op ${aliases.ops.length} · 수기 확인 필요 ${aliases.manual.map((d) => d.raw).join(', ') || '없음'}`,
+          ]
+        : []),
     );
     return {
       stats: {
@@ -213,6 +286,16 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         editions: reports.map((r) => r.summary),
         write: writes,
         reports: files,
+        skipped_editions: skipped.map(({ ed }) => ({ id: ed.id, reason: completeness.get(ed.id)!.skip })),
+        aliases: aliases
+          ? {
+              changeset_id: aliases.changeset_id,
+              ops: aliases.ops.length,
+              names: aliases.ops.reduce((a, o) => a + o.names.length, 0),
+              manual: aliases.manual.map((d) => d.raw),
+              skipped: aliases.skipped.length,
+            }
+          : null,
       },
       reports,
     };

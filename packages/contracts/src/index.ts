@@ -6,4 +6,5 @@ export * from './ids';
 export * from './entities';
 export * from './ui-meta';
 export * from './public';
+export * from './admin';
 export * from './service-route';

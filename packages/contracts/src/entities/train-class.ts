@@ -16,7 +16,8 @@ import {
 const shape = {
   id: idSchema('train_class'),
   ...nameFields,
-  tier: z.enum(codes.trainClassTier.values),
+  /** 등급 구분 — 공식 근거가 없으면 비움(미확인, 0079 — ST-41) */
+  tier: nullish(z.enum(codes.trainClassTier.values)),
   status: z.enum(codes.trainClassStatus.values).default('active'),
   successor_id: nullish(idSchema('train_class')),
   max_speed_kmh: optPositiveInt(),

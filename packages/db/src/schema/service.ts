@@ -6,7 +6,7 @@ import { line, lineStation } from './network';
 export const trainClass = pgTable('train_class', {
   id: entityPk(),
   ...names({ hanja: true }),
-  tier: text('tier').notNull(),
+  tier: text('tier'),
   status: text('status').notNull().default('active'),
   successorId: text('successor_id').references((): AnyPgColumn => trainClass.id, { onUpdate: 'cascade' }),
   maxSpeedKmh: integer('max_speed_kmh'),

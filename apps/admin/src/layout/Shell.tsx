@@ -18,6 +18,7 @@ import {
   Settings2,
   Sheet,
   Sun,
+  TrainFront,
   Trash2,
 } from 'lucide-react';
 import { NAV_GROUPS, toSlug } from '../lib/entity-types';
@@ -113,6 +114,12 @@ export function Shell() {
             ))}
           </nav>
         ))}
+        <nav className="flex flex-col gap-0.5">
+          <div className="px-2 text-xs font-semibold text-fg-muted">시간표</div>
+          <NavLink to="/trains">
+            <TrainFront className="size-4" /> 열차
+          </NavLink>
+        </nav>
         <nav className="flex flex-col gap-0.5">
           <div className="px-2 text-xs font-semibold text-fg-muted">지도</div>
           <NavLink to="/map" search={{ tab: 'edit' }}>

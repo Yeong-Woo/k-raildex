@@ -21,5 +21,7 @@ export * from './train/build';
 export * from './train/writer';
 export * from './train/report';
 export * from './train/run';
+export * from './train/aliases';
+export * from './train/completeness';
 export * from './osm/rail';
 export * from './tasks';

@@ -5,6 +5,8 @@
  *   pnpm -F @k-raildex/importers importer train-timetable --format ktx|intercity|ops|seoul --file <경로> --source <src-id>
  *       [--scope korail_ktx|…|kric_std_ops] [--valid-from YYYY-MM-DD] [--valid-basis revision|data_as_of] [--operator op-…]
  *       [--report <.md 파일|디렉터리>] [--apply]   — 기본은 미리 보기(트랜잭션 안에서 넣고 보고서 뒤 되돌림)
+ *       [--propose-aliases]  — 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(반영 아님, ST-39)
+ *       [--min-completeness 0.9]  — 표준데이터 기관별 판 완전성 기준(옛 역별 시간표 대조, ST-43)
  *   pnpm -F @k-raildex/importers run osm-rail [--from-raw <dir>(기본 LEGACY_ROOT/data/osm)] [--live [--endpoint <overpass>]] [--dry-run]
  * 실행 기록은 ingest.run(dry-run 은 기록하지 않음), 리포트(마크다운)는 표준 출력과 ingest.run.log.
  */
@@ -82,6 +84,12 @@ function parseArgs(argv: string[]): { task: string | undefined; options: Importe
         break;
       case '--apply':
         opt.apply = true;
+        break;
+      case '--propose-aliases':
+        opt.proposeAliases = true;
+        break;
+      case '--min-completeness':
+        opt.minCompleteness = Number(val(i++));
         break;
       case '--quiet':
         quiet = true;

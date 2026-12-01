@@ -7,9 +7,17 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, ensureServiceUser, fixtureOps } from '@k-raildex/domain';
+import { applyChangeset, approveDraft, ensureServiceUser, fixtureOps } from '@k-raildex/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runImporter, runTrainTimetable } from '../src';
+import {
+  loadTrainNetwork,
+  OpsRowParser,
+  runImporter,
+  runTrainTimetable,
+  stdCompleteness,
+  type BuiltEdition,
+  type ParsedFile,
+} from '../src';
 
 const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'train');
 const OPS = join(FX, 'ops.xlsx');
@@ -65,11 +73,24 @@ describe('train-timetable 수집기(DB)', () => {
             sources: [{ source_id: SRC }],
           },
         },
+        // 별칭 제안 시험용 이름: "나루터"(접두 일치 "1나루")·"다다시장"(포함 "다시장")
+        { op: 'update', entity_type: 'station', id: 'stn-fx-b', data: { names: [{ name: '나루터', kind: 'alias' }] } },
+        {
+          op: 'update',
+          entity_type: 'station',
+          id: 'stn-fx-c',
+          data: { names: [{ name: '다다시장', kind: 'alias' }] },
+        },
         {
           op: 'update',
           entity_type: 'service',
           id: 'svc-fx-one',
-          data: { source_routes: [{ dataset_key: 'korail_metro_ops', source_code: 'I0001', label: '시험선' }] },
+          data: {
+            source_routes: [
+              { dataset_key: 'korail_metro_ops', source_code: 'I0001', label: '시험선' },
+              { dataset_key: 'kric_std_ops', source_code: 'I0001', label: '시험선' },
+            ],
+          },
         },
       ],
     });
@@ -221,5 +242,110 @@ describe('train-timetable 수집기(DB)', () => {
     );
     expect(again[0]!.valid_to).toBe('2026-06-30');
     expect(existsSync(OPS)).toBe(true);
+  });
+
+  it('다른 판과 겹치는 열차(같은 운영기관·번호·요일): 정차 시각 비교(ST-24)', async () => {
+    const r = await runTrainTimetable(fx.client, { format: 'ops', file: OPS, sourceId: SRC, validFrom: '2026-08-01' });
+    // 6월·7월 판에 같은 열차 4개씩 — 같은 파일이니 시각은 모두 같다
+    expect(r.reports[0]!.summary).toMatchObject({ overlap_pairs: 8, overlap_differ: 0 });
+    expect(r.reports[0]!.markdown).toContain('## 8. 다른 판과 겹치는 열차');
+  });
+
+  /** 열차 둘: "1나루"(접두 일치 → 나) · "다시장"(못 풂 → 다다시장 별칭의 다) · "없는곳"(후보 없음) */
+  const aliasParsed = (): ParsedFile => {
+    const r = new OpsRowParser();
+    r.push(1, ['열차번호', '노선번호', '요일구분', '운행구간정거장', '정거장도착시각', '정거장출발시각']);
+    let row = 2;
+    for (const no of ['K201', 'K202'])
+      for (const [i, st] of ['가', '1나루', '다시장', '없는곳'].entries())
+        r.push(row++, [no, 'I0001', '평일', st, `07:0${i}:00`, `07:0${i}:30`]);
+    const { pieces } = r.finish(1);
+    return { format: 'ops', pieces, data_as_of: '2026-05-31', meta: {}, warnings: new Map() };
+  };
+  const drafts = () =>
+    q<{ id: string; status: string; origin: string; n: number }>(
+      `SELECT c.id, c.status, c.origin, (SELECT count(*) FROM change_op o WHERE o.changeset_id = c.id)::int AS n
+         FROM changeset c WHERE c.meta->>'proposal' = 'train_source_raw_alias' ORDER BY c.submitted_at, c.id`,
+    );
+
+  it('--propose-aliases: 확실한 것만 draft(반영 안 됨), 수기 확인 목록, 중복 제안 건너뜀, 승인 뒤 정확 일치', async () => {
+    const base = { format: 'ops' as const, file: OPS, sourceId: SRC, validFrom: '2026-09-01', proposeAliases: true };
+    const r1 = await runTrainTimetable(fx.client, { ...base, parsed: aliasParsed() });
+    const a = r1.stats.aliases as { changeset_id: string; ops: number; names: number; manual: string[] };
+    expect(a.ops).toBe(2);
+    expect(a.names).toBe(2);
+    expect(a.manual).toEqual(['없는곳']);
+    const [d] = await drafts();
+    expect(d).toMatchObject({ id: a.changeset_id, status: 'draft', origin: 'importer', n: 2 });
+    const cs = (
+      await q<{ title: string; rationale: string; meta: Record<string, unknown> }>(
+        `SELECT title, rationale, meta FROM changeset WHERE id = $1`,
+        [a.changeset_id],
+      )
+    )[0]!;
+    expect(cs.title).toContain('tte-korail-korail-metro-20260901');
+    expect(cs.rationale).toContain('tte-korail-korail-metro-20260901');
+    const aliases = cs.meta.aliases as { line_station_id: string; name: string; kind: string }[];
+    expect(aliases.map((x) => [x.line_station_id, x.name, x.kind]).sort()).toEqual([
+      ['ls-fx-one--fx-b', '1나루', 'prefix'],
+      ['ls-fx-one--fx-c', '다시장', 'unresolved'],
+    ]);
+    // draft 는 반영이 아니다 — 정거장에 아직 이름 없음, 판도 dry-run 이라 남지 않음
+    expect(await q(`SELECT 1 FROM entity_name WHERE kind = 'source_raw'`)).toEqual([]);
+    expect(await q(`SELECT 1 FROM timetable_edition WHERE id = 'tte-korail-korail-metro-20260901'`)).toEqual([]);
+
+    // 다시 돌리면 처리 전 draft 가 같은 제안을 가졌으므로 새 draft 없음
+    const r2 = await runTrainTimetable(fx.client, { ...base, parsed: aliasParsed() });
+    expect(r2.stats.aliases).toMatchObject({ changeset_id: null, ops: 0, skipped: 2 });
+    expect(await drafts()).toHaveLength(1);
+
+    // 승인하면 정거장 원문 이름 별칭 — 다음 수집부터 정확 일치(미해석·접두 일치에서 빠짐)
+    const author = await ensureServiceUser(fx.client, 'system', 'test');
+    await approveDraft(fx.client, a.changeset_id, author);
+    const names = await q<{ entity_id: string; name: string; source_id: string; note: string }>(
+      `SELECT entity_id, name, source_id, note FROM entity_name WHERE kind = 'source_raw' ORDER BY entity_id`,
+    );
+    expect(names.map((n) => [n.entity_id, n.name, n.source_id])).toEqual([
+      ['ls-fx-one--fx-b', '1나루', SRC],
+      ['ls-fx-one--fx-c', '다시장', SRC],
+    ]);
+    expect(names[0]!.note).toMatch(/^korail_metro_ops 원문 역명 — 수집기 제안\(근거: 접두 일치/);
+    const r3 = await runTrainTimetable(fx.client, { ...base, parsed: aliasParsed() });
+    expect(r3.reports[0]!.summary).toMatchObject({ unresolved_names: 1 });
+    expect(r3.reports[0]!.markdown).not.toContain('접두 일치로 해석한 줄임 이름');
+    expect(r3.stats.aliases).toMatchObject({ changeset_id: null, ops: 0, skipped: 0, manual: ['없는곳'] });
+  });
+
+  it('표준데이터 완전성(ST-43): 옛 역별 시간표 대비 기준 미만이면 그 기관 판은 건너뜀(--apply 도)', async () => {
+    await q(
+      `INSERT INTO timetable_set (id, station_id, line_station_id, route_code, day_type, direction, source_id)
+       VALUES ('tt-fx-std-a', 'stn-fx-a', 'ls-fx-one--fx-a', 'I0001', 'weekday', 'down', $1)`,
+      [SRC],
+    );
+    await q(
+      `INSERT INTO timetable_entry (set_id, minute, ord) SELECT 'tt-fx-std-a', g, g - 299 FROM generate_series(300, 309) g`,
+    );
+    const base = { format: 'ops' as const, file: OPS, sourceId: SRC, scope: 'kric_std_ops', validFrom: '2026-06-01' };
+    // 평일 열차 2(K101·K105) / 옛 발차 10 → 20%
+    const r1 = await runTrainTimetable(fx.client, { ...base, apply: true });
+    expect(r1.stats.skipped_editions).toEqual([
+      { id: 'tte-fx-metro-kric-std-ops-20260601', reason: expect.stringMatching(/일부만 있음 — 완전성 20\.0%/) },
+    ]);
+    expect(r1.reports[0]!.markdown).toContain('건너뜀');
+    expect(await q(`SELECT 1 FROM timetable_edition WHERE scope = 'kric_std_ops'`)).toEqual([]);
+    // 기준을 낮추면 쓴다(dry-run)
+    const r2 = await runTrainTimetable(fx.client, { ...base, minCompleteness: 0.2 });
+    expect(r2.stats.skipped_editions).toEqual([]);
+    expect(r2.reports[0]!.summary).toMatchObject({ trips: 4, completeness: 0.2 });
+    // 코레일 부분은 비율과 관계없이 건너뜀
+    const net = await loadTrainNetwork(fx.client);
+    const korail = await stdCompleteness(
+      fx.client,
+      { operator_id: 'op-korail', trips: [], data_as_of: null, diag: {} as BuiltEdition['diag'] },
+      net,
+      0,
+    );
+    expect(korail.skip).toMatch(/코레일 부분/);
+    await q(`DELETE FROM timetable_set WHERE id = 'tt-fx-std-a'`);
   });
 });

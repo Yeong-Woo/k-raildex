@@ -213,7 +213,7 @@ export const publicTrainClassSchema = z
     name_en: z.string().nullable(),
     name_hanja: z.string().nullable(),
     name_full: z.string().nullable(),
-    tier: z.enum(codes.trainClassTier.values),
+    tier: z.enum(codes.trainClassTier.values).nullable(),
     status: z.enum(codes.trainClassStatus.values),
     successor: pubRefSchema.nullable(),
     max_speed_kmh: z.number().int().nullable(),

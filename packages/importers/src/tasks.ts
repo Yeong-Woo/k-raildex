@@ -41,6 +41,10 @@ export const ImporterOptionsSchema = z
     operatorId: z.string().min(1).optional(),
     report: z.string().min(1).optional(),
     apply: z.boolean().optional(),
+    /** train-timetable: 원문 역명 → 정거장 source_raw 별칭 제안 draft(ST-39) */
+    proposeAliases: z.boolean().optional(),
+    /** train-timetable: 표준데이터 기관별 판 완전성 기준 0~1(기본 0.9, ST-43) */
+    minCompleteness: z.number().min(0).max(1).optional(),
   })
   .strict();
 export type ImporterOptions = z.infer<typeof ImporterOptionsSchema>;
@@ -108,6 +112,8 @@ export async function runImporter(
         operatorId: o.operatorId,
         report: o.report,
         apply: o.apply,
+        proposeAliases: o.proposeAliases,
+        minCompleteness: o.minCompleteness,
         trigger: o.trigger,
         log,
       });

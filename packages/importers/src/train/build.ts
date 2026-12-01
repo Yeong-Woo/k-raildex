@@ -21,7 +21,15 @@ import {
   type TripDirection,
   type TripRunType,
 } from './model';
-import { looseKey, parityDirection, rangeOf, StopResolver, type StopFlag, type TrainNetwork } from './network';
+import {
+  looseKey,
+  parityDirection,
+  prefixOperator,
+  rangeOf,
+  StopResolver,
+  type StopFlag,
+  type TrainNetwork,
+} from './network';
 
 export interface BuildOptions {
   format: TrainFormat;
@@ -30,8 +38,6 @@ export interface BuildOptions {
   /** 판 운영기관(표준데이터는 노선코드로 기관별 판을 나눈다) */
   operatorId: string;
   splitByOperator?: boolean;
-  /** 열차번호 접두 → 그 열차의 운영기관(서울교통공사 자료의 K 열차 = 코레일) */
-  foreignPrefixes?: Record<string, string>;
   /** KTX 시간표: 편성이 등급 이름과 맞지 않을 때의 등급 이름 */
   defaultClassName?: string;
 }
@@ -66,6 +72,10 @@ export interface BuiltTrip {
 export interface NameStat {
   count: number;
   routes: Set<string>;
+  /** 이 이름이 나온 조각의 계통(별칭 제안 후보 노선 — ST-39) */
+  services: Set<string>;
+  /** 해석한 정거장 → 건수(접두 일치) */
+  resolved?: Map<string, number>;
 }
 
 export interface Diagnostics {
@@ -109,11 +119,16 @@ const newDiag = (): Diagnostics => ({
 });
 
 const bump = <K>(m: Map<K, number>, k: K) => m.set(k, (m.get(k) ?? 0) + 1);
-const bumpName = (m: Map<string, NameStat>, k: string, route: string) => {
-  const s = m.get(k) ?? { count: 0, routes: new Set<string>() };
+const bumpName = (m: Map<string, NameStat>, k: string, route: string, service: string | null, ls?: string | null) => {
+  const s = m.get(k) ?? { count: 0, routes: new Set<string>(), services: new Set<string>() };
   m.set(k, s);
   s.count++;
   s.routes.add(route);
+  if (service) s.services.add(service);
+  if (ls) {
+    s.resolved ??= new Map();
+    s.resolved.set(ls, (s.resolved.get(ls) ?? 0) + 1);
+  }
 };
 
 interface RStop extends RawStop {
@@ -154,10 +169,8 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     for (const l of lines) for (const o of net.lineOperators.get(l) ?? []) if (!ops.includes(o)) ops.push(o);
     return ops;
   };
-  const operatorOf = (p: RawPiece): string | null => {
-    if (p.operator_id) return p.operator_id;
-    for (const [pre, op] of Object.entries(opts.foreignPrefixes ?? {}))
-      if (p.train_no.toUpperCase().startsWith(pre.toUpperCase())) return op;
+  // 판 운영기관 = 자료를 낸 곳(표준데이터는 노선코드의 노선 운영기관별로 판을 나눈다)
+  const editionOperatorOf = (p: RawPiece): string | null => {
     if (!opts.splitByOperator) return opts.operatorId;
     const ops = routeOperators(p.route_code);
     if (!ops.length) return null;
@@ -165,15 +178,19 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     const byRange = ops.filter((o) => rangeOf(net, p.train_no, o));
     return byRange[0] ?? ops[0]!;
   };
+  // 열차 운영기관 = 자료가 밝힌 기관 · 열차번호 접두의 번호대 운영기관(ST-42 — K 코레일, S 서울교통공사) · 판 운영기관
+  const tripOperatorOf = (p: RawPiece, editionOp: string): string =>
+    p.operator_id ?? prefixOperator(net, p.train_no) ?? editionOp;
 
   const scoreCache = new Map<string, string | null>();
   for (const p of parsed.pieces) {
-    const op = operatorOf(p);
-    if (!op) {
+    const edOp = editionOperatorOf(p);
+    if (!edOp) {
       bump(noOperator, `${p.route_code} ${p.route_label ?? ''}`.trim());
       continue;
     }
-    const ed = edOf(opts.splitByOperator ? op : opts.operatorId);
+    const op = tripOperatorOf(p, edOp);
+    const ed = edOf(edOp);
     ed.diag.pieces++;
     if (p.data_as_of && (!ed.asOf || p.data_as_of > ed.asOf)) ed.asOf = p.data_as_of;
     unwrapMidnight(p.stops);
@@ -224,11 +241,11 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     const stops: RStop[] = p.stops.map((s, i) => {
       const ls = r.ids[i] ?? null;
       const f: StopFlag = r.flags[i]!;
-      if (f === 'unresolved') bumpName(ed.diag.unresolved, s.name, p.route_code);
-      else if (f === 'ambiguous') bumpName(ed.diag.ambiguous, s.name, p.route_code);
-      else if (f === 'off_service') bumpName(ed.diag.off_service, s.name, p.route_code);
+      if (f === 'unresolved') bumpName(ed.diag.unresolved, s.name, p.route_code, serviceId);
+      else if (f === 'ambiguous') bumpName(ed.diag.ambiguous, s.name, p.route_code, serviceId);
+      else if (f === 'off_service') bumpName(ed.diag.off_service, s.name, p.route_code, serviceId);
       else if (f === 'prefix') {
-        bumpName(ed.diag.prefix, s.name, p.route_code);
+        bumpName(ed.diag.prefix, s.name, p.route_code, serviceId, ls);
         if (ls) ed.diag.prefix.get(s.name)!.station = net.stationNames.get(net.lineStations.get(ls)!.station_id);
       }
       return { ...s, ls, station: ls ? net.lineStations.get(ls)!.station_id : null };

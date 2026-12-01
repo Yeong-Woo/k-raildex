@@ -4,6 +4,7 @@ import type { Code, FuzzyDate, PlanMilestone, PlanStageEvent, StopPattern } from
 import { PlanLinesEditor } from '../editors/PlanLinesEditor';
 import { PlanStagesEditor } from '../editors/PlanStagesEditor';
 import { StopPatternMatrix } from '../editors/StopPatternMatrix';
+import { TrainNotesEditor } from '../editors/TrainNotesEditor';
 
 type Obj = Record<string, unknown>;
 
@@ -41,6 +42,20 @@ const SPECIAL: Record<string, SpecialEditor> = {
     ),
   },
   plan_milestones: { hidden: true, render: () => null },
+  // 열차 메모·관계(0075): 두 배열을 한 편집기로 — 관계 칸은 메모 칸이 함께 그린다
+  train_notes: {
+    label: '열차 메모 · 관계',
+    ownErrors: true,
+    render: ({ record, onChange, errors }) => (
+      <TrainNotesEditor
+        notes={(record.train_notes as Obj[] | null) ?? []}
+        relations={(record.train_relations as Obj[] | null) ?? []}
+        errors={errors}
+        onChange={(patch) => onChange({ ...record, ...patch })}
+      />
+    ),
+  },
+  train_relations: { hidden: true, render: () => null },
   plan_lines: {
     render: ({ name, record, onChange }) => <PlanLinesEditor name={name} record={record} onChange={onChange} />,
   },

@@ -93,20 +93,23 @@ export const URL_PATH_SQL = (type: string, id: string): string => `CASE ${type}
   WHEN 'train_number_range' THEN '/trains/#' || ${id} WHEN 'rolling_stock_range' THEN '/trains/#' || ${id}
   WHEN 'source' THEN '/sources/#' || ${id} WHEN 'event' THEN '/timeline/#' || ${id} END`;
 
-/** 현재 데이터 판(data_version 최대값)과 DB 기준 오늘 날짜 — 공개 응답 ETag 의 재료 */
 /**
  * 공개 응답 캐시 열쇠. version = 데이터 판, rules = 데이터 판이 오르지 않고도 응답을 바꾸는 것
- * (적용한 마이그레이션 수 = 뷰·지도 규칙, OSM 추출 판 = 노선 선형). 둘 중 하나라도 바뀌면 ETag 가 바뀐다.
+ * (적용한 마이그레이션 수 = 뷰·지도 규칙, OSM 추출 판 = 노선 선형, 시간표 판 = 판 수·수집 실행 id 최댓값·시작일 최댓값 —
+ * 시간표는 기계적 데이터라 데이터 판이 오르지 않는다, ST-44). today = DB 기준 오늘(현재 판이 날짜로 바뀐다).
+ * 하나라도 바뀌면 ETag 가 바뀐다.
  */
 export async function dataVersion(db: Queryable): Promise<{ version: number; rules: string; today: string }> {
-  const { rows } = await db.query<{ v: number; s: number; o: string; today: string }>(
+  const { rows } = await db.query<{ v: number; s: number; o: string; t: string; today: string }>(
     `SELECT coalesce((SELECT max(version) FROM data_version), 0)::int AS v,
             (SELECT count(*) FROM schema_migration)::int AS s,
             coalesce((SELECT max(id) FROM osm.extract), 0)::text AS o,
+            (SELECT count(*) || 'r' || coalesce(max(import_run_id), 0) || 'f' || coalesce(to_char(max(valid_from), 'YYYYMMDD'), '0')
+               FROM timetable_edition) AS t,
             current_date::text AS today`,
   );
   const r = rows[0]!;
-  return { version: r.v, rules: `s${r.s}o${r.o}`, today: r.today };
+  return { version: r.v, rules: `s${r.s}o${r.o}t${r.t}`, today: r.today };
 }
 
 // ------------------------------------------------------------------ 없는 id 해석(FR-API-007)
