@@ -980,7 +980,7 @@ function InfoCard({
     body = (
       <>
         <p className="eyebrow">역</p>
-        <h2 className="info-title">{station ? String(station.name_ko) : hash.station}</h2>
+        <h2 className="info-title">{station ? String(station.display_name ?? station.name_ko) : hash.station}</h2>
         {station ? (
           <p className="fp-hint">
             {bool(station.future) ? '이 시점에 새로 생기는 역' : statusText(station.status)}

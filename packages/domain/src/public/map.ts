@@ -55,7 +55,7 @@ export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<
   if (q.mode === 'current') {
     const { rows } = await db.query<FRow>(
       `SELECT m.station_id AS id, ST_AsGeoJSON(m.geom, 6)::json AS geometry,
-              json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'status', m.status,
+              json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'display_name', (SELECT d.display_name FROM v_station_display d WHERE d.station_id = m.station_id), 'status', m.status,
                 'approximate', m.coord_basis IS NOT NULL, 'future', m.status NOT IN ('operating', 'suspended'),
                 'plan_ids', '[]'::json, 'line_ids', m.line_ids) AS properties, m.snapped
          FROM mv_map_station m ORDER BY m.station_id`,
@@ -71,7 +71,7 @@ export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<
   }
   const { rows } = await db.query<FRow>(
     `SELECT m.station_id AS id, ST_AsGeoJSON(m.geom, 6)::json AS geometry,
-            json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'status', m.status,
+            json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'display_name', (SELECT d.display_name FROM v_station_display d WHERE d.station_id = m.station_id), 'status', m.status,
               'approximate', m.approximate, 'future', m.future, 'plan_ids', to_json(m.plan_ids),
               'line_ids', coalesce((SELECT array_agg(v.line_id ORDER BY v.line_id) FROM v_station_line v WHERE v.station_id = m.station_id), '{}')
             ) AS properties, m.snapped

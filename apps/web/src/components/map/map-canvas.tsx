@@ -204,7 +204,8 @@ function stationLayers(): LayerSpecification[] {
       source: 'stations',
       minzoom: 10.5,
       layout: {
-        'text-field': ['get', 'name_ko'],
+        // 표시 이름(모량신호장·서울역, 0069 — 2026-12-01 사용자 결정)
+        'text-field': ['coalesce', ['get', 'display_name'], ['get', 'name_ko']],
         'text-font': FONT,
         'text-size': 12,
         'text-offset': [0, 0.9],

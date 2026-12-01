@@ -30,6 +30,8 @@ export const publicMapStationsSchema = collection(
     .object({
       station_id: z.string(),
       name_ko: z.string(),
+      /** 표시 이름(저장 이름 + 정거장 접미사, 0069) — 지도 이름표 */
+      display_name: z.string(),
       status: z.string(),
       approximate: z.boolean(),
       /** 시점별 지도: 그 시점에 새로 생기는 역 */

@@ -8,6 +8,7 @@ import {
   ensureServiceUser,
   fixtureOps,
   publicLine,
+  publicMapStations,
   publicStation,
   publicStations,
   qualityItems,
@@ -167,6 +168,13 @@ describe('공개 API·검색·품질', () => {
     ]);
     const line = await publicLine(db, 'line-fx-one');
     expect(line?.stations.find((x) => x.station_id === 'stn-fx-yard')?.display_name).toBe('시험조차장');
+  });
+
+  it('지도 역 이름표도 표시 이름(2026-12-01 사용자 선택)', async () => {
+    await db.query('SELECT refresh_derived()');
+    const fc = await publicMapStations(db, { mode: 'current' } as Parameters<typeof publicMapStations>[1]);
+    const f = fc.features.find((x) => x.properties.station_id === 'stn-fx-sub');
+    expect(f?.properties).toMatchObject({ name_ko: '대사', display_name: '대사역' });
   });
 
   it('목록 검색은 표시 이름으로도 찾는다', async () => {
