@@ -112,7 +112,9 @@ const idField = (help?: string) => ({
 });
 
 const nameFields = (hanja: boolean) => ({
-  name_ko: f('이름', W.text, 'basic', { help: '역은 "역" 접미사 없이' }),
+  name_ko: f('이름', W.text, 'basic', {
+    help: '역 그룹·정거장은 접미사(역·신호장·신호소·조차장) 없이 — 화면 표시 이름은 정거장 등급에서 붙는다(모량 → 모량신호장)',
+  }),
   name_en: f('영문 이름', W.text, 'basic', { help: '기관 공개 영문명만(추정 로마자 금지)' }),
   ...(hanja ? { name_hanja: f('한자', W.text, 'basic') } : {}),
   name_full: f('정식 명칭', W.text, 'basic'),

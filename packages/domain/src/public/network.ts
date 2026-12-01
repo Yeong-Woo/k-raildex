@@ -91,13 +91,14 @@ export async function publicLine(db: Queryable, id: string): Promise<PublicLineD
   if (!line) return null;
   const [stations, children, services, plans, branches] = await Promise.all([
     db.query(
-      `SELECT v.station_id, v.seq, v.branch, v.km::float8 AS km, v.station_code, v.order_confirmed, v.name_ko, v.name_en, v.status,
+      `SELECT v.station_id, v.seq, v.branch, v.km::float8 AS km, v.station_code, v.order_confirmed, v.name_ko, d.display_name, v.name_en, v.status,
               ${fz('v.opened')} AS opened, ${fz('v.closed')} AS closed,
               CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'name_ko', o.name_ko) END AS operator,
               -- 환승 = 여객 취급 정거장끼리만(v_line_station_transfer, 0047) — 신호장·신호소·조차장·화물역·화물선 제외
               coalesce((SELECT array_agg(t.transfer_line_id ORDER BY t.transfer_line_id) FROM v_line_station_transfer t
                          WHERE t.station_id = v.station_id AND t.line_id = v.line_id), '{}') AS transfer_line_ids
-         FROM v_station_line v LEFT JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
+         FROM v_station_line v JOIN v_line_station_display d ON d.line_station_id = v.line_station_id
+         LEFT JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
         WHERE v.line_id = $1 ORDER BY v.seq`,
       [id],
     ),
@@ -176,7 +177,7 @@ WITH vl AS (
 ), vs AS (
   SELECT ss.station_id, array_agg(DISTINCT ss.kind ORDER BY ss.kind) AS kinds FROM v_station_service ss GROUP BY ss.station_id
 )
-SELECT s.id, s.name_ko, s.name_en, s.kind, st.status, ${fz('st.opened')} AS opened, ${fz('st.closed')} AS closed,
+SELECT s.id, s.name_ko, sd.display_name, s.name_en, s.kind, st.status, ${fz('st.opened')} AS opened, ${fz('st.closed')} AS closed,
        s.region_code, sa.areas,
        coalesce(vl.line_ids, '{}') AS line_ids,
        coalesce(vl.classes, ARRAY['conventional']) AS line_classes,
@@ -192,6 +193,7 @@ SELECT s.id, s.name_ko, s.name_en, s.kind, st.status, ${fz('st.opened')} AS open
   JOIN v_public_station ps ON ps.station_id = s.id
   JOIN v_station_status st ON st.station_id = s.id
   JOIN v_station_area sa ON sa.station_id = s.id
+  JOIN v_station_display sd ON sd.station_id = s.id
   LEFT JOIN vl ON vl.station_id = s.id
   LEFT JOIN vs ON vs.station_id = s.id`;
 
@@ -218,7 +220,9 @@ export async function publicStations(db: Queryable, q: StationListQuery) {
   if (q.line_id) where.push(`${p(q.line_id)} = ANY (vl.line_ids)`);
   if (q.q) {
     const like = p(`%${q.q}%`);
-    where.push(`(s.name_ko ILIKE ${like} OR s.name_en ILIKE ${like}
+    // 표시 이름(모량신호장)으로도 찾는다 — 저장 이름은 접미사 없이(0069)
+    where.push(`(s.name_ko ILIKE ${like} OR sd.display_name ILIKE ${like} OR s.name_en ILIKE ${like}
+                 OR EXISTS (SELECT 1 FROM v_line_station_display d WHERE d.station_id = s.id AND d.display_name ILIKE ${like})
                  OR EXISTS (SELECT 1 FROM v_station_line v WHERE v.station_id = s.id AND (v.name_ko ILIKE ${like} OR v.station_code = ${p(q.q)})))`);
   }
   const { rows } = await db.query<PublicStationListItem>(
@@ -240,7 +244,7 @@ export async function publicStations(db: Queryable, q: StationListQuery) {
 
 export async function publicStation(db: Queryable, id: string): Promise<PublicStationDetail | null> {
   const { rows } = await db.query<Row>(
-    `SELECT s.id, s.name_ko, s.name_en, s.name_hanja, s.name_full, s.kind, st.status, ${fz('st.opened')} AS opened,
+    `SELECT s.id, s.name_ko, sd.display_name, s.name_en, s.name_hanja, s.name_full, sd.display_name_full, s.kind, st.status, ${fz('st.opened')} AS opened,
             ${fz('st.closed')} AS closed, ${UNOPENED_JSON('ut')} AS target_open,
             (SELECT json_build_object('code', r.code, 'name_ko', r.name_ko, 'slug', r.slug) FROM ref_region r WHERE r.code = s.region_code) AS region,
             s.address_road, s.address_jibun,
@@ -254,6 +258,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
        JOIN v_station_area sa ON sa.station_id = s.id
        JOIN v_station_line_class lc ON lc.station_id = s.id
        JOIN v_station_review rv ON rv.station_id = s.id
+       JOIN v_station_display sd ON sd.station_id = s.id
        LEFT JOIN v_unopened_target ut ON ut.entity_type = 'station' AND ut.entity_id = s.id
       WHERE s.id = $1 AND s.deleted_at IS NULL`,
     [id],
@@ -263,7 +268,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
   const [lines, services, timetables, plans, centers] = await Promise.all([
     db.query<Row & { line_station_id: string }>(
       `SELECT v.line_station_id, v.line_id, l.name_ko AS line_name_ko, l.color AS line_color, v.rail_class, v.seq, v.branch,
-              v.km::float8 AS km, v.station_code, v.name_ko, v.name_en, v.status, ${fz('v.opened')} AS opened, ${fz('v.closed')} AS closed,
+              v.km::float8 AS km, v.station_code, v.name_ko, d.display_name, v.name_en, v.status, ${fz('v.opened')} AS opened, ${fz('v.closed')} AS closed,
               CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'name_ko', o.name_ko) END AS operator,
               coalesce((SELECT json_agg(json_build_object('id', n.station_id, 'name_ko', n.name_ko) ORDER BY n.seq DESC)
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq < v.seq
@@ -272,6 +277,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq > v.seq
                                    AND n.branch IS NOT DISTINCT FROM v.branch ORDER BY n.seq LIMIT 1) n), '[]'::json) AS next
          FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id
+         JOIN v_line_station_display d ON d.line_station_id = v.line_station_id
          LEFT JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
         WHERE v.station_id = $1 ORDER BY l.rail_class, v.line_id, v.seq`,
       [id],

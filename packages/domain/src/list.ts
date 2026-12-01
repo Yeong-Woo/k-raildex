@@ -225,9 +225,16 @@ function searchCond(type: EntityType, ex: TypeExprs, q: string, p: Params): stri
   if (type === 'station') {
     conds.push(
       `EXISTS (SELECT 1 FROM line_station x WHERE x.station_id = t.id AND x.deleted_at IS NULL AND x.station_code ILIKE ${like})`,
+      // 표시 이름(모량신호장)으로도 — 저장 이름은 접미사 없이(0069)
+      `EXISTS (SELECT 1 FROM v_station_display d WHERE d.station_id = t.id AND d.display_name ILIKE ${like})`,
     );
   }
-  if (type === 'line_station') conds.push(`t.station_code ILIKE ${like}`);
+  if (type === 'line_station') {
+    conds.push(
+      `t.station_code ILIKE ${like}`,
+      `EXISTS (SELECT 1 FROM v_line_station_display d WHERE d.line_station_id = t.id AND d.display_name ILIKE ${like})`,
+    );
+  }
   return `(${conds.join(' OR ')})`;
 }
 

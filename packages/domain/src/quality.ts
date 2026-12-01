@@ -450,6 +450,20 @@ export const QUALITY_RULES: readonly QualityRule[] = [
            WHERE vo.basis IN ('ambiguous', 'none') AND x.status IN ('operating', 'suspended')`,
   },
   {
+    // 2026-12-01 사용자 결정: 저장 이름에는 정거장 접미사를 넣지 않는다 — 표시 이름이 등급에서 붙인다(0069, 03 문서 2-4절)
+    id: 'X-stop-name-suffix',
+    title: '저장 이름이 정거장 접미사(신호장·신호소·조차장·화물역)로 끝남',
+    sql: `SELECT x.entity_type, x.id AS entity_id, x.name_ko || ' → 표시 ' || x.display_name AS detail, x.name_ko || x.id AS sort_key
+            FROM (SELECT 'station' AS entity_type, s.id, s.name_ko, d.display_name
+                    FROM station s JOIN v_station_display d ON d.station_id = s.id
+                   WHERE s.deleted_at IS NULL
+                  UNION ALL
+                  SELECT 'line_station', x.id, x.name_ko, d.display_name
+                    FROM line_station x JOIN v_line_station_display d ON d.line_station_id = x.id
+                   WHERE x.deleted_at IS NULL AND x.name_ko IS NOT NULL) x
+           WHERE x.name_ko ~ '(신호장|신호소|조차장|화물역)$'`,
+  },
+  {
     // 2026-11-27 사용자 지시: 시설(차량기지) 좌표 — 역·시설 편집에서 지도에 찍는다(OSM 좌표는 저장하지 않음). 폐지·계획은 뺀다
     id: 'X-facility-no-coord',
     title: '시설 좌표 없음(역·시설 편집에서 찍기)',

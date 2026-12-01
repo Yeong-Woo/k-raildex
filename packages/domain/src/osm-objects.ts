@@ -767,17 +767,18 @@ export async function osmLinkCandidates(
         : `concat_ws(' · ', t.kind, (SELECT r.short_ko FROM ref_region r WHERE r.code = t.region_code))`;
     ({ rows } = await db.query<R>(
       `WITH o AS (SELECT ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326) AS geom)
-       SELECT t.id, t.name_ko, ${sub} AS sublabel, ${type === 'station' ? 'vs.status' : 't.status'} AS status,
+       SELECT t.id, ${type === 'station' ? 'coalesce(sd.display_name, t.name_ko)' : 't.name_ko'} AS name_ko, ${sub} AS sublabel, ${type === 'station' ? 'vs.status' : 't.status'} AS status,
               CASE WHEN t.geom IS NULL OR $1::float8 IS NULL THEN NULL
                    ELSE round(ST_Distance(t.geom::geography, o.geom::geography))::int END AS distance_m,
               coalesce(${norm}(t.name_ko) = ${norm}($3), false) AS name_match, NULL::float8 AS score
          FROM ${t} t CROSS JOIN o
-         ${type === 'station' ? 'LEFT JOIN v_station_status vs ON vs.station_id = t.id' : ''}
+         ${type === 'station' ? 'LEFT JOIN v_station_status vs ON vs.station_id = t.id LEFT JOIN v_station_display sd ON sd.station_id = t.id' : ''}
         WHERE t.deleted_at IS NULL
           AND (CASE WHEN $4::text IS NULL
                     THEN t.geom IS NOT NULL AND $1::float8 IS NOT NULL
                          AND ST_DWithin(t.geom::geography, o.geom::geography, ${CANDIDATE_RADIUS_M})
                     ELSE regexp_replace(t.name_ko, '\\s', '', 'g') ILIKE $4 OR t.id ILIKE $4
+                         ${type === 'station' ? `OR regexp_replace(sd.display_name, '\\s', '', 'g') ILIKE $4` : ''}
                          OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = t.id AND regexp_replace(n.name, '\\s', '', 'g') ILIKE $4) END)
         ORDER BY name_match DESC, distance_m NULLS LAST, t.name_ko, t.id
         LIMIT $5`,

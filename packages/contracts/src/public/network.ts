@@ -63,6 +63,8 @@ export const publicLineStopSchema = z
     station_code: z.string().nullable(),
     order_confirmed: z.boolean(),
     name_ko: z.string(),
+    /** 표시 이름 = 저장 이름 + 정거장 접미사(역·조차장·신호장·신호소, 0069) */
+    display_name: z.string(),
     name_en: z.string().nullable(),
     status: pubStatus,
     opened: pubFuzzy,
@@ -127,6 +129,8 @@ export const publicStationListItemSchema = z
   .object({
     id: z.string(),
     name_ko: z.string(),
+    /** 표시 이름 = 저장 이름 + 정거장 접미사(역·조차장·신호장·신호소, 0069) */
+    display_name: z.string(),
     name_en: z.string().nullable(),
     kind: z.enum(codes.stationKind.values),
     status: pubStatus,
@@ -167,6 +171,8 @@ export const publicStationLineSectionSchema = z
     km: z.number().nullable(),
     station_code: z.string().nullable(),
     name_ko: z.string(),
+    /** 표시 이름 = 저장 이름 + 정거장 접미사(역·조차장·신호장·신호소, 0069) */
+    display_name: z.string(),
     name_en: z.string().nullable(),
     status: pubStatus,
     opened: pubFuzzy,
@@ -201,9 +207,13 @@ export const publicStationDetailSchema = z
   .object({
     id: z.string(),
     name_ko: z.string(),
+    /** 표시 이름 = 저장 이름 + 정거장 접미사(역·조차장·신호장·신호소, 0069) */
+    display_name: z.string(),
     name_en: z.string().nullable(),
     name_hanja: z.string().nullable(),
     name_full: z.string().nullable(),
+    /** 부역명 병기 정식 이름의 표시 이름("대사역(충남대병원)") */
+    display_name_full: z.string().nullable(),
     kind: z.enum(codes.stationKind.values),
     status: pubStatus,
     opened: pubFuzzy,

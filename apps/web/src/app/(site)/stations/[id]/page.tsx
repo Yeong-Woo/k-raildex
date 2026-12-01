@@ -19,9 +19,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const s = await getStation(id);
   const lines = s.lines.map((l) => l.line_name_ko).join('·');
   const desc = clip(
-    `${s.name_ko}역${s.name_en ? ` (${s.name_en})` : ''}${s.region ? ` — ${s.region.name_ko}` : ''}. ${lines ? `${lines}. ` : ''}노선별 역번호·이웃 역, 정차 운행 계통, 시간표, 관련 계획과 출처.`,
+    `${s.display_name}${s.name_en ? ` (${s.name_en})` : ''}${s.region ? ` — ${s.region.name_ko}` : ''}. ${lines ? `${lines}. ` : ''}노선별 역번호·이웃 역, 정차 운행 계통, 시간표, 관련 계획과 출처.`,
   );
-  return pageMeta(`${s.name_ko}역`, desc, paths.station(s.id));
+  return pageMeta(s.display_name, desc, paths.station(s.id));
 }
 
 type Tt = StationDetail['timetables'][number];
@@ -82,11 +82,11 @@ export default async function StationPage({ params, searchParams }: { params: Pa
         crumbs={[
           { href: paths.stations(), label: '역' },
           ...(s.region ? [{ href: paths.stationRegion(s.region.slug), label: s.region.name_ko }] : []),
-          { label: s.name_ko },
+          { label: s.display_name },
         ]}
-        title={`${s.name_ko}역`}
+        title={s.display_name}
         sub={
-          [s.name_en, s.name_hanja, s.name_full && s.name_full !== s.name_ko ? s.name_full : null]
+          [s.name_en, s.name_hanja, s.name_full && s.name_full !== s.name_ko ? s.display_name_full : null]
             .filter(Boolean)
             .join(' · ') || undefined
         }
@@ -178,7 +178,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                           <span className="none">시점</span>
                         )}
                       </span>
-                      <span className="here">{l.name_ko}</span>
+                      <span className="here">{l.display_name}</span>
                       <span>
                         {l.next.length ? (
                           l.next.map((p, i) => (
@@ -197,7 +197,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                         <>
                           <dt>이 노선 역명</dt>
                           <dd>
-                            {l.name_ko}
+                            {l.display_name}
                             {l.name_en ? ` (${l.name_en})` : ''}
                           </dd>
                         </>
@@ -424,7 +424,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
           ) : null}
 
           <AttachmentsSection items={s.attachments} />
-          <SourcesSection groups={src} title={`${s.name_ko}역`} path={path} />
+          <SourcesSection groups={src} title={s.display_name} path={path} />
         </div>
         <aside className="aside" aria-label="역 정보">
           <div className="panel">

@@ -62,7 +62,7 @@ export async function StationList({
   const [lineIndex, regions] = await Promise.all([getLineIndex(), getRegionIndex()]);
   const withClass = items.map((s) => ({ s, classes: stopClassesOf(s.service_kinds, s.line_classes) }));
   const byOpened = withClass.filter(({ s }) => opened === 'all' || openedOf(s.status) === opened);
-  const byText = byOpened.filter(({ s }) => textMatches(q, s.name_ko, s.name_en, ...s.station_codes));
+  const byText = byOpened.filter(({ s }) => textMatches(q, s.name_ko, s.display_name, s.name_en, ...s.station_codes));
   const inClass = byText.filter(({ classes }) => cls === 'all' || (classes as string[]).includes(cls));
   const shown = inClass
     .filter(({ s }) => areaMatches(s.areas, area))

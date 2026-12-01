@@ -68,7 +68,7 @@ function RouteList({
           >
             <span className="code num">{s.station_code ?? ''}</span>
             <span className="nm">
-              <a href={paths.station(s.station_id)}>{s.name_ko}</a>
+              <a href={paths.station(s.station_id)}>{s.display_name}</a>
               {s.name_en ? <small>{s.name_en}</small> : null}
             </span>
             <span className="km num" title="시점부터 영업 거리 · 앞 정거장과의 거리">
@@ -237,7 +237,7 @@ export default async function LinePage({ params }: { params: Params }) {
             title="정거장 순서"
             sub={
               main.length
-                ? `${main[0]!.name_ko} → ${main[main.length - 1]!.name_ko}${main.some((s) => s.station_code) ? ` · 역번호 ${main.find((s) => s.station_code)?.station_code}~` : ''}`
+                ? `${main[0]!.display_name} → ${main[main.length - 1]!.display_name}${main.some((s) => s.station_code) ? ` · 역번호 ${main.find((s) => s.station_code)?.station_code}~` : ''}`
                 : undefined
             }
           >

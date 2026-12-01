@@ -35,7 +35,7 @@ export function StationTable({
             return (
               <tr key={s.id}>
                 <td>
-                  <a href={paths.station(s.id)}>{s.name_ko}</a> <ReviewBadge status={s.review_status} />
+                  <a href={paths.station(s.id)}>{s.display_name}</a> <ReviewBadge status={s.review_status} />
                   {s.name_en ? <span className="name-sub">{s.name_en}</span> : null}
                 </td>
                 <td data-label="역번호" className="num" style={{ fontSize: 'var(--kr-text-xs)' }}>
