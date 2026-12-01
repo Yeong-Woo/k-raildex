@@ -83,6 +83,9 @@ export async function publicLine(db: Queryable, id: string): Promise<PublicLineD
             (SELECT json_build_object('id', s.id, 'name_ko', s.name_ko) FROM station s WHERE s.id = l.end_station_id AND s.deleted_at IS NULL) AS end_station,
             coalesce((SELECT json_agg(json_build_object('code', rr.code, 'name_ko', rr.name_ko) ORDER BY rr.ord)
                         FROM line_region lr JOIN ref_region rr ON rr.code = lr.region_code WHERE lr.line_id = l.id), '[]'::json) AS region_names,
+            -- 노선코드(I28A1 — 노선번호와 다름, 0073): 여러 자료가 같은 코드를 주면 한 번만
+            coalesce((SELECT array_agg(DISTINCT c.code ORDER BY c.code) FROM v_entity_code c
+                       WHERE c.entity_id = l.id AND c.code_role = 'line_code'), '{}') AS line_codes,
             ${REC_JSON('l')} AS meta
        ${LINE_FROM} WHERE l.id = $1 AND l.deleted_at IS NULL`,
     [id],
@@ -252,7 +255,11 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
             CASE WHEN sp.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(sp.geom::geometry)::numeric, 6)::float8,
                                                                         'lng', round(ST_X(sp.geom::geometry)::numeric, 6)::float8) END AS coord,
             sp.coord_source, sp.coord_basis, coalesce(sp.approximate, false) AS approximate, s.grade, s.history_text, s.intro_text,
-            sa.areas, lc.line_classes, rv.review_status, ${REC_JSON('s')} AS meta
+            sa.areas, lc.line_classes, rv.review_status,
+            -- 역코드(한국철도공사 전산, 역 그룹 단위 — 노선별 역번호와 다름, 0073)
+            coalesce((SELECT array_agg(DISTINCT c.code ORDER BY c.code) FROM v_entity_code c
+                       WHERE c.entity_id = s.id AND c.code_role = 'stn_code'), '{}') AS stn_codes,
+            ${REC_JSON('s')} AS meta
        FROM station s
        JOIN v_public_station ps ON ps.station_id = s.id
        JOIN v_station_status st ON st.station_id = s.id

@@ -29,4 +29,6 @@ export const refExternalSystem = pgTable('ref_external_system', {
   multiPerEntity: boolean('multi_per_entity').notNull().default(true),
   multiEntityPerCode: boolean('multi_entity_per_code').notNull().default(false),
   note: text('note'),
+  /** 코드 역할(contracts externalCodeRole — 노선번호·노선코드·역코드, 0073) */
+  codeRole: text('code_role'),
 });

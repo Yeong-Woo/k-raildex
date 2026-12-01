@@ -151,18 +151,20 @@ CREATE TABLE entity_name (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   entity_id  text NOT NULL REFERENCES entity(id),
   name       text NOT NULL,
-  kind       text NOT NULL,   -- alias|former|sub|internal|abbr|legal|source_raw
-  lang       text NOT NULL DEFAULT 'ko',
+  kind       text NOT NULL,   -- alias|former|sub|internal|abbr|legal|source_raw|translation(0073)
+  lang       text NOT NULL DEFAULT 'ko',   -- ko|en|hanja|ja|zh-Hans|zh-Hant(0073)
   FUZZY(valid_from), FUZZY(valid_to),
   source_id  text REFERENCES source(id),
   note       text,
   ord        integer NOT NULL DEFAULT 0,
-  UNIQUE (entity_id, name, kind)
+  UNIQUE (entity_id, name, kind, lang)   -- 0074: 언어 포함(간체·번체가 같은 글자)
 );
 CREATE INDEX ON entity_name USING gin (name gin_trgm_ops);
 ```
 
 - `internal`: RAFIS 내부 표기("S동탄") — 검색만, 화면에 별칭으로 안 보임. `source_raw`: 데이터셋 원문 이름.
+- `translation`(외국어 표기, 0073 — 2026-12-01): 운영기관이 정한 일본어·중국어(간체·번체) 이름. 언어는 `ja`·`zh-Hans`·`zh-Hant` 만(CHECK `entity_name_translation_lang_chk` — 외국어 표기 ⇔ 이 세 언어). 영어·한자는 개체 칸(`name_en`·`name_hanja`)이다. 공개 역 페이지는 별칭과 따로 "외국어 표기"로 보인다. 역 접미사(驛·站·駅)는 빼고 저장한다.
+- `sub`(부역명): 운영기관이 지정한 부역명("가능역(을지대병원)"의 "을지대병원"). 역 그룹에 둔다.
 - 정거장(`ls-`)의 별칭도 여기에(노선별 표기 차이: "총신대입구(이수)").
 
 ### 3-2. 외부 코드 `external_ref` (Q21 A)
@@ -188,6 +190,21 @@ CREATE TABLE ref_external_system (
 ```
 
 - 노선 문맥이 있는 코드(TAGO 역 id `tago_subway`, 표준데이터 행 `kric_std`)는 **정거장**에 붙인다. 노선 문맥이 없는 코드(RAFIS 역, 역키로정 역명)는 역에.
+
+#### 3-2-1. 노선번호·노선코드·역번호·역코드 (0073, 2026-12-01 사용자 정의)
+
+원천 자료의 열 이름("노선번호"·"역번호"·"역코드")은 뜻이 제각각이다(한국철도공사 노선정보의 "노선번호" 열 = I4101 노선코드, 표준데이터의 "역번호" 열 = 4자리 역사 코드, 다국어 목록의 "역코드" 열 = 역번호). 도감은 다음 네 가지로 나눈다.
+
+| 용어         | 뜻                                                               | 예                   | 단위    | 저장                                                                                                     |
+| ------------ | ---------------------------------------------------------------- | -------------------- | ------- | -------------------------------------------------------------------------------------------------------- |
+| **노선번호** | 국토교통부 고시 사업용철도노선 번호(본선 세 자리·지선 다섯 자리) | 인천국제공항선 322   | 노선    | `external_ref` 역할 `line_no`(`molit_line_no`·`kr_line_no`)                                              |
+| **노선코드** | 철도 공공데이터의 노선 식별 코드                                 | 인천국제공항선 I28A1 | 노선    | `external_ref` 역할 `line_code`(`kric_station_std_line`·`kric_metro_line_info`·`korail_metro_line_info`) |
+| **역번호**   | 노선마다 붙는 역의 번호(같은 역 그룹도 노선별로 다름)            | 1호선 신도림 140     | 정거장  | 칸 `line_station.station_code`(외부 코드가 아님)                                                         |
+| **역코드**   | 한국철도공사 전산의 역 코드                                      | 신도림 823           | 역 그룹 | `external_ref` 역할 `stn_code`(`korail_stn_cd`)                                                          |
+
+- 역할은 `ref_external_system.code_role`(contracts `externalCodeRole`), 뷰 `v_entity_code(entity_id, code_role, code, system, is_primary)` 가 역할 있는 외부 코드만 모은다. 공개 노선 상세 `line_codes`·공개 역 상세 `stn_codes` 가 이 뷰를 쓴다(노선번호는 `line_no` — 고시 `molit_line_no`).
+- 4자리 역사 코드(신도림 경부선 1007)는 위 넷 중 어느 것도 아니다 — 자료별 정거장 키(`kric_station_std`·`korail_metro_station`, 값 `1007@I4101`)로 둔다.
+- 체계 이름(`name_ko`)은 "노선번호 — 사업용철도노선 고시(국토교통부)"처럼 역할을 앞에 쓴다(관리 앱 외부 코드 편집기에 그대로 보인다).
 - 병합 금지 지시(`no_merge`)는 `ingest.match_rule`(08 문서).
 
 ### 3-3. 출처 연결 `record_source` (Q17 A)
@@ -406,7 +423,7 @@ CREATE TABLE line_station (
   branch          text,
   branch_from_id  text REFERENCES line_station(id),   -- 지선이 갈라져 나오는 정거장(지선 행만, 정거장 4-19-1절, 0042)
   km              numeric(7,2),
-  station_code    text,                      -- 이 노선의 역번호(K409, D011, 133)
+  station_code    text,                      -- 이 노선의 역번호(K409, D011, 133) — 역코드(한국철도공사 전산, 역 그룹 external_ref stn_code)와 다름(3-2-1절)
   order_confirmed boolean NOT NULL DEFAULT true,
   gap_confirmed_prev_id text,                -- V-S04 거리 확인: 확인할 때의 앞 정거장 id(앞 역이 바뀌면 효력 없음, 0030)
   name_ko         text,                      -- 역 대표 이름과 다를 때만(노선별 표기)
@@ -1088,7 +1105,7 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 | `route_map.mode`                        | embed, link                                                                                                                                                                                                                                                                                                        |
 | `day_type` / `direction`                | weekday, saturday, holiday / up, down, inner, outer, unknown                                                                                                                                                                                                                                                       |
 | `review_status`                         | verified 검수 완료 / unverified 검수 전 / flagged 이의 있음                                                                                                                                                                                                                                                        |
-| `entity_name.kind`                      | alias, former, sub, internal, abbr, legal, source_raw                                                                                                                                                                                                                                                              |
+| `entity_name.kind`                      | alias, former, sub, internal, abbr, legal, source_raw, translation(외국어 표기 — 0073) · `entity_name.lang` ko, en, hanja, ja, zh-Hans, zh-Hant · `ref_external_system.code_role` line_no 노선번호 / line_code 노선코드 / stn_code 역코드(0073)                                                                    |
 | `app_user.kind`                         | admin, system, agent, web                                                                                                                                                                                                                                                                                          |
 | `area`                                  | capital 수도권, southeast 동남권, daegyeong 대경권, chungcheong 충청권, honam 호남권, gangwon 강원권, jeju 제주권, national 전국                                                                                                                                                                                   |
 

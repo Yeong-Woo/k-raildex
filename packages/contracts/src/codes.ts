@@ -444,11 +444,31 @@ export const codes = {
     abbr: { ko: '약칭' },
     legal: { ko: '법정 명칭' },
     source_raw: { ko: '원문 이름' },
+    translation: {
+      ko: '외국어 표기',
+      desc: '운영기관이 정한 외국어 이름(일본어·중국어 — 영어·한자는 개체의 name_en·name_hanja 칸, 0073)',
+    },
   }),
   nameLang: table({
     ko: { ko: '한국어' },
     en: { ko: '영어' },
     hanja: { ko: '한자' },
+    ja: { ko: '일본어' },
+    'zh-Hans': { ko: '중국어(간체)' },
+    'zh-Hant': { ko: '중국어(번체)' },
+  }),
+  /**
+   * 외부 코드 체계의 역할(0073, 2026-12-01 사용자 정의). 같은 이름의 원천 열이라도 뜻이 다르다 —
+   * 노선번호(인천국제공항선 322)·노선코드(I28A1)·역코드(코레일 전산 역 코드, 역 그룹). 역번호(1호선 신도림 140)는
+   * 노선별 값이라 정거장 칸 line_station.station_code 에 둔다(외부 코드가 아님).
+   */
+  externalCodeRole: table({
+    line_no: {
+      ko: '노선번호',
+      desc: '국토교통부 고시 사업용철도노선 번호(본선 세 자리·지선 다섯 자리, 예: 인천국제공항선 322)',
+    },
+    line_code: { ko: '노선코드', desc: '철도 공공데이터의 노선 식별 코드(예: 인천국제공항선 I28A1, 경부선 I4101)' },
+    stn_code: { ko: '역코드', desc: '한국철도공사 전산의 역 코드(역 그룹 단위, 예: 신도림 823) — 역번호와 다름' },
   }),
   fuzzyPrecision: table({
     day: { ko: '일' },

@@ -382,6 +382,11 @@ export default async function LinePage({ params }: { params: Params }) {
                     {l.line_no ?? '미확인'}
                     {l.line_no ? <span className="muted"> (국토교통부 고시)</span> : null}
                   </dd>
+                  <dt>노선코드</dt>
+                  <dd>
+                    {l.line_codes.length ? l.line_codes.join(', ') : '미확인'}
+                    {l.line_codes.length ? <span className="muted"> (철도 공공데이터 노선 식별 코드)</span> : null}
+                  </dd>
                   <dt>선로</dt>
                   <dd>{track ?? '미확인'}</dd>
                   <dt>전철화</dt>

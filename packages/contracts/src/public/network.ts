@@ -101,6 +101,8 @@ export const publicLineDetailSchema = z
     description: z.string().nullable(),
     target_open: pubFuzzy,
     region_names: z.array(z.object({ code: z.string(), name_ko: z.string() }).strict()),
+    /** 노선코드(철도 공공데이터 노선 식별 코드, 예: I28A1) — 노선번호(line_no, 고시 번호)와 다르다(0073) */
+    line_codes: z.array(z.string()),
     stations: z.array(publicLineStopSchema),
     child_lines: z.array(pubRefSchema.extend({ status: pubStatus }).strict()),
     /** 이 노선(본선)의 지선 — 고시 노선번호 순 */
@@ -238,6 +240,8 @@ export const publicStationDetailSchema = z
     areas: pubAreas,
     line_classes: z.array(z.string()),
     review_status: z.enum(codes.reviewStatus.values),
+    /** 역코드(한국철도공사 전산 역 코드, 역 그룹 단위) — 노선별 역번호(lines[].station_code)와 다르다(0073) */
+    stn_codes: z.array(z.string()),
     lines: z.array(publicStationLineSectionSchema),
     services: z.array(pubRefSchema.extend({ kind: z.string(), assumed: z.boolean() }).strict()),
     timetables: z.array(publicTimetableSummarySchema),

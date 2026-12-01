@@ -22,6 +22,7 @@ const NON_CODE_CHECKS = new Set([
   'feature_member_parent_type_check', // osm.feature_member n·w·r(0072)
   'feature_member_member_type_check',
   'route_stop_osm_type_check', // osm.route_stop n·w·r(0072)
+  'entity_name_translation_lang_chk', // nameLang 의 부분 집합(외국어 표기 언어, 0073)
 ]);
 
 describe('codes ↔ DB CHECK 동기화', () => {
@@ -170,5 +171,41 @@ describe('핵심 제약', () => {
     expect(rows[0].station_id).toBe('stn-test-b');
     const src = await client.query(`SELECT count(*)::int n FROM record_source WHERE entity_id = 'stn-test-b'`);
     expect(src.rows[0].n).toBe(1);
+  });
+});
+
+describe('코드 역할·외국어 표기(0073·0074)', () => {
+  it('v_entity_code 는 역할 있는 체계만 — 노선번호와 노선코드를 나눈다', async () => {
+    await client.query(`INSERT INTO entity (id, type) VALUES ('line-test-arex', 'line')`);
+    await client.query(
+      `INSERT INTO external_ref (entity_id, system, code) VALUES
+         ('line-test-arex', 'molit_line_no', '322'), ('line-test-arex', 'kric_station_std_line', 'I28A1'),
+         ('line-test-arex', 'korail_kilo_line', '99')`,
+    );
+    const { rows } = await client.query(
+      `SELECT code_role, code FROM v_entity_code WHERE entity_id = 'line-test-arex' ORDER BY code_role`,
+    );
+    expect(rows).toEqual([
+      { code_role: 'line_code', code: 'I28A1' },
+      { code_role: 'line_no', code: '322' },
+    ]);
+  });
+
+  it('외국어 표기는 ja·zh 로만, 간체·번체가 같은 글자여도 된다', async () => {
+    await client.query(`INSERT INTO entity (id, type) VALUES ('stn-test-ansan', 'station')`);
+    await client.query(
+      `INSERT INTO entity_name (entity_id, name, kind, lang) VALUES
+         ('stn-test-ansan', '安山', 'translation', 'zh-Hans'), ('stn-test-ansan', '安山', 'translation', 'zh-Hant')`,
+    );
+    await expect(
+      client.query(
+        `INSERT INTO entity_name (entity_id, name, kind, lang) VALUES ('stn-test-ansan', 'Ansan', 'translation', 'en')`,
+      ),
+    ).rejects.toThrow(/entity_name_translation_lang_chk/);
+    await expect(
+      client.query(
+        `INSERT INTO entity_name (entity_id, name, kind, lang) VALUES ('stn-test-ansan', 'アンサン', 'alias', 'ja')`,
+      ),
+    ).rejects.toThrow(/entity_name_translation_lang_chk/);
   });
 });

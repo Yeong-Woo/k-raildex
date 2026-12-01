@@ -46,26 +46,68 @@ const AREA_EN: Record<string, string> = {
   national: 'Nationwide',
 };
 
-/** 외부 데이터셋 코드 체계. entity_type = 코드를 붙이는 개체(노선 문맥 코드는 정거장, Q72 A) */
-export const EXTERNAL_SYSTEMS = [
+/**
+ * 외부 데이터셋 코드 체계. entity_type = 코드를 붙이는 개체(노선 문맥 코드는 정거장, Q72 A).
+ * role = 코드 역할(contracts externalCodeRole, 0073): 노선번호(line_no)·노선코드(line_code)·역코드(stn_code).
+ * 원천 열 이름과 역할이 다를 수 있어(표준데이터 "역번호" 열 = 4자리 역사 코드) 이름에 실제 뜻을 적는다.
+ * 역번호(노선별, 1호선 신도림 140)는 외부 코드가 아니라 정거장 칸 line_station.station_code.
+ */
+export const EXTERNAL_SYSTEMS: readonly {
+  code: string;
+  name: string;
+  entity: string;
+  multiEntity?: boolean;
+  role?: 'line_no' | 'line_code' | 'stn_code';
+}[] = [
   { code: 'tago_subway', name: 'TAGO 지하철역 ID', entity: 'line_station' },
-  { code: 'kric_station_std', name: '전국도시철도역사정보 표준데이터 역번호', entity: 'line_station' },
+  {
+    code: 'kric_station_std',
+    name: '표준데이터 정거장 키(4자리 역사 코드@노선코드 — 원문 열 이름 "역번호")',
+    entity: 'line_station',
+  },
+  {
+    code: 'korail_metro_station',
+    name: '한국철도공사 도시광역철도 정거장 키(4자리 역사 코드@노선코드)',
+    entity: 'line_station',
+  },
   { code: 'molit_metro_lines', name: '국토교통부 도시철도 전체노선 역 키', entity: 'line_station' },
   { code: 'rafis', name: '국가철도공단 RAFIS 역', entity: 'station' },
   { code: 'korail_station_kilo', name: '코레일 역키로정내역 역명', entity: 'station' },
   { code: 'korail_ktx_stations', name: '코레일 KTX 정거장정보', entity: 'station' },
   { code: 'kric_station_info', name: '국가철도공단 철도역 정보', entity: 'station' },
   { code: 'korail_station_loc', name: '코레일 역 위치', entity: 'station' },
-  { code: 'korail_stn_cd', name: '코레일 역 코드', entity: 'station' },
+  { code: 'korail_stn_cd', name: '역코드 — 한국철도공사 전산', entity: 'station', role: 'stn_code' },
   { code: 'tago_train', name: 'TAGO 열차정보 역 ID', entity: 'station' },
   { code: 'kric_route', name: '레일포털 노선정보 노선번호', entity: 'line' },
-  { code: 'kric_metro_line_info', name: '도시광역철도 노선정보', entity: 'line' },
-  { code: 'kric_station_std_line', name: '표준데이터 노선번호', entity: 'line' },
-  { code: 'molit_line_no', name: '사업용철도 노선번호(국토교통부 고시)', entity: 'line', multiEntity: true },
-  { code: 'kr_line_no', name: '국가철도공단 노선번호', entity: 'line' },
+  {
+    code: 'kric_metro_line_info',
+    name: '노선코드 — 국가철도공단 도시광역철도 노선정보',
+    entity: 'line',
+    role: 'line_code',
+  },
+  {
+    code: 'korail_metro_line_info',
+    name: '노선코드 — 한국철도공사 도시광역철도 노선정보',
+    entity: 'line',
+    role: 'line_code',
+  },
+  {
+    code: 'kric_station_std_line',
+    name: '노선코드 — 전국도시철도역사정보 표준데이터',
+    entity: 'line',
+    role: 'line_code',
+  },
+  {
+    code: 'molit_line_no',
+    name: '노선번호 — 사업용철도노선 고시(국토교통부)',
+    entity: 'line',
+    multiEntity: true,
+    role: 'line_no',
+  },
+  { code: 'kr_line_no', name: '노선번호 — 국가철도공단 자료', entity: 'line', role: 'line_no' },
   { code: 'korail_kilo_line', name: '코레일 역키로정 노선코드', entity: 'line' },
   { code: 'molit_metro_lines_line', name: '국토교통부 도시철도 전체노선 노선', entity: 'line' },
-] as const;
+];
 
 export async function seedReference(db: Queryable): Promise<void> {
   const areas = codes.area.values;
@@ -86,10 +128,10 @@ export async function seedReference(db: Queryable): Promise<void> {
   }
   for (const s of EXTERNAL_SYSTEMS) {
     await db.query(
-      `INSERT INTO ref_external_system (code, name_ko, entity_type, multi_entity_per_code) VALUES ($1, $2, $3, $4)
+      `INSERT INTO ref_external_system (code, name_ko, entity_type, multi_entity_per_code, code_role) VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (code) DO UPDATE SET name_ko = EXCLUDED.name_ko, entity_type = EXCLUDED.entity_type,
-         multi_entity_per_code = EXCLUDED.multi_entity_per_code`,
-      [s.code, s.name, s.entity, 'multiEntity' in s ? s.multiEntity : false],
+         multi_entity_per_code = EXCLUDED.multi_entity_per_code, code_role = EXCLUDED.code_role`,
+      [s.code, s.name, s.entity, s.multiEntity ?? false, s.role ?? null],
     );
   }
 }

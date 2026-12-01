@@ -58,6 +58,9 @@ export default async function StationPage({ params, searchParams }: { params: Pa
   const [s, lineIndex] = await Promise.all([getStation(id), getLineIndex()]);
   const path = paths.station(s.id);
   const src = groupSources(s.sources, s.id);
+  // 외국어 표기(일본어·중국어, 0073)는 별칭과 따로 보인다
+  const translations = s.names.filter((n) => n.kind === 'translation');
+  const otherNames = s.names.filter((n) => n.kind !== 'translation');
   const classes = stopClassesOf(
     s.services.map((x) => x.kind),
     s.line_classes,
@@ -421,14 +424,28 @@ export default async function StationPage({ params, searchParams }: { params: Pa
             ) : null}
           </Section>
 
-          {s.intro_text || s.names.length || s.meta.provenance_note ? (
+          {s.intro_text || s.names.length || s.stn_codes.length || s.meta.provenance_note ? (
             <section className="section" id="details">
               <details className="more">
-                <summary>상세(별칭·소개·출처 메모)</summary>
+                <summary>상세(별칭·외국어 표기·역코드·소개·출처 메모)</summary>
                 <div className="body">
-                  {s.names.length ? (
+                  {otherNames.length ? (
                     <p style={{ fontSize: 'var(--kr-text-sm)' }}>
-                      다른 이름: {s.names.map((n) => `${n.name}(${codeLabel('entityNameKind', n.kind)})`).join(', ')}
+                      다른 이름: {otherNames.map((n) => `${n.name}(${codeLabel('entityNameKind', n.kind)})`).join(', ')}
+                    </p>
+                  ) : null}
+                  {translations.length ? (
+                    <p style={{ fontSize: 'var(--kr-text-sm)' }}>
+                      외국어 표기:{' '}
+                      {translations
+                        .map((n) => `${n.name}(${isCode('nameLang', n.lang) ? codeLabel('nameLang', n.lang) : n.lang})`)
+                        .join(', ')}
+                    </p>
+                  ) : null}
+                  {s.stn_codes.length ? (
+                    <p style={{ fontSize: 'var(--kr-text-sm)' }}>
+                      역코드(한국철도공사 전산): {s.stn_codes.join(', ')}{' '}
+                      <span className="muted">— 노선별 역번호는 [노선별] 카드</span>
                     </p>
                   ) : null}
                   {s.intro_text ? <p className="prose-text">{s.intro_text}</p> : null}
