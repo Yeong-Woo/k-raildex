@@ -98,7 +98,7 @@ export async function serviceTimetable(db: Queryable, serviceId: string, kind: s
       `SELECT DISTINCT ON (v.operator_id, v.train_no) v.operator_id, v.train_no, v.first_sec,
               json_build_object('id', o.id, 'name_ko', o.name_ko) AS operator,
               ${REF('sv')} AS service, ${REF('so')} AS origin, ${REF('sd')} AS dest
-         FROM v_train_trip v JOIN v_timetable_edition_current ce ON ce.id = v.edition_id
+         FROM v_train_trip v JOIN v_trip_current ce ON ce.trip_id = v.trip_id
          JOIN operator o ON o.id = v.operator_id
          LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
          LEFT JOIN station so ON so.id = v.origin_station_id AND so.deleted_at IS NULL
@@ -119,7 +119,7 @@ export async function serviceTimetable(db: Queryable, serviceId: string, kind: s
     const { rows } = await db.query<Row & { operator_id: string; train_no: string; first_sec: number | null }>(
       `SELECT v.service_direction AS direction, v.origin_station_id, v.dest_station_id, v.run_type,
               coalesce(p.path_key, '') AS path_key, v.operator_id, v.train_no, v.first_sec
-         FROM v_train_trip v JOIN v_timetable_edition_current ce ON ce.id = v.edition_id
+         FROM v_train_trip v JOIN v_trip_current ce ON ce.trip_id = v.trip_id
          LEFT JOIN mv_trip_path p ON p.trip_id = v.trip_id
         WHERE v.service_id = $1 AND v.origin_station_id IS NOT NULL AND v.dest_station_id IS NOT NULL
         ORDER BY v.first_sec NULLS LAST, v.train_no`,
@@ -211,7 +211,7 @@ export async function publicTrain(db: Queryable, operator: string, trainNo: stri
         last_sec: number | null;
       }
     >(
-      `SELECT v.trip_id::text AS trip_id, v.edition_id, (ce.id IS NOT NULL) AS current, e.valid_from,
+      `SELECT v.trip_id::text AS trip_id, v.edition_id, (ce.trip_id IS NOT NULL) AS current, e.valid_from,
               v.days, v.days_raw, v.special_days, v.run_type, v.service_direction AS direction, t.note,
               v.first_sec, v.last_sec, v.stop_count,
               ${REF('c')} AS train_class, ${REF('m')} AS rolling_stock_model, ${REF('sv')} AS service,
@@ -221,7 +221,7 @@ export async function publicTrain(db: Queryable, operator: string, trainNo: stri
               ${REF('so')} AS origin, ${REF('sd')} AS dest
          FROM v_train_trip v JOIN train_trip t ON t.id = v.trip_id
          JOIN timetable_edition e ON e.id = v.edition_id
-         LEFT JOIN v_timetable_edition_current ce ON ce.id = e.id
+         LEFT JOIN v_trip_current ce ON ce.trip_id = v.trip_id
          LEFT JOIN train_class c ON c.id = v.train_class_id AND c.deleted_at IS NULL
          LEFT JOIN rolling_stock_model m ON m.id = v.rolling_stock_model_id AND m.deleted_at IS NULL
          LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
@@ -384,7 +384,7 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
     db.query<{ line_station_id: string; line_id: string; edition_id: string }>(
       `SELECT DISTINCT s.line_station_id, ls.line_id, t.edition_id
          FROM train_trip_stop s JOIN line_station ls ON ls.id = s.line_station_id AND ls.deleted_at IS NULL
-         JOIN train_trip t ON t.id = s.trip_id JOIN v_timetable_edition_current ce ON ce.id = t.edition_id
+         JOIN train_trip t ON t.id = s.trip_id JOIN v_trip_current ce ON ce.trip_id = t.id
         WHERE ls.station_id = $1 AND s.stops
         ORDER BY ls.line_id, s.line_station_id, t.edition_id`,
       [stationId],
@@ -412,7 +412,7 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
          FROM train_trip_stop s
          JOIN line_station ls ON ls.id = s.line_station_id AND ls.deleted_at IS NULL
          JOIN v_train_trip v ON v.trip_id = s.trip_id
-         JOIN v_timetable_edition_current ce ON ce.id = v.edition_id
+         JOIN v_trip_current ce ON ce.trip_id = v.trip_id
          LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
          LEFT JOIN station sd ON sd.id = v.dest_station_id AND sd.deleted_at IS NULL
          LEFT JOIN train_class c ON c.id = v.train_class_id AND c.deleted_at IS NULL

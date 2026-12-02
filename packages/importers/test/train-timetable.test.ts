@@ -5,6 +5,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { internalCheck } from '../src/train/completeness';
 import {
   buildTrips,
   decideAlias,
@@ -110,6 +111,9 @@ describe('열차 운영기관 = 열차번호 접두(ST-42)', () => {
     expect(prefixOperator({ ranges: RANGES }, 'S9999')).toBe('op-seoul-metro'); // 범위 밖이어도 접두 기관이 하나
     expect(prefixOperator({ ranges: RANGES }, 'B100')).toBe('op-neotrans');
     expect(prefixOperator({ ranges: RANGES }, 'B5000')).toBe('op-korail');
+    // 노선 운영기관이 그 접두를 쓰면 범위 밖 번호도 그 기관(9호선 E9902)
+    expect(prefixOperator({ ranges: RANGES }, 'B5000', 'op-neotrans')).toBe('op-neotrans');
+    expect(prefixOperator({ ranges: RANGES }, 'K7501', 'op-neotrans')).toBe('op-korail');
     expect(prefixOperator({ ranges: RANGES }, 'B9500')).toBeNull();
     expect(prefixOperator({ ranges: RANGES }, '1001')).toBeNull();
     expect(prefixOperator({ ranges: RANGES }, 'Q12')).toBeNull();
@@ -452,5 +456,36 @@ describe('서울교통공사 시각표 CSV', () => {
       ['다', 22200, 22260],
       ['라', 22800, null],
     ]);
+  });
+});
+
+describe('옛 시간표가 없는 기관의 자체 완전성 기준(ST-43 보완)', () => {
+  const net = {
+    lineStations: new Map(
+      ['a', 'b', 'c'].map((x, i) => [
+        `ls-${x}`,
+        { id: `ls-${x}`, line_id: 'line-x', station_id: `stn-${x}`, seq: i + 1, status: 'operating', line_role: null },
+      ]),
+    ),
+  } as unknown as Parameters<typeof internalCheck>[1];
+  const edition = (starts: number[]) =>
+    ({
+      trips: starts.map((s) => ({
+        days: 31,
+        stops: ['a', 'b', 'c'].map((x, i) => ({
+          seq: i + 1,
+          line_station_id: `ls-${x}`,
+          raw_name: x,
+          arr_sec: null,
+          dep_sec: s + i * 120,
+        })),
+      })),
+    }) as unknown as Parameters<typeof internalCheck>[0];
+
+  it('하루 종일 촘촘하면 통과, 열차 몇 개뿐이면 걸린다', () => {
+    const full = Array.from({ length: 100 }, (_, i) => 5 * 3600 + i * 600); // 05:00~21:30, 10분 간격
+    expect(internalCheck(edition(full), net, ['line-x'], 0.9)).toMatchObject({ coverage: 1, ok: true });
+    const few = [6 * 3600, 12 * 3600, 20 * 3600];
+    expect(internalCheck(edition(few), net, ['line-x'], 0.9)).toMatchObject({ coverage: 1, ok: false });
   });
 });

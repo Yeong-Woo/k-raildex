@@ -179,8 +179,12 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     return byRange[0] ?? ops[0]!;
   };
   // 열차 운영기관 = 자료가 밝힌 기관 · 열차번호 접두의 번호대 운영기관(ST-42 — K 코레일, S 서울교통공사) · 판 운영기관
-  const tripOperatorOf = (p: RawPiece, editionOp: string): string =>
-    p.operator_id ?? prefixOperator(net, p.train_no) ?? editionOp;
+  // 그 노선(계통)을 운영하는 기관 가운데 접두를 쓰는 기관이 하나면 그 기관을 먼저(9호선 E9902 — 범위 밖 번호가 코레일 임시 번호대로 가지 않게)
+  const tripOperatorOf = (p: RawPiece, editionOp: string): string => {
+    if (p.operator_id) return p.operator_id;
+    const onRoute = routeOperators(p.route_code).filter((o) => prefixOperator(net, p.train_no, o) === o);
+    return (onRoute.length === 1 ? onRoute[0]! : prefixOperator(net, p.train_no)) ?? editionOp;
+  };
 
   const scoreCache = new Map<string, string | null>();
   for (const p of parsed.pieces) {

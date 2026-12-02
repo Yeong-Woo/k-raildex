@@ -270,3 +270,32 @@ describe('계통 병합(merge_service, ST-28·ST-30)', () => {
     ).toEqual({ n: 0 });
   });
 });
+
+describe('같은 열차가 여러 판에 있으면 최신 자료만(0080, ST-24)', () => {
+  it('기준일이 늦은 판의 운행이 남고 앞선 판의 같은 열차는 공개 운행에서 빠진다', async () => {
+    await db.query(
+      `INSERT INTO timetable_edition (id, operator_id, scope, valid_from, valid_basis, data_as_of, title, source_id)
+       VALUES ('tte-fx-other', 'op-fx-metro', 'fx_other', '2026-06-01', 'data_as_of', '2026-06-01', '다른 기관 자료', 'src-fixture-notice')`,
+    );
+    const { rows } = await db.query<{ id: number }>(
+      `INSERT INTO train_trip (edition_id, operator_id, train_no, run_type, days, days_raw)
+       VALUES ('tte-fx-other', 'op-fx-metro', '103', 'local', 31, '평일'), ('tte-fx-other', 'op-fx-metro', '777', 'local', 31, '평일')
+       RETURNING id`,
+    );
+    for (const r of rows)
+      await db.query(
+        `INSERT INTO train_trip_stop (trip_id, seq, line_station_id, raw_name, dep_sec) VALUES ($1, 1, 'ls-fx-one--fx-a', '가', 100)`,
+        [r.id],
+      );
+    await db.query(`SELECT refresh_trip_path()`);
+    // 103: tte-fx-now(기준일 없음 → 2026-01-01) < tte-fx-other(2026-06-01) → 앞선 판의 103 이 밀려난다
+    const cur = await db.query<{ train_no: string; edition_id: string }>(
+      `SELECT t.train_no, t.edition_id FROM v_trip_current c JOIN train_trip t ON t.id = c.trip_id
+        WHERE t.train_no IN ('103', '777') ORDER BY 1, 2`,
+    );
+    expect(cur.rows).toEqual([
+      { train_no: '103', edition_id: 'tte-fx-other' },
+      { train_no: '777', edition_id: 'tte-fx-other' },
+    ]);
+  });
+});

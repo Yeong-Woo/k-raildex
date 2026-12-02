@@ -211,15 +211,20 @@ export function rangeOf(net: Pick<TrainNetwork, 'ranges'>, trainNo: string, oper
  * 번호가 범위 안인 번호대가 있으면 가장 좁은 것의 운영기관, 없으면 그 접두를 쓰는 운영기관이 하나뿐일 때 그 기관.
  * 접두가 없거나(숫자만) 대응이 없으면 null(호출 쪽이 판 운영기관을 쓴다).
  */
-export function prefixOperator(net: Pick<TrainNetwork, 'ranges'>, trainNo: string): string | null {
+export function prefixOperator(
+  net: Pick<TrainNetwork, 'ranges'>,
+  trainNo: string,
+  preferOperator?: string | null,
+): string | null {
   const m = /^([A-Za-z]+)\D*?(\d+)$/.exec(trainNo);
   if (!m) return null;
   const prefix = m[1]!.toUpperCase();
+  const withPrefix = net.ranges.filter((r) => (r.code_prefix ?? '').toUpperCase() === prefix);
+  // 자료를 낸 쪽(노선 운영기관)이 그 접두를 쓰면 그 기관 — 번호가 등록 범위를 벗어나도(9호선 E9902 가 코레일의 E 1~9999 임시 번호대로 가지 않게)
+  if (preferOperator && withPrefix.some((r) => r.operator_id === preferOperator)) return preferOperator;
   const byNo = rangeOf(net, trainNo);
   if (byNo && (byNo.code_prefix ?? '').toUpperCase() === prefix) return byNo.operator_id;
-  const ops = new Set(
-    net.ranges.filter((r) => (r.code_prefix ?? '').toUpperCase() === prefix).map((r) => r.operator_id),
-  );
+  const ops = new Set(withPrefix.map((r) => r.operator_id));
   return ops.size === 1 ? [...ops][0]! : null;
 }
 
