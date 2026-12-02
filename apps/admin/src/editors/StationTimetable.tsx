@@ -1,7 +1,7 @@
 /**
- * 역 그룹 [시간표] 탭(ST-38, 읽기 전용): 판을 골라(기본 = 오늘 유효한 판 전부) 정거장 × 계통 × 계통 방향 × 요일 구분(평일·토요일·휴일)
+ * 역 그룹 [시간표] 탭(ST-38, 읽기 전용): 판을 골라(기본 = 오늘 유효한 판 전부) 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분(평일·토요일·휴일)
  * 발차. 같은 정거장에 옛 역별 시간표(timetable_set — ST-21 대조 기준)가 있으면 발차 수·시각 차이를 나란히 보인다.
- * 옛 세트의 방향 표기는 계통 방향과 다를 수 있어, 방향 코드가 같으면 그대로, 아니면 발차 분이 가장 많이 겹치는 것끼리 짝짓는다.
+ * 옛 세트의 방향 표기는 운행 노선 방향과 다를 수 있어, 방향 코드가 같으면 그대로, 아니면 발차 분이 가장 많이 겹치는 것끼리 짝짓는다.
  */
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -140,7 +140,7 @@ export function StationTimetable({ stationId }: { stationId: string }) {
                   {groups.map((g) => (
                     <div key={`${g.service?.id ?? ''}-${g.direction}`} className="mb-2">
                       <div className="mb-0.5 text-fg-muted">
-                        {g.service?.name_ko ?? '계통 미배정'} · {codeLabel('direction', g.direction)} ·{' '}
+                        {g.service?.name_ko ?? '운행 노선 미배정'} · {codeLabel('direction', g.direction)} ·{' '}
                         {g.departures.length}회
                       </div>
                       <div className="flex flex-wrap gap-x-2 gap-y-0.5">

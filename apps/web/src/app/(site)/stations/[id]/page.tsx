@@ -1,4 +1,4 @@
-/** 역 상세(P1): 노선별 절(이름·역번호·개통일·운영기관·이웃 역), 정차 운행 계통, 시간표, 관련 계획·환승센터, 연혁, 근거 자료, 출처 */
+/** 역 상세(P1): 노선별 절(이름·역번호·개통일·운영기관·이웃 역), 정차 운행 노선, 시간표, 관련 계획·환승센터, 연혁, 근거 자료, 출처 */
 import type { Metadata } from 'next';
 import { codeLabel, codes, isCode } from '@k-raildex/contracts';
 import { FuzzyDateText, LineChip, ReviewBadge, StageBadge, StatusBadge, TargetText } from '@/components/badges';
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const s = await getStation(id);
   const lines = s.lines.map((l) => l.line_name_ko).join('·');
   const desc = clip(
-    `${s.display_name}${s.name_en ? ` (${s.name_en})` : ''}${s.region ? ` — ${s.region.name_ko}` : ''}. ${lines ? `${lines}. ` : ''}노선별 역번호·이웃 역, 정차 운행 계통, 시간표, 관련 계획과 출처.`,
+    `${s.display_name}${s.name_en ? ` (${s.name_en})` : ''}${s.region ? ` — ${s.region.name_ko}` : ''}. ${lines ? `${lines}. ` : ''}노선별 역번호·이웃 역, 정차 운행 노선, 시간표, 관련 계획과 출처.`,
   );
   return pageMeta(s.display_name, desc, paths.station(s.id));
 }
@@ -68,7 +68,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
   const fromServices = s.services.length > 0;
   const trains = s.services.filter((x) => serviceGroupOf(x.kind) === 'train');
   const metros = s.services.filter((x) => serviceGroupOf(x.kind) === 'metro');
-  // 정거장 탭(round-07 Q148): 시간표가 둘 이상 노선(정거장)에 붙으면 노선별로 나눠 보인다. 정거장 미정 세트는 "노선 미정" 탭
+  // 정거장 탭(round-07 Q148): 시간표가 둘 이상 노선(정거장)에 붙으면 노선별로 나눠 보인다. 정거장 미정 세트는 "철도 노선 미정" 탭
   const ttKey = (lid: string | null) => lid ?? 'none';
   const ttLines = [...new Set(s.timetables.map((t) => ttKey(t.line_id)))];
   const ttSelRaw = firstParam(sp.tt);
@@ -121,7 +121,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
               <span
                 key={c}
                 className="badge outline"
-                title={fromServices ? '정차 운행 계통 기준' : '정차 정보가 없어 노선 분류 기준'}
+                title={fromServices ? '정차 운행 노선 기준' : '정차 정보가 없어 노선 분류 기준'}
               >
                 {STOP_CLASS_LABEL[c]}
                 {fromServices ? '' : ' (노선 기준)'}
@@ -272,7 +272,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
             )}
           </Section>
 
-          <Section id="services" title="정차하는 운행 계통">
+          <Section id="services" title="정차하는 운행 노선">
             {s.services.length === 0 ? (
               <p className="note">정차 정보가 없습니다(미확인).</p>
             ) : (
@@ -318,7 +318,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                           href={`?${new URLSearchParams({ ...(daySel ? { day: daySel } : {}), tt: k }).toString()}#timetable`}
                           aria-current={k === ttSel ? 'true' : undefined}
                         >
-                          {l ? <LineChip line={l} link={false} /> : '노선 미정'}
+                          {l ? <LineChip line={l} link={false} /> : '철도 노선 미정'}
                         </a>
                       );
                     })}

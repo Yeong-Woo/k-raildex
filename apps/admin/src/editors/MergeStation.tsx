@@ -41,7 +41,7 @@ function StationBox({ title, s }: { title: string; s: MergePreviewStation }) {
             </li>
           ))
         ) : (
-          <li className="text-fg-muted">노선 없음</li>
+          <li className="text-fg-muted">철도 노선 없음</li>
         )}
       </ul>
     </div>

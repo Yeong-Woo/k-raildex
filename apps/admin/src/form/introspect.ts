@@ -141,7 +141,7 @@ export const CHILD_LABELS: Record<string, string> = {
   expected: '예정 시기',
   basis: '근거',
   as_of: '발표 시점',
-  line_id: '노선',
+  line_id: '철도 노선',
   role: '역할',
   from_line_station_id: '구간 시작',
   to_line_station_id: '구간 끝',

@@ -1,4 +1,4 @@
-/** 시설 상세(차량기지 등, 0035): 기능·운영기관·담당 노선·붙은 선로·위치 → 근거 자료 → 출처 */
+/** 시설 상세(차량기지 등, 0035): 기능·운영기관·담당 철도 노선·붙은 선로·위치 → 근거 자료 → 출처 */
 import type { Metadata } from 'next';
 import { codeLabel } from '@k-raildex/contracts';
 import { FuzzyDateText, LineChip, ReviewBadge, StatusBadge } from '@/components/badges';
@@ -69,7 +69,7 @@ export default async function FacilityPage({ params }: { params: Params }) {
       />
       <Toc
         items={[
-          { id: 'lines', label: '노선', count: f.served_lines.length + f.connecting_lines.length },
+          { id: 'lines', label: '철도 노선', count: f.served_lines.length + f.connecting_lines.length },
           { id: 'location', label: '위치' },
           ...(f.attachments.length ? [{ id: 'evidence', label: '근거 자료', count: f.attachments.length }] : []),
           { id: 'sources', label: '출처', count: src.length },
@@ -78,7 +78,7 @@ export default async function FacilityPage({ params }: { params: Params }) {
       <div className="container two-col">
         <div>
           {f.description ? <p className="prose-text">{f.description}</p> : null}
-          <Section id="lines" title="노선">
+          <Section id="lines" title="철도 노선">
             <dl className="kv" data-testid="facility-lines">
               <dt>담당 노선</dt>
               <dd>

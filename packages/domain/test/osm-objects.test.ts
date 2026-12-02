@@ -1,4 +1,4 @@
-/** [OSM 객체] 둘러보기(2026-11-30): 역·시설(osm.feature)·노선(osm.relation) 목록·필터·세부·지도 GeoJSON */
+/** [OSM 객체] 둘러보기(2026-11-30): 역·시설(osm.feature)·철도 노선(osm.relation) 목록·필터·세부·지도 GeoJSON */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
@@ -293,7 +293,7 @@ describe('선로 묶음(relation 없이 way 몇 개로 된 노선, 2026-11-30)',
 });
 
 describe('연결 후보 검색은 띄어쓰기를 무시한다(2026-11-30)', () => {
-  it('역 그룹·노선 이름을 띄어 써도·붙여 써도 찾는다', async () => {
+  it('역 그룹·철도 노선 이름을 띄어 써도·붙여 써도 찾는다', async () => {
     const st = await osmLinkCandidates(db, 'station', 'n2', { q: '가 역' });
     expect(st.items.map((i) => i.id)).toContain('ls-fx-one--fx-a');
     const ln = await osmLinkCandidates(db, 'line', 'r9901', { q: '시험1 호선' });

@@ -102,7 +102,7 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
       orderColumn: 'seq',
     },
     // stop_patterns 는 2단(stop_pattern + stop_pattern_stop)이라 적용기·읽기에서 따로 처리한다
-    // 0075: 계통 대응표·운행구간 이름 보정
+    // 0075: 운행 노선 대응표·운행구간 이름 보정
     { field: 'source_routes', table: 'service_source_route', fk: 'service_id', kind: 'objects', orderColumn: 'ord' },
     { field: 'route_labels', table: 'service_route_label', fk: 'service_id', kind: 'objects', orderColumn: 'ord' },
   ]),
@@ -230,7 +230,7 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
   ]),
 };
 
-/** 운행 계통 정차 패턴(2단 하위) */
+/** 운행 노선 정차 패턴(2단 하위) */
 export const STOP_PATTERNS_FIELD = 'stop_patterns';
 
 // ---------------------------------------------------------------------------

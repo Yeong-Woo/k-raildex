@@ -1,5 +1,5 @@
 /**
- * 운행 계통 상세(P1): 지나는 노선, 운행구간(열차 단위 시간표 — 방향별 이름·열차 수·첫차·막차·등급, 간선은 열차번호),
+ * 운행 노선 상세(P1): 지나는 철도 노선, 운행구간(열차 단위 시간표 — 방향별 이름·열차 수·첫차·막차·등급, 간선은 열차번호),
  * 정차 패턴 비교표, 운행 시간·배차(기점·종점 역 시간표 요약), 열차번호대, 연혁, 출처
  */
 import type { Metadata } from 'next';
@@ -108,7 +108,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { id } = await params;
   const s = await getService(id);
   const desc = clip(
-    `${s.name_ko} — ${codeLabel('serviceKind', s.kind)}${s.train_class ? ` · ${s.train_class.name_ko}` : ''}. 지나는 노선 ${s.lines.map((l) => l.name_ko).join('·')}. 정차 패턴 비교표·운행 시간·열차번호대와 출처.`,
+    `${s.name_ko} — ${codeLabel('serviceKind', s.kind)}${s.train_class ? ` · ${s.train_class.name_ko}` : ''}. 지나는 철도 노선 ${s.lines.map((l) => l.name_ko).join('·')}. 정차 패턴 비교표·운행 시간·열차번호대와 출처.`,
   );
   return pageMeta(s.name_ko, desc, paths.service(s.id));
 }
@@ -147,7 +147,7 @@ export default async function ServicePage({ params }: { params: Params }) {
       <DetailBand
         colors={[s.color]}
         crumbs={[
-          { href: paths.services(), label: '운행 계통' },
+          { href: paths.services(), label: '운행 노선' },
           {
             href: withQuery(paths.services(), {}, { group }, { group: 'train' }),
             label: group === 'train' ? '열차' : '전철',
@@ -190,7 +190,7 @@ export default async function ServicePage({ params }: { params: Params }) {
             <Fact label="열차 등급">
               {s.train_class ? s.train_class.name_ko : <span className="muted">미확인</span>}
             </Fact>
-            <Fact label="지나는 노선">
+            <Fact label="지나는 철도 노선">
               {fmtNum(s.lines.length)}
               <small>개</small>
             </Fact>
@@ -235,7 +235,7 @@ export default async function ServicePage({ params }: { params: Params }) {
                     경유 열차 <span className="muted num">{s.via_trains.length}</span>
                   </h3>
                   <p className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
-                    다른 운행 계통 열차가 이 계통 구간을 함께 다닙니다(열차 수 통계에는 넣지 않음).
+                    다른 운행 노선 열차가 이 운행 노선 구간을 함께 다닙니다(열차 수 통계에는 넣지 않음).
                   </p>
                   <div className="surface">
                     {s.via_trains.map((v) => (
@@ -248,8 +248,8 @@ export default async function ServicePage({ params }: { params: Params }) {
                           {v.first_time ? <span className="name-sub">{v.first_time} 출발</span> : null}
                         </span>
                         <span className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
-                          {v.service ? <a href={paths.service(v.service.id)}>{v.service.name_ko}</a> : '계통 미정'} ·{' '}
-                          {v.operator.name_ko}
+                          {v.service ? <a href={paths.service(v.service.id)}>{v.service.name_ko}</a> : '운행 노선 미정'}{' '}
+                          · {v.operator.name_ko}
                         </span>
                       </div>
                     ))}
@@ -274,7 +274,7 @@ export default async function ServicePage({ params }: { params: Params }) {
                   <thead>
                     <tr>
                       <th scope="col">역</th>
-                      {multiLine ? <th scope="col">노선</th> : null}
+                      {multiLine ? <th scope="col">철도 노선</th> : null}
                       {s.stop_patterns.map((p) => (
                         <th key={p.code} scope="col" className="pat" title={p.note ?? undefined}>
                           {p.name_ko}
@@ -324,7 +324,7 @@ export default async function ServicePage({ params }: { params: Params }) {
 
           <Section id="hours" title="운행 시간·배차" sub="기점·종점 역 시간표 기준">
             {hours.length === 0 ? (
-              <p className="note">이 운행 계통의 시간표 요약이 아직 없습니다.</p>
+              <p className="note">이 운행 노선의 시간표 요약이 아직 없습니다.</p>
             ) : (
               <div className="table-wrap">
                 <table className="data cardify">
@@ -387,7 +387,7 @@ export default async function ServicePage({ params }: { params: Params }) {
 
           <Section id="numbers" title="열차번호대" sub="열차번호는 차량번호·편성번호와 다릅니다">
             {s.train_number_ranges.length === 0 ? (
-              <p className="note">이 운행 계통에 연결된 열차번호대가 없습니다.</p>
+              <p className="note">이 운행 노선에 연결된 열차번호대가 없습니다.</p>
             ) : (
               <div className="table-wrap">
                 <table className="data cardify">
@@ -430,7 +430,7 @@ export default async function ServicePage({ params }: { params: Params }) {
               <div className="body">
                 {s.successor ? (
                   <p style={{ fontSize: 'var(--kr-text-sm)' }}>
-                    후속 운행 계통: <a href={paths.service(s.successor.id)}>{s.successor.name_ko}</a>
+                    후속 운행 노선: <a href={paths.service(s.successor.id)}>{s.successor.name_ko}</a>
                   </p>
                 ) : null}
                 {s.names.length ? (
@@ -454,9 +454,9 @@ export default async function ServicePage({ params }: { params: Params }) {
           <AttachmentsSection items={s.attachments} />
           <SourcesSection groups={src} title={s.name_ko} path={path} />
         </div>
-        <aside className="aside" aria-label="운행 계통 정보">
+        <aside className="aside" aria-label="운행 노선 정보">
           <div className="panel">
-            <h3>지나는 노선</h3>
+            <h3>지나는 철도 노선</h3>
             <div className="chips">
               {s.lines.map((l) => (
                 <span key={l.id} style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>

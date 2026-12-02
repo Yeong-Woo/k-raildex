@@ -23,7 +23,7 @@ type LineMode = 'stops' | 'shape' | 'osm';
 const TARGETS: readonly [PickKind, string][] = [
   ['station', '역 그룹'],
   ['facility', '시설'],
-  ['line', '노선'],
+  ['line', '철도 노선'],
 ];
 const LINE_MODES: readonly [LineMode, string][] = [
   ['stops', '정거장'],
@@ -77,7 +77,7 @@ export function MapPage() {
       }) as never,
       replace: true,
     });
-  /** 지도에서 누른 역 그룹·시설·노선 → 그 대상 목록으로(지도는 그대로, 다른 대상의 고른 것도 그대로 둔다) */
+  /** 지도에서 누른 역 그룹·시설·철도 노선 → 그 대상 목록으로(지도는 그대로, 다른 대상의 고른 것도 그대로 둔다) */
   const pick = (kind: PickKind, id: string | null) =>
     setTool({
       tool: undefined,

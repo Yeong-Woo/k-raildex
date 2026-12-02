@@ -1,4 +1,4 @@
-/** 운행 계통 목록(P1): 열차/전철 탭(D21) + 권역 + 종류. 카드마다 종류·열차 등급·지나는 노선 */
+/** 운행 노선 목록(P1): 열차/전철 탭(D21) + 권역 + 종류. 카드마다 종류·열차 등급·지나는 철도 노선 */
 import type { Metadata } from 'next';
 import { codeLabel, codes } from '@k-raildex/contracts';
 import { LineChip, ReviewBadge, StatusBadge } from '@/components/badges';
@@ -10,8 +10,8 @@ import { pageMeta } from '@/lib/site';
 import { paths, pickParam, withQuery } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
-  '운행 계통',
-  '열차(고속·일반·관광)와 전철(광역전철·도시철도) 운행 계통 목록 — 종류·열차 등급·지나는 노선·정차역 수.',
+  '운행 노선',
+  '열차(고속·일반·관광)와 전철(광역전철·도시철도) 운행 노선 목록 — 종류·열차 등급·지나는 철도 노선·정차역 수.',
   '/services/',
 );
 
@@ -40,10 +40,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: SP 
   return (
     <div className="container" style={{ paddingBottom: 'var(--kr-space-12)' }}>
       <div className="page-head">
-        <h1>운행 계통</h1>
+        <h1>운행 노선</h1>
         <p className="lead">
-          열차가 실제로 달리는 이름·구간입니다. 한 운행 계통이 여러 <a href={paths.lines()}>물리 노선</a>을 지나기도
-          합니다. 광역전철은 운행 계통의 종류이고, 광역철도(노선의 법적 지정)와는 다른 축입니다.
+          열차가 실제로 달리는 이름·구간입니다. 한 운행 노선이 여러 <a href={paths.lines()}>철도 노선</a>을 지나기도
+          합니다. 광역전철은 운행 노선의 종류이고, 광역철도(노선의 법적 지정)와는 다른 축입니다.
         </p>
       </div>
       <div className="filters">
@@ -86,10 +86,10 @@ export default async function ServicesPage({ searchParams }: { searchParams: SP 
         </FilterRow>
       </div>
       <p className="muted num" style={{ fontSize: 'var(--kr-text-sm)' }}>
-        {fmtNum(shown.length)}개 운행 계통
+        {fmtNum(shown.length)}개 운행 노선
       </p>
       {shown.length === 0 ? (
-        <p className="empty surface">조건에 맞는 운행 계통이 없습니다.</p>
+        <p className="empty surface">조건에 맞는 운행 노선이 없습니다.</p>
       ) : (
         <div className="cards" id={`group-${group}`}>
           {shown.map((s) => (

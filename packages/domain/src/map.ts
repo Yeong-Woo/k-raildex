@@ -210,7 +210,7 @@ export interface OsmRelationInfo {
   route: string | null;
 }
 
-/** OSM way GeoJSON(bbox·노선·미배정 필터). 속성: way_id·name·ref·railway·is_construction·assigned_line_id·relation_ids */
+/** OSM way GeoJSON(bbox·철도 노선·미배정 필터). 속성: way_id·name·ref·railway·is_construction·assigned_line_id·relation_ids */
 export interface OsmFeaturesQuery {
   bbox: MapBbox | null;
   station_id: string | null;
@@ -622,7 +622,7 @@ export async function facilityTracks(db: Queryable): Promise<FeatureCollection> 
   return { type: 'FeatureCollection', attribution: OSM_ATTRIBUTION, features: collect(rows) };
 }
 
-/** 개체 지도 강조(2026-11-28): 상세 화면 지도에서 강조할 노선·역 그룹·시설 id */
+/** 개체 지도 강조(2026-11-28): 상세 화면 지도에서 강조할 철도 노선·역 그룹·시설 id */
 export const MAP_FOCUS_TYPES = ['station', 'line_station', 'line', 'service', 'facility'] as const;
 export type MapFocusType = (typeof MAP_FOCUS_TYPES)[number];
 export interface MapFocusSet {
@@ -634,7 +634,7 @@ export interface MapFocus {
   type: MapFocusType;
   id: string;
   name_ko: string | null;
-  /** 개체 자신(정거장이면 그 역 그룹, 운행 계통이면 지나는 노선) */
+  /** 개체 자신(정거장이면 그 역 그룹, 운행 노선이면 지나는 노선) */
   primary: MapFocusSet;
   /** 둘레(역 그룹이 지나는 노선, 노선의 역 그룹·지선·시설, 시설이 담당하는 노선 등) */
   context: MapFocusSet;

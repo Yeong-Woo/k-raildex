@@ -72,7 +72,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
   },
   {
     id: 'V-S04',
-    // 2026-11-25 사용자 지시: 상한을 정차역 종류로 — 양 끝이 고속열차(high_speed 계통) 정차역이면 80km,
+    // 2026-11-25 사용자 지시: 상한을 정차역 종류로 — 양 끝이 고속열차(high_speed 운행 노선) 정차역이면 80km,
     // 고속·일반열차(intercity) 정차역이면 50km, 그 밖 30km. km 역행은 그대로 잡는다
     title: '같은 노선 인접 역 거리 초과(고속 정차역 80km·일반열차 정차역 50km·그 밖 30km) 또는 km 역행',
     sql: `WITH stops AS (
@@ -172,7 +172,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
   },
   {
     id: 'V-S10',
-    title: '노선·계획 색(color)에 필드 출처 없음',
+    title: '철도 노선·계획 색(color)에 필드 출처 없음',
     sql: `SELECT t.entity_type, t.id AS entity_id, t.color AS detail, t.id AS sort_key FROM (
             SELECT 'line'::text AS entity_type, id, color FROM line WHERE deleted_at IS NULL AND color IS NOT NULL
             UNION ALL SELECT 'plan', id, color FROM plan WHERE deleted_at IS NULL AND color IS NOT NULL
@@ -275,12 +275,12 @@ export const QUALITY_RULES: readonly QualityRule[] = [
   },
   {
     // Q105 A: 이관 때 정거장으로 풀지 못해 정차 패턴에서 뺀 정차역(service.extra.dropped_stops).
-    // 운행 계통 노선 목록을 보강하고 그 패턴에 그 역의 정차역을 다시 넣으면 목록에서 빠진다.
+    // 운행 노선의 철도 노선 목록을 보강하고 그 패턴에 그 역의 정차역을 다시 넣으면 목록에서 빠진다.
     id: 'X-service-dropped-stops',
     title: '정차 패턴에서 뺀 정차역(이관 때 정거장 미해석)',
     sql: `SELECT 'service' AS entity_type, sv.id AS entity_id,
                  (d->>'pattern') || ' #' || (d->>'seq') || ' ' || (d->>'station_id') || ' — ' ||
-                 CASE d->>'reason' WHEN 'not_on_service_lines' THEN '운행 계통 노선에 정거장 없음'
+                 CASE d->>'reason' WHEN 'not_on_service_lines' THEN '운행 노선의 철도 노선에 정거장 없음'
                                    WHEN 'ambiguous' THEN '노선 모호(후보 ' || coalesce((SELECT string_agg(c, ', ') FROM jsonb_array_elements_text(d->'candidates') c), '') || ')'
                                    WHEN 'pattern_dropped' THEN '패턴 전체 제외(해석 정차역 2개 미만)'
                                    ELSE coalesce(d->>'reason', '') END AS detail,
@@ -295,7 +295,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
                               WHERE sp.service_id = sv.id AND sp.code = d->>'pattern' AND ls.station_id = d->>'station_id')`,
   },
   {
-    // Q120 A: 이관 때 계획에 걸린 운영 중 노선을 기계적으로 upgrades 로 묶었다(Q90 초안). 개량 대상이 아닌 "새 계통이 지나는
+    // Q120 A: 이관 때 계획에 걸린 운영 중 노선을 기계적으로 upgrades 로 묶었다(Q90 초안). 개량 대상이 아닌 "새 운행 노선이 지나는
     // 기존 노선"이 섞여 있다. 확인하면 역할을 고치거나(지우기 포함) 메모(note)에 근거를 적는다 → 목록에서 빠진다.
     id: 'X-plan-line-role',
     title: '계획 노선 역할 확인 필요(이관 upgrades, 메모 없음)',
@@ -312,7 +312,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     // 공식 도면이 있으면 노선 자체 선형(traced/official — LG, 0066 부터 노선에)에 넣으면 빠진다. 개략(schematic)만 있는 계획도 포함.
     // 0052: 개량·선로 공용뿐인 시공 계획(충청권 광역철도 1단계 등)도 포함 — 기존 노선 구간(plan_line 시작·끝 정거장)을 적으면 빠진다.
     id: 'X-construction-no-geometry',
-    title: '공사 중인데 지도 선형 없음(OSM 공사 선형·노선 선형 필요)',
+    title: '공사 중인데 지도 선형 없음(OSM 공사 선형·철도 노선 선형 필요)',
     sql: `SELECT 'line' AS entity_type, l.id AS entity_id, l.name_ko AS detail, '1' || l.name_ko AS sort_key
             FROM line l
            WHERE l.deleted_at IS NULL AND l.status = 'under_construction'
@@ -521,7 +521,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
   },
   {
     id: 'X-trip-no-service',
-    title: '열차 운행의 주 계통을 배정하지 못함(계통 대응표 없음)',
+    title: '열차 운행의 주 운행 노선을 배정하지 못함(운행 노선 대응표 없음)',
     sql: `SELECT 'operator' AS entity_type, t.operator_id AS entity_id,
                  '열차 ' || t.train_no || ' — ' || t.edition_id || ' (' || string_agg(DISTINCT t.days_raw, '·') || ')' AS detail,
                  t.operator_id || t.edition_id || lpad(t.train_no, 20, '0') AS sort_key, t.train_no AS action_ref
@@ -647,12 +647,12 @@ export interface ReviewListItem {
 }
 
 /**
- * 지도 편집·노선 편집의 고르기 목록(FR-ADM-070): 역·노선 전체 + 개체별 품질 규칙 걸림(빨강 = 검수 필요, 초록 = 걸린 규칙 없음).
+ * 지도 편집·철도 노선 편집의 고르기 목록(FR-ADM-070): 역·철도 노선 전체 + 개체별 품질 규칙 걸림(빨강 = 검수 필요, 초록 = 걸린 규칙 없음).
  * 규칙 SQL 을 그대로 합쳐 쓰므로 품질 대시보드와 항상 같은 결과다.
  */
 export type ReviewListType = 'station' | 'line' | 'plan' | 'facility';
 
-/** status 는 역·노선 = 상태, 계획 = 현재 단계(v_plan_stage) */
+/** status 는 역·철도 노선 = 상태, 계획 = 현재 단계(v_plan_stage) */
 export async function reviewList(db: Queryable, type: ReviewListType): Promise<{ items: ReviewListItem[] }> {
   const rules = QUALITY_RULES.filter((r) => r.sql);
   const union = rules

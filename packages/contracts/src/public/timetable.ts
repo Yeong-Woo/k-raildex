@@ -1,6 +1,6 @@
 /**
  * 공개 API — 열차 단위 시간표(0075·0076, docs/03-data-model.md 4-17-1절, docs/design/service-timetable-redesign.md ST-1~ST-36):
- * 시간표 판·운행구간(계통 상세)·열차(운영기관 + 열차번호)·역 시간표의 출처 종류.
+ * 시간표 판·운행구간(운행 노선 상세)·열차(운영기관 + 열차번호)·역 시간표의 출처 종류.
  * 시각은 초로 저장하고(ST-17) 응답은 "HH:MM:SS"(열차 정차)·"HH:MM"(운행구간 첫차·막차)·분(화면용)으로 준다.
  */
 import { z } from 'zod';
@@ -38,7 +38,7 @@ export const publicServiceRouteSchema = z
     run_type: z.enum(codes.runType.values),
     /** 경로 키(노선>접속역>노선…, ST-31). 빈 값 = 경로 미계산 */
     path_key: z.string(),
-    /** 같은 계통·방향·기점·종점·유형에서 열차가 가장 많은 경로 */
+    /** 같은 운행 노선·방향·기점·종점·유형에서 열차가 가장 많은 경로 */
     is_major_path: z.boolean(),
     via_name: z.string().nullable(),
     via_kind: z.enum(['station', 'line']).nullable(),
@@ -56,7 +56,7 @@ export const publicServiceRouteSchema = z
     train_classes: z.array(pubRefSchema),
     /** 경로 노선(mv_trip_path 의 대표 열차) */
     lines: z.array(lineRefSchema),
-    /** 간선 계통이고 운행구간이 적을 때만: 출발 시각 순 열차(최대 60) — 아니면 null */
+    /** 간선 운행 노선이고 운행구간이 적을 때만: 출발 시각 순 열차(최대 60) — 아니면 null */
     trains: z
       .array(z.object({ operator_id: z.string(), train_no: z.string(), first_time: hm.nullable() }).strict())
       .nullable(),
@@ -64,7 +64,7 @@ export const publicServiceRouteSchema = z
   .strict();
 export type PublicServiceRoute = z.infer<typeof publicServiceRouteSchema>;
 
-/** 이 계통을 경유하는 다른 계통의 열차(ST-23 — 통계는 주 계통만) */
+/** 이 운행 노선을 경유하는 다른 운행 노선의 열차(ST-23 — 통계는 주 운행 노선만) */
 export const publicViaTrainSchema = z
   .object({
     operator: pubRefSchema,
@@ -76,9 +76,9 @@ export const publicViaTrainSchema = z
   })
   .strict();
 
-/** 계통 상세에 붙는 열차 단위 시간표 부분 */
+/** 운행 노선 상세에 붙는 열차 단위 시간표 부분 */
 export const publicServiceTimetableFields = {
-  /** 이 계통 열차(주·경유)가 있는 오늘 유효한 판 */
+  /** 이 운행 노선 열차(주·경유)가 있는 오늘 유효한 판 */
   timetable_editions: z.array(publicTimetableEditionSchema),
   routes: z.array(publicServiceRouteSchema),
   via_trains: z.array(publicViaTrainSchema),
@@ -112,7 +112,7 @@ export const publicTrainTripSchema = z
     days_raw: z.string(),
     special_days: z.array(z.enum(codes.specialDay.values)),
     run_type: z.enum(codes.runType.values),
-    /** 계통 기준 방향(v_train_trip.service_direction) */
+    /** 운행 노선 기준 방향(v_train_trip.service_direction) */
     direction: z.enum(codes.direction.values),
     /** 등급(ITX-새마을) — 차량 형식과 다르다(C-3) */
     train_class: pubRefSchema.nullable(),

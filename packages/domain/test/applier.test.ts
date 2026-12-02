@@ -143,7 +143,7 @@ describe('수정', () => {
     );
   });
 
-  it('하위 목록 교체(정차 패턴)는 Hard 규칙으로 검사 — 운행 계통 노선 밖 역이면 롤백(V-H05)', async () => {
+  it('하위 목록 교체(정차 패턴)는 Hard 규칙으로 검사 — 운행 노선의 철도 노선 밖 역이면 롤백(V-H05)', async () => {
     await expectDomainError(
       apply([
         {
@@ -386,7 +386,7 @@ describe('ID 변경·역 병합', () => {
       await apply([{ op: 'delete', entity_type: 'line_station', id }]);
   });
 
-  it('시설(차량기지, 0035): 기능·운영기관·담당 노선·붙은 선로, 출처 필수, 기능 코드값만', async () => {
+  it('시설(차량기지, 0035): 기능·운영기관·담당 철도 노선·붙은 선로, 출처 필수, 기능 코드값만', async () => {
     const SRCS = [{ source_id: 'src-fixture-notice' }];
     await apply([
       {

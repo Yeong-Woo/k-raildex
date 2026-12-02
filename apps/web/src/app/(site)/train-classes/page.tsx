@@ -9,7 +9,7 @@ import { paths } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '열차 등급',
-  'KTX·ITX·무궁화호 등 열차 등급(운임·서비스 등급)과 운행 계통 — 차량 형식과는 다른 개념.',
+  'KTX·ITX·무궁화호 등 열차 등급(운임·서비스 등급)과 운행 노선 — 차량 형식과는 다른 개념.',
   '/train-classes/',
 );
 
@@ -70,7 +70,7 @@ export default async function TrainClassesPage() {
                   ) : null}
                   {c.services.length ? (
                     <p className="meta">
-                      운행 계통:{' '}
+                      운행 노선:{' '}
                       {c.services.map((s, i) => (
                         <span key={s.id}>
                           {i ? ', ' : ''}

@@ -15,8 +15,8 @@ import { pageMeta } from '@/lib/site';
 import { firstParam, paths, pickParam, withQuery } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
-  '노선',
-  '대한민국 철도 물리 노선 목록 — 법적 분류(고속철도·일반철도·도시철도)·광역철도 지정·권역별, 역 수·연장·개통일과 출처.',
+  '철도 노선',
+  '대한민국 철도 노선 목록 — 법적 분류(고속철도·일반철도·도시철도)·광역철도 지정·권역별, 역 수·연장·개통일과 출처.',
   '/lines/',
 );
 
@@ -78,10 +78,10 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
   return (
     <div className="container" style={{ paddingBottom: 'var(--kr-space-12)' }}>
       <div className="page-head">
-        <h1>노선</h1>
+        <h1>철도 노선</h1>
         <p className="lead">
-          선로 단위의 물리 노선입니다. 열차가 실제로 달리는 이름·구간은 <a href={paths.services()}>운행 계통</a>에서
-          봅니다. 광역철도 = 노선의 법적 지정, 광역전철 = 운행 계통의 종류로 서로 다른 축입니다.
+          선로 단위의 철도 노선입니다. 열차가 실제로 달리는 이름·구간은 <a href={paths.services()}>운행 노선</a>에서
+          봅니다. 광역철도 = 노선의 법적 지정, 광역전철 = 운행 노선의 종류로 서로 다른 축입니다.
         </p>
       </div>
       <div className="filters">
@@ -119,7 +119,7 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
               <table className="data cardify">
                 <thead>
                   <tr>
-                    <th scope="col">노선</th>
+                    <th scope="col">철도 노선</th>
                     <th scope="col">분류</th>
                     <th scope="col">상태</th>
                     <th scope="col">지역</th>

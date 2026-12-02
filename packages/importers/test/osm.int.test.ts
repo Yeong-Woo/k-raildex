@@ -423,7 +423,7 @@ describe('osm-rail 수집기(DB)', () => {
     await fx.client.query(`DELETE FROM osm.way WHERE id IN (107, 108)`);
   });
 
-  it('계획 선로(0056 → LG-5): 운영 노선·시설에는 배정하지 않고 착공 전 노선 선형(osm_proposed)에만 — 이름 자동·노선 OSM 대응', async () => {
+  it('계획 선로(0056 → LG-5): 운영 철도 노선·시설에는 배정하지 않고 착공 전 노선 선형(osm_proposed)에만 — 이름 자동·철도 노선 OSM 대응', async () => {
     const author = await ensureServiceUser(fx.client, 'system', 'test');
     await fx.client.query(
       `INSERT INTO osm.way (id, tags, is_construction, geom) VALUES

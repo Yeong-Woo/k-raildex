@@ -159,7 +159,7 @@ export function transformPlan(
       dropped_source_id: null,
     });
   }
-  // LG(0066): 계획은 역 목록·선형을 갖지 않는다(노선 정거장·노선 선형). 옛 시스템 이관(2026-11-25 완료)은 계획 역·선형을
+  // LG(0066): 계획은 역 목록·선형을 갖지 않는다(노선 정거장·철도 노선 선형). 옛 시스템 이관(2026-11-25 완료)은 계획 역·선형을
   // 옛 표(plan_station·plan_geometry)로 넣었고 LG 이관 도구(lg-migrate)가 노선으로 옮겼다 — 다시 돌리면 건수만 남긴다
   if (p.station_ids?.length) report.count('계획 역(LG 이후 이관 안 함 — 노선 정거장으로 직접)', p.station_ids.length);
   if (routes.length) report.count('계획 선형(LG 이후 이관 안 함 — 노선 선형으로 직접)', routes.length);

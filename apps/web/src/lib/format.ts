@@ -80,13 +80,13 @@ export function lineShortLabel(nameKo: string): string {
   return [...base].slice(0, 2).join('');
 }
 
-/** 운행 계통 종류 → 열차/전철 묶음(D21: 열차 = 고속·일반·관광, 전철 = 광역전철·도시철도) */
+/** 운행 노선 종류 → 열차/전철 묶음(D21: 열차 = 고속·일반·관광, 전철 = 광역전철·도시철도) */
 export type ServiceGroup = 'train' | 'metro';
 export function serviceGroupOf(kind: string): ServiceGroup {
   return kind === 'wide_area' || kind === 'metro' ? 'metro' : 'train';
 }
 
-/** 역 구분(정차 열차 기준, legacy 12절). 정차 계통 종류가 없으면 노선의 법적 분류로 */
+/** 역 구분(정차 열차 기준, legacy 12절). 정차 운행 노선 종류가 없으면 노선의 법적 분류로 */
 export type StopClass = 'high_speed' | 'intercity' | 'metro';
 export const STOP_CLASS_ORDER: readonly StopClass[] = ['high_speed', 'intercity', 'metro'];
 export const STOP_CLASS_LABEL: Record<StopClass, string> = {

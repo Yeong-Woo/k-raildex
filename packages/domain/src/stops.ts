@@ -1,7 +1,7 @@
 /**
  * 정거장(2026-11-28 사용자 지시 — "정거장"을 "정거장"이라 부름, 식별자 line_station 그대로, 0044·0045).
  * - lineStopTable: 노선 정거장 순서 표(위키백과 "역 목록"과 비슷하게) — 정거장 번호·이름(한자·로마자)·구분(코레일 정거장 등급
- *   조차장·신호장·신호소, 없으면 역 그룹 종류)·접속 노선·역간 거리·영업 거리(km)·소재지. 파생 값(v_line_stop·v_line_stop_link).
+ *   조차장·신호장·신호소, 없으면 역 그룹 종류)·접속 철도 노선·역간 거리·영업 거리(km)·소재지. 파생 값(v_line_stop·v_line_stop_link).
  * - stopNeighbors: 한 역 그룹의 모든 노선 앞뒤 정거장(v_stop_neighbor) — 분기·여러 노선이면 여러 개.
  * 거리 = 두 정거장 km 차이(둘 다 있을 때만, 없으면 null = 미확인).
  */
@@ -13,7 +13,7 @@ export interface StopLinkRef {
   station_id: string;
   name_ko: string | null;
   distance_km: number | null;
-  /** sequence = 같은 노선·지선에서 이웃, branch = 지선이 갈라지는 정거장과 지선 첫 정거장 */
+  /** sequence = 같은 철도 노선·지선에서 이웃, branch = 지선이 갈라지는 정거장과 지선 첫 정거장 */
   basis: 'sequence' | 'branch';
 }
 

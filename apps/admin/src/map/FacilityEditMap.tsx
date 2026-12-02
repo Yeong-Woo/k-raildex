@@ -1,6 +1,6 @@
 /**
  * 역·시설 편집 — [시설] (2026-11-27 사용자 지시): 시설(차량기지) 목록(검수 태그·좌표 없음 필터)에서 고르고
- * 지도에서 찍거나 표식을 끌어 대표 좌표를 저장한다(coord_source manual). 배경·현재 노선·시설 OSM 선로는 참고로만 그린다 —
+ * 지도에서 찍거나 표식을 끌어 대표 좌표를 저장한다(coord_source manual). 배경·현재 철도 노선·시설 OSM 선로는 참고로만 그린다 —
  * OSM 좌표를 자체 데이터로 옮기지 않는다(C-5). 고른 시설에 대응한 OSM 객체는 빨강 "OSM" 표식과 거리로 보여 준다(참고).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -50,7 +50,7 @@ export function FacilityEditMap({
   // 대상을 바꿔 들어왔으면(keepView) 이 목록에서 새로 고를 때까지 지도를 옮기지 않는다
   const flyWanted = useRef(!keepView);
 
-  // 레이어(노선·시설 선로·역 그룹·시설)는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 시설 표식만
+  // 레이어(철도 노선·시설 선로·역 그룹·시설)는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 시설 표식만
 
   const review = useReviewList('facility');
   const item = facilityId ? review.data?.items.find((i) => i.id === facilityId) : undefined;

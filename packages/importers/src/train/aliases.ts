@@ -3,7 +3,7 @@
  * 미리 보기에서 (a) 못 푼 원문 역명과 (b) 접두 일치(임시 규칙)로 푼 원문 역명마다 후보 정거장을 골라
  * 정거장(line_station)에 entity_name {kind source_raw} 를 더하는 변경 묶음을 **draft 로만** 제출한다(C-8 — 반영은 관리 앱 승인).
  * - (b) 접두 일치: 그 이름으로 해석된 정거장(들).
- * - (a) 못 푼 이름: 그 이름이 나온 조각의 계통 노선 위 여객 정거장 중 이름 유사도가 가장 높은 역 그룹 — 같은 점수가 둘 이상이거나
+ * - (a) 못 푼 이름: 그 이름이 나온 조각의 운행 노선의 철도 노선 위 여객 정거장 중 이름 유사도가 가장 높은 역 그룹 — 같은 점수가 둘 이상이거나
  *   후보가 없으면 draft 에 넣지 않고 "수기 확인 필요"로 보고한다.
  * - 정거장에 이미 같은 이름(종류 무관)이 있거나, 아직 처리되지 않은 수집기 draft 가 같은 (정거장, 이름)을 제안했으면 건너뛴다.
  * 승인되면 정거장 해석(network.ts)이 source_raw 별칭을 이름 색인에 넣으므로 다음 수집부터 정확 일치로 풀린다.
@@ -112,7 +112,7 @@ export function decideAlias(
       ...base,
       line_station_ids: ls,
       station_id: s,
-      basis: `접두 일치 — 계통 노선 위에서 "${nameKeys(raw)[0]!.replace(/^[1-9]|^지하/, '')}"(으)로 시작하는 역 그룹이 ${stName(s)} 하나`,
+      basis: `접두 일치 — 운행 노선의 철도 노선 위에서 "${nameKeys(raw)[0]!.replace(/^[1-9]|^지하/, '')}"(으)로 시작하는 역 그룹이 ${stName(s)} 하나`,
       candidates: [{ station_id: s, station_name: stName(s), score: 80, basis: '접두 일치' }],
       manual: null,
     };
@@ -126,7 +126,7 @@ export function decideAlias(
       station_id: null,
       basis: '',
       candidates: [],
-      manual: '계통이 배정되지 않은 조각에서만 나옴(후보 노선 없음)',
+      manual: '운행 노선이 배정되지 않은 조각에서만 나옴(후보 노선 없음)',
     };
   const variants = rawVariants(raw);
   // 역 그룹별 최고 점수
@@ -169,7 +169,7 @@ export function decideAlias(
       station_id: null,
       basis: '',
       candidates,
-      manual: '계통 노선 위 비슷한 이름 없음',
+      manual: '운행 노선의 철도 노선 위 비슷한 이름 없음',
     };
   if (ranked[1] && ranked[1].score === top.score)
     return {
@@ -316,7 +316,7 @@ export async function proposeSourceRawAliases(db: Queryable, x: AliasProposalInp
     changesetId = await submitDraft(db, {
       title: `정거장 원문 이름 별칭 제안 — ${x.datasetKey} (${editions})`,
       rationale:
-        `열차 시간표 수집기(train-timetable) 미리 보기에서 정거장으로 정확히 맞지 않은 원문 역명(줄임 이름)을 계통 노선 위 정거장에 ` +
+        `열차 시간표 수집기(train-timetable) 미리 보기에서 정거장으로 정확히 맞지 않은 원문 역명(줄임 이름)을 운행 노선의 철도 노선 위 정거장에 ` +
         `원문 이름(source_raw) 별칭으로 더하자는 제안. 판 ${editions}, 출처 ${x.sourceId}. 승인하면 다음 수집부터 정확 일치로 풀린다(ST-39).`,
       origin: 'importer',
       author_id: x.authorId,

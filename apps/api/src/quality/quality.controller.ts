@@ -16,7 +16,7 @@ export class QualityController {
     return qualitySummary(this.dbs.db);
   }
 
-  /** 역·노선 고르기 목록 + 개체별 걸린 규칙(지도 편집·노선 편집) */
+  /** 역·철도 노선 고르기 목록 + 개체별 걸린 규칙(지도 편집·철도 노선 편집) */
   @Get('entities/:type')
   @RequireScope('admin:read')
   async entities(@Param('type') type: string) {

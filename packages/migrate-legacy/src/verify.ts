@@ -1,5 +1,5 @@
 /**
- * 역변환·대조(WP 3.10, docs/07-migration.md 4절). 새 DB → 기존 JSON 형태(역·노선·노선-역·계획·연표·시간표 요약)를 다시 만들어
+ * 역변환·대조(WP 3.10, docs/07-migration.md 4절). 새 DB → 기존 JSON 형태(역·철도 노선·철도 노선-역·계획·연표·시간표 요약)를 다시 만들어
  * data/build/*.json 과 필드 단위로 비교한다. 역 상태·개통일은 정거장에서 다시 계산한 값(v_station_status)으로 비교한다.
  * 이 역변환은 대조 전용이다(기존 사이트 공급에 쓰지 않는다, FR-MIG-003).
  */
@@ -479,7 +479,7 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
       .map(([k]) => k),
   );
 
-  // 정차 패턴에서 뺀 정차역(이관 리포트) — 역 정차 계통 차이의 원인
+  // 정차 패턴에서 뺀 정차역(이관 리포트) — 역 정차 운행 노선 차이의 원인
   const droppedStops = new Set<string>();
   for (const [k, list] of tr.report.issues)
     if (k.startsWith('정차 패턴 정차역'))
@@ -757,7 +757,7 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
       if (String(r.route_code).startsWith('MTR')) return null;
       const k = `${String(r.station_id)}|${String(r.service_id)}|${String(r.day_type)}`;
       if (kind === 'missing' && r.direction === 'unknown' && ttCombos.has(k))
-        return '방향 unknown 세트 → 정차정거장 순서로 상·하행 판정(같은 역·계통·요일 세트가 이미 있어 생략)';
+        return '방향 unknown 세트 → 정차정거장 순서로 상·하행 판정(같은 역·운행 노선·요일 세트가 이미 있어 생략)';
       if (kind === 'extra' && !legacyOpsStations.has(`${String(r.station_id)}|${String(r.route_code)}`))
         return '기존에 해석하지 못한 운행정보 역명을 새 DB 역명·별칭으로 해석(새 역의 세트)';
       return null;

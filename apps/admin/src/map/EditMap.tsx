@@ -108,8 +108,8 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   const selPoint: Pt | null = selDerived.point ?? null;
   const groupPoint = (station.data?.derived?.point as Pt | null | undefined) ?? null;
 
-  // 레이어(노선·역 그룹·시설)는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 역 그룹 표식만
-  // 역 클릭 → 정보 팝업 + 옆 패널 선택(좌표 찍기 중에는 끔). 노선·시설 클릭 → 그 편집으로(useMapPick)
+  // 레이어(철도 노선·역 그룹·시설)는 공용 지도(EditWorkspace)가 그린다 — 여기서는 고른 역 그룹 표식만
+  // 역 클릭 → 정보 팝업 + 옆 패널 선택(좌표 찍기 중에는 끔). 철도 노선·시설 클릭 → 그 편집으로(useMapPick)
   useFeaturePopup(map, ['current-station'], !placing && !picking);
   useMapPick(map, BASE, 'station', onPick, !placing && !picking);
   // 다른 역 좌표 고르기 중에는 OSM 객체 팝업도 끈다(찍기는 useMapClickOnce 가 표시)

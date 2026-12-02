@@ -1,4 +1,4 @@
-/** 목록 추가 필터(2026-11-28): 개체별로 시·도·권역·종류·노선·운영기관 등. 값은 URL 검색 매개변수 = API 목록 매개변수 */
+/** 목록 추가 필터(2026-11-28): 개체별로 시·도·권역·종류·철도 노선·운영기관 등. 값은 URL 검색 매개변수 = API 목록 매개변수 */
 import { useQuery } from '@tanstack/react-query';
 import { codes, type CodeDomain, type EntityType } from '@k-raildex/contracts';
 import { GEOMETRY_QUALITY_LABELS } from '@k-raildex/map';
@@ -15,7 +15,7 @@ type ListFilter =
 
 const REGION: ListFilter = { key: 'region', label: '시·도', kind: 'region' };
 const AREA: ListFilter = { key: 'area', label: '권역', kind: 'area' };
-const LINE: ListFilter = { key: 'line', label: '노선', kind: 'ref', target: 'line' };
+const LINE: ListFilter = { key: 'line', label: '철도 노선', kind: 'ref', target: 'line' };
 const OPERATOR: ListFilter = { key: 'operator', label: '운영기관', kind: 'ref', target: 'operator' };
 /** 2026-11-29 누락·보강 찾기 필터 */
 const COORD: ListFilter = {

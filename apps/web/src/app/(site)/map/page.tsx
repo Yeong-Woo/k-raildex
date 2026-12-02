@@ -12,7 +12,7 @@ import { firstParam } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '지도·미래 지도',
-  '대한민국 철도 지도 — 현재 노선·역과, 연도를 옮기며 개통 예정(공식·보도 근거) 계획이 더해지는 미래 지도. 선 모양은 사업 단계.',
+  '대한민국 철도 지도 — 현재 철도 노선·역과, 연도를 옮기며 개통 예정(공식·보도 근거) 계획이 더해지는 미래 지도. 선 모양은 사업 단계.',
   '/map/',
 );
 
@@ -22,7 +22,7 @@ export default async function MapPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const stage = parseStageKey(firstParam(sp.stage));
   const [timeline, allServices] = await Promise.all([getMapTimeline(STAGE_MIN[stage]), getServices()]);
-  // 지도 "운행 계통" 고르기(FR-WEB-029): 폐지 계통 제외, 고르기·노선 정보 창에 필요한 값만
+  // 지도 "운행 노선" 고르기(FR-WEB-029): 폐지 운행 노선 제외, 고르기·철도 노선 정보 창에 필요한 값만
   const services = allServices
     .filter((s) => s.status !== 'closed')
     .map((s) => ({

@@ -41,7 +41,7 @@ beforeAll(async () => {
       { op: 'delete', entity_type: 'station', id: 'stn-fx-trash', reason: '시험' },
     ],
   });
-  // 계획·노선 목록의 선형 요약은 물리화 뷰(0062) — 운영에서는 worker 가 갱신
+  // 계획·철도 노선 목록의 선형 요약은 물리화 뷰(0062) — 운영에서는 worker 가 갱신
   await db.query('SELECT refresh_derived()');
 });
 afterAll(async () => fx.close());
@@ -111,7 +111,7 @@ describe('listEntities', () => {
     expect((await listEntities(db, 'source', {})).items[0]!.name_ko).toBe('시험용 고시');
   });
 
-  it('노선·운영기관 관계 필터', async () => {
+  it('철도 노선·운영기관 관계 필터', async () => {
     // line-fx-two 정거장: 가(2호선)·마
     expect((await listEntities(db, 'station', { line: 'line-fx-two' })).total).toBe(2);
     // 연장 공사 구간의 정거장(라)은 연장 구간 노선(line-fx-ext)에 있다(LG-3)
@@ -182,7 +182,7 @@ describe('listEntities', () => {
     expect((await listEntities(db, 'line', { geometry: geo, limit: 200 })).items.map((i) => i.id)).toContain(
       'line-fx-one',
     );
-    // 정거장: 노선·역 그룹 요약
+    // 정거장: 철도 노선·역 그룹 요약
     const ls = (await listEntities(db, 'line_station', { line: 'line-fx-one', limit: 1, sort: 'seq' })).items[0]!;
     expect(ls.info).toMatchObject({ line: { id: 'line-fx-one' }, station: { id: expect.stringMatching(/^stn-/) } });
     // 지원하지 않는 종류의 필터는 거부
@@ -221,7 +221,7 @@ describe('listTrash', () => {
 });
 
 describe('lookup', () => {
-  it('역: 라벨·노선·시·도', async () => {
+  it('역: 라벨·철도 노선·시·도', async () => {
     const r = await lookup(db, 'station', '가');
     expect(r[0]).toEqual({ id: 'stn-fx-a', label: '가', sublabel: '시험 1호선·시험 2호선 · 서울', deleted: false });
   });

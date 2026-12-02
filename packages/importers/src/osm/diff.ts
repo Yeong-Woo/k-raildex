@@ -6,7 +6,7 @@
 import type { Queryable } from '@k-raildex/domain';
 
 const KEEP_RUNS = 20;
-/** 노선·계획 선형 길이 변화 기준: 이 값(km) 또는 비율 중 큰 쪽 이상 */
+/** 철도 노선·계획 선형 길이 변화 기준: 이 값(km) 또는 비율 중 큰 쪽 이상 */
 const LEN_KM = 0.5;
 const LEN_RATIO = 0.05;
 

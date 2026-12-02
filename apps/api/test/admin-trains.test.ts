@@ -95,7 +95,7 @@ beforeAll(async () => {
     ['ls-fx-one--fx-b', '나', base + 150, base + 180],
     ['ls-fx-one--fx-c', '다', base + 600, null],
   ];
-  // 101 평일·휴일 / 102 = 101 평일과 같은 정차·시각(중련 후보) / 103 하행, 가운데 정차 미해석 / 105 계통 미배정 / 9001 번호대 없음
+  // 101 평일·휴일 / 102 = 101 평일과 같은 정차·시각(중련 후보) / 103 하행, 가운데 정차 미해석 / 105 운행 노선 미배정 / 9001 번호대 없음
   await trip('tte-fx-now', '101', 'svc-fx-one', 31, '평일', abc(21600), 'tc-fx-rapid');
   await trip('tte-fx-now', '101', 'svc-fx-one', 192, '휴일', abc(25200), 'tc-fx-rapid');
   await trip('tte-fx-now', '102', 'svc-fx-one', 31, '평일', abc(21600));
@@ -108,7 +108,7 @@ beforeAll(async () => {
   await trip('tte-fx-now', '9001', 'svc-fx-one', 32, '토요일', abc(40000));
   await trip('tte-fx-old', '101', 'svc-fx-one', 31, '평일', abc(3600));
   await c.query(`SELECT refresh_trip_path()`);
-  // 옛 역별 시간표(가, 1호선 정거장): 평일은 방향 표기가 'down'(새 자료는 계통 기준 up) — 분이 겹쳐 짝이 된다, 휴일은 방향이 같다
+  // 옛 역별 시간표(가, 1호선 정거장): 평일은 방향 표기가 'down'(새 자료는 운행 노선 기준 up) — 분이 겹쳐 짝이 된다, 휴일은 방향이 같다
   await c.query(
     `INSERT INTO timetable_set (id, station_id, line_station_id, service_id, route_code, day_type, direction, direction_label, source_id)
      VALUES ('tt-fx-a-wd', 'stn-fx-a', 'ls-fx-one--fx-a', 'svc-fx-one', 'R1', 'weekday', 'down', '다 방면', $1),
@@ -143,7 +143,7 @@ describe('열차 목록', () => {
     expect(r101.problems.coupling_with).toEqual(['102']);
   });
 
-  it('필터: 판 all · 계통 · 등급 · 열차번호 검색', async () => {
+  it('필터: 판 all · 운행 노선 · 등급 · 열차번호 검색', async () => {
     const all = await ok('/v1/admin/trains?edition=all', adminTrainListSchema);
     expect(all.items.find((i) => i.train_no === '101')!.trip_count).toBe(3);
     expect(trainNos(await ok('/v1/admin/trains?service_id=svc-fx-one', adminTrainListSchema))).not.toContain('105');
@@ -153,7 +153,7 @@ describe('열차 목록', () => {
     expect(r.statusCode).toBe(404);
   });
 
-  it('문제 있음 필터: 미해석 정차·계통 미배정·번호대 없음·중련 후보', async () => {
+  it('문제 있음 필터: 미해석 정차·운행 노선 미배정·번호대 없음·중련 후보', async () => {
     const f = async (p: string) => trainNos(await ok(`/v1/admin/trains?problem=${p}`, adminTrainListSchema));
     expect(await f('unresolved_stop')).toEqual(['103']);
     expect(await f('no_service')).toEqual(['105']);
@@ -179,7 +179,7 @@ describe('열차 상세', () => {
     expect((await t.app.inject({ method: 'GET', url: '/v1/admin/trains/op-fx-metro/777' })).statusCode).toBe(404);
   });
 
-  it('미해석 정차 → 후보(계통 노선 위 정거장, 이름 유사순) → 별칭 제안은 draft 로만 남는다', async () => {
+  it('미해석 정차 → 후보(운행 노선의 철도 노선 위 정거장, 이름 유사순) → 별칭 제안은 draft 로만 남는다', async () => {
     const d = await ok('/v1/admin/trains/op-fx-metro/103', adminTrainDetailSchema);
     const trip = d.editions[0]!.trips[0]!;
     expect(trip.problems.unresolved_stops).toBe(1);
@@ -232,7 +232,7 @@ describe('열차 상세', () => {
 });
 
 describe('역 그룹 시간표', () => {
-  it('정거장 × 계통 × 방향 × 요일 구분 발차와 옛 세트 대조', async () => {
+  it('정거장 × 운행 노선 × 방향 × 요일 구분 발차와 옛 세트 대조', async () => {
     const s = await ok('/v1/admin/stations/stn-fx-a/timetable', adminStationTimetableSchema);
     expect(s.edition_ids).toEqual(['tte-fx-now']);
     expect(s.editions.map((e) => e.id)).toEqual(['tte-fx-now', 'tte-fx-old']);
@@ -240,7 +240,7 @@ describe('역 그룹 시간표', () => {
       (g) => g.line_station_id === 'ls-fx-one--fx-a' && g.day_type === 'weekday' && g.service?.id === 'svc-fx-one',
     )!;
     expect(wd.direction).toBe('up');
-    // 105(계통 미배정)는 계통 없는 묶음으로 따로, 103 은 가가 종착이라 발차 아님
+    // 105(운행 노선 미배정)는 운행 노선 없는 묶음으로 따로, 103 은 가가 종착이라 발차 아님
     expect(wd.departures.map((d) => [d.minute, d.train_no])).toEqual([
       [360, '101'],
       [360, '102'],
@@ -249,7 +249,7 @@ describe('역 그룹 시간표', () => {
 
     const cmp = (day: string, ls = 'ls-fx-one--fx-a') =>
       s.compare.filter((x) => x.line_station_id === ls && x.day_type === day);
-    // 평일: 옛 'down' ↔ 새 'up' 을 분 겹침으로 짝. 105(계통 미배정 — 방향 미상)는 짝 없이 새 자료에만
+    // 평일: 옛 'down' ↔ 새 'up' 을 분 겹침으로 짝. 105(운행 노선 미배정 — 방향 미상)는 짝 없이 새 자료에만
     expect(cmp('weekday')).toEqual([
       expect.objectContaining({
         match: 'minutes',

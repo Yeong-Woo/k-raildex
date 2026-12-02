@@ -46,7 +46,7 @@ const ROW_TOOLS: Record<string, (it: QualityItem) => { label: string; href: stri
   }),
   'X-station-split': (it) => ({ label: '지도', href: `/map?tab=edit&station=${encodeURIComponent(it.entity_id)}` }),
   'X-station-osm-far': (it) => ({ label: 'OSM 탭', href: `/data/station/${encodeURIComponent(it.entity_id)}?tab=osm` }),
-  'X-plan-no-line': (it) => ({ label: '노선 연결', href: `/data/plan/${encodeURIComponent(it.entity_id)}` }),
+  'X-plan-no-line': (it) => ({ label: '철도 노선 연결', href: `/data/plan/${encodeURIComponent(it.entity_id)}` }),
   'X-station-near-other-name': (it) => ({
     label: '지도',
     href: `/map?tab=edit&station=${encodeURIComponent(it.entity_id)}`,
@@ -104,7 +104,7 @@ function ConfirmGap({ it }: { it: QualityItem }) {
   );
 }
 
-/** 내부 메모에 표시 줄을 붙여 목록에서 뺀다(X-plan-no-line "노선 연결 안 함: 이유") */
+/** 내부 메모에 표시 줄을 붙여 목록에서 뺀다(X-plan-no-line "철도 노선 연결 안 함: 이유") */
 function NoteMarkButton({ it, marker, label, ask }: { it: QualityItem; marker: string; label: string; ask: string }) {
   const qc = useQueryClient();
   const m = useMutation({
@@ -144,8 +144,8 @@ const ROW_ACTIONS: Record<string, (it: QualityItem) => ReactNode> = {
   'X-plan-no-line': (it) => (
     <NoteMarkButton
       it={it}
-      marker="노선 연결 안 함"
-      label="노선 연결 안 함"
+      marker="철도 노선 연결 안 함"
+      label="철도 노선 연결 안 함"
       ask="노선이 아닌 사업인 이유(예: 차량 도입 사업)"
     />
   ),

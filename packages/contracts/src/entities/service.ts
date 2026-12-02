@@ -1,4 +1,4 @@
-/** 운행 계통 service (docs/03-data-model.md 4-9절) + service_line·stop_pattern·stop_pattern_stop */
+/** 운행 노선 service (docs/03-data-model.md 4-9절) + service_line·stop_pattern·stop_pattern_stop */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';
@@ -28,7 +28,7 @@ export const stopPatternSchema = z
   .strict();
 export type StopPattern = z.infer<typeof stopPatternSchema>;
 
-/** 계통 대응표 service_source_route(0075, ST-15): 자료의 노선코드·시트 → 이 계통 */
+/** 운행 노선 대응표 service_source_route(0075, ST-15): 자료의 노선코드·시트 → 이 운행 노선 */
 export const serviceSourceRouteSchema = z
   .object({
     dataset_key: z.string().min(1),
@@ -65,7 +65,7 @@ const shape = {
   closed: optFuzzy(),
   successor_id: nullish(idSchema('service')),
   description: optText(),
-  /** 상행 방면 정거장(0075, ST-26): 이 계통의 "상행"이 향하는 끝. 비면 자료의 방향 */
+  /** 상행 방면 정거장(0075, ST-26): 이 운행 노선의 "상행"이 향하는 끝. 비면 자료의 방향 */
   up_line_station_id: nullish(idSchema('line_station')),
   ...curatedFields,
   /** 소속 노선 id 순서(service_line.seq = 순서) */

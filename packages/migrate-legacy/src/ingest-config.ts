@@ -1,6 +1,6 @@
 /**
  * 수집기 설정 이관(docs/08 3-3 ingest.config): 기존 보정 파일 → (task, key) 행.
- * - (tago-timetable, route_services) ← data/own/overrides/tago-route-services.yaml (subwayRouteId 접두 → 운행 계통·방향·fallback_label)
+ * - (tago-timetable, route_services) ← data/own/overrides/tago-route-services.yaml (subwayRouteId 접두 → 운행 노선·방향·fallback_label)
  * - (kric-train-ops, routes)         ← data/own/overrides/kric-train-ops-routes.yaml (routes·day_types·kinds·names)
  * - (kric-train-ops, rafis_abbr)     ← data/public/raw/src-kric-rafis-station/rafis-stations.csv (역약어명 → 역명, cp949)
  */

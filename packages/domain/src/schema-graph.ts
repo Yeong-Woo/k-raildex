@@ -1,7 +1,7 @@
 /**
  * 데이터 스키마 보기(관리 앱 "데이터 스키마", 2026-11-28 사용자 지시).
  * - schemaGraph: public·osm 스키마의 표·열·기본 키·외래 키 + 외래 키 없는 논리 관계(다형 entity_id, OSM id 배열)
- * - schemaTrace: 한 개체(계획·노선·정거장·역 그룹·시설)에서 출발해 계획 → 노선 → 정거장 → 역 그룹 → 시설 →
+ * - schemaTrace: 한 개체(계획·철도 노선·정거장·역 그룹·시설)에서 출발해 계획 → 노선 → 정거장 → 역 그룹 → 시설 →
  *   지도 선형(OSM way·계획 선형) → OSM relation 까지 실제 데이터 관계를 그래프(노드·간선)로 돌려준다.
  *   OSM 좌표는 돌려주지 않는다(개수·길이·태그 이름만, C-6).
  * - schemaCases: 다양한 경우의 예시 개체를 DB 에서 골라 준다.
@@ -79,8 +79,8 @@ export const TABLE_LABELS: Record<string, string> = {
   mv_line_own_gap: '노선 자체 선형 중 OSM 밖 부분',
   mv_line_shape_quality: '노선 선형 품질(요약)',
   mv_search: '검색 색인',
-  mv_service_geometry: '운행 계통 선형',
-  mv_service_segment: '운행 계통 구간',
+  mv_service_geometry: '운행 노선 선형',
+  mv_service_segment: '운행 노선 구간',
   line_geometry: '노선 자체 선형',
   plan_line: '계획 노선',
   plan_milestone: '계획 기대 일정',
@@ -97,16 +97,16 @@ export const TABLE_LABELS: Record<string, string> = {
   ref_external_system: '외부 코드 체계',
   ref_region: '시·도 코드',
   rolling_stock_range_line: '차량번호대 노선',
-  rolling_stock_range_service: '차량번호대 운행 계통',
+  rolling_stock_range_service: '차량번호대 운행 노선',
   schema_migration: '마이그레이션 기록',
-  service_line: '운행 계통 노선',
+  service_line: '운행 노선의 철도 노선',
   source_document: '출처 문서',
   stop_pattern: '정차 패턴',
   stop_pattern_stop: '정차 패턴 정차역',
   timetable_entry: '시간표 행',
   timetable_set: '시간표 묶음',
   train_number_range_line: '열차번호대 노선',
-  train_number_range_service: '열차번호대 운행 계통',
+  train_number_range_service: '열차번호대 운행 노선',
   transfer_center_plan: '환승센터 계획',
   transfer_center_plan_ref: '환승센터 계획 반영',
   transfer_center_station: '환승센터 역',
@@ -125,14 +125,14 @@ export const TABLE_LABELS: Record<string, string> = {
   v_plan_station: '계획의 역(노선 정거장에서 계산)',
   v_plan_stage: '계획 현재 단계',
   v_plan_target_open: '계획 개통 목표',
-  v_service_area: '운행 계통 권역',
-  v_service_color: '운행 계통 색',
+  v_service_area: '운행 노선 권역',
+  v_service_color: '운행 노선 색',
   v_station_area: '역 그룹 권역',
   v_station_display: '역 그룹 표시 이름',
   v_station_line: '역 그룹 노선',
   v_station_line_class: '역 그룹 노선 분류',
   v_station_review: '역 그룹 검수',
-  v_station_service: '역 그룹 정차 계통',
+  v_station_service: '역 그룹 정차 운행 노선',
   v_station_status: '역 그룹 상태',
   v_timetable_summary: '시간표 요약',
   v_unopened_target: '미개통 목표',
@@ -458,7 +458,7 @@ export async function schemaTrace(db: Queryable, type: TraceRootType, id: string
       });
       b.edge(fk, lk, f.role === 'serves' ? '담당 노선' : '붙은 선로', 'facility_line');
     }
-    // 지도: OSM 선형(v_line_way)·노선 표시 선형(v_line_shape)·자체 선형(line_geometry)
+    // 지도: OSM 선형(v_line_way)·철도 노선 표시 선형(v_line_shape)·자체 선형(line_geometry)
     const way = await one<{ n: number; km: number | null; cons: number }>(
       `SELECT count(*)::int AS n, round((sum(st_length(geom::geography)) / 1000)::numeric, 1)::float AS km,
               count(*) FILTER (WHERE is_construction)::int AS cons
@@ -738,28 +738,28 @@ const CASES: { key: string; label: string; desc: string; type: TraceRootType; sq
   },
   {
     key: 'osm-relations',
-    label: '노선: OSM relation 여러 개',
+    label: '철도 노선: OSM relation 여러 개',
     desc: 'line_osm_map.relation_ids 가 가장 많은 노선',
     type: 'line',
     sql: `SELECT l.id, l.name_ko FROM line l JOIN line_osm_map m ON m.line_id = l.id WHERE l.deleted_at IS NULL ORDER BY cardinality(m.relation_ids) DESC, l.id LIMIT 1`,
   },
   {
     key: 'osm-names',
-    label: '노선: way 이름으로만 선형',
+    label: '철도 노선: way 이름으로만 선형',
     desc: 'relation 없이 way_names·bbox 로 OSM 선형을 고른 노선(공사 중 등)',
     type: 'line',
     sql: `SELECT l.id, l.name_ko FROM line l JOIN line_osm_map m ON m.line_id = l.id WHERE l.deleted_at IS NULL AND cardinality(m.relation_ids) = 0 AND cardinality(m.way_names) > 0 AND l.status = 'under_construction' ORDER BY l.id LIMIT 1`,
   },
   {
     key: 'old-line',
-    label: '노선: 옛 노선(폐선)',
+    label: '철도 노선: 옛 노선(폐선)',
     desc: '폐역 정거장을 가진 폐선 노선(중앙선(구) 등)',
     type: 'line',
     sql: `SELECT l.id, l.name_ko FROM line l WHERE l.deleted_at IS NULL AND l.status = 'closed' ORDER BY (SELECT count(*) FROM line_station x WHERE x.line_id = l.id AND x.deleted_at IS NULL) DESC, l.id LIMIT 1`,
   },
   {
     key: 'branch',
-    label: '노선: 지선이 많은 본선',
+    label: '철도 노선: 지선이 많은 본선',
     desc: '고시 노선번호 또는 line.branch_of_id 로 이어진 지선·연결선·기지선(v_line_branch)',
     type: 'line',
     sql: `SELECT p.id, p.name_ko FROM v_line_branch v JOIN line p ON p.id = v.branch_of_line_id GROUP BY p.id ORDER BY count(*) DESC, p.id LIMIT 1`,
@@ -781,7 +781,7 @@ const CASES: { key: string; label: string; desc: string; type: TraceRootType; sq
   {
     key: 'construction-station',
     label: '정거장: 공사 중 정거장',
-    desc: '공사 중 노선의 정거장(가칭) — 계획·노선·역 그룹이 함께',
+    desc: '공사 중 노선의 정거장(가칭) — 계획·철도 노선·역 그룹이 함께',
     type: 'line_station',
     sql: `SELECT ls.id, s.name_ko FROM line_station ls JOIN station s ON s.id = ls.station_id JOIN v_plan_station ps ON ps.station_id = s.id WHERE ls.deleted_at IS NULL AND ls.status = 'under_construction' ORDER BY ls.id LIMIT 1`,
   },

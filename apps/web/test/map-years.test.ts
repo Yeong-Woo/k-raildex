@@ -85,14 +85,14 @@ describe('단계 필터·URL', () => {
   });
 });
 
-describe('생기는·사라지는 노선·역(FR-WEB-026)', () => {
+describe('생기는·사라지는 철도 노선·역(FR-WEB-026)', () => {
   const L = (feature_id: string, line_id: string | null, plan_id: string | null, name_ko: string) => ({
     feature_id,
     line_id,
     plan_id,
     name_ko,
   });
-  it('계획 선(plan:)과 노선 선(line:)은 같은 물리 노선이면 같은 것', () => {
+  it('계획 선(plan:)과 노선 선(line:)은 같은 철도 노선이면 같은 것', () => {
     expect(lineKey(L('plan:p1', 'line-a', 'p1', 'A'))).toBe(lineKey(L('line:line-a', 'line-a', null, 'A')));
   });
   it('차이 목록(가나다순)', () => {

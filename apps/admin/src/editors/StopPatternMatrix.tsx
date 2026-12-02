@@ -1,4 +1,4 @@
-/** 정차 패턴 매트릭스(FR-ADM-052): 운행 계통 노선들의 정거장(행) × 패턴(열), ● 정차 / — 통과 */
+/** 정차 패턴 매트릭스(FR-ADM-052): 운행 노선의 철도 노선들의 정거장(행) × 패턴(열), ● 정차 / — 통과 */
 import { useQueries } from '@tanstack/react-query';
 import { codeLabel, codes, type StopPattern } from '@k-raildex/contracts';
 import { Button, cn, Input, Select } from '@k-raildex/ui';
@@ -58,7 +58,7 @@ export function StopPatternMatrix({
       });
   });
   const candIds = candidates.map((c) => c.id);
-  // 패턴에 있지만 후보(계통 노선의 정거장)에 없는 정차역 — V-H05 위반 후보
+  // 패턴에 있지만 후보(운행 노선의 철도 노선의 정거장)에 없는 정차역 — V-H05 위반 후보
   for (const p of value)
     for (const s of p.stops)
       if (!candIds.includes(s) && !candidates.some((c) => c.id === s))
@@ -200,7 +200,7 @@ function CandidateRows({
       {header ? (
         <tr className="border-t border-border bg-muted/30">
           <td colSpan={cols + 1} className="sticky left-0 px-2 py-1 text-xs font-semibold">
-            {c.lineId ? <LineName id={c.lineId} /> : '계통 노선 밖 정차역(V-H05 확인)'}
+            {c.lineId ? <LineName id={c.lineId} /> : '운행 노선의 철도 노선 밖 정차역(V-H05 확인)'}
           </td>
         </tr>
       ) : null}

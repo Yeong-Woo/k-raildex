@@ -127,7 +127,7 @@ beforeAll(async () => {
 });
 afterAll(async () => t?.close());
 
-describe('노선·역·운행 계통', () => {
+describe('철도 노선·역·운행 노선', () => {
   it('노선 목록·상세: 정거장 순서·구간별 상태·관련 계획·내부 필드 없음', async () => {
     const list = await ok('/v1/public/lines', publicLineListSchema);
     // 착공 전 대체 신선(대표 안)은 목록에, 연장 구간 노선(line-fx-ext)은 합칠 노선 상세의 하위 노선으로(LG.8)
@@ -226,7 +226,7 @@ describe('노선·역·운행 계통', () => {
     expect((await ok('/v1/public/lines/line-fx-one', publicLineDetailSchema)).branches).toEqual([]);
   });
 
-  it('시설(차량기지): 상세(기능·운영기관·담당 노선·붙은 선로), 지도 depots.geojson', async () => {
+  it('시설(차량기지): 상세(기능·운영기관·담당 철도 노선·붙은 선로), 지도 depots.geojson', async () => {
     await apply([
       {
         op: 'create',
@@ -304,7 +304,7 @@ describe('노선·역·운행 계통', () => {
     expect(tt.sets[0]!.day_note).toBe('평일 다이아');
   });
 
-  it('운행 계통', async () => {
+  it('운행 노선', async () => {
     const list = await ok('/v1/public/services', publicServiceListSchema);
     expect(list.items[0]!.stop_count).toBe(3);
     const s = await ok('/v1/public/services/svc-fx-one', publicServiceDetailSchema);
@@ -435,12 +435,12 @@ describe('지도(6.5)', () => {
     expect(r.headers['content-type']).toContain('application/geo+json');
   });
 
-  it('운행 계통 선형: 계통마다 FeatureCollection, 없는 계통은 404', async () => {
+  it('운행 노선 선형: 운행 노선마다 FeatureCollection, 없는 운행 노선은 404', async () => {
     await t.fx.client.query('SELECT refresh_derived()');
     const svc = await ok('/v1/public/map/services/svc-fx-one.geojson', publicMapServiceSchema);
     expect(svc.service_id).toBe('svc-fx-one');
     for (const f of svc.features) expect(f.properties.service_id).toBe('svc-fx-one');
-    // 계통 색이 없으면 대표 노선(시험 1호선) 색(Q127 A)
+    // 운행 노선 색이 없으면 대표 노선(시험 1호선) 색(Q127 A)
     expect(svc.features[0]!.properties).toMatchObject({ color: '#0052A4', color_basis: 'line' });
     expect((await get('/v1/public/map/services/svc-none.geojson')).statusCode).toBe(404);
   });

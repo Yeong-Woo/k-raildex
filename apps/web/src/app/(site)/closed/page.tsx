@@ -1,4 +1,4 @@
-/** 폐선·폐역(P2 `/closed/`): 폐지·휴업 노선·역·운행 계통 + 폐기된 계획. 기존 절 앵커 `#h-lines`·`#h-stations`·`#h-services`·`#h-plans` 유지 */
+/** 폐선·폐역(P2 `/closed/`): 폐지·휴업 철도 노선·역·운행 노선 + 폐기된 계획. 기존 절 앵커 `#h-lines`·`#h-stations`·`#h-services`·`#h-plans` 유지 */
 import type { Metadata } from 'next';
 import { compareFuzzy } from '@k-raildex/contracts';
 import { FuzzyDateText, StageBadge } from '@/components/badges';
@@ -10,7 +10,7 @@ import { paths } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '폐선·폐역',
-  '운행을 마친 철도 노선·역·운행 계통과 폐기된 계획 — 개통·폐지일과 출처.',
+  '운행을 마친 철도 노선·역·운행 노선과 폐기된 계획 — 개통·폐지일과 출처.',
   '/closed/',
 );
 
@@ -65,14 +65,14 @@ export default async function ClosedPage() {
     .filter((p) => p.stage === 'abandoned')
     .sort((a, b) => a.name_ko.localeCompare(b.name_ko, 'ko'));
   const secs = [
-    { id: 'h-lines', title: '노선', rows: [...c.lines].sort(byClosed), href: paths.line, label: '노선' },
+    { id: 'h-lines', title: '철도 노선', rows: [...c.lines].sort(byClosed), href: paths.line, label: '철도 노선' },
     { id: 'h-stations', title: '역', rows: [...c.stations].sort(byClosed), href: paths.station, label: '역' },
     {
       id: 'h-services',
-      title: '운행 계통',
+      title: '운행 노선',
       rows: [...c.services].sort(byClosed),
       href: paths.service,
-      label: '운행 계통',
+      label: '운행 노선',
     },
   ];
   return (
@@ -80,7 +80,7 @@ export default async function ClosedPage() {
       <div className="page-head">
         <h1>폐선·폐역</h1>
         <p className="lead">
-          운행을 마쳤거나 쉬고 있는 노선·역·운행 계통과 폐기된 계획입니다. 개통을 앞둔 것은{' '}
+          운행을 마쳤거나 쉬고 있는 철도 노선·역·운행 노선과 폐기된 계획입니다. 개통을 앞둔 것은{' '}
           <a href={paths.upcoming()}>개통 예정</a>, 날짜순 기록은 <a href={paths.timeline()}>연표</a>.
         </p>
       </div>

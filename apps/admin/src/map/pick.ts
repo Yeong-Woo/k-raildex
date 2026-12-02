@@ -1,5 +1,5 @@
 /**
- * 역·시설·노선 편집(2026-11-28 통합): 지도에서 역 그룹·시설·노선 어느 것이든 누를 수 있다.
+ * 역·시설·철도 노선 편집(2026-11-28 통합): 지도에서 역 그룹·시설·철도 노선 어느 것이든 누를 수 있다.
  * 누르면 바로 화면을 바꾸지 않고(2026-11-28 사용자 지시) 이름과 단추가 있는 작은 팝업을 띄운다 —
  * [… 편집](그 대상으로 전환)과 화면이 주는 동작(노선 편집의 [이 노선에 추가] 등). 단추를 눌러야 바뀐다.
  * 겹치면 역 그룹 > 시설 > 노선 순. 화면 자신의 종류(own)는 화면의 기존 클릭 처리에 맡긴다.
@@ -19,7 +19,7 @@ export interface PickAction {
   run: () => void;
   testId?: string;
 }
-/** 역·시설·노선 편집 공용 지도(EditWorkspace)의 레이어 id — 목록이 클릭·고르기에 쓴다 */
+/** 역·시설·철도 노선 편집 공용 지도(EditWorkspace)의 레이어 id — 목록이 클릭·고르기에 쓴다 */
 export const BASE: PickLayers = {
   station: ['current-station'],
   facility: ['depots-depot'],
@@ -43,7 +43,7 @@ export function hitsOsmFeature(map: MlMap, box: Box): boolean {
 export const OVERLAY_BEFORE = 'facility-tracks-track';
 const ORDER: PickKind[] = ['station', 'facility', 'line'];
 const PROP: Record<PickKind, string> = { station: 'station_id', facility: 'facility_id', line: 'line_id' };
-const PICK_KIND_LABEL: Record<PickKind, string> = { station: '역 그룹', facility: '시설', line: '노선' };
+const PICK_KIND_LABEL: Record<PickKind, string> = { station: '역 그룹', facility: '시설', line: '철도 노선' };
 
 /** 클릭 지점의 맨 위 대상(순서: 역 그룹 > 시설 > 노선) */
 function pickAt(map: MlMap, e: MapMouseEvent, layers: PickLayers): PickHit | null {

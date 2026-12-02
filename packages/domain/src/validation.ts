@@ -29,7 +29,7 @@ export const HARD_RULES: HardRule[] = [
   },
   {
     id: 'V-H05',
-    message: '정차역(정거장)의 노선이 운행 계통 노선에 없음',
+    message: '정차역(정거장)의 노선이 운행 노선의 철도 노선에 없음',
     sql: `SELECT sp.service_id AS entity_id, x.id AS detail
             FROM stop_pattern sp JOIN stop_pattern_stop ps ON ps.pattern_id = sp.id
             JOIN line_station x ON x.id = ps.line_station_id

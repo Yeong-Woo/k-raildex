@@ -203,22 +203,26 @@ export function buildOpenApi(): Json {
     [
       'get',
       '/v1/admin/osm/objects/{category}',
-      'OSM 객체 목록(역·노선·계획 선로·시설 — q·kind·match·state·limit·offset, 종류별 건수)',
+      'OSM 객체 목록(역·철도 노선·계획 선로·시설 — q·kind·match·state·limit·offset, 종류별 건수)',
     ],
     [
       'get',
       '/v1/admin/osm/objects/{category}/{ref}',
-      'OSM 객체 세부(태그·대응 개체·노선 구성 선로 + 지도 GeoJSON, ODbL)',
+      'OSM 객체 세부(태그·대응 개체·철도 노선 구성 선로 + 지도 GeoJSON, ODbL)',
     ],
     [
       'get',
       '/v1/admin/osm/objects/{category}/{ref}/candidates',
-      'OSM 객체와 연결할 우리 개체 후보(역·시설 = 둘레 이름·거리순, 노선·계획 = 이름 유사도, type·q)',
+      'OSM 객체와 연결할 우리 개체 후보(역·시설 = 둘레 이름·거리순, 철도 노선·계획 = 이름 유사도, type·q)',
     ],
     ['get', '/v1/admin/map/osm-features', 'OSM 역·시설 객체(bbox·station_id·facility_id)'],
     ['get', '/v1/admin/lines/{id}/stations', '정거장 목록'],
     ['put', '/v1/admin/lines/{id}/stations', '정거장 전체 교체'],
-    ['get', '/v1/admin/lines/{id}/stops', '정거장 순서 표(번호·이름·구분·접속 노선·역간 거리·영업 거리·소재지, 앞뒤)'],
+    [
+      'get',
+      '/v1/admin/lines/{id}/stops',
+      '정거장 순서 표(번호·이름·구분·접속 철도 노선·역간 거리·영업 거리·소재지, 앞뒤)',
+    ],
     ['get', '/v1/admin/stations/{id}/stop-neighbors', '역 그룹의 앞뒤 정거장(모든 노선)'],
     ['get', '/v1/admin/changesets', '변경 묶음 목록(status, origin)'],
     ['post', '/v1/admin/changesets', 'draft 제출'],
@@ -280,7 +284,11 @@ export function buildOpenApi(): Json {
     ['post', '/v1/admin/stations/coords', '역 그룹 좌표 한꺼번에 고치기(한 변경 묶음, dry_run)'],
     ['get', '/v1/admin/lines/{id}/merge-preview', '노선 흡수 미리 보기(into_id·after_line_station_id)'],
     ['post', '/v1/admin/lines/{id}/merge', '노선 흡수(연장 구간 노선 → 본 노선, dry_run, 되돌리기 불가)'],
-    ['post', '/v1/admin/plans/{id}/lines', '계획에 노선 더하기(새 노선·다른 안, 노선 만들기 + 계획 연결 한 변경 묶음)'],
+    [
+      'post',
+      '/v1/admin/plans/{id}/lines',
+      '계획에 노선 더하기(새 철도 노선·다른 안, 노선 만들기 + 계획 연결 한 변경 묶음)',
+    ],
     ['get', '/v1/admin/map/plan-geometry/{plan_id}', '계획 표시 선형(v_plan_shape)·기존 노선 구간·신설·연장 노선 목록'],
     [
       'get',
@@ -295,7 +303,7 @@ export function buildOpenApi(): Json {
     [
       'get',
       '/v1/admin/map/focus/{type}/{id}',
-      '개체 지도 강조(역 그룹·정거장·노선·운행 계통·시설): 강조할 노선·역 그룹·시설 id + 시설 점',
+      '개체 지도 강조(역 그룹·정거장·철도 노선·운행 노선·시설): 강조할 철도 노선·역 그룹·시설 id + 시설 점',
     ],
     ['get', '/v1/admin/map/timeline', '연도별 개통 예정 계획 수'],
     [
@@ -343,7 +351,7 @@ export function buildOpenApi(): Json {
       'publicLineListSchema',
       ['rail_class', 'category', 'status', 'area', 'region', 'is_wide_area', 'q', 'limit', 'offset'],
     ],
-    ['/v1/public/lines/{id}', '노선 상세(정거장 순서·운행 계통·관련 계획·연혁·출처)', 'publicLineDetailSchema', []],
+    ['/v1/public/lines/{id}', '노선 상세(정거장 순서·운행 노선·관련 계획·연혁·출처)', 'publicLineDetailSchema', []],
     [
       '/v1/public/stations',
       '역 목록 + 탭 숫자(facets)',
@@ -370,11 +378,11 @@ export function buildOpenApi(): Json {
     ],
     [
       '/v1/public/services',
-      '운행 계통 목록',
+      '운행 노선 목록',
       'publicServiceListSchema',
       ['kind', 'status', 'area', 'line_id', 'train_class_id', 'limit', 'offset'],
     ],
-    ['/v1/public/services/{id}', '운행 계통 상세(정차 패턴)', 'publicServiceDetailSchema', []],
+    ['/v1/public/services/{id}', '운행 노선 상세(정차 패턴)', 'publicServiceDetailSchema', []],
     ['/v1/public/timetable/{station_id}', '역 시간표(요일 설명 해석·원문 분리)', 'publicTimetableSchema', []],
     [
       '/v1/public/plans',
@@ -413,7 +421,7 @@ export function buildOpenApi(): Json {
       ['status', 'kind', 'area', 'region', 'limit', 'offset'],
     ],
     ['/v1/public/transfer-centers/{id}', '환승센터 상세', 'publicTransferCenterDetailSchema', []],
-    ['/v1/public/upcoming', '개통 예정(노선·역·계획)', 'publicUpcomingSchema', ['area']],
+    ['/v1/public/upcoming', '개통 예정(철도 노선·역·계획)', 'publicUpcomingSchema', ['area']],
     ['/v1/public/closed', '폐선·폐역·운행 종료', 'publicClosedSchema', []],
     [
       '/v1/public/timeline',
@@ -447,7 +455,7 @@ export function buildOpenApi(): Json {
     ['/v1/public/map/timeline', '연도 슬라이더(연도별 개통 예정 계획)', 'publicMapTimelineSchema', ['stage_min']],
     [
       '/v1/public/map/services/{id}.geojson',
-      '운행 계통 선형(정차 구간 + 운행 예정 노선, ODbL)',
+      '운행 노선 선형(정차 구간 + 운행 예정 노선, ODbL)',
       'publicMapServiceSchema',
       [],
     ],

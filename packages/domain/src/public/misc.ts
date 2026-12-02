@@ -266,7 +266,7 @@ export async function publicTimeline(db: Queryable, q: TimelineQuery) {
   if (q.undated === false) where.push(`x.d IS NOT NULL`);
   let areaCte = '';
   if (q.area) {
-    // 권역: 수기 이벤트는 event_area, 그 밖은 대상 노선·역·계획·운행 계통의 권역
+    // 권역: 수기 이벤트는 event_area, 그 밖은 대상 철도 노선·역·계획·운행 노선의 권역
     const a = p(q.area);
     areaCte = `, hit AS (
         SELECT coalesce(array_agg(id), '{}') AS ids FROM (
@@ -422,7 +422,7 @@ export async function publicSearch(db: Queryable, q: { q: string; type?: string;
                OR (s.code IS NOT NULL AND s.code ILIKE '%' || $1 || '%')
                OR ($1 ~ '^[ㄱ-ㅎ]+$' AND s.chosung LIKE '%' || $1 || '%'))
           AND ($2::text IS NULL OR s.type = $2) AND ($3::text IS NULL OR $3 = ANY (s.area_codes))
-          -- LG.8: 대표가 아닌 안의 노선·그 안에만 있는 역 그룹은 검색에서 뺀다
+          -- LG.8: 대표가 아닌 안의 철도 노선·그 안에만 있는 역 그룹은 검색에서 뺀다
           AND (s.type <> 'line' OR EXISTS (SELECT 1 FROM v_public_line pv WHERE pv.line_id = s.entity_id))
           AND (s.type <> 'station' OR EXISTS (SELECT 1 FROM v_public_station ps WHERE ps.station_id = s.entity_id))
      ), best AS (

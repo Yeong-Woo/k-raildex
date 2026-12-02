@@ -1,4 +1,4 @@
-/** 공개 API — 노선·역·운행 계통·시간표(docs/04-api.md 5절, docs/06-public-web.md 2절) */
+/** 공개 API — 철도 노선·역·운행 노선·시간표(docs/04-api.md 5절, docs/06-public-web.md 2절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import {
@@ -194,7 +194,7 @@ export const publicStationLineSectionSchema = z
 
 export const publicTimetableSummarySchema = z
   .object({
-    /** 옛 세트면 세트 id, 열차 단위 계산이면 `trips-<정거장>-<계통>-<방향>-<요일 묶음>` */
+    /** 옛 세트면 세트 id, 열차 단위 계산이면 `trips-<정거장>-<운행 노선>-<방향>-<요일 묶음>` */
     set_id: z.string(),
     /** trips = 현재 판 열차 운행으로 계산(ST-3), legacy_sets = 옛 역별 시간표 세트(ST-21) — 정거장마다 하나 */
     kind: z.enum(['trips', 'legacy_sets']),
@@ -262,7 +262,7 @@ export const publicStationDetailSchema = z
   .strict();
 export type PublicStationDetail = z.infer<typeof publicStationDetailSchema>;
 
-// ------------------------------------------------------------------ 운행 계통
+// ------------------------------------------------------------------ 운행 노선
 
 const serviceCommon = {
   id: z.string(),
@@ -366,7 +366,7 @@ export type PublicTimetable = z.infer<typeof publicTimetableSchema>;
 
 // ------------------------------------------------------------------ 시설(0035)
 
-/** 시설(차량기지 등) 상세: 기능·운영기관·담당 노선·붙은 선로·위치 */
+/** 시설(차량기지 등) 상세: 기능·운영기관·담당 철도 노선·붙은 선로·위치 */
 export const publicFacilityDetailSchema = z
   .object({
     id: z.string(),

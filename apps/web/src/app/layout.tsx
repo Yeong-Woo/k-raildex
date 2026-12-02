@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
   title: { default: `${SITE_NAME} — 대한민국 철도의 지금과 앞으로`, template: `%s · ${SITE_NAME}` },
-  description: '대한민국 철도의 노선·역·운행 계통·시간표와 계획 사업을 출처와 함께 정리한 비상업 공개 자료.',
+  description: '대한민국 철도의 철도 노선·역·운행 노선·시간표와 계획 사업을 출처와 함께 정리한 비상업 공개 자료.',
   applicationName: SITE_NAME,
   openGraph: { siteName: SITE_NAME, locale: 'ko_KR', type: 'website', images: [OG_IMAGE] },
   twitter: { card: 'summary_large_image', images: [OG_IMAGE.url] },

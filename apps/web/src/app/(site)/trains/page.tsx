@@ -14,7 +14,7 @@ import { firstParam, paths } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '열차번호·차량번호',
-  '열차번호(운행 번호) 체계와 차량번호(차호)·편성번호 체계 — 운영기관·등급·운행 계통별 번호대와 번호 찾기.',
+  '열차번호(운행 번호) 체계와 차량번호(차호)·편성번호 체계 — 운영기관·등급·운행 노선별 번호대와 번호 찾기.',
   '/trains/',
 );
 
@@ -60,7 +60,7 @@ function TnrTable({ rows }: { rows: Tnr[] }) {
                     {r.service_ids.map((s, i) => (
                       <span key={s}>
                         {i ? ', ' : ''}
-                        <a href={paths.service(s)}>운행 계통</a>
+                        <a href={paths.service(s)}>운행 노선</a>
                       </span>
                     ))}
                   </span>

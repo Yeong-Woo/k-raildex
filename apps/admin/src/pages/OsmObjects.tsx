@@ -1,7 +1,7 @@
 /**
- * [OSM 수집] → [OSM 객체](2026-11-30 사용자 지시): 받아 둔 OSM 객체를 역·노선·시설별로 목록·세부 정보·지도로 본다(읽기 전용).
- * 역·시설 = osm.feature, 노선 = osm.relation, 계획 선로 = OSM 계획 선로(이름별 묶음). 세부에 연결된 우리 데이터(정거장·시설·노선·계획 사업)와
- * 연결 방식을 표로 보인다. 연결을 고치려면 그 개체의 [OSM] 탭(정거장·시설)·노선·계획 OSM 대응으로 간다.
+ * [OSM 수집] → [OSM 객체](2026-11-30 사용자 지시): 받아 둔 OSM 객체를 역·철도 노선·시설별로 목록·세부 정보·지도로 본다(읽기 전용).
+ * 역·시설 = osm.feature, 노선 = osm.relation, 계획 선로 = OSM 계획 선로(이름별 묶음). 세부에 연결된 우리 데이터(정거장·시설·철도 노선·계획 사업)와
+ * 연결 방식을 표로 보인다. 연결을 고치려면 그 개체의 [OSM] 탭(정거장·시설)·철도 노선·계획 OSM 대응으로 간다.
  * [우리 데이터](2026-12-01)는 거꾸로 우리 개체를 OSM 연결 상태(연결 없음·멀리·연결됨)로 거른다.
  * OSM(ODbL) — 표시만(C-5).
  */
@@ -26,7 +26,7 @@ const OsmObjectMap = lazy(() => import('../map/OsmObjectMap'));
 type Category = 'feature' | 'line' | 'way' | 'proposed';
 const CATEGORIES: [Category, string][] = [
   ['feature', '역·시설'],
-  ['line', '노선'],
+  ['line', '철도 노선'],
   ['way', '선로 묶음'],
   ['proposed', '계획 선로'],
 ];
@@ -36,7 +36,7 @@ const ROUTE_KIND: Record<string, string> = {
   train: '열차 노선',
   subway: '지하철 노선',
   light_rail: '경전철 노선',
-  tracks: '선로(물리 노선)',
+  tracks: '선로(철도 노선)',
 };
 /** 선로 묶음의 railway(공사 중이면 construction:railway) 태그 */
 const TRACK_KIND: Record<string, string> = {
@@ -82,7 +82,7 @@ const WAY_STATE: Record<string, [string, string]> = {
 const ENTITY_LABEL: Record<string, string> = {
   line_station: '정거장',
   facility: '시설',
-  line: '노선',
+  line: '철도 노선',
   plan: '계획 사업',
 };
 /** 연결 방식(종류 → source → [이름, 설명]) */
@@ -128,7 +128,7 @@ const LINK_HOW: Record<Category, string> = {
 /** 필터 줄 아래 설명: "연결 있음"의 뜻 */
 const MATCH_HELP: Record<Category, string> = {
   feature:
-    '역·시설 = OSM 역·승강장·정차 위치·역 묶음·역사 건물·신호소·차량기지·선로 구역 등 점·영역 객체(신호소·신호장도 우리 분류로는 역이라 한 분류로 본다). 연결 = 우리 정거장(노선별)·시설과 이어진 것 — [OSM] 탭이나 아래 [우리 데이터와 연결]에서 지정했거나, 정거장은 노선 relation 정차 구성원·노선 선로 위 정차 위치·역 묶음·이름이 같고 반경(기본 500m) 안, 시설은 좌표가 객체 영역 안이거나 이름이 같고 반경 안이라 자동으로 이어진 것',
+    '역·시설 = OSM 역·승강장·정차 위치·역 묶음·역사 건물·신호소·차량기지·선로 구역 등 점·영역 객체(신호소·신호장도 우리 분류로는 역이라 한 분류로 본다). 연결 = 우리 정거장(노선별)·시설과 이어진 것 — [OSM] 탭이나 아래 [우리 데이터와 연결]에서 지정했거나, 정거장은 노선 relation 정차 구성원·철도 노선 선로 위 정차 위치·역 묶음·이름이 같고 반경(기본 500m) 안, 시설은 좌표가 객체 영역 안이거나 이름이 같고 반경 안이라 자동으로 이어진 것',
   line: '연결 = 우리 노선과 이어진 relation — OSM 대응에 relation id 를 지정했거나, 구성 선로가 그 노선 선형에 쓰인 것(선로 공유). relation 에 들지 않은 선로는 [선로 묶음]에서 찾는다',
   way: '선로 묶음 = 이름 있는 OSM 선로(계획 선로 제외)를 이름별로 묶은 것 — relation 없이 way 몇 개로 된 노선(공사 중 신선 등)도 여기서 찾는다("relation 밖" = relation 에 들지 않은 선로 수). 연결 = 그 선로가 배정된 노선(선로 id·선로 이름 지정 또는 relation·이름 공유)',
   proposed:
@@ -416,7 +416,7 @@ function Detail({
                         <span className="flex flex-col">
                           {w.line_ids.map((id) => (
                             <span key={id}>
-                              <span className="mr-1 text-fg-muted">노선</span>
+                              <span className="mr-1 text-fg-muted">철도 노선</span>
                               <EntityLink m={{ type: 'line', id }} className="hover:underline" />
                             </span>
                           ))}

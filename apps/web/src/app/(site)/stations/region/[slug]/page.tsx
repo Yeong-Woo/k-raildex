@@ -70,7 +70,7 @@ export default async function RegionStationsPage({ params, searchParams }: { par
             ? `시·도를 확인하지 못한 역 ${fmtNum(items.length)}`
             : r.kind === 'region' && r.region
               ? `여객역 ${fmtNum(r.region.stations)} · 노선 ${fmtNum(r.region.lines)} · 계획 ${fmtNum(r.region.plans)}`
-              : `여객역 ${fmtNum(r.area.stations)} · 노선 ${fmtNum(r.area.lines)} · 운행 계통 ${fmtNum(r.area.services)} · 계획 ${fmtNum(r.area.plans)}`}
+              : `여객역 ${fmtNum(r.area.stations)} · 노선 ${fmtNum(r.area.lines)} · 운행 노선 ${fmtNum(r.area.services)} · 계획 ${fmtNum(r.area.plans)}`}
         </p>
         {siblings.length > 1 ? (
           <nav aria-label="같은 권역의 시·도" className="chips" style={{ marginTop: 'var(--kr-space-3)' }}>

@@ -1,5 +1,5 @@
 /**
- * 역·노선·정거장 변환(WP 3.3, docs/07-migration.md 3-2·3-3절, Q70~Q73·Q95 A).
+ * 역·철도 노선·정거장 변환(WP 3.3, docs/07-migration.md 3-2·3-3절, Q70~Q73·Q95 A).
  */
 import {
   lineStationId,
@@ -149,7 +149,7 @@ export function transformNetwork(input: NetworkInput, report: MigrationReport): 
     if (c) for (const v of codeList(c)) for (const x of splitLineCode(v)) addStd(x, l.id);
   }
   for (const m of input.linesManual.items) for (const c of m.station_code_line_nos ?? []) addStd(String(c), m.id);
-  // TAGO 역 id 접두사 → 운행 계통 → 운행 계통 노선
+  // TAGO 역 id 접두사 → 운행 노선 → 운행 노선의 철도 노선
   const tagoRoutes = [...input.tagoRoutes].sort((a, b) => b.route_id.length - a.route_id.length);
   const serviceLines = new Map(input.services.map((s) => [s.id, new Set(s.line_ids)]));
   const linesOfTago = (code: string): Set<string> | null => {

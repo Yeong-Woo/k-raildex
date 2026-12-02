@@ -29,9 +29,9 @@ const TARGETS: Record<LinkCategory, [TargetType, string][]> = {
     ['line_station', '역(정거장)'],
     ['facility', '시설'],
   ],
-  line: [['line', '노선']],
-  way: [['line', '노선']],
-  proposed: [['line', '노선(착공 전)']],
+  line: [['line', '철도 노선']],
+  way: [['line', '철도 노선']],
+  proposed: [['line', '철도 노선(착공 전)']],
 };
 /** 연결하면 어디에 무엇이 들어가는지 */
 const SAVES: Record<LinkCategory, Partial<Record<TargetType, string>>> = {

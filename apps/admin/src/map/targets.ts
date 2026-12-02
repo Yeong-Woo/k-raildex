@@ -1,4 +1,4 @@
-/** 지도 클릭 대상(역·노선·계획 선) 판별 — 순수 함수(시험 대상) */
+/** 지도 클릭 대상(역·철도 노선·계획 선) 판별 — 순수 함수(시험 대상) */
 
 export type PopupTarget =
   | { kind: 'station'; id: string; props: Record<string, unknown> }
@@ -19,7 +19,7 @@ export const keyOf = (t: PopupTarget) => `${t.kind}:${t.id}`;
 
 /**
  * 클릭 지점 주변의 대상 고르기. 역이 잡히면 역(역 팝업에서 지나는 노선을 다시 고를 수 있다),
- * 아니면 겹친 노선·계획 선 전부(같은 대상은 하나로). layers 앞쪽이 목록 앞쪽.
+ * 아니면 겹친 철도 노선·계획 선 전부(같은 대상은 하나로). layers 앞쪽이 목록 앞쪽.
  */
 export function pickTargets(
   feats: { layer: { id: string }; properties: Record<string, unknown> | null }[],

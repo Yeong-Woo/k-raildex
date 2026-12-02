@@ -141,7 +141,7 @@ beforeAll(async () => {
     name_ko: '가역(이호선)',
     coord_same_as_id: 'ls-one--a', // 같은 시설(같은 역 그룹 정거장의 좌표를 빌림)
   });
-  // 운행 계통: 정차 패턴 없음 → 노선의 모든 역 정차로 가정
+  // 운행 노선: 정차 패턴 없음 → 노선의 모든 역 정차로 가정
   await put('service', {
     id: 'svc-one',
     name_ko: '일호선 전철',
@@ -310,7 +310,7 @@ describe('역 파생 값', () => {
     ]);
   });
 
-  it('노선별 이름·법적 분류·정차 계통(가정)·권역·검수 상속', async () => {
+  it('노선별 이름·법적 분류·정차 운행 노선(가정)·권역·검수 상속', async () => {
     const names = await db.query(
       `SELECT line_id, name_ko FROM v_station_line WHERE station_id = 'stn-a' ORDER BY line_id`,
     );

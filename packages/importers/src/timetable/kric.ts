@@ -1,18 +1,18 @@
 /**
  * kric-train-ops 수집기(docs/08 3-1, round-4 Q82·Q84·Q104): 레일포털 표준데이터 운행정보(열차별 역 운행시각)로
- * TAGO 에 없는 (역, 운행 계통, 요일, 방향) 조합의 시간표 세트를 만든다(토요일 다이아, 2호선 공휴일·내선/외선, TAGO 가 비운 역).
+ * TAGO 에 없는 (역, 운행 노선, 요일, 방향) 조합의 시간표 세트를 만든다(토요일 다이아, 2호선 공휴일·내선/외선, TAGO 가 비운 역).
  * 규칙은 기존 build-timetables.ts 134~292행(docs/legacy/design/timetable-model.md "운행정보 보강")과 같다.
  *
  * - 입력: 노선번호별 정규화 json.gz(`all-<노선번호>.json.gz`, 열차 `{ no, day, kind, from, to, stops: [[역명, 도착, 출발]] }`).
  *   또는 원본 xlsx(`--from-xlsx`, `--download` 로 레일포털에서 내려받기 — kric-xlsx.ts, 기존 fetch-kric-train-ops.ts 이식, Q108 A).
  * - 설정: ingest.config (kric-train-ops, routes) = 기존 kric-train-ops-routes.yaml(routes·day_types·kinds·names),
  *   (kric-train-ops, rafis_abbr) = RAFIS 역약어명 → 역명 목록.
- * - 노선번호 → 운행 계통(routes), 한 파일에 섞인 다른 계통 열차는 splits(약호·번호 범위)로 나눈다.
- * - 역명 해석: names(수기) → 운행 계통 노선·정차 패턴 역의 이름·별칭 → RAFIS 역약어명(→ 역명 → 후보 역 / external_ref rafis)
+ * - 노선번호 → 운행 노선(routes), 한 파일에 섞인 다른 운행 노선 열차는 splits(약호·번호 범위)로 나눈다.
+ * - 역명 해석: names(수기) → 운행 노선의 철도 노선·정차 패턴 역의 이름·별칭 → RAFIS 역약어명(→ 역명 → 후보 역 / external_ref rafis)
  *   → 앞 글자(숫자·"지하"·"신" 제거) 접두 일치 → 전역 유일 이름. 못 푼 것은 실행 통계·리포트에 남긴다.
  * - 방향: direction_rule loop(2호선) = 정차 순서에서 역번호 증가 = inner, 감소 = outer. 그 밖은 종착역의 TAGO 방향 투표
  *   → 정차 패턴 순서(앞 → 뒤 = down) → unknown.
- * - 수도권(capital) 권역 운행 계통만 시간표를 만든다(Q85 A). 나머지는 열차 수 통계만.
+ * - 수도권(capital) 권역 운행 노선만 시간표를 만든다(Q85 A). 나머지는 열차 수 통계만.
  * - 행: 기점 출발·종점 도착·중간역 출발(없으면 도착), 열차번호(train_no)·운행유형(note: 급행·직통)·종착역(dest_station_id).
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -84,7 +84,7 @@ export interface KricFile {
   trains: KricTrain[];
 }
 
-/** TAGO 세트에서 얻는 것: 이미 있는 (역|계통|요일|방향), (계통, 종착역명, 방향) 행 수 */
+/** TAGO 세트에서 얻는 것: 이미 있는 (역|운행 노선|요일|방향), (운행 노선, 종착역명, 방향) 행 수 */
 export interface TagoCoverage {
   covered: Set<string>;
   destVotes: { service_id: string; direction: string; dest_name: string; n: number }[];
@@ -145,7 +145,7 @@ export function loopDirection(codes: number[]): 'inner' | 'outer' | null {
   return null;
 }
 
-/** 역명 해석기(노선번호·운행 계통 하나에 대해). 못 풀면 null, unresolved 에 센다 */
+/** 역명 해석기(노선번호·운행 노선 하나에 대해). 못 풀면 null, unresolved 에 센다 */
 export function makeNameResolver(args: {
   net: Pick<NetworkContext, 'stations' | 'rafisRefs'>;
   candIds: Iterable<string>;
@@ -242,7 +242,7 @@ export function buildKricSets(
     addIdx(globalIdx, baseKey(s.name_ko), s.id);
     for (const a of s.aliases) addIdx(globalIdx, baseKey(a), s.id);
   }
-  // TAGO 종착역 → (계통, 역) 방향 투표
+  // TAGO 종착역 → (운행 노선, 역) 방향 투표
   const globalUnique = (name: string) => {
     const c = [...(globalIdx.get(baseKey(name)) ?? [])];
     return c.length === 1 ? c[0] : undefined;
@@ -302,7 +302,7 @@ export function buildKricSets(
     if (!job.serviceId) {
       st.scope = 'no_service';
       issues.add(
-        '운행정보 노선번호에 운행 계통 매핑 없음(routes)',
+        '운행정보 노선번호에 운행 노선 매핑 없음(routes)',
         `${lineNo} ${job.file.line_name ?? ''} (열차 ${job.trains.length})`,
       );
       continue;
@@ -313,7 +313,7 @@ export function buildKricSets(
       issues.add('routes 의 service_id 가 DB 에 없음', `${lineNo} → ${job.serviceId}`);
       continue;
     }
-    // Q85 A: 수도권 권역이 아닌 운행 계통은 시간표를 만들지 않는다
+    // Q85 A: 수도권 권역이 아닌 운행 노선은 시간표를 만들지 않는다
     if (!svc.areas.includes('capital')) {
       st.scope = 'out_of_area';
       continue;
@@ -627,7 +627,7 @@ export async function runKricTrainOps(db: Queryable, opts: KricRunOptions = {}):
       `- 교체: 지움 ${write.deleted_sets}, 넣음 ${write.inserted_sets}세트·${write.inserted_entries}행. 스냅샷 new ${snap.new}·changed ${snap.changed}·same ${snap.same}`,
       `- 미해석 역명 ${unresolvedKinds}종 ${unresolvedRows}행`,
       '',
-      '| 노선번호 | 운행 계통 | 범위 | 열차 | 요일구분 | 정차 행 | 미해석 역명 | 추가 세트(요일별) | TAGO 중복으로 생략 |',
+      '| 노선번호 | 운행 노선 | 범위 | 열차 | 요일구분 | 정차 행 | 미해석 역명 | 추가 세트(요일별) | TAGO 중복으로 생략 |',
       '|---|---|---|---:|---|---:|---|---|---:|',
       ...built.jobs.map(
         (j) =>

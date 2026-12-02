@@ -1,6 +1,6 @@
 /**
- * 목록 한눈에 보기 열(2026-11-29 사용자 지시): 역 그룹·정거장·노선·운행 계통·시설·계획 사업의 요약.
- * 주소·좌표·노선·운영기관 등이 있는지, 근사인지, 비었는지를 배지로 보여 수정·보강·누락을 바로 알 수 있게 한다.
+ * 목록 한눈에 보기 열(2026-11-29 사용자 지시): 역 그룹·정거장·철도 노선·운행 노선·시설·계획 사업의 요약.
+ * 주소·좌표·철도 노선·운영기관 등이 있는지, 근사인지, 비었는지를 배지로 보여 수정·보강·누락을 바로 알 수 있게 한다.
  * 데이터 = 목록 API 항목의 `info`(packages/domain/src/list.ts LIST_INFO_SQL).
  */
 import { Link } from '@tanstack/react-router';
@@ -21,11 +21,11 @@ const td = 'px-3 py-1.5 text-xs align-top';
 
 /** 종류별 열 제목 */
 export const INFO_HEADERS: Partial<Record<EntityType, string[]>> = {
-  station: ['시·도', '주소', '좌표', 'OSM', '노선', '운영기관'],
-  line_station: ['노선', '역 그룹', '번호 · km', '좌표', '운영기관'],
+  station: ['시·도', '주소', '좌표', 'OSM', '철도 노선', '운영기관'],
+  line_station: ['철도 노선', '역 그룹', '번호 · km', '좌표', '운영기관'],
   line: ['범주 · 길이', '시·도', '운영기관', '정거장', '선형'],
-  service: ['종류 · 등급', '노선', '운영기관', '정차', '선형'],
-  facility: ['종류 · 시·도', '주소', '좌표', 'OSM', '노선', '운영기관'],
+  service: ['종류 · 등급', '철도 노선', '운영기관', '정차', '선형'],
+  facility: ['종류 · 시·도', '주소', '좌표', 'OSM', '철도 노선', '운영기관'],
   plan: ['사업 유형 · 노선', '상위 계획', '표시 선형'],
 };
 
@@ -326,7 +326,7 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
             {arr<Ref>(i.lines).length ? (
               <LineLinks items={arr<Ref>(i.lines)} role max={6} />
             ) : (
-              <span className="text-fg-muted">노선 연결 없음</span>
+              <span className="text-fg-muted">철도 노선 연결 없음</span>
             )}
           </td>
           <td className={td}>

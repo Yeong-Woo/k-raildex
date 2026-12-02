@@ -1,4 +1,4 @@
-/** 노선 상세(P1): 정거장 순서(본선·지선·순서 미확인, 구간별 상태), 운행 계통, 연혁, 관련 계획, 제원, 근거 자료, 출처 */
+/** 노선 상세(P1): 정거장 순서(본선·지선·순서 미확인, 구간별 상태), 운행 노선, 연혁, 관련 계획, 제원, 근거 자료, 출처 */
 import type { Metadata } from 'next';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import {
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const { id } = await params;
   const l = await getLine(id);
   const desc = clip(
-    `${l.name_ko}${l.name_en ? ` (${l.name_en})` : ''} — ${l.rail_class ? codeLabel('railClass', l.rail_class) : '분류 미확인'}${l.is_wide_area ? '·광역철도 지정' : ''}, ${codeLabel('status', l.status)}. 역 ${l.stations.length}개${l.length_km ? `, 연장 ${fmtKm(l.length_km)}km` : ''}. 정거장 순서·운행 계통·연혁·관련 계획과 출처.`,
+    `${l.name_ko}${l.name_en ? ` (${l.name_en})` : ''} — ${l.rail_class ? codeLabel('railClass', l.rail_class) : '분류 미확인'}${l.is_wide_area ? '·광역철도 지정' : ''}, ${codeLabel('status', l.status)}. 역 ${l.stations.length}개${l.length_km ? `, 연장 ${fmtKm(l.length_km)}km` : ''}. 정거장 순서·운행 노선·연혁·관련 계획과 출처.`,
   );
   return pageMeta(l.name_ko, desc, paths.line(l.id));
 }
@@ -111,7 +111,7 @@ export default async function LinePage({ params }: { params: Params }) {
       <DetailBand
         colors={[l.color]}
         crumbs={[
-          { href: paths.lines(), label: '노선' },
+          { href: paths.lines(), label: '철도 노선' },
           ...(l.rail_class
             ? [
                 {
@@ -221,7 +221,7 @@ export default async function LinePage({ params }: { params: Params }) {
       <Toc
         items={[
           { id: 'stations', label: '정거장 순서', count: l.stations.length },
-          { id: 'services', label: '운행 계통', count: l.services.length },
+          { id: 'services', label: '운행 노선', count: l.services.length },
           ...(l.branches.length ? [{ id: 'branches', label: '지선', count: l.branches.length }] : []),
           { id: 'history', label: '연혁', count: l.events.length },
           { id: 'plans', label: '관련 계획', count: l.plans.length },
@@ -285,9 +285,9 @@ export default async function LinePage({ params }: { params: Params }) {
             )}
           </Section>
 
-          <Section id="services" title="이 노선을 지나는 운행 계통">
+          <Section id="services" title="이 노선을 지나는 운행 노선">
             {l.services.length === 0 ? (
-              <p className="note">연결된 운행 계통이 없습니다.</p>
+              <p className="note">연결된 운행 노선이 없습니다.</p>
             ) : (
               <div className="surface">
                 {l.services.map((s) => (
@@ -435,7 +435,7 @@ export default async function LinePage({ params }: { params: Params }) {
           <AttachmentsSection items={l.attachments} />
           <SourcesSection groups={src} title={l.name_ko} path={path} />
         </div>
-        <aside className="aside" aria-label="노선 정보">
+        <aside className="aside" aria-label="철도 노선 정보">
           <div className="panel">
             <h3>지도</h3>
             <a

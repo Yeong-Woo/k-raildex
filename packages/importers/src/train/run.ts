@@ -44,7 +44,7 @@ const DEFAULTS: Record<TrainFormat, FormatDefaults> = {
   seoul: { scope: 'seoul_metro', operator: 'op-seoul-metro', basis: 'data_as_of' },
 };
 
-/** 자료 종류(계통 대응표 service_source_route.dataset_key) */
+/** 자료 종류(운행 노선 대응표 service_source_route.dataset_key) */
 export function datasetKeyOf(format: TrainFormat, scope: string): string {
   if (format === 'ktx') return 'korail_ktx_timetable';
   if (format === 'intercity') return 'korail_intercity_timetable';

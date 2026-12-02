@@ -16,7 +16,7 @@ import {
 
 export const eventTargetRoleValues = ['subject', 'related'] as const;
 
-/** 이벤트 대상 event_target(역·노선·운행 계통·계획 등) */
+/** 이벤트 대상 event_target(역·철도 노선·운행 노선·계획 등) */
 export const eventTargetSchema = z
   .object({
     entity_id: anyEntityIdSchema,

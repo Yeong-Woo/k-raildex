@@ -1441,7 +1441,7 @@ table.data td.nowrap,
   border: 1px dashed currentColor;
 }
 
-/* 카드 목록(운행 계통) */
+/* 카드 목록(운행 노선) */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));

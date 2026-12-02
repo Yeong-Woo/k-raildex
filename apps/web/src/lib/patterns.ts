@@ -1,4 +1,4 @@
-/** 운행 계통 정차 패턴 비교표·운행 시간 요약(순수 함수 — test/patterns.test.ts) */
+/** 운행 노선 정차 패턴 비교표·운행 시간 요약(순수 함수 — test/patterns.test.ts) */
 
 interface PatternStop {
   station_id: string;
@@ -80,7 +80,7 @@ export interface ServiceHours {
   data_as_of: string | null;
 }
 
-/** 한 역의 시간표 요약 중 이 운행 계통 것만 → 운행 시간·배차 행 */
+/** 한 역의 시간표 요약 중 이 운행 노선 것만 → 운행 시간·배차 행 */
 export function serviceHoursAt(
   stationId: string,
   stationName: string,

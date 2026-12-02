@@ -1,4 +1,4 @@
-/** 운행 계통 재설계(0075, ST-1~ST-27): 차량 형식·계통 대응표·운행구간 이름·열차 메모(적용기) + 열차 운행 뷰(기계적 데이터) */
+/** 운행 노선 재설계(0075, ST-1~ST-27): 차량 형식·운행 노선 대응표·운행구간 이름·열차 메모(적용기) + 열차 운행 뷰(기계적 데이터) */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
@@ -19,7 +19,7 @@ beforeAll(async () => {
 afterAll(async () => fx?.close());
 
 describe('사실(도메인 적용기)', () => {
-  it('차량 형식을 만들고 계통에 상행 방면·대응표·운행구간 이름, 운영기관에 열차 메모·관계를 둔다', async () => {
+  it('차량 형식을 만들고 운행 노선에 상행 방면·대응표·운행구간 이름, 운영기관에 열차 메모·관계를 둔다', async () => {
     await apply([
       {
         op: 'create',
@@ -87,7 +87,7 @@ describe('사실(도메인 적용기)', () => {
     });
   });
 
-  it('같은 자료 키를 여러 계통에 둘 수 있다(정차 정거장으로 고름, ST-15)', async () => {
+  it('같은 자료 키를 여러 운행 노선에 둘 수 있다(정차 정거장으로 고름, ST-15)', async () => {
     await apply([
       {
         op: 'create',
@@ -156,7 +156,7 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
     await db.query(`SELECT refresh_trip_path()`);
   });
 
-  it('계통 방향은 상행 방면 정거장으로 정하고 운행구간은 현재 판만 묶어 이름을 붙인다', async () => {
+  it('운행 노선 방향은 상행 방면 정거장으로 정하고 운행구간은 현재 판만 묶어 이름을 붙인다', async () => {
     const { rows } = await db.query(
       `SELECT direction, origin_station_id, dest_station_id, run_type, trip_count, label_ko
          FROM v_service_route WHERE service_id = 'svc-fx-one' AND dest_station_id <> 'stn-fx-e' ORDER BY direction`,
@@ -233,8 +233,8 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
   });
 });
 
-describe('계통 병합(merge_service, ST-28·ST-30)', () => {
-  it('노선·출처·열차 운행을 옮기고 정차 패턴은 버리며 리다이렉트 없이 지운다', async () => {
+describe('운행 노선 병합(merge_service, ST-28·ST-30)', () => {
+  it('철도 노선·출처·열차 운행을 옮기고 정차 패턴은 버리며 리다이렉트 없이 지운다', async () => {
     await apply([
       {
         op: 'create',

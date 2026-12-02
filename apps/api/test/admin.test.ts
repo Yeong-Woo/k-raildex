@@ -42,7 +42,7 @@ describe('목록·상세', () => {
     const ls = await req('GET', '/v1/admin/line-station?line_id=line-fx-two&sort=seq');
     expect(ls.json().items.map((i: { id: string }) => i.id)).toEqual(['ls-fx-two--fx-a', 'ls-fx-two--fx-e']);
     expect((await req('GET', '/v1/admin/plan?status=construction')).json().total).toBe(1);
-    // 관계 필터(노선·운영기관)
+    // 관계 필터(철도 노선·운영기관)
     expect((await req('GET', '/v1/admin/station?line=line-fx-two')).json().total).toBe(2);
     expect(
       (await req('GET', '/v1/admin/line?operator=op-fx-metro')).json().items.map((i: { id: string }) => i.id),

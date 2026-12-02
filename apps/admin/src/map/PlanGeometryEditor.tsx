@@ -271,7 +271,7 @@ export function PlanGeometryEditor({
     queryKey: ['map', 'current-lines'],
     queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
   });
-  // 계획(맥락): 기존 노선 구간 편집용 계획 레코드 + 계획 표시 선형·노선 목록
+  // 계획(맥락): 기존 노선 구간 편집용 계획 레코드 + 계획 표시 선형·철도 노선 목록
   const planEntity = useQuery({
     queryKey: ['entity', 'plan', planId],
     enabled: !!planId,
@@ -368,7 +368,7 @@ export function PlanGeometryEditor({
   useGeoJsonLayer(map, 'draft', draftFc, DRAFT_LAYERS, before);
   useGeoJsonLayer(embed ? null : map, 'stations', stations.data, currentStationLayers('stations'));
 
-  // 편집 중이 아닐 때만 역·노선 정보 팝업(편집 중 클릭은 경유역·꼭짓점 추가)
+  // 편집 중이 아닐 때만 역·철도 노선 정보 팝업(편집 중 클릭은 경유역·꼭짓점 추가)
   useFeaturePopup(map, ['current-station', 'current-line', 'current-line-construction'], !draft && !sectionEditing);
   // 편집 중에는 공용 지도의 다른 팝업(OSM 객체 점 등)이 클릭을 가로채지 않게
   useMapBusy(map, draft != null || sectionEditing);
@@ -572,7 +572,7 @@ export function PlanGeometryEditor({
   const aside = (
     <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
       <div className={cn('flex min-h-0 flex-col', planId || activeLineId ? 'h-72 shrink-0' : 'min-h-96 flex-1')}>
-        <Label>{lineOnly ? '노선' : '계획'}</Label>
+        <Label>{lineOnly ? '철도 노선' : '계획'}</Label>
         {lineOnly ? (
           <ReviewPicker
             type="line"

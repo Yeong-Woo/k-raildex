@@ -1,7 +1,7 @@
 /**
  * [OSM 객체] 지도(2026-11-30): 목록 쪽의 객체 점(회색 맥락), 고른 객체의 OSM 모양(점·영역·구성 선로 — 공사 중 주황 점선·계획 초록 점선·폐선 회색 점선)과
  * 연결된 우리 역 그룹·시설의 자체 좌표(보라 — OSM 아님)를 함께 그려 OSM 에서 어떻게 표시되는지 본다. OSM(ODbL) — 표시만.
- * 지도 범위의 OSM 객체(역·시설 = 점, 노선·선로 묶음·계획 선로 = 선로)도 옅게 그리고 눌러서 고른다(2026-11-30 사용자 지시).
+ * 지도 범위의 OSM 객체(역·시설 = 점, 철도 노선·선로 묶음·계획 선로 = 선로)도 옅게 그리고 눌러서 고른다(2026-11-30 사용자 지시).
  */
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import { api, qs } from '../lib/api';
 import { bboxParam } from './geo';
 import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 
-/** 지도 범위 객체: points = osm/features(역·시설), ways = osm/ways(노선·선로 묶음·계획 선로) */
+/** 지도 범위 객체: points = osm/features(역·시설), ways = osm/ways(철도 노선·선로 묶음·계획 선로) */
 export interface ViewSpec {
   kind: 'points' | 'ways';
   /** 점: 이 종류만(역 / 시설) · 선로: 계획 선로만(true) / 계획 선로 빼고(false) / 모두(null) */

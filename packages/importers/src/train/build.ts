@@ -1,10 +1,10 @@
 /**
  * 자료 조각 → 판별 열차 운행(순수 함수, DB 는 망 정보만 읽음).
- * - 조각마다 운영기관·계통(대응표 + 정차 정거장 검사, ST-15)·정거장(ST-33)을 정한다.
+ * - 조각마다 운영기관·운행 노선(대응표 + 정차 정거장 검사, ST-15)·정거장(ST-33)을 정한다.
  * - 같은 (운영기관, 열차번호, 요일 원문) 조각을 합친다(ST-23): KTX·일반열차는 늘 합치고(여러 노선축 시트에 실린 열차),
  *   운행정보·서울 시각표는 이어지는 조각만(앞 조각 끝 역 = 다음 조각 첫 역, 1시간 안) 합친다 — 이어지지 않으면 다른 열차로 보고
  *   열차 키가 겹치므로 요일 원문 뒤에 " #<자료 코드>" 를 붙이고 보고서에 남긴다.
- * - 주 계통 = 열차번호대가 가리키는 계통(조각 계통 중), 없으면 정차역이 가장 많은 조각의 계통. 나머지 = 경유 계통.
+ * - 주 운행 노선 = 열차번호대가 가리키는 운행 노선(조각 운행 노선 중), 없으면 정차역이 가장 많은 조각의 운행 노선. 나머지 = 경유 운행 노선.
  */
 import { baseKey } from '../timetable/names';
 import {
@@ -33,7 +33,7 @@ import {
 
 export interface BuildOptions {
   format: TrainFormat;
-  /** 계통 대응표의 자료 종류(service_source_route.dataset_key) */
+  /** 운행 노선 대응표의 자료 종류(service_source_route.dataset_key) */
   datasetKey: string;
   /** 판 운영기관(표준데이터는 노선코드로 기관별 판을 나눈다) */
   operatorId: string;
@@ -72,7 +72,7 @@ export interface BuiltTrip {
 export interface NameStat {
   count: number;
   routes: Set<string>;
-  /** 이 이름이 나온 조각의 계통(별칭 제안 후보 노선 — ST-39) */
+  /** 이 이름이 나온 조각의 운행 노선(별칭 제안 후보 노선 — ST-39) */
   services: Set<string>;
   /** 해석한 정거장 → 건수(접두 일치) */
   resolved?: Map<string, number>;
@@ -160,7 +160,7 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
   };
   const noOperator = new Map<string, number>();
 
-  // 자료 코드 → 운영기관 후보(표준데이터: 노선코드의 노선 · 대응표 계통의 노선 → 노선 운영기관)
+  // 자료 코드 → 운영기관 후보(표준데이터: 노선코드의 노선 · 대응표 운행 노선의 노선 → 노선 운영기관)
   const routeOperators = (code: string): string[] => {
     const lines = new Set(net.lineCodeLines.get(code) ?? []);
     for (const s of net.sourceRoutes.get(`${opts.datasetKey}|${code}`) ?? [])
@@ -179,7 +179,7 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     return byRange[0] ?? ops[0]!;
   };
   // 열차 운영기관 = 자료가 밝힌 기관 · 열차번호 접두의 번호대 운영기관(ST-42 — K 코레일, S 서울교통공사) · 판 운영기관
-  // 그 노선(계통)을 운영하는 기관 가운데 접두를 쓰는 기관이 하나면 그 기관을 먼저(9호선 E9902 — 범위 밖 번호가 코레일 임시 번호대로 가지 않게)
+  // 그 노선(운행 노선)을 운영하는 기관 가운데 접두를 쓰는 기관이 하나면 그 기관을 먼저(9호선 E9902 — 범위 밖 번호가 코레일 임시 번호대로 가지 않게)
   const tripOperatorOf = (p: RawPiece, editionOp: string): string => {
     if (p.operator_id) return p.operator_id;
     const onRoute = routeOperators(p.route_code).filter((o) => prefixOperator(net, p.train_no, o) === o);
@@ -228,7 +228,7 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
       serviceId = scoreCache.get(sk) ?? null;
       if (!serviceId) {
         const f = ed.diag.assign_fail.get(p.route_code) ?? {
-          reason: `정차역이 후보 계통(${cands.join(', ')}) 노선에 없음`,
+          reason: `정차역이 후보 운행 노선(${cands.join(', ')}) 노선에 없음`,
           pieces: 0,
           label,
         };
@@ -378,7 +378,7 @@ function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: D
       [s.arr_sec, s.dep_sec] = [s.dep_sec, s.arr_sec];
     }
 
-  // 주 계통·경유 계통
+  // 주 운행 노선·경유 운행 노선
   const range = rangeOf(net, head.p.train_no, head.operator_id);
   const svcStops = new Map<string, number>();
   for (const rp of chain)

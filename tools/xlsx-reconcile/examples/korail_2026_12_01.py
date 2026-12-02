@@ -25,7 +25,7 @@ SRC_B = 'src-korail-metro-line-info-2026-02-28'
 SRC_D = 'src-korail-metro-station-names'
 RAT = '2026-12-01 사용자 지시: 첨부 엑셀 4종(코레일) 대조 — 빈 칸·없는 항목만 더하고 다른 값은 docs/review/notes.md 에 보고'
 
-# 코레일 운행 계통 이름 → 그 계통이 지나는 물리 노선(정거장 후보 좁히기)
+# 코레일 운행 노선 이름 → 그 운행 노선이 지나는 철도 노선(정거장 후보 좁히기)
 HINTS = {k: v for ks, v in (
     (('1호선',), ['gyeongbu', 'gyeongin', 'gyeongwon', 'janghang']), (('3호선',), ['ilsan']),
     (('4호선',), ['ansan', 'gwacheon', 'jinjeop']), (('수인선', '수인'), ['suin']), (('분당선', '분당'), ['bundang']),
@@ -45,7 +45,7 @@ SOURCES = [
      'data_as_of': '2026-02-28', 'retrieved_at': TODAY, 'refresh': 'once', 'checked_at': TODAY,
      'dataset_key': 'korail_metro_line_info',
      'note': '13행. 열 "노선번호"는 실제로 노선코드(I4101 등 — 도감 노선번호는 국토교통부 고시 번호). 정거장구성 = "4자리 역사 코드-역명" 목록. '
-             '노선연장(m)·개통일자는 광역전철 운행 구간 값이라 물리 노선 칸에 쓰지 않음.'},
+             '노선연장(m)·개통일자는 광역전철 운행 구간 값이라 철도 노선 칸에 쓰지 않음.'},
     {'id': SRC_D, 'title': '한국철도공사 광역철도 역명 다국어 표기 목록(엑셀, 원 파일명 미확인)', 'publisher': '한국철도공사',
      'type': 'dataset_file', 'license': '미확인 — 사용자가 올린 엑셀', 'license_class': 'unknown',
      'retrieved_at': TODAY, 'refresh': 'once', 'checked_at': TODAY,

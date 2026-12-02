@@ -410,7 +410,7 @@ export function LineMapEditor({
     <>
       <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
         <div className={cn('flex min-h-0 flex-col', lineId ? 'h-64 shrink-0' : 'flex-1')}>
-          <Label>노선</Label>
+          <Label>철도 노선</Label>
           <ReviewPicker
             type="line"
             selectedId={lineId}

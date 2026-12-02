@@ -108,7 +108,7 @@ describe('공통 변환', () => {
   });
 });
 
-// 망 표본: 노선 1(운영, 1990 개통)·노선 2(공사 중), 역 가(두 노선 환승)·나(노선 1)·다(노선 없음)
+// 망 표본: 노선 1(운영, 1990 개통)·철도 노선 2(공사 중), 역 가(두 노선 환승)·나(노선 1)·다(노선 없음)
 const lines: LLine[] = [
   {
     id: 'line-one',
@@ -170,7 +170,7 @@ const lineStations: LLineStation[] = [
   { id: 'line-two--001', line_id: 'line-two', station_id: 'stn-ga', order: 1, provenance: P() },
 ];
 
-describe('역·노선·정거장', () => {
+describe('역·철도 노선·정거장', () => {
   const report = new MigrationReport();
   const out = transformNetwork(
     {

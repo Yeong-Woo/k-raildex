@@ -255,7 +255,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
     groups: groups('basic', 'class', 'location', 'dates', 'names', 'provenance', 'memo'),
     fields: {
       ...idField('ls-<노선>--<역>'),
-      line_id: f('노선', ref('line'), 'basic', { createOnly: true }),
+      line_id: f('철도 노선', ref('line'), 'basic', { createOnly: true }),
       station_id: f('역 그룹', ref('station'), 'basic'),
       seq: f('순서', W.int, 'basic'),
       branch: f('지선', W.text, 'basic'),
@@ -294,14 +294,14 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       }),
       coord_note: f('좌표 메모', W.textarea, 'location'),
       osm_map: f('OSM 대응', editor('stop_osm_map'), 'location', {
-        help: 'OSM 역·승강장·정차 위치 객체(n123·w45·r6). 노선 relation 정차 구성원·노선 선로 위 정차 위치·이름이 같고 반경(정확 좌표 500m·근사 3000m) 안이면 자동, 틀린 자동 대응은 제외에. 표시·검증만(ODbL)',
+        help: 'OSM 역·승강장·정차 위치 객체(n123·w45·r6). 노선 relation 정차 구성원·철도 노선 선로 위 정차 위치·이름이 같고 반경(정확 좌표 500m·근사 3000m) 안이면 자동, 틀린 자동 대응은 제외에. 표시·검증만(ODbL)',
       }),
       note: f('메모', W.textarea, 'memo'),
       ...commonLinks,
     },
   },
   line: {
-    label: '노선',
+    label: '철도 노선',
     titleField: 'name_ko',
     listColumns: ['id', 'name_ko', 'rail_class', 'category', 'status', 'is_wide_area', 'review_status'],
     groups: groups('basic', 'class', 'location', 'osm', 'dates', 'relations', 'detail', 'names', 'provenance', 'memo'),
@@ -370,7 +370,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
     },
   },
   service: {
-    label: '운행 계통',
+    label: '운행 노선',
     titleField: 'name_ko',
     listColumns: ['id', 'name_ko', 'kind', 'status', 'train_class_id'],
     groups: STD_GROUPS,
@@ -383,15 +383,15 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       color: f('안내색', W.color, 'detail'),
       opened: f('운행 개시', W.fuzzy, 'dates'),
       closed: f('운행 종료', W.fuzzy, 'dates'),
-      successor_id: f('후속 계통', ref('service'), 'relations'),
+      successor_id: f('후속 운행 노선', ref('service'), 'relations'),
       description: f('설명', W.md, 'detail'),
-      lines: f('지나는 노선(순서)', { kind: 'refs', target: 'line' }, 'relations'),
+      lines: f('지나는 철도 노선(순서)', { kind: 'refs', target: 'line' }, 'relations'),
       stop_patterns: f('정차 패턴', editor('stop_patterns'), 'relations'),
       up_line_station_id: f('상행 방면 정거장', ref('line_station'), 'relations', {
-        help: '이 계통의 "상행"이 향하는 끝(1호선 = 연천). 비면 자료의 방향(ST-26)',
+        help: '이 운행 노선의 "상행"이 향하는 끝(1호선 = 연천). 비면 자료의 방향(ST-26)',
       }),
       source_routes: f('자료 대응표', W.json, 'relations', {
-        help: '[{dataset_key, source_code, label, note}] — 자료의 노선코드·시트 → 이 계통(ST-15)',
+        help: '[{dataset_key, source_code, label, note}] — 자료의 노선코드·시트 → 이 운행 노선(ST-15)',
       }),
       route_labels: f('운행구간 이름', W.json, 'relations', {
         help: '[{direction, origin_station_id, dest_station_id, run_type, path_key, name_ko}] — 계산 운행구간에 붙는 이름(ST-16)',
@@ -488,8 +488,8 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       valid_from: f('적용 시작', W.fuzzy, 'dates'),
       valid_to: f('적용 끝', W.fuzzy, 'dates'),
       note: f('메모', W.textarea, 'memo'),
-      service_ids: f('운행 계통', refs('service'), 'relations'),
-      line_ids: f('노선', refs('line'), 'relations'),
+      service_ids: f('운행 노선', refs('service'), 'relations'),
+      line_ids: f('철도 노선', refs('line'), 'relations'),
       ...recFields,
     },
   },
@@ -523,8 +523,8 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       formation_code_prefix: f('편성 약호', W.text, 'detail'),
       formation_note: f('편성 메모', W.textarea, 'detail'),
       note: f('메모', W.textarea, 'memo'),
-      service_ids: f('운행 계통', refs('service'), 'relations'),
-      line_ids: f('노선', refs('line'), 'relations'),
+      service_ids: f('운행 노선', refs('service'), 'relations'),
+      line_ids: f('철도 노선', refs('line'), 'relations'),
       ...recFields,
     },
   },
@@ -616,7 +616,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       coord_query: f('근사 위치 질의', W.text, 'location', { help: '주소·법정동 — 지오코더 입력' }),
       coord_note: f('좌표 메모', W.textarea, 'location'),
       description: f('설명', W.md, 'detail'),
-      lines: f('노선(담당 노선·붙은 선로)', editor('facility_lines'), 'relations', {
+      lines: f('철도 노선(담당 철도 노선·붙은 선로)', editor('facility_lines'), 'relations', {
         help: '담당 노선 = 차량을 맡는 노선, 붙은 선로 = 시설이 이어진 기지선 등',
       }),
       osm_map: f('OSM 시설 선로', editor('facility_osm_map'), 'location', {

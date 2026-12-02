@@ -46,7 +46,7 @@ export function StopNeighbors({ stationId }: { stationId: string }) {
         <table className="w-full text-sm">
           <thead className="text-left text-xs text-fg-muted">
             <tr>
-              <th className="px-4 py-2">노선</th>
+              <th className="px-4 py-2">철도 노선</th>
               <th className="px-2 py-2">앞 정거장(거리)</th>
               <th className="px-2 py-2">뒤 정거장(거리)</th>
             </tr>

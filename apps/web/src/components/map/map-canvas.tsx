@@ -7,7 +7,7 @@
  *   기존 노선 구간(osm_existing — 기존 선로를 쓰는 계획)은 기존 노선 옆으로 비켜 덧그린다(0052)
  * - 글자: style glyphs 없이 로컬 글꼴(자가 호스팅 Pretendard)로 그린다 — 외부 글꼴 서버 없음
  * - 강조: #line= #station= #plan= (부모가 넘긴 highlight)
- * - 운행 계통(#service=, FR-WEB-029): 계통 선형(정차 구간 실선 · 운행 예정 노선 점선)을 계통 색으로 위에 그리고 나머지 선은 흐리게
+ * - 운행 노선(#service=, FR-WEB-029): 운행 노선 선형(정차 구간 실선 · 운행 예정 노선 점선)을 운행 노선 색으로 위에 그리고 나머지 선은 흐리게
  */
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -295,7 +295,7 @@ const SERVICE_COLOR = [
 ];
 const isServiceRun = ['==', ['get', 'status'], 'operating'];
 
-/** 운행 계통 강조 층(노선 위, 역 아래) */
+/** 운행 노선 강조 층(노선 위, 역 아래) */
 function serviceLayers(): LayerSpecification[] {
   const width = (k: number) => ['interpolate', ['linear'], ['zoom'], 6, 2.6 * k, 9, 4 * k, 13, 7 * k];
   return [
@@ -415,7 +415,7 @@ export default function MapCanvas({
   depots?: FC | null;
   /** 시설 OSM 선로(차량기지와 함께 켬) */
   facilityTracks?: FC | null;
-  /** 강조할 운행 계통 선형(#service=) */
+  /** 강조할 운행 노선 선형(#service=) */
   service?: FC | null;
   highlight: MapHash;
   /** false = 강조만 하고 지도는 그대로(지도 클릭으로 고른 경우) */
@@ -601,7 +601,7 @@ export default function MapCanvas({
     }
   }, [lines, stations, stops, depots, facilityTracks]);
 
-  // 운행 계통 강조: 계통 선형을 위에, 나머지 선은 흐리게. 패널에서 고른 것만 그 범위로 이동
+  // 운행 노선 강조: 운행 노선 선형을 위에, 나머지 선은 흐리게. 패널에서 고른 것만 그 범위로 이동
   const fittedService = useRef<string>('');
   useEffect(() => {
     const run = () => {
@@ -688,7 +688,7 @@ export default function MapCanvas({
       <div ref={el} data-testid="future-map" style={{ width: '100%', height: '100%' }} />
       {failed ? (
         <p className="fmap-nogl" role="status">
-          이 브라우저에서는 지도를 그릴 수 없습니다(WebGL2 필요). 옆 목록과 각 계획·노선 상세 페이지는 그대로 볼 수
+          이 브라우저에서는 지도를 그릴 수 없습니다(WebGL2 필요). 옆 목록과 각 계획·철도 노선 상세 페이지는 그대로 볼 수
           있습니다.
         </p>
       ) : null}

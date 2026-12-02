@@ -72,7 +72,7 @@ beforeAll(async () => {
 afterAll(async () => t?.close());
 
 describe('GET /v1/admin/map/osm-ways', () => {
-  it('bbox 안 way, 배정 노선·relation, ODbL 표기', async () => {
+  it('bbox 안 way, 배정 철도 노선·relation, ODbL 표기', async () => {
     const r = await get('/v1/admin/map/osm-ways?bbox=126.9,37.3,127.3,37.6');
     expect(r.statusCode).toBe(200);
     const b = r.json();

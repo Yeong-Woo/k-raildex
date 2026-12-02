@@ -9,7 +9,7 @@ import { slugger, termSectionNo } from '@/lib/terms';
 
 export const metadata: Metadata = pageMeta(
   '철도 용어',
-  '고속철도·일반철도·도시철도·광역철도, 광역전철, 사업 단계, 노선과 운행 계통 등 철도 용어의 법령 기준 정의와 출처.',
+  '고속철도·일반철도·도시철도·광역철도, 광역전철, 사업 단계, 노선과 운행 노선 등 철도 용어의 법령 기준 정의와 출처.',
   '/terms/',
 );
 
@@ -40,7 +40,7 @@ export default async function TermsPage() {
         <h1 id={titleSlug}>철도 용어</h1>
         <p className="lead">
           법령·공식 자료의 정의를 우선하고 근거를 적었습니다. 통용 속칭과 법적 정의가 다르면 둘 다 적습니다. 노선(물리
-          선로)과 운행 계통(열차가 다니는 이름)은 서로 다른 개념입니다.
+          선로)과 운행 노선(열차가 다니는 이름)은 서로 다른 개념입니다.
         </p>
       </div>
       <nav className="surface" aria-label="목차" style={{ padding: 'var(--kr-space-4)' }}>

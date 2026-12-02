@@ -88,7 +88,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
   );
   const sourceById = new Map(own.sources.items.map((s) => [s.id, s]));
 
-  // 5~7. 역·노선·정거장 (운영기관은 노선에서 모으므로 먼저 계산)
+  // 5~7. 역·철도 노선·정거장 (운영기관은 노선에서 모으므로 먼저 계산)
   const net = transformNetwork(
     {
       stations: build.stations,
@@ -112,7 +112,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
     .map((r) => transformRollingStock(r, report, own.rollingStock.notes.get(r.id) ?? null))
     .filter((x) => x !== null);
 
-  // 4. 운영기관: 노선·번호대에서 쓰인 것만. 출처 = 그 노선·번호대의 레코드 출처
+  // 4. 운영기관: 철도 노선·번호대에서 쓰인 것만. 출처 = 그 철도 노선·번호대의 레코드 출처
   const use = net.operatorUse;
   for (const r of [...tnrs, ...rsrs]) {
     const u = use.get(r.operator_id) ?? { sources: new Set<string>(), checked_at: '0000-00-00', lines: [] };
@@ -179,7 +179,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
     '역',
     stations.map((s) => create('station', s)),
   );
-  push('network', '노선·정거장', [
+  push('network', '철도 노선·정거장', [
     ...net.lines.map((l) => create('line', l)),
     ...net.lineStations.map((x) => create('line_station', x)),
   ]);
@@ -187,7 +187,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
   const lsByStation = new Map<string, LineStationCreate[]>();
   for (const x of net.lineStations) lsByStation.set(x.station_id, [...(lsByStation.get(x.station_id) ?? []), x]);
 
-  // 8. 열차 등급 → 운행 계통
+  // 8. 열차 등급 → 운행 노선
   const tcs = topoSort(
     own.trainClasses.items,
     (t) => t.id,
@@ -196,7 +196,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
   const services = own.services.items.map((s) =>
     transformService(s, lsByStation, report, own.services.notes.get(s.id) ?? null),
   );
-  push('service', '열차 등급·운행 계통', [
+  push('service', '열차 등급·운행 노선', [
     ...tcs.map((t) => create('train_class', t)),
     ...services.map((s) => create('service', s)),
   ]);

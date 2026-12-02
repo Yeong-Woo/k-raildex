@@ -22,9 +22,9 @@ export interface ListQuery {
   region?: string;
   /** 권역 코드(파생 뷰) */
   area?: string;
-  /** 노선 id — 역 그룹(정거장 소속)·정거장·운행 계통(지나는 노선)·시설(시설 노선)·노선(본선) */
+  /** 노선 id — 역 그룹(정거장 소속)·정거장·운행 노선(지나는 노선)·시설(시설 노선)·철도 노선(본선) */
   line?: string;
-  /** 운영기관 id — 노선(line_operator)·정거장(지정 또는 노선 운영기관)·역 그룹·운행 계통(노선 경유)·시설 */
+  /** 운영기관 id — 노선(line_operator)·정거장(지정 또는 노선 운영기관)·역 그룹·운행 노선(노선 경유)·시설 */
   operator?: string;
   /** 계획만(2026-11-29): 상위 계획 id(plan_ref 반영 내역) */
   program?: string;
@@ -36,7 +36,7 @@ export interface ListQuery {
   coord?: string;
   /** 주소 상태(역 그룹·시설): both·road·jibun·none, partial = 하나만 */
   address?: string;
-  /** 선형(노선: osm·osm_construction·plan·none, 운행 계통: osm·approx·none) */
+  /** 선형(노선: osm·osm_construction·plan·none, 운행 노선: osm·approx·none) */
   geometry?: string;
   /** OSM 객체 대응(역 그룹·시설, 0058): matched·far·none */
   osm?: string;
@@ -69,7 +69,7 @@ export interface ListItem {
   updated_at: string;
   deleted_at: string | null;
   /**
-   * 한눈에 보기 열(2026-11-29) — 개체 종류별 요약(역 그룹·정거장·노선·운행 계통·시설·계획). 그 밖의 종류는 없음.
+   * 한눈에 보기 열(2026-11-29) — 개체 종류별 요약(역 그룹·정거장·철도 노선·운행 노선·시설·계획). 그 밖의 종류는 없음.
    * 모양은 LIST_INFO_SQL 의 json_build_object 그대로(관리 앱 EntityList 가 종류별로 그린다).
    */
   info?: Record<string, unknown>;

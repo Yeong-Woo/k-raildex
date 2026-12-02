@@ -85,7 +85,7 @@ export async function mergeLinePreview(
        UNION ALL SELECT 'line_operator', count(*) FROM line_operator WHERE line_id = $1
        UNION ALL SELECT 'line_geometry', count(*) FROM line_geometry WHERE line_id = $1 AND deleted_at IS NULL
        UNION ALL SELECT 'line_osm_map', count(*) FROM line_osm_map WHERE line_id = $1
-       UNION ALL SELECT 'line(합칠 노선·본선)', count(*) FROM line
+       UNION ALL SELECT 'line(합칠 철도 노선·본선)', count(*) FROM line
                   WHERE (parent_line_id = $1 OR branch_of_id = $1) AND id <> $2 AND deleted_at IS NULL
      ) q WHERE c > 0`,
     [fromId, intoId],

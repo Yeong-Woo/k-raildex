@@ -1,11 +1,11 @@
 /**
  * 열차 단위 시간표 수집기가 쓰는 망 정보와 해석기.
- * - 정거장 해석(ST-33): 자료 역명을 정규화(공백·끝 "역"·괄호 부역명·"(출발)/(도착)" 제거)해 후보 계통 노선 위 정거장의
+ * - 정거장 해석(ST-33): 자료 역명을 정규화(공백·끝 "역"·괄호 부역명·"(출발)/(도착)" 제거)해 후보 운행 노선의 철도 노선 위 정거장의
  *   역 그룹 이름·정거장 이름·별칭(alias·former·sub·source_raw — 역 그룹·정거장 둘 다)과 맞춘다. 한 이름에 정거장이 여럿이면
  *   앞뒤 정차역과 같은 노선을 고른다. 못 맞추면 NULL(보고서에 원문·건수·비슷한 이름).
- * - 계통 배정(ST-15): 계통 대응표(service_source_route — 자료 종류·코드 → 후보 계통 여럿)에서 해석된 정차역이 계통 노선에
- *   가장 많은 쪽. 대응이 없으면 계통 없이 전체 노선으로 정거장만 해석한다.
- * - 열차번호대(train_number_range): 번호 접두·끝 숫자가 범위 안인 가장 좁은 번호대 — 주 계통(ST-23)·등급·방향(홀짝 규칙).
+ * - 운행 노선 배정(ST-15): 운행 노선 대응표(service_source_route — 자료 종류·코드 → 후보 운행 노선 여럿)에서 해석된 정차역이 운행 노선의 철도 노선에
+ *   가장 많은 쪽. 대응이 없으면 운행 노선 없이 전체 노선으로 정거장만 해석한다.
+ * - 열차번호대(train_number_range): 번호 접두·끝 숫자가 범위 안인 가장 좁은 번호대 — 주 운행 노선(ST-23)·등급·방향(홀짝 규칙).
  */
 import type { Queryable } from '@k-raildex/domain';
 import { baseKey } from '../timetable/names';
@@ -44,7 +44,7 @@ export interface TrainNetwork {
   stationNames: Map<string, string>;
   lineNames: Map<string, string>;
   services: Map<string, TService>;
-  /** `${dataset_key}|${source_code}` → 후보 계통(ord 순) */
+  /** `${dataset_key}|${source_code}` → 후보 운행 노선(ord 순) */
   sourceRoutes: Map<string, string[]>;
   /** 이름 키 → 정거장 id */
   nameIndex: Map<string, Set<string>>;
@@ -277,7 +277,7 @@ export class StopResolver {
   }
 
   /**
-   * 줄임 이름(운행정보 "가락시"·"1동대"·"4이촌" — 앞 숫자·"지하"를 떼고) → 계통 노선 위에서 이름이 그것으로 시작하는 역 그룹이
+   * 줄임 이름(운행정보 "가락시"·"1동대"·"4이촌" — 앞 숫자·"지하"를 떼고) → 운행 노선의 철도 노선 위에서 이름이 그것으로 시작하는 역 그룹이
    * 하나뿐일 때 그 정거장들(기존 kric-train-ops 의 접두 일치 규칙). 보고서에 "접두 일치"로 따로 보인다.
    */
   prefixCandidates(raw: string, lines: Set<string>, cacheKey: string): TLineStation[] {
@@ -364,7 +364,7 @@ export class StopResolver {
       const stns = new Set(cand[i]!.map((x) => x.station_id));
       if (stns.size === 1) {
         const main = cand[i]!.filter((x) => !x.line_role);
-        // 계통 노선 순서, 없으면 노선 id 순
+        // 운행 노선의 철도 노선 순서, 없으면 노선 id 순
         const pick = [...(main.length ? main : cand[i]!)].sort(
           (a, b) => ord(a.line_id) - ord(b.line_id) || a.line_id.localeCompare(b.line_id),
         )[0]!;

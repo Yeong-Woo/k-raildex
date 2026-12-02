@@ -332,7 +332,7 @@ describe('운행정보 세트 만들기', () => {
       direction_label: '나나 방면',
     });
   });
-  it('splits 로 나뉜 권역 밖 계통은 시간표를 만들지 않음', () => {
+  it('splits 로 나뉜 권역 밖 운행 노선은 시간표를 만들지 않음', () => {
     const south = r.jobs.find((j) => j.key === 'S9902/svc-south')!;
     expect(south).toMatchObject({ scope: 'out_of_area', trains: 1 });
     expect(r.sets.some((s) => s.service_id === 'svc-south')).toBe(false);
@@ -363,7 +363,7 @@ describe('공통 도구', () => {
 });
 
 describe('lineStationResolver(2026-11-27)', () => {
-  it('운행 계통 노선 후보가 여럿이면 기지선·연결선 정거장을 빼고 하나면 그것', () => {
+  it('운행 노선의 철도 노선 후보가 여럿이면 기지선·연결선 정거장을 빼고 하나면 그것', () => {
     const lsOf = lineStationResolver(
       [
         { id: 'ls-gyeongbu--bj', line_id: 'line-gyeongbu', station_id: 'stn-bj', line_role: null },
@@ -379,7 +379,7 @@ describe('lineStationResolver(2026-11-27)', () => {
 });
 
 describe('분기역 시간표 정거장 나누기(Q148)', () => {
-  // 가(분기역) — 경부: 나·가·다·라 / 경인: 가·마·바. 계통 노선 = 경부·경인
+  // 가(분기역) — 경부: 나·가·다·라 / 경인: 가·마·바. 운행 노선의 철도 노선 = 경부·경인
   const ls = [
     ['gb', ['na', 'ga', 'da', 'ra']],
     ['gi', ['ga', 'ma', 'ba']],
@@ -421,8 +421,8 @@ describe('분기역 시간표 정거장 나누기(Q148)', () => {
   });
 });
 
-describe('분기역 나누기 — 운행 계통 정차 패턴 우선(Q148)', () => {
-  // 청 — 1호선(L1): 청·제·서 / 경원(GW): 용·왕·청·회·소. 1호선 계통은 소·회·청·제·서·남·용 으로 다닌다(왕십리 쪽 경원선은 안 씀)
+describe('분기역 나누기 — 운행 노선 정차 패턴 우선(Q148)', () => {
+  // 청 — 1호선(L1): 청·제·서 / 경원(GW): 용·왕·청·회·소. 1호선 운행 노선은 소·회·청·제·서·남·용 으로 다닌다(왕십리 쪽 경원선은 안 씀)
   const mk = (line: string, sts: string[]) =>
     sts.map((st, i) => ({
       id: `ls-${line}--${st}`,
@@ -443,7 +443,7 @@ describe('분기역 나누기 — 운행 계통 정차 패턴 우선(Q148)', () 
     stop_patterns: [pattern],
     stop_pattern_ls: [pattern.map(() => 'x')],
   }));
-  it('노선망으로는 경원선(왕십리)이 더 짧아도 계통이 다니는 1호선으로', () => {
+  it('노선망으로는 경원선(왕십리)이 더 짧아도 운행 노선이 다니는 1호선으로', () => {
     const out = split({
       id: 'tt-cheong-s11-weekday-down',
       station_id: 'stn-cheong',

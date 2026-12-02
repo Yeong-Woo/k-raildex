@@ -1,6 +1,6 @@
 /**
  * 열차 단위 시간표 수집기 단위 시험: 4형식 해석(합성 픽스처 test/fixtures/train — make.ts 로 생성),
- * 00:00:00 건너뜀 · 글자 칸 → 메모 · 자정 넘김 · 요일 원문 → 운행일 비트 · 여러 시트 열차 합치기와 주 계통 규칙.
+ * 00:00:00 건너뜀 · 글자 칸 → 메모 · 자정 넘김 · 요일 원문 → 운행일 비트 · 여러 시트 열차 합치기와 주 운행 노선 규칙.
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +30,7 @@ import {
 
 const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'train');
 
-/** 작은 망: 노선 A(가·나·다), 노선 B(다·라), 계통 sa(A)·sb(B)·sab(A+B) */
+/** 작은 망: 노선 A(가·나·다), 노선 B(다·라), 운행 노선 sa(A)·sb(B)·sab(A+B) */
 function net(over: Partial<TrainNetwork> = {}): TrainNetwork {
   const ls = (id: string, line: string, stn: string, seq: number): [string, TLineStation] => [
     id,
@@ -167,14 +167,14 @@ describe('원문 역명 별칭 제안 판단(ST-39)', () => {
     expect(nameScore('없음', '가락시장')).toBe(0);
     expect(rawVariants('미아4').map((v) => v.v)).toEqual(['미아4', '미아']);
   });
-  it('확실한 후보 하나 → 그 정거장, 같은 점수 여럿·후보 없음·계통 없음 → 수기 확인', () => {
+  it('확실한 후보 하나 → 그 정거장, 같은 점수 여럿·후보 없음·운행 노선 없음 → 수기 확인', () => {
     const n = net();
-    // "가락시" — 계통 sa 노선 위 "가락시장"(별칭) 앞부분 → ls-a-ga
+    // "가락시" — 운행 노선 sa 노선 위 "가락시장"(별칭) 앞부분 → ls-a-ga
     const a = decideAlias('가락시', stat(['svc-a']), 'unresolved', n);
     expect(a).toMatchObject({ manual: null, station_id: 'stn-ga', line_station_ids: ['ls-a-ga'] });
-    // 계통 sb 노선(다·라) 위에는 비슷한 이름 없음
+    // 운행 노선 sb 노선(다·라) 위에는 비슷한 이름 없음
     expect(decideAlias('가락시', stat(['svc-b']), 'unresolved', n).manual).toMatch(/비슷한 이름 없음/);
-    expect(decideAlias('가락시', stat([]), 'unresolved', n).manual).toMatch(/계통이 배정되지 않은/);
+    expect(decideAlias('가락시', stat([]), 'unresolved', n).manual).toMatch(/운행 노선이 배정되지 않은/);
     // 같은 점수(앞부분 일치 둘)
     const tie = net({
       nameIndex: new Map([
@@ -280,7 +280,7 @@ describe('KTX 시간표(열차 = 행)', () => {
       [null, 87000],
       [88200, null],
     ]);
-    // 대응표 없음 → 계통 없음, 보고서에 시트 이름
+    // 대응표 없음 → 운행 노선 없음, 보고서에 시트 이름
     expect(t.get('1')!.service_id).toBeNull();
     expect(ed!.diag.assign_fail.get('시험선')?.reason).toBe('대응표 없음');
   });
@@ -304,7 +304,7 @@ describe('일반열차 시간표(열차 = 열)', () => {
     expect(c.notes).toEqual(['시험선 경유']);
   });
 
-  it('여러 시트에 나온 열차 = 운행 하나(정차 합집합·자정 넘김), 주 계통 = 정차역 많은 시트, 나머지 = 경유', async () => {
+  it('여러 시트에 나온 열차 = 운행 하나(정차 합집합·자정 넘김), 주 운행 노선 = 정차역 많은 시트, 나머지 = 경유', async () => {
     const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
     const [ed] = buildTrips(p, net(), {
       format: 'intercity',
@@ -333,7 +333,7 @@ describe('일반열차 시간표(열차 = 열)', () => {
     expect(ed!.trips.find((x) => x.train_no === '1203')).toMatchObject({ train_class_id: 'tc-itx-saemaeul', days: 31 });
   });
 
-  it('주 계통 = 열차번호대가 가리키는 계통(정차역 수보다 먼저)', async () => {
+  it('주 운행 노선 = 열차번호대가 가리키는 운행 노선(정차역 수보다 먼저)', async () => {
     const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
     const [ed] = buildTrips(
       p,
@@ -380,14 +380,14 @@ describe('운행정보 표(행 = 열차 × 정거장)', () => {
       ['나', 86520, 86550, 'ls-a-na'],
       ['다역', 86700, 86700, 'ls-a-da'],
     ]);
-    // 후보 계통 둘(svc-b, svc-a) 중 정차역이 노선에 많은 svc-a
+    // 후보 운행 노선 둘(svc-b, svc-a) 중 정차역이 노선에 많은 svc-a
     expect(t.get('K101')!.service_id).toBe('svc-a');
     expect(t.get('K102')!.days).toBe(160);
     expect(t.get('K103')).toMatchObject({ days: 0, special_days: ['festival'] });
     expect(ed!.diag.unresolved.get('없는역')?.count).toBe(1);
   });
 
-  it('줄임 이름은 계통 노선 위 접두 일치(앞 숫자 제거)로 풀고 따로 센다', () => {
+  it('줄임 이름은 운행 노선의 철도 노선 위 접두 일치(앞 숫자 제거)로 풀고 따로 센다', () => {
     const r = new OpsRowParser();
     r.push(1, ['열차번호', '노선번호', '요일구분', '운행구간정거장', '정거장도착시각', '정거장출발시각']);
     for (const [i, st] of ['1가락시', '나'].entries())

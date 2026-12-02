@@ -133,7 +133,7 @@ describe('시간표 수집기(DB)', () => {
     for (const d of [tagoDir, kricDir]) if (d) rmSync(d, { recursive: true, force: true });
   });
 
-  it('픽스처 운행 계통은 수도권', async () => {
+  it('픽스처 운행 노선은 수도권', async () => {
     const r = await q<{ areas: string[] }>(`SELECT areas FROM v_service_area WHERE service_id = 'svc-fx-one'`);
     expect(r[0]!.areas).toContain('capital');
   });

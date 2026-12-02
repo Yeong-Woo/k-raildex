@@ -102,7 +102,7 @@ export function useGeoJsonLayer(
     }
     // layers 는 상수로 넘긴다(의존성에서 뺌)
   }, [map, sourceId, data]);
-  // 지도를 여러 화면이 함께 쓰므로(역·시설·노선 편집) 이 훅을 쓴 화면이 사라지면 소스·레이어도 뺀다
+  // 지도를 여러 화면이 함께 쓰므로(역·시설·철도 노선 편집) 이 훅을 쓴 화면이 사라지면 소스·레이어도 뺀다
   useEffect(() => {
     if (!map) return;
     return () => {

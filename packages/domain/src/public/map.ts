@@ -217,7 +217,7 @@ export async function publicMapTimeline(db: Queryable, stageMin: Code<'planStage
   };
 }
 
-/** 운행 계통 선형(mv_service_geometry, docs/03-data-model.md 6-2절). 없는 계통이면 null */
+/** 운행 노선 선형(mv_service_geometry, docs/03-data-model.md 6-2절). 없는 운행 노선이면 null */
 export async function publicMapService(db: Queryable, id: string) {
   const svc = await db.query<{ id: string }>(`SELECT id FROM service WHERE id = $1 AND deleted_at IS NULL`, [id]);
   if (!svc.rows[0]) return null;

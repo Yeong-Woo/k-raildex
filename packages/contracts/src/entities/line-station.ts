@@ -1,5 +1,5 @@
 /**
- * 정거장 line_station (docs/03-data-model.md 4-6절) — 물리 계층: 한 노선·한 운영기관의 정거장. 역 그룹(station)에 속한다. 내부 id(ls-), REC 없음(META 만).
+ * 정거장 line_station (docs/03-data-model.md 4-6절) — 물리 계층: 한 철도 노선·한 운영기관의 정거장. 역 그룹(station)에 속한다. 내부 id(ls-), REC 없음(META 만).
  * 출처는 노선의 출처를 따르므로 sources 는 선택(노선과 다른 출처가 필요할 때만). 좌표 출처는 field geom.
  * 위치·주소·OSM 대응(0072, 4-6-1절): geom 유무 = coord_source 유무, coord_basis 는 derived 일 때만,
  * coord_same_as_id(같은 역 그룹의 다른 정거장 — V-H23)를 쓰면 자기 좌표 없음.

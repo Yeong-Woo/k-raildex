@@ -2,10 +2,10 @@
 /**
  * 지도·미래 지도(docs/06 3절 FR-WEB-020~028, 4-1절 시안): 왼쪽 패널(좁은 화면은 아래 시트) + 지도 + 지도 아래 연도 띠 + 계획 정보 창.
  * - 현재/미래 전환, 연도(올해 ~ 가장 늦은 개통 예정 + "목표 미정"), URL `?at=2030|future&stage=`, 해시 `#line= #station= #plan= #service=`
- * - 운행 계통(FR-WEB-029): 패널에서 고르거나 노선 정보 창의 "지나는 운행 계통"에서 고르면 계통이 다니는 구간 전체를 강조
+ * - 운행 노선(FR-WEB-029): 패널에서 고르거나 노선 정보 창의 "지나는 운행 노선"에서 고르면 운행 노선이 다니는 구간 전체를 강조
  * - ←/→ 키·‹ › 단추·연도 막대로 연도 이동(끌기 대체 수단)
  * - 데이터는 web Route Handler(/api/map/*)만 부른다(FR-WEB-002). 연도·단계별 응답을 메모리에 둔다(연도 전환 < 300ms)
- * - 지도 아래(패널) 목록: 선택 연도에 생기는·사라지는 노선·역(지도 대체 정보, FR-WEB-026)
+ * - 지도 아래(패널) 목록: 선택 연도에 생기는·사라지는 철도 노선·역(지도 대체 정보, FR-WEB-026)
  * MapLibre 는 map-canvas 를 next/dynamic(ssr:false)으로 이 페이지에서만 받는다.
  */
 import dynamic from 'next/dynamic';
@@ -51,7 +51,7 @@ const MapCanvas = dynamic(() => import('./map-canvas'), {
   loading: () => <div className="fmap-canvas fmap-loading">지도를 불러오는 중…</div>,
 });
 
-/** 지도 "운행 계통" 고르기용(서버가 공개 API 목록에서 줄여 넘김) */
+/** 지도 "운행 노선" 고르기용(서버가 공개 API 목록에서 줄여 넘김) */
 export interface MapService {
   id: string;
   name_ko: string;
@@ -177,7 +177,7 @@ export function FutureMap({
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [plan, setPlan] = useState<PlanSummary | null | 'loading'>(null);
-  // 운행 계통 선형(#service=)
+  // 운행 노선 선형(#service=)
   const [serviceFc, setServiceFc] = useState<FC | null | 'loading'>(null);
   const [view, setView] = useState<MapView & { seq: number }>({ ...VIEWS.capital, seq: 0 });
   // 아래 시트(좁은 화면)는 접고 시작한다 — 처음 값은 CSS 가 정하게 두어(sheet-open 없음) 그린 뒤 접히며 생기는 밀림(CLS)이 없다
@@ -282,7 +282,7 @@ export function FutureMap({
     };
   }, [hash.plan]);
 
-  // 운행 계통 선형(#service=)
+  // 운행 노선 선형(#service=)
   useEffect(() => {
     if (!hash.service) {
       setServiceFc(null);
@@ -436,7 +436,7 @@ export function FutureMap({
           {services.length ? (
             <section className="fp-sec">
               <h2 className="fp-h">
-                <label htmlFor="fmap-service">운행 계통</label>
+                <label htmlFor="fmap-service">운행 노선</label>
               </h2>
               <select
                 id="fmap-service"
@@ -456,8 +456,8 @@ export function FutureMap({
                 ))}
               </select>
               <p className="fp-hint">
-                고른 계통이 다니는 구간 전체를 강조합니다(여러 노선에 걸친 구간 포함). 노선을 누르면 그 노선을 지나는
-                계통도 고를 수 있습니다.
+                고른 운행 노선이 다니는 구간 전체를 강조합니다(여러 노선에 걸친 구간 포함). 노선을 누르면 그 노선을
+                지나는 운행 노선도 고를 수 있습니다.
               </p>
             </section>
           ) : null}
@@ -757,7 +757,7 @@ function DiffList({ diff, onShow }: { diff: MapDiff; onShow: (h: MapHash) => voi
       {sec('사라지는 노선(대체·폐지)', diff.removedLines, 'removed')}
       {sec('새로 생기는 역', diff.addedStations, 'added')}
       {sec('사라지는 역(폐역 예정)', diff.removedStations, 'removed')}
-      {none ? <p className="fp-hint">앞 칸과 비교해 바뀌는 노선·역이 없습니다.</p> : null}
+      {none ? <p className="fp-hint">앞 칸과 비교해 바뀌는 철도 노선·역이 없습니다.</p> : null}
     </div>
   );
 }
@@ -821,7 +821,7 @@ function InfoCard({
                 {String(p.props.name_ko)}
               </button>
               <span className="muted">
-                {p.kind === 'station' ? '역' : p.kind === 'depot' ? '차량기지' : p.props.plan_id ? '계획' : '노선'}
+                {p.kind === 'station' ? '역' : p.kind === 'depot' ? '차량기지' : p.props.plan_id ? '계획' : '철도 노선'}
               </span>
             </li>
           ))}
@@ -835,12 +835,12 @@ function InfoCard({
       serviceFc && serviceFc !== 'loading' && serviceFc.features.some((f) => f.properties.status !== 'operating');
     body = (
       <>
-        <p className="eyebrow">운행 계통</p>
+        <p className="eyebrow">운행 노선</p>
         <h2 className="info-title">
           <i
             className="dot"
             style={{
-              // 계통 색, 없으면 대표 노선 색(API 계산, Q127 A)
+              // 운행 노선 색, 없으면 대표 노선 색(API 계산, Q127 A)
               background:
                 (serviceFc && serviceFc !== 'loading'
                   ? (serviceFc.features[0]?.properties.color as string | null)
@@ -868,7 +868,7 @@ function InfoCard({
           href={`/services/${encodeURIComponent(hash.service)}/`}
           style={{ width: '100%', justifyContent: 'center' }}
         >
-          운행 계통 상세 보기
+          운행 노선 상세 보기
         </a>
       </>
     );
@@ -937,7 +937,7 @@ function InfoCard({
   } else if (hash.line) {
     body = (
       <>
-        <p className="eyebrow">노선</p>
+        <p className="eyebrow">철도 노선</p>
         <h2 className="info-title">{line ? String(line.name_ko) : hash.line}</h2>
         {line ? (
           <p className="fp-hint">
@@ -1022,7 +1022,7 @@ function InfoCard({
   );
 }
 
-/** 노선 정보 창: 이 노선을 지나는 운행 계통 — 누르면 계통 전체 구간 강조 */
+/** 노선 정보 창: 이 노선을 지나는 운행 노선 — 누르면 운행 노선 전체 구간 강조 */
 function LineServices({
   lineId,
   services,
@@ -1036,7 +1036,7 @@ function LineServices({
   if (!list.length) return null;
   return (
     <>
-      <h3 className="fp-sub">지나는 운행 계통 {list.length}</h3>
+      <h3 className="fp-sub">지나는 운행 노선 {list.length}</h3>
       <ul className="fp-list">
         {list.map((s) => (
           <li key={s.id}>

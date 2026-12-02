@@ -193,12 +193,12 @@ export function buildTagoSets(
       }
       let serviceId = map?.service_id ?? null;
       if (serviceId && !ctx.hasService(serviceId)) {
-        issues.add('시간표 운행 계통 없음(service_id 비움)', `${id}: ${serviceId}`);
+        issues.add('시간표 운행 노선 없음(service_id 비움)', `${id}: ${serviceId}`);
         serviceId = null;
       }
       const lsId = ctx.lineStationOf(stationId, serviceId);
       if (lsId) stats.line_station_resolved++;
-      else issues.add('시간표 정거장 미해석', `${id} (${serviceId ?? '운행 계통 없음'})`);
+      else issues.add('시간표 정거장 미해석', `${id} (${serviceId ?? '운행 노선 없음'})`);
       byId.set(id, {
         _tago: tago,
         id,
@@ -219,7 +219,7 @@ export function buildTagoSets(
     out.push({ tago_id: tago, station_id: stationId, routes: [...routesSeen].sort() });
   }
   for (const [r, n] of unmapped)
-    issues.add('subwayRouteId 에 대응하는 운행 계통 매핑 없음(route_services)', `${r} (${n}묶음)`);
+    issues.add('subwayRouteId 에 대응하는 운행 노선 매핑 없음(route_services)', `${r} (${n}묶음)`);
   const sets = [...byId.values()]
     .map(({ _tago, ...s }) => {
       void _tago;

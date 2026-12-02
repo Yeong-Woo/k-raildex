@@ -617,7 +617,7 @@ test('상세 [지도] 탭: 노선을 강조하고 둘레 역 그룹 목록에서
   await expect(page.getByTestId('entity-focus-map')).toBeVisible();
 });
 
-test('역·시설·노선 편집 [노선]: 고른 노선의 좌표 없는 정거장을 지도에서 찍어 정거장 좌표로 저장한다', async ({
+test('역·시설·철도 노선 편집 [노선]: 고른 노선의 좌표 없는 정거장을 지도에서 찍어 정거장 좌표로 저장한다', async ({
   page,
 }) => {
   const api = process.env.E2E_API_URL;

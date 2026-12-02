@@ -26,14 +26,14 @@ sh tools/xlsx-reconcile/db_extract.sh <작업>                     # db_ls.tsv �
 
 ## 3. 대응(정거장 찾기)
 
-`reconcile_lib.StopIndex.pick(name, number=, key=, hint=)` — 자료 키(`kric_station_std`·`korail_metro_station`) → 이름(운영기관으로 좁힘) → 운영 중 본선 → 역번호 → 4자리 코드 → 운행 계통 이름 힌트 순. **후보가 하나일 때만** 정거장 단위로 쓴다. 애매하면 보고서에 남긴다.
+`reconcile_lib.StopIndex.pick(name, number=, key=, hint=)` — 자료 키(`kric_station_std`·`korail_metro_station`) → 이름(운영기관으로 좁힘) → 운영 중 본선 → 역번호 → 4자리 코드 → 운행 노선 이름 힌트 순. **후보가 하나일 때만** 정거장 단위로 쓴다. 애매하면 보고서에 남긴다.
 
 ## 4. 비교·반영 규칙
 
 1. **빈 칸·없는 항목만 채운다.** 도감 값과 다르면 바꾸지 않고 `docs/review/notes.md` 에 보고(필요하면 라운드 질문).
 2. 같은 항목을 주는 자료가 둘 이상이면 **같은 값일 때만** 넣는다(외국어 표기 A·D).
 3. 이름이 바뀐 역(자료 이름 ≠ 도감 이름)은 이름에 딸린 값(외국어 표기·부역명)을 넣지 않는다.
-4. 뜻이 섞인 칸은 쓰지 않는다(신설일자 = 역사 신축·전철 개통·영업 개시가 섞임, 광역전철 구간 연장·개통일 ≠ 물리 노선).
+4. 뜻이 섞인 칸은 쓰지 않는다(신설일자 = 역사 신축·전철 개통·영업 개시가 섞임, 광역전철 구간 연장·개통일 ≠ 철도 노선).
 5. 새 자료는 먼저 **출처**(`source`, 계열 `group_id`)로 등록하고 모든 값에 `source_id`. 라이선스를 모르면 `unknown` + 메모.
 6. 다음 대조를 위해 자료의 행 키를 외부 코드로 남긴다(예 `korail_metro_station` = `1007@I4101`). 새 코드 체계는 `packages/db/src/seed.ts` `EXTERNAL_SYSTEMS`(역할 `role` 포함).
 7. 쓰기는 관리 API 변경 묶음(`POST changesets` → `approve`)만 — 도메인 적용기 검증을 거친다. 배열 칸(`names`·`external_refs`·`sources`)은 통째로 바뀌므로 읽은 기존 항목을 함께 보낸다(`names_of`·`refs_of`).

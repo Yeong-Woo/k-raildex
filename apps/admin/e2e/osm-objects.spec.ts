@@ -1,5 +1,5 @@
 /**
- * [OSM 수집] → [OSM 객체](FR-ADM-068): 역·노선 목록 → 행 클릭 → 세부(태그·대응·구성 선로)와 지도.
+ * [OSM 수집] → [OSM 객체](FR-ADM-068): 역·철도 노선 목록 → 행 클릭 → 세부(태그·대응·구성 선로)와 지도.
  * 전역 준비는 OSM 이 없으므로 작은 OSM 객체·relation 을 E2E DB 의 osm 스키마에 직접 넣는다(자체 데이터는 건드리지 않음).
  */
 import { createRequire } from 'node:module';
@@ -134,7 +134,7 @@ test('OSM 객체: 역 목록 → 세부·지도, 노선 → 구성 선로', asyn
   await page.screenshot({ path: 'node_modules/.e2e-results/osm-objects-proposed.png' });
 });
 
-test('역·시설·노선 편집: 고른 역 그룹의 OSM 대응 표식·거리, OSM 객체 점 팝업·켜고 끄기', async ({ page }) => {
+test('역·시설·철도 노선 편집: 고른 역 그룹의 OSM 대응 표식·거리, OSM 객체 점 팝업·켜고 끄기', async ({ page }) => {
   await page.goto('/map?tab=edit&station=stn-fx-a');
   await expect(page.getByTestId('map-selected-station')).toContainText('가');
   await expect(page.getByTestId('edit-osm-toggle')).toBeChecked();

@@ -1,12 +1,12 @@
 /**
- * 지도 "운행 계통" 강조(FR-WEB-029)용 계통 선형 중계 → 공개 API `/v1/public/map/services/{id}.geojson`.
+ * 지도 "운행 노선" 강조(FR-WEB-029)용 운행 노선 선형 중계 → 공개 API `/v1/public/map/services/{id}.geojson`.
  * 브라우저는 API 에 닿지 않는다(FR-WEB-002). ETag·Cache-Control 은 그대로 넘긴다.
  */
 import { API_BASE, apiHeaders } from '@/lib/api-base';
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  if (!/^[a-z0-9_-]{1,120}$/i.test(id)) return new Response('잘못된 운행 계통 id', { status: 400 });
+  if (!/^[a-z0-9_-]{1,120}$/i.test(id)) return new Response('잘못된 운행 노선 id', { status: 400 });
   const inm = req.headers.get('if-none-match');
   let res: Response;
   try {

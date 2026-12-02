@@ -97,7 +97,7 @@ describe('정거장 ↔ OSM 역(osm.v_line_station_feature, 0072) · 역 그룹 
     expect(await rows(`SELECT ref FROM osm.v_station_feature WHERE station_id = 'stn-fx-a'`)).toEqual([]);
   });
 
-  it('노선 relation 정차 구성원·노선 선로 위 정차 위치(이름 없는 것도 150m 안)·역 묶음(0072)', async () => {
+  it('노선 relation 정차 구성원·철도 노선 선로 위 정차 위치(이름 없는 것도 150m 안)·역 묶음(0072)', async () => {
     // 나(127.05, 37.48): 시험 1호선 OSM 선로 + relation 정차 구성원 n11, 선로 옆 이름 없는 정차 위치 n12, 역 묶음 r13
     await db.query(`INSERT INTO osm.way (id, tags, is_construction, geom) VALUES
       (951, '{"railway":"subway","name":"시험 1호선"}', false, ST_GeomFromText('LINESTRING(127.049 37.4795, 127.051 37.4805)', 4326))`);
@@ -235,7 +235,7 @@ describe('착공 전 노선 OSM 대응(0058 → LG-5 노선 단위)', () => {
     expect(
       (await rows(`SELECT way_id::int FROM osm.v_line_way WHERE line_id = 'line-fx-expand'`)).map((r) => r.way_id),
     ).toEqual([902]);
-    // 착공 전 노선의 OSM 선형(공사 중 포함) → 노선·계획 선형 품질 osm_construction
+    // 착공 전 노선의 OSM 선형(공사 중 포함) → 철도 노선·계획 선형 품질 osm_construction
     expect(await rows(`SELECT quality FROM v_line_shape WHERE line_id = 'line-fx-expand'`)).toEqual([
       { quality: 'osm_construction' },
     ]);

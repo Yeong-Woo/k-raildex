@@ -1,4 +1,4 @@
-/** 통합 검색(P1): 역·노선·운행 계통·계획·용어. 초성·역번호·별칭은 공개 API(mv_search)가 맡는다. GET 폼이라 JS 없이 동작 */
+/** 통합 검색(P1): 역·철도 노선·운행 노선·계획·용어. 초성·역번호·별칭은 공개 API(mv_search)가 맡는다. GET 폼이라 JS 없이 동작 */
 import type { Metadata } from 'next';
 import { codeLabel } from '@k-raildex/contracts';
 import { LinkTabs } from '@/components/tabs';
@@ -15,8 +15,8 @@ type T = (typeof TYPES)[number];
 const TYPE_LABEL: Record<T, string> = {
   all: '전체',
   station: '역',
-  line: '노선',
-  service: '운행 계통',
+  line: '철도 노선',
+  service: '운행 노선',
   plan: '계획',
   glossary_term: '용어',
 };
@@ -24,7 +24,11 @@ const TYPE_LABEL: Record<T, string> = {
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const q = (firstParam((await searchParams).q) ?? '').trim();
   return {
-    ...pageMeta(q ? `"${q}" 검색` : '검색', '역·노선·운행 계통·계획·용어 통합 검색(초성·역번호·별칭).', '/search/'),
+    ...pageMeta(
+      q ? `"${q}" 검색` : '검색',
+      '역·철도 노선·운행 노선·계획·용어 통합 검색(초성·역번호·별칭).',
+      '/search/',
+    ),
     robots: { index: false, follow: true },
   };
 }
@@ -42,7 +46,8 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
       <div className="page-head">
         <h1>검색</h1>
         <p className="lead">
-          역 이름·노선·운행 계통·계획·용어를 찾습니다. 초성(예: ㅅㅇㅇ)·역번호·옛 이름·영문 이름으로도 찾을 수 있습니다.
+          역 이름·철도 노선·운행 노선·계획·용어를 찾습니다. 초성(예: ㅅㅇㅇ)·역번호·옛 이름·영문 이름으로도 찾을 수
+          있습니다.
         </p>
       </div>
       <form className="bigsearch" action={paths.search()} method="get" role="search" style={{ marginLeft: 0 }}>
@@ -119,8 +124,8 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
         </>
       ) : (
         <p className="muted" style={{ marginTop: 'var(--kr-space-4)' }}>
-          검색어를 입력하세요. <a href={paths.lines()}>노선</a> · <a href={paths.stations()}>역</a> ·{' '}
-          <a href={paths.services()}>운행 계통</a> 목록에서 둘러볼 수도 있습니다.
+          검색어를 입력하세요. <a href={paths.lines()}>철도 노선</a> · <a href={paths.stations()}>역</a> ·{' '}
+          <a href={paths.services()}>운행 노선</a> 목록에서 둘러볼 수도 있습니다.
         </p>
       )}
     </div>

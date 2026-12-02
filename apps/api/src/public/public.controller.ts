@@ -162,7 +162,7 @@ export class PublicController {
     return this.cache.serve(req, rep, () => publicAreas(this.db));
   }
 
-  // ---------------------------------------------------------------- 노선·역·운행 계통
+  // ---------------------------------------------------------------- 철도 노선·역·운행 노선
 
   @Get('lines')
   async lines(@Req() req: Req_, @Res() rep: Rep, @Query() q: Q) {
@@ -374,7 +374,7 @@ export class PublicController {
     return this.cache.serve(req, rep, () => publicMapPlans(this.db, query), { kind: 'map', contentType: GEOJSON });
   }
 
-  /** 운행 계통 선형(지도 강조, FR-WEB-029) */
+  /** 운행 노선 선형(지도 강조, FR-WEB-029) */
   @Get('map/services/:id.geojson')
   async mapService(@Req() req: Req_, @Res() rep: Rep, @Param('id') id: string) {
     return this.cache.serve(req, rep, () => publicMapService(this.db, id), { id, kind: 'mv', contentType: GEOJSON });

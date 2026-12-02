@@ -83,7 +83,7 @@ test('위성 비교: 키가 없으면 안내', async ({ page }) => {
   await expect(page.getByTestId('satellite-placeholder')).toBeVisible();
 });
 
-test('지도 편집·노선 편집: 목록에서 고르기 — 노선명 병기, 검수 필요/정상 태그 필터', async ({ page }) => {
+test('지도 편집·철도 노선 편집: 목록에서 고르기 — 노선명 병기, 검수 필요/정상 태그 필터', async ({ page }) => {
   await page.goto('/map?tab=edit');
   const list = page.getByTestId('review-list-station');
   const row = list.getByTestId('review-row').filter({ hasText: 'stn-fx-e' });

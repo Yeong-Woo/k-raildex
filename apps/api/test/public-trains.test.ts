@@ -1,5 +1,5 @@
 /**
- * 열차 단위 시간표의 공개 읽기 모델(0075~0077, ST-1~ST-36): 계통 상세 운행구간·열차 엔드포인트·역 그룹 시간표(trips ↔ legacy_sets).
+ * 열차 단위 시간표의 공개 읽기 모델(0075~0077, ST-1~ST-36): 운행 노선 상세 운행구간·열차 엔드포인트·역 그룹 시간표(trips ↔ legacy_sets).
  * 픽스처 노선: 시험 1호선 가(a)–나(b)–다(c), 시험 2호선 가(a)–마(e). 데이터 판 둘(옛·현재)과 열차 운행은 SQL 로(기계적 데이터 경로).
  */
 import {
@@ -199,7 +199,7 @@ beforeAll(async () => {
 });
 afterAll(async () => t?.close());
 
-describe('계통 상세: 판·운행구간·경유 열차', () => {
+describe('운행 노선 상세: 판·운행구간·경유 열차', () => {
   it('운행구간을 방향별로 묶고 이름을 만든다(도시철도는 열차 목록 없음)', async () => {
     const s = await ok('/v1/public/services/svc-fx-one', publicServiceDetailSchema);
     expect(s.timetable_editions.map((e) => [e.id, e.valid_basis, e.operator.id])).toEqual([
@@ -237,7 +237,7 @@ describe('계통 상세: 판·운행구간·경유 열차', () => {
     expect(s.sources.some((x) => x.source_id === SRC)).toBe(true);
   });
 
-  it('간선 계통은 운행구간마다 열차번호 목록, 경로 노선', async () => {
+  it('간선 운행 노선은 운행구간마다 열차번호 목록, 경로 노선', async () => {
     const s = await ok('/v1/public/services/svc-fx-axis', publicServiceDetailSchema);
     expect(s.routes).toHaveLength(1);
     expect(s.routes[0]).toMatchObject({

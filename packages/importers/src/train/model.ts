@@ -20,7 +20,7 @@ export interface RawStop {
 export interface RawPiece {
   train_no: string;
   days_raw: string;
-  /** 계통 대응표의 source_code: 시트 이름 · 노선번호 · 호선 */
+  /** 운행 노선 대응표의 source_code: 시트 이름 · 노선번호 · 호선 */
   route_code: string;
   route_label?: string | null;
   direction: TripDirection | null;

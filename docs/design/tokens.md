@@ -121,7 +121,7 @@
 - `apps/admin/src/styles.css` 는 `tokens.css` → `tailwind.css` → `base.css` 를 가져오기만 한다(임시 토큰 삭제).
 - 기존 Tailwind 색 이름은 별칭으로 유지: `bg`→`--kr-bg`, `bg-elevated`→`surface`, `muted`→`surface-muted`, `primary`/`primary-fg`→`accent`/`accent-fg`, `ring`→`focus`. 새 코드는 `surface`·`accent`·`*-soft` 이름을 쓴다.
 - 바뀐 것: 포커스 고리가 파랑 → **주황 3px**(기존 공개 사이트와 같음), `warn` 글자색이 AA 를 넘도록 어두워짐, 위험 버튼 글자 `text-danger-fg`(다크에서 흰 글자 대비 부족 해결), `Badge` 색조가 `*-soft` 바탕.
-- 확인: `pnpm -F @k-raildex/admin build`·`e2e`(20건) 통과, 대시보드·노선 목록·계획·역 편집 화면을 라이트/다크로 찍어 대비 확인(2026-11-21).
+- 확인: `pnpm -F @k-raildex/admin build`·`e2e`(20건) 통과, 대시보드·철도 노선 목록·계획·역 편집 화면을 라이트/다크로 찍어 대비 확인(2026-11-21).
 
 ## 6. 시안
 

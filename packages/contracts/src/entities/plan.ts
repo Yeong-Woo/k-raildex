@@ -1,5 +1,5 @@
 /**
- * 계획 사업 plan (docs/03-data-model.md 4-11절) + 반영 내역·단계 이력·기대 일정·노선·역·지역·관계·선형·감시 키워드.
+ * 계획 사업 plan (docs/03-data-model.md 4-11절) + 반영 내역·단계 이력·기대 일정·철도 노선·역·지역·관계·선형·감시 키워드.
  */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';

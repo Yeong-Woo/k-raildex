@@ -1,9 +1,9 @@
 /**
  * 공개 읽기 모델 — 열차 단위 시간표(0075·0076, docs/03-data-model.md 4-17-1절, ST-1~ST-36).
- * - 계통 상세: 오늘 유효한 판·운행구간(v_service_route)·경유 열차
+ * - 운행 노선 상세: 오늘 유효한 판·운행구간(v_service_route)·경유 열차
  * - 열차(운영기관 + 열차번호, ST-14·ST-36): 현재 판 운행(정차·경로·번호대) + 다른 판 요약 + 메모·관계
  * - 역 시간표(ST-21): 정거장마다 현재 판 열차 자료가 있으면 열차 단위로 계산, 없으면 옛 역별 시간표 세트
- * 계통 방향·운행구간·경로·판 유효 여부는 DB 뷰(v_train_trip·v_service_route·mv_trip_path·v_timetable_edition_current)로 읽는다.
+ * 운행 노선 방향·운행구간·경로·판 유효 여부는 DB 뷰(v_train_trip·v_service_route·mv_trip_path·v_timetable_edition_current)로 읽는다.
  */
 import {
   codeLabel,
@@ -62,9 +62,9 @@ async function editionsById(db: Queryable, ids: readonly string[]): Promise<Map<
   return new Map(rows.map((r) => [r.j.id, r.j]));
 }
 
-// ------------------------------------------------------------------ 계통 상세
+// ------------------------------------------------------------------ 운행 노선 상세
 
-/** 운행구간의 열차 목록을 싣는 계통: 간선(고속·일반·관광)이고 운행구간·열차가 적을 때 */
+/** 운행구간의 열차 목록을 싣는 운행 노선: 간선(고속·일반·관광)이고 운행구간·열차가 적을 때 */
 const TRAIN_LIST_KINDS = new Set(['high_speed', 'intercity', 'tourist']);
 const TRAIN_LIST_MAX_ROUTES = 120;
 const TRAIN_LIST_MAX_TRIPS = 2000;
@@ -376,7 +376,7 @@ export interface StationTripTimetable {
 }
 
 /**
- * 역 그룹의 정거장별 열차 단위 발차(현재 판, 정거장·계통·계통 방향·요일 구분 평일/토요일/일요일·공휴일 — 0077 비트).
+ * 역 그룹의 정거장별 열차 단위 발차(현재 판, 정거장·운행 노선·운행 노선 방향·요일 구분 평일/토요일/일요일·공휴일 — 0077 비트).
  * 발차 = 서는 정거장 중 그 열차의 마지막 정차가 아닌 곳(종착 도착은 빼고), 시각 = 출발(없으면 도착).
  */
 export async function stationTripTimetable(db: Queryable, stationId: string): Promise<StationTripTimetable> {

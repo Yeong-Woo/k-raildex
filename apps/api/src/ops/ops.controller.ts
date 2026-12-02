@@ -147,7 +147,7 @@ export class OpsController {
     return osmRunChanges(this.dbs.db, n, q.kind || null);
   }
 
-  /** OSM 객체 둘러보기(역·노선·시설, 읽기 전용): q·kind·match(matched·unmatched)·state(노선만)·limit(≤200)·offset */
+  /** OSM 객체 둘러보기(역·철도 노선·시설, 읽기 전용): q·kind·match(matched·unmatched)·state(노선만)·limit(≤200)·offset */
   @Get('osm/objects/:category')
   @RequireScope('admin:read')
   async osmObjects(@Param('category') category: string, @Query() query: Q) {
@@ -163,7 +163,7 @@ export class OpsController {
     return osmLinkCandidates(this.dbs.db, z.enum(OSM_OBJECT_CATEGORIES).parse(category), ref, q);
   }
 
-  /** OSM 객체 하나: 태그·대응 개체·노선 구성 선로 + 지도 GeoJSON(ODbL) */
+  /** OSM 객체 하나: 태그·대응 개체·철도 노선 구성 선로 + 지도 GeoJSON(ODbL) */
   @Get('osm/objects/:category/:ref')
   @RequireScope('admin:read')
   async osmObject(@Param('category') category: string, @Param('ref') ref: string) {

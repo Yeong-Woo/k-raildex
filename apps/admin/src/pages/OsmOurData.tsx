@@ -1,7 +1,7 @@
 /**
  * [OSM 객체] → "우리 데이터"(2026-12-01 사용자 지시): OSM 쪽이 아니라 우리 개체 목록을 OSM 연결 상태로 거른다.
  * 역·시설 = 정거장(0072 — 좌표·OSM 대응은 정거장에)·시설 — 연결 없음·멀리(가장 가까운 대응 300m 넘음)·연결됨(목록 API osm 필터).
- * 노선(노선·선로 묶음·계획 선로) = 노선 — OSM 선형 있음·공사 중 OSM 만·자체 선형만·선형 없음(목록 API geometry 필터).
+ * 노선(철도 노선·선로 묶음·계획 선로) = 노선 — OSM 선형 있음·공사 중 OSM 만·자체 선형만·선형 없음(목록 API geometry 필터).
  * 줄을 누르면 그 개체의 [OSM] 탭(정거장·시설) 또는 노선 상세로 간다. 읽기만 — 연결은 그 개체에서 고친다.
  */
 import { useState } from 'react';
@@ -86,7 +86,7 @@ export function OsmOurData({ cat }: { cat: Category }) {
             </button>
           ))
         ) : (
-          <span className="font-semibold">노선</span>
+          <span className="font-semibold">철도 노선</span>
         )}
         <Select
           className="w-52"
@@ -138,7 +138,7 @@ export function OsmOurData({ cat }: { cat: Category }) {
               <tr>
                 <th className="px-3 py-1.5 font-normal">이름</th>
                 <th className="px-2 py-1.5 font-normal">
-                  {t === 'line_station' ? '노선' : t === 'line' ? '상태' : '종류'}
+                  {t === 'line_station' ? '철도 노선' : t === 'line' ? '상태' : '종류'}
                 </th>
                 <th className="px-2 py-1.5 font-normal">OSM</th>
               </tr>

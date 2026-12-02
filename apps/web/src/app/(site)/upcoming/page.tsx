@@ -1,5 +1,5 @@
 /**
- * 개통 예정(P2 `/upcoming/`): 미개통 계획(기대 일정 순, 공식·보도 근거만 — Q94) + 공사 중·계획 노선·역. 권역 필터는 링크(`?area=`).
+ * 개통 예정(P2 `/upcoming/`): 미개통 계획(기대 일정 순, 공식·보도 근거만 — Q94) + 공사 중·계획 철도 노선·역. 권역 필터는 링크(`?area=`).
  * 목표 미정은 맨 뒤. 기존 절 앵커 `#h-lines`·`#h-stations`·`#h-plans` 유지.
  */
 import type { Metadata } from 'next';
@@ -14,7 +14,7 @@ import { paths, pickParam, withQuery } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '개통 예정',
-  '개통을 앞둔 철도 계획·노선·역 — 공식 발표·보도로 확인한 개통 예정 순. 목표 미정은 따로.',
+  '개통을 앞둔 철도 계획·철도 노선·역 — 공식 발표·보도로 확인한 개통 예정 순. 목표 미정은 따로.',
   '/upcoming/',
 );
 
@@ -51,8 +51,8 @@ export default async function UpcomingPage({ searchParams }: { searchParams: SP 
       <div className="page-head">
         <h1>개통 예정</h1>
         <p className="lead">
-          아직 개통하지 않은 계획 사업과 공사 중·계획 노선·역을 개통 예정 순으로 봅니다. 개통 예정은 공식 발표·보도로
-          확인한 것만 싣고(추정 없음) 발표 시점 기준이라 바뀔 수 있습니다. 연도별로는{' '}
+          아직 개통하지 않은 계획 사업과 공사 중·계획 철도 노선·역을 개통 예정 순으로 봅니다. 개통 예정은 공식
+          발표·보도로 확인한 것만 싣고(추정 없음) 발표 시점 기준이라 바뀔 수 있습니다. 연도별로는{' '}
           <a href={paths.futureMap()}>미래 지도</a>.
         </p>
       </div>
@@ -104,7 +104,7 @@ export default async function UpcomingPage({ searchParams }: { searchParams: SP 
 
       <section className="section" aria-labelledby="h-lines">
         <div className="section-head">
-          <h2 id="h-lines">노선</h2>
+          <h2 id="h-lines">철도 노선</h2>
           <span className="muted num">{fmtNum(lines.length)}</span>
         </div>
         <EntityTable items={lines} kind="line" planNames={planNames} />
@@ -146,7 +146,7 @@ function EntityTable({
       <table className="data cardify">
         <thead>
           <tr>
-            <th scope="col">{kind === 'line' ? '노선' : '역'}</th>
+            <th scope="col">{kind === 'line' ? '철도 노선' : '역'}</th>
             <th scope="col">상태</th>
             <th scope="col">개통 예정</th>
             <th scope="col">관련 계획</th>

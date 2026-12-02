@@ -1,5 +1,5 @@
 /**
- * 시간표 수집기가 쓰는 망 정보(역 이름·별칭·상태, 정거장, 운행 계통의 노선·정차 패턴·권역, 외부 코드).
+ * 시간표 수집기가 쓰는 망 정보(역 이름·별칭·상태, 정거장, 운행 노선의 철도 노선·정차 패턴·권역, 외부 코드).
  * DB 에서 읽거나(loadNetworkContext) 이관 도구처럼 다른 원천에서 같은 모양으로 만든다.
  */
 import type { Queryable } from '@k-raildex/domain';
@@ -122,7 +122,7 @@ export async function loadNetworkContext(db: Queryable): Promise<NetworkContext>
   return { stations, lineStations: ls.rows, services, tagoToStation, rafisRefs };
 }
 
-/** 세트의 정거장: 운행 계통 노선 ∩ 역의 정거장이 하나일 때만(Q72 A) */
+/** 세트의 정거장: 운행 노선의 철도 노선 ∩ 역의 정거장이 하나일 때만(Q72 A) */
 export function lineStationResolver(
   lineStations: Iterable<Pick<NetLineStation, 'id' | 'line_id' | 'station_id' | 'line_role'>>,
   serviceLines: (serviceId: string) => string[] | undefined,
@@ -146,10 +146,10 @@ export function lineStationResolver(
 
 /**
  * 분기역 시간표를 정거장별로 나눈다(round-07 Q148, 2026-11-27 사용자 결정 "시간표 데이터는 정거장에 붙이고 UI 는 탭으로 구분").
- * 세트의 정거장을 정하지 못했고(운행 계통 노선에 그 역의 정거장이 둘 이상) 행마다 행선지 역(id, 없으면 이름)이 있으면, 행마다
+ * 세트의 정거장을 정하지 못했고(운행 노선의 철도 노선에 그 역의 정거장이 둘 이상) 행마다 행선지 역(id, 없으면 이름)이 있으면, 행마다
  * "이 역을 떠나 이 역을 다시 지나지 않고 행선지까지 가는 가장 짧은 길(구간 수)의 첫 구간이 어느 노선인가"로 고른다
- * (예: 1호선 계통 구로 — 인천행 = 경인선, 천안·소요산행 = 경부선; 청량리 — 서울역 쪽 = 1호선, 소요산 쪽 = 경원선).
- * 길은 먼저 그 운행 계통의 정차 패턴(이웃 정차역)으로 찾고(계통이 쓰지 않는 선로로 질러가지 않게), 없으면 운영·휴업 노선망
+ * (예: 1호선 운행 노선 구로 — 인천행 = 경인선, 천안·소요산행 = 경부선; 청량리 — 서울역 쪽 = 1호선, 소요산 쪽 = 경원선).
+ * 길은 먼저 그 운행 노선의 정차 패턴(이웃 정차역)으로 찾고(운행 노선이 쓰지 않는 선로로 질러가지 않게), 없으면 운영·휴업 노선망
  * (이웃 정거장, seq 순)으로 찾는다. 그래도 못 정한 행은 정차 패턴이 그 역에서 쓰는 정거장이 하나뿐이면 그것으로 둔다.
  * 행이 모두 한 정거장이면 세트에 그 정거장을 적고, 여럿이면 정거장마다 세트를 나눈다(id = 원래 id + "--" + 노선 id 꼬리).
  * 정하지 못한 행(행선지 없음·길이 같음)은 정거장 없는 원래 id 세트에 남는다(품질 V-S14).
@@ -233,7 +233,7 @@ export function lineStationSplitter(
     if (!cache.has(key)) cache.set(key, bfs(adj, from, lineNeighbors.get(lineId)?.get(from) ?? [], dest));
     return cache.get(key)!;
   };
-  /** 운행 계통 정차 패턴 그래프(계통마다 한 번) */
+  /** 운행 노선 정차 패턴 그래프(운행 노선마다 한 번) */
   const svcGraph = new Map<string, Map<string, Set<string>>>();
   const graphOf = (serviceId: string): Map<string, Set<string>> => {
     let g = svcGraph.get(serviceId);

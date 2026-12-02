@@ -22,7 +22,7 @@ interface ListItem {
   version: number;
   updated_at: string;
   deleted_at: string | null;
-  /** 한눈에 보기 열(2026-11-29, 역 그룹·정거장·노선·운행 계통·시설·계획 — ListInfo.tsx) */
+  /** 한눈에 보기 열(2026-11-29, 역 그룹·정거장·철도 노선·운행 노선·시설·계획 — ListInfo.tsx) */
   info?: Record<string, unknown>;
 }
 

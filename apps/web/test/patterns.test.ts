@@ -19,7 +19,7 @@ describe('stopMatrix', () => {
 });
 
 describe('serviceHoursAt', () => {
-  it('이 운행 계통 것만, 평균 배차 = 운행 시간 / (편수 - 1)', () => {
+  it('이 운행 노선 것만, 평균 배차 = 운행 시간 / (편수 - 1)', () => {
     const base = { day_type: 'weekday', direction: 'up', direction_label: null, day_note: null, data_as_of: null };
     const h = serviceHoursAt('stn-a', 'A', 'svc-1', [
       { ...base, service_id: 'svc-1', first_minute: 330, last_minute: 1410, count: 109 },

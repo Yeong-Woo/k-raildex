@@ -58,13 +58,13 @@ describe('lineShortLabel', () => {
 });
 
 describe('분류 축', () => {
-  it('운행 계통 열차/전철', () => {
+  it('운행 노선 열차/전철', () => {
     expect(serviceGroupOf('high_speed')).toBe('train');
     expect(serviceGroupOf('tourist')).toBe('train');
     expect(serviceGroupOf('wide_area')).toBe('metro');
     expect(serviceGroupOf('metro')).toBe('metro');
   });
-  it('역 구분은 정차 계통 우선, 없으면 노선 분류', () => {
+  it('역 구분은 정차 운행 노선 우선, 없으면 노선 분류', () => {
     expect(stopClassesOf(['metro', 'high_speed'], ['urban'])).toEqual(['high_speed', 'metro']);
     expect(stopClassesOf([], ['conventional'])).toEqual(['intercity']);
     expect(stopClassesOf(['tourist'], [])).toEqual(['intercity']);

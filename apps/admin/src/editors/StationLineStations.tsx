@@ -39,7 +39,7 @@ export function StationLineStations({ stationId, derived }: { stationId: string;
           <dd>{fz(derived.opened)}</dd>
           <dt className="text-fg-muted">폐지</dt>
           <dd>{fz(derived.closed)}</dd>
-          <dt className="text-fg-muted">노선 수</dt>
+          <dt className="text-fg-muted">철도 노선 수</dt>
           <dd>{String(derived.line_count ?? '-')}</dd>
         </dl>
       </Card>

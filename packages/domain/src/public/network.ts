@@ -1,5 +1,5 @@
 /**
- * 공개 읽기 모델 — 노선·역·운행 계통·시간표(docs/04-api.md 5절, docs/06-public-web.md 2절).
+ * 공개 읽기 모델 — 철도 노선·역·운행 노선·시간표(docs/04-api.md 5절, docs/06-public-web.md 2절).
  * 역 상태·권역·검수 상속 등 파생 값은 DB 뷰(v_station_status·v_*_area·v_station_review·v_unopened_target)로 읽는다.
  */
 import {
@@ -379,7 +379,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
   };
 }
 
-// ------------------------------------------------------------------ 운행 계통
+// ------------------------------------------------------------------ 운행 노선
 
 const SERVICE_COLS = `sv.id, sv.name_ko, sv.name_en, sv.name_full, sv.kind, sv.status, sv.color,
   (SELECT json_build_object('id', c.id, 'name_ko', c.name_ko) FROM train_class c WHERE c.id = sv.train_class_id AND c.deleted_at IS NULL) AS train_class,

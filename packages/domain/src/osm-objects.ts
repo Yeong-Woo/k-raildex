@@ -1,11 +1,11 @@
 /**
- * 관리 앱 [OSM 수집] → [OSM 객체](2026-11-30 사용자 지시 — "역·노선·시설별로 객체 목록과 세부 정보, 클릭하면 지도에서 어떻게 보이는지"):
- * osm 스키마에 받아 둔 OSM 객체를 분류별로 둘러본다. 읽기 전용 — 대응을 고치는 것은 각 개체의 [OSM] 탭·노선 OSM 대응에서 한다.
+ * 관리 앱 [OSM 수집] → [OSM 객체](2026-11-30 사용자 지시 — "역·철도 노선·시설별로 객체 목록과 세부 정보, 클릭하면 지도에서 어떻게 보이는지"):
+ * osm 스키마에 받아 둔 OSM 객체를 분류별로 둘러본다. 읽기 전용 — 대응을 고치는 것은 각 개체의 [OSM] 탭·철도 노선 OSM 대응에서 한다.
  * - 역: osm.feature 중 역 종류(station·halt·tram_stop·station_construction·station_proposed·station_disused)
  * - 시설: osm.feature 의 나머지(rail_area·yard·signal_box·other)
- * - 노선: osm.relation(route=train·subway·light_rail·tracks) — 구성 선로(way)·연결된 노선·계획 사업(지정 relation 또는 선로 공유)
+ * - 노선: osm.relation(route=train·subway·light_rail·tracks) — 구성 선로(way)·연결된 철도 노선·계획 사업(지정 relation 또는 선로 공유)
  * - 계획 선로: OSM 계획 선로(railway=proposed, osm.is_proposed_way — 대부분 relation 밖)를 이름별로 묶은 것 —
- *   연결된 노선(osm.v_line_way · 계획 선로는 착공 전 노선의 osm.v_line_proposed_way: 지정 relation·선로 이름·선로 id·노선 이름 자동, LG-5)
+ *   연결된 노선(osm.v_line_way · 계획 선로는 착공 전 노선의 osm.v_line_proposed_way: 지정 relation·선로 이름·선로 id·철도 노선 이름 자동, LG-5)
  * OSM(ODbL) 모양은 응답에서 표시용으로만 내보내고 자체 테이블에 쓰지 않는다(C-5).
  */
 import type { Queryable } from './db';
@@ -67,7 +67,7 @@ export interface OsmObjectMatch {
   name_ko: string;
   source: string;
   distance_m: number | null;
-  /** 노선·계획: 이 OSM 객체의 선로 중 그 개체에 쓰인 수 */
+  /** 철도 노선·계획: 이 OSM 객체의 선로 중 그 개체에 쓰인 수 */
   ways?: number | null;
   /** 노선 = 상태(status), 계획 = 현재 단계(v_plan_stage), 역 그룹·시설 = 없음 */
   status?: string | null;
@@ -481,7 +481,7 @@ function result(rows: Row[], limit: number, offset: number, kinds: { kind: strin
   };
 }
 
-/** OSM 객체 하나의 세부 정보(태그·대응·노선 구성 선로) + 지도 GeoJSON */
+/** OSM 객체 하나의 세부 정보(태그·대응·철도 노선 구성 선로) + 지도 GeoJSON */
 export async function osmObject(db: Queryable, category: OsmObjectCategory, ref: string): Promise<OsmObjectDetail> {
   if (!(OSM_OBJECT_CATEGORIES as readonly string[]).includes(category))
     throw badQuery(`category 는 ${OSM_OBJECT_CATEGORIES.join('·')}`);
@@ -701,7 +701,7 @@ const WAY_ROLE: Record<OsmObjectMember['state'], string> = {
 // ---------------------------------------------------------------------------
 // 연결 후보(2026-11-30 사용자 지시 — OSM 객체 쪽에서 우리 개체와 잇기). 쓰기는 관리 앱이 개체 PATCH { osm_map } 로 한다
 // (도메인 적용기·변경 이력). 여기는 추천만: 역·시설 = 객체 둘레(5km) 이름 같은 것 먼저 → 가까운 순,
-// 노선·계획 사업 = 이름 유사도(pg_trgm, 별칭 포함) 순. q 가 있으면 이름 검색(역·시설은 거리순).
+// 철도 노선·계획 사업 = 이름 유사도(pg_trgm, 별칭 포함) 순. q 가 있으면 이름 검색(역·시설은 거리순).
 // ---------------------------------------------------------------------------
 
 export type OsmLinkTargetType = 'line_station' | 'facility' | 'line' | 'plan';
@@ -710,12 +710,12 @@ export interface OsmLinkCandidate {
   type: OsmLinkTargetType;
   id: string;
   name_ko: string;
-  /** 정거장: 노선·시·도 · 시설: 종류·시·도 · 노선: 상태 · 계획: 현재 단계 */
+  /** 정거장: 철도 노선·시·도 · 시설: 종류·시·도 · 노선: 상태 · 계획: 현재 단계 */
   sublabel: string | null;
   status: string | null;
   /** 역·시설: OSM 객체와의 거리(m), 좌표 없으면 null */
   distance_m: number | null;
-  /** 역·시설: 이름이 같음(정규화) · 노선·계획: 이름 유사도 0~1 */
+  /** 역·시설: 이름이 같음(정규화) · 철도 노선·계획: 이름 유사도 0~1 */
   name_match: boolean;
   score: number | null;
   /** 이미 이 OSM 객체와 연결됨 */
@@ -757,7 +757,7 @@ export async function osmLinkCandidates(
   type R = Omit<OsmLinkCandidate, 'linked' | 'type'>;
   let rows: R[];
   if (type === 'line_station') {
-    // 0072: 정거장 — 위치(자기·빌린 좌표)로 거리, 이름은 표시 이름(역 그룹 이름·정거장 이름·별칭으로 찾음), 부제 = 노선·시·도
+    // 0072: 정거장 — 위치(자기·빌린 좌표)로 거리, 이름은 표시 이름(역 그룹 이름·정거장 이름·별칭으로 찾음), 부제 = 철도 노선·시·도
     const [lng, lat] = detail.item.point ?? [null, null];
     ({ rows } = await db.query<R>(
       `WITH o AS (SELECT ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326) AS geom)

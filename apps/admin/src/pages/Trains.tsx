@@ -1,5 +1,5 @@
 /**
- * 열차 탭(ST-37) — 목록: 열차 운행을 운영기관 + 열차번호로 묶는다. 판(기본 = 오늘 유효한 판)·운영기관·계통·등급·열차번호·문제 거르기.
+ * 열차 탭(ST-37) — 목록: 열차 운행을 운영기관 + 열차번호로 묶는다. 판(기본 = 오늘 유효한 판)·운영기관·운행 노선·등급·열차번호·문제 거르기.
  * 운행·정차는 기계적 데이터(읽기 전용). 문제 표시는 품질 규칙 X-trip-* 와 같은 조건.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +26,7 @@ const STATE_LABEL = { current: '현재', past: '지난 판', future: '다음 판
 export const PROBLEM_LABELS: Record<NonNullable<TrainsSearch['problem']>, string> = {
   any: '문제 있음(전부)',
   unresolved_stop: '미해석 정차',
-  no_service: '계통 미배정',
+  no_service: '운행 노선 미배정',
   no_number_range: '열차번호대 없음',
   coupling: '중련 후보',
 };
@@ -48,7 +48,7 @@ export function ProblemBadges({ p }: { p: AdminTrainProblems }) {
   return (
     <span className="inline-flex flex-wrap gap-1">
       {p.unresolved_stops ? <Badge tone="danger">미해석 {p.unresolved_stops}</Badge> : null}
-      {p.no_service ? <Badge tone="danger">계통 없음</Badge> : null}
+      {p.no_service ? <Badge tone="danger">운행 노선 없음</Badge> : null}
       {p.no_number_range ? <Badge tone="warn">번호대 없음</Badge> : null}
       {p.coupling_with.length ? <Badge tone="info">중련 후보 {p.coupling_with.join('·')}</Badge> : null}
     </span>
@@ -101,7 +101,7 @@ export function Trains() {
           />
         </label>
         <label className="flex w-56 flex-col gap-1">
-          <span className="text-xs text-fg-muted">계통(주·경유)</span>
+          <span className="text-xs text-fg-muted">운행 노선(주·경유)</span>
           <RefInput
             target="service"
             value={search.service_id ?? null}
@@ -155,7 +155,7 @@ export function Trains() {
                   <tr>
                     <th className="px-3 py-2">열차번호</th>
                     <th className="px-3 py-2">운영기관</th>
-                    <th className="px-3 py-2">계통</th>
+                    <th className="px-3 py-2">운행 노선</th>
                     <th className="px-3 py-2">등급 · 차량 형식</th>
                     <th className="px-3 py-2">운행일 · 기점→종점 · 첫 출발 · 정차</th>
                     <th className="px-3 py-2">문제</th>

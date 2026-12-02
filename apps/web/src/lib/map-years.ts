@@ -3,7 +3,7 @@
  * - URL: `?at=2030`(연도) | `?at=future`(목표 미정까지 전부) | 없음(현재), `&stage=feasibility|all`(기본 = 기본계획 이상)
  * - 연도 범위: 올해 ~ 가장 늦은 개통 예정 연도 + "목표 미정" 칸
  * - 해시 `#line= #station= #plan=` 강조
- * - 선택 연도에 생기는·사라지는 노선·역 목록(지도 대체 정보, FR-WEB-026) = 앞 칸과의 차이
+ * - 선택 연도에 생기는·사라지는 철도 노선·역 목록(지도 대체 정보, FR-WEB-026) = 앞 칸과의 차이
  */
 import { formatFuzzy, isCode } from '@k-raildex/contracts';
 
@@ -93,7 +93,7 @@ export interface MapHash {
   line?: string;
   station?: string;
   plan?: string;
-  /** 운행 계통 강조(FR-WEB-029) */
+  /** 운행 노선 강조(FR-WEB-029) */
   service?: string;
   /** 시설(차량기지, 0035) */
   facility?: string;
@@ -119,7 +119,7 @@ export function hashString(h: MapHash): string {
     .join('&');
 }
 
-// ------------------------------------------------------------------ 생기는·사라지는 노선·역
+// ------------------------------------------------------------------ 생기는·사라지는 철도 노선·역
 
 export interface LineFeatureProps {
   feature_id: string;
@@ -154,7 +154,7 @@ export interface MapDiff {
   removedStations: DiffItem[];
 }
 
-/** 같은 물리 노선은 계획 선(plan:…)과 노선 선(line:…)이 같은 것으로 본다 */
+/** 같은 철도 노선은 계획 선(plan:…)과 노선 선(line:…)이 같은 것으로 본다 */
 export function lineKey(p: LineFeatureProps): string {
   return p.line_id ? `line:${p.line_id}` : p.plan_id ? `plan:${p.plan_id}` : p.feature_id;
 }

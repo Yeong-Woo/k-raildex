@@ -121,7 +121,7 @@ export interface BasemapHost {
   getStyle(): { layers: { id: string }[] };
 }
 
-/** 배경 소스·층만 바꾼다(그 위 노선·역 층은 그대로). paint = 배경 층 paint(흐리게 등) */
+/** 배경 소스·층만 바꾼다(그 위 철도 노선·역 층은 그대로). paint = 배경 층 paint(흐리게 등) */
 export function swapBasemap(
   map: BasemapHost,
   id: BasemapId,

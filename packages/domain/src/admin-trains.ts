@@ -1,10 +1,10 @@
 /**
  * 관리 읽기 모델 — 열차 탭(ST-37)·역 그룹 시간표 탭(ST-38), docs/05-admin-app.md 6-2절·docs/04-api.md 4-5절.
  * - 열차 = 운영기관 + 열차번호 키(ST-14). 운행·정차는 기계적 데이터라 읽기만 한다(Q98 A).
- * - 문제 표시는 품질 규칙 X-trip-*(quality.ts)과 같은 조건: 미해석 정차 · 계통 미배정 · 열차번호대 없음(v_trip_number_range) ·
+ * - 문제 표시는 품질 규칙 X-trip-*(quality.ts)과 같은 조건: 미해석 정차 · 운행 노선 미배정 · 열차번호대 없음(v_trip_number_range) ·
  *   중련 후보(v_trip_coupling_candidate — 열차 관계로 이미 기록한 쌍은 뺀다).
  * - 미해석 정차의 원문 역명은 정거장 별칭 source_raw 제안(draft, ST-33·ST-39)으로 — 즉시 반영하지 않는다.
- * - 역 그룹 시간표: 판을 골라 정거장 × 계통 × 계통 방향 × 요일 구분 발차, 옛 역별 시간표 세트(ST-21)와 대조.
+ * - 역 그룹 시간표: 판을 골라 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분 발차, 옛 역별 시간표 세트(ST-21)와 대조.
  */
 import {
   codes,
@@ -199,7 +199,7 @@ export interface AdminTrainListQuery {
   /** 판 id · 'current'(기본) · 'all' */
   edition?: string;
   operator_id?: string;
-  /** 주 계통 또는 경유 계통 */
+  /** 주 운행 노선 또는 경유 운행 노선 */
   service_id?: string;
   train_class_id?: string;
   /** 열차번호 검색(부분 일치) */
@@ -428,7 +428,7 @@ async function stopOf(db: Queryable, tripId: string, seq: number) {
 }
 
 /**
- * 미해석 정차의 정거장 후보: 그 운행의 주·경유 계통 노선(service_line)과 이미 해석된 정차의 노선 위 정거장, 이름 유사순(pg_trgm
+ * 미해석 정차의 정거장 후보: 그 운행의 주·경유 운행 노선의 철도 노선(service_line)과 이미 해석된 정차의 노선 위 정거장, 이름 유사순(pg_trgm
  * + 앞부분 일치 — 줄임 역명). q 가 있으면 노선 제한 없이 이름으로 찾는다.
  */
 export async function adminStopCandidates(
@@ -553,7 +553,7 @@ const overlap = (a: number[], b: number[]) => a.length - multisetDiff(a, b).leng
 
 /**
  * 새(열차 단위) ↔ 옛(역별 세트) 대조: 정거장 · 요일 구분마다 방향 코드가 같은 것끼리 먼저 짝짓고, 남은 것은 발차 분이 가장 많이
- * 겹치는 짝(옛 자료의 방향 표기가 계통 방향과 다를 때), 그래도 남으면 따로(new_only·legacy_only).
+ * 겹치는 짝(옛 자료의 방향 표기가 운행 노선 방향과 다를 때), 그래도 남으면 따로(new_only·legacy_only).
  */
 export function compareTimetables(
   groups: readonly Pick<AdminDepartureGroup, 'line_station_id' | 'direction' | 'day_type' | 'departures'>[],
@@ -641,7 +641,7 @@ export function compareTimetables(
 }
 
 /**
- * 역 그룹 시간표(관리, 읽기 전용): 판 선택(기본 = 오늘 유효한 판 전부) · 정거장 × 계통 × 계통 방향 × 요일 구분 발차 +
+ * 역 그룹 시간표(관리, 읽기 전용): 판 선택(기본 = 오늘 유효한 판 전부) · 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분 발차 +
  * 옛 역별 시간표 세트와 대조. 발차 = 서는 정거장 중 그 열차의 마지막 정차가 아닌 곳(공개 역 시간표와 같은 규칙), 시각 = 출발(없으면 도착).
  */
 export async function adminStationTimetable(

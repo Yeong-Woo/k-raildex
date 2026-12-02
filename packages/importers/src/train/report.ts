@@ -1,6 +1,6 @@
 /**
  * 미리 보기 보고서(ST-34): 판 하나를 트랜잭션 안에서 넣은 뒤 뷰를 읽어 마크다운으로.
- * 열차 운행 수(계통·등급·요일 원문별) · 미해석 역명(건수·비슷한 이름) · 계통 배정 실패 · 운행구간(v_service_route) ·
+ * 열차 운행 수(운행 노선·등급·요일 원문별) · 미해석 역명(건수·비슷한 이름) · 운행 노선 배정 실패 · 운행구간(v_service_route) ·
  * 운행 경로(mv_trip_path) · 중련 후보(v_trip_coupling_candidate) · 옛 역별 시간표 대조(ST-21).
  */
 import { serviceRouteName } from '@k-raildex/contracts';
@@ -10,7 +10,7 @@ import { secToHhmm, type TrainFormat } from './model';
 import type { StopResolver, TrainNetwork } from './network';
 import type { EditionInput, TrainWriteStats } from './writer';
 
-/** 옛 역별 시간표 대조에 쓰는 계통 종류(같은 성격의 옛 세트만 비교) */
+/** 옛 역별 시간표 대조에 쓰는 운행 노선 종류(같은 성격의 옛 세트만 비교) */
 const OLD_KINDS: Record<TrainFormat, string[]> = {
   ktx: ['high_speed'],
   intercity: ['intercity'],
@@ -69,9 +69,9 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
   md.push(
     '## 1. 열차 운행 수',
     '',
-    '### 계통별',
+    '### 운행 노선별',
     '',
-    '| 주 계통 | 열차 | 경유 계통으로 실린 열차 |',
+    '| 주 운행 노선 | 열차 | 경유 운행 노선으로 실린 열차 |',
     '|---|---:|---:|',
   );
   const viaCount = new Map<string, number>();
@@ -153,7 +153,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
   };
   nameTable('미해석 역명', diag.unresolved, true);
   nameTable('모호(같은 이름 역 그룹 여럿, 앞뒤 노선으로도 못 고름)', diag.ambiguous, true);
-  nameTable('계통 노선 밖에서 찾은 정거장(전체 노선으로 해석)', diag.off_service, false);
+  nameTable('운행 노선의 철도 노선 밖에서 찾은 정거장(전체 노선으로 해석)', diag.off_service, false);
   if (diag.prefix.size) {
     const rows = [...diag.prefix.entries()].sort((a, b) => b[1].count - a[1].count);
     md.push(
@@ -168,10 +168,10 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     );
   }
 
-  // 3) 계통 배정
-  md.push('## 3. 계통 배정(대응표 service_source_route)', '');
+  // 3) 운행 노선 배정
+  md.push('## 3. 운행 노선 배정(대응표 service_source_route)', '');
   if (diag.assign_ok.size) {
-    md.push('| 자료 코드 | 배정 계통(조각 수) |', '|---|---|');
+    md.push('| 자료 코드 | 배정 운행 노선(조각 수) |', '|---|---|');
     for (const [k, m] of [...diag.assign_ok].sort())
       md.push(`| ${esc(k)} | ${[...m].map(([s, n]) => `${esc(svcName(s))} ${n}`).join(', ')} |`);
     md.push('');
@@ -210,7 +210,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     );
     routeRows = total.rows[0]?.n ?? 0;
     md.push(`운행구간 ${routeRows}개(열차 수 상위 ${r.rows.length}).`, '');
-    md.push('| 계통 | 방향 | 기점 → 종점 | 이름 | 유형 | 경로 키 | 열차 | 평일·토·휴일 | 첫차~막차 | 경유 |');
+    md.push('| 운행 노선 | 방향 | 기점 → 종점 | 이름 | 유형 | 경로 키 | 열차 | 평일·토·휴일 | 첫차~막차 | 경유 |');
     md.push('|---|---|---|---|---|---|---:|---|---|---|');
     for (const x2 of r.rows) {
       const name = serviceRouteName({
@@ -228,7 +228,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
         `| ${esc(x2.service_name)} | ${x2.direction} | ${esc(x2.origin_name)} → ${esc(x2.dest_name)} | ${esc(name)} | ${x2.run_type} | ${esc(String(x2.path_key).replace(/line-/g, ''))}${x2.is_major_path ? '' : ' (기본 경로 아님)'} | ${x2.trip_count} | ${days} | ${secToHhmm(x2.first_sec as number)}~${secToHhmm(x2.last_sec as number)} | ${esc(x2.via_name ?? '')} |`,
       );
     }
-  } else md.push('계통이 배정된 열차가 없어 운행구간이 없다(대응표 없음).');
+  } else md.push('운행 노선이 배정된 열차가 없어 운행구간이 없다(대응표 없음).');
   md.push('');
 
   // 5) 운행 경로(정차역 노선 순서, 0078)
@@ -310,7 +310,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
   md.push(
     '## 7. 옛 역별 시간표 대조(ST-21)',
     '',
-    `같은 정거장·방향·요일 종류(평일 = 수요일 비트, 토요일, 휴일 = 일요일·공휴일 비트)에서 옛 timetable_set/entry 행 수와 새 열차 자료 정차 수. 옛 세트는 계통 종류 ${kinds.join('·')} 또는 계통 없음만. 새 자료 방향은 v_train_trip.service_direction(계통 상행 방면 정거장 없으면 자료 방향).`,
+    `같은 정거장·방향·요일 종류(평일 = 수요일 비트, 토요일, 휴일 = 일요일·공휴일 비트)에서 옛 timetable_set/entry 행 수와 새 열차 자료 정차 수. 옛 세트는 운행 노선 종류 ${kinds.join('·')} 또는 운행 노선 없음만. 새 자료 방향은 v_train_trip.service_direction(운행 노선 상행 방면 정거장 없으면 자료 방향).`,
     '',
   );
   if (!withOld.length) md.push('대조할 옛 역별 시간표가 없다(같은 정거장에 옛 세트 없음).', '');

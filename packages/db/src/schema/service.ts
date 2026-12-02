@@ -1,4 +1,4 @@
-// 0007 열차 등급·운행 계통·정차 패턴
+// 0007 열차 등급·운행 노선·정차 패턴
 import { bigint, integer, pgTable, primaryKey, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { entityPk, fuzzy, meta, names, rec } from './columns';
 import { line, lineStation } from './network';

@@ -124,7 +124,7 @@ function RunHeader({ runs }: { runs: RunsResponse | undefined }) {
           onClick={() => {
             if (
               window.confirm(
-                'Overpass(OSM 공개 서버)에서 전국 철도 데이터를 다시 받습니다. 약 10분 걸리고, 끝나면 노선·계획·역 지도가 곧바로 새 데이터로 바뀝니다. 진행할까요?',
+                'Overpass(OSM 공개 서버)에서 전국 철도 데이터를 다시 받습니다. 약 10분 걸리고, 끝나면 철도 노선·계획·역 지도가 곧바로 새 데이터로 바뀝니다. 진행할까요?',
               )
             )
               start.mutate();
@@ -159,7 +159,7 @@ function RunHeader({ runs }: { runs: RunsResponse | undefined }) {
       ) : null}
       <p className="text-xs text-fg-muted">
         받은 데이터는 osm 스키마만 교체합니다(자체 데이터에는 쓰지 않음, ODbL). 실행마다 교체 전·후를 비교한 바뀐 점은
-        [실행·바뀐 점]에, 받아 둔 역·노선·시설 객체는 [OSM 객체]에 있습니다.
+        [실행·바뀐 점]에, 받아 둔 역·철도 노선·시설 객체는 [OSM 객체]에 있습니다.
       </p>
     </Card>
   );

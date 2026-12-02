@@ -1,6 +1,6 @@
 /**
  * 계획 상세(P1, docs/06 2절·4-1절): 12칸 단계 진행 띠 → 기대 일정 상자 → 단계 이력 타임라인(출처 배지) → 상위 계획 반영 내역 →
- * 노선·역 → 관련 계획·환승센터 → 연혁 → 근거 자료 → 출처. 옆 패널 "미래 지도에서 보기"(/map/?at=<연도>#plan=<id>).
+ * 철도 노선·역 → 관련 계획·환승센터 → 연혁 → 근거 자료 → 출처. 옆 패널 "미래 지도에서 보기"(/map/?at=<연도>#plan=<id>).
  */
 import type { Metadata } from 'next';
 import { codeLabel, compareFuzzy, type FuzzyDate } from '@k-raildex/contracts';
@@ -193,7 +193,7 @@ export default async function PlanPage({ params }: { params: Params }) {
           { id: 'expected', label: '기대 일정' },
           { id: 'stages', label: '단계 이력', count: tl.length },
           { id: 'refs', label: '반영 내역', count: refs.length },
-          { id: 'network', label: '노선·역', count: p.lines.length + p.stations.length },
+          { id: 'network', label: '철도 노선·역', count: p.lines.length + p.stations.length },
           ...(p.relations.length || p.transfer_centers.length
             ? [{ id: 'related', label: '관련 계획', count: p.relations.length + p.transfer_centers.length }]
             : []),
@@ -310,7 +310,7 @@ export default async function PlanPage({ params }: { params: Params }) {
             )}
           </Section>
 
-          <Section id="network" title="노선·역" sub={`노선 ${p.lines.length} · 역 ${p.stations.length}`}>
+          <Section id="network" title="철도 노선·역" sub={`노선 ${p.lines.length} · 역 ${p.stations.length}`}>
             {p.lines.length ? (
               <div className="surface">
                 {p.lines.map((l) => (
@@ -457,7 +457,7 @@ export default async function PlanPage({ params }: { params: Params }) {
           </div>
           {p.lines.length ? (
             <div className="panel">
-              <h3>관련 노선</h3>
+              <h3>관련 철도 노선</h3>
               <div className="chips">
                 {p.lines.map((l) => {
                   const ref = lineIndex.get(l.line_id);

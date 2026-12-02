@@ -1,4 +1,4 @@
-/** 열차 등급·운행 계통 변환(WP 3.4, docs/07-migration.md 3-3절) */
+/** 열차 등급·운행 노선 변환(WP 3.4, docs/07-migration.md 3-3절) */
 import type { LineStationCreate, ServiceCreate, TrainClassCreate } from '@k-raildex/contracts';
 import type { LService, LTrainClass } from '../read/types';
 import { aliasNames, fuzzy, nameCols, rec, type MigrationReport } from './common';
@@ -43,16 +43,16 @@ export function transformTrainClass(
 }
 
 /**
- * 정차역 → 정거장(07 문서 3-3): 운행 계통 노선들 중 그 역의 정거장. 하나면 확정,
+ * 정차역 → 정거장(07 문서 3-3): 운행 노선의 철도 노선들 중 그 역의 정거장. 하나면 확정,
  * 여럿이면 패턴 순서상 앞뒤 역과 같은 노선을 우선, 그래도 못 풀면 리포트하고 그 정차역을 뺀다.
- * 뺀 정차역은 `dropped` 에 모아 운행 계통 `extra.dropped_stops` 로 남긴다 → 품질 목록 X-service-dropped-stops(Q105 A).
+ * 뺀 정차역은 `dropped` 에 모아 운행 노선 `extra.dropped_stops` 로 남긴다 → 품질 목록 X-service-dropped-stops(Q105 A).
  */
 export interface DroppedStop {
   pattern: string;
   /** 기존 정차 순서(1부터) */
   seq: number;
   station_id: string;
-  /** not_on_service_lines = 운행 계통 노선에 그 역의 정거장 없음, ambiguous = 후보 여럿, pattern_dropped = 패턴 전체 제외(해석 정차역 2개 미만) */
+  /** not_on_service_lines = 운행 노선의 철도 노선에 그 역의 정거장 없음, ambiguous = 후보 여럿, pattern_dropped = 패턴 전체 제외(해석 정차역 2개 미만) */
   reason: 'not_on_service_lines' | 'ambiguous' | 'pattern_dropped';
   candidates?: string[];
 }

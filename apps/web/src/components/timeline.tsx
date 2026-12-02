@@ -11,7 +11,7 @@ import { codes } from '@k-raildex/contracts';
 
 export const TIMELINE_AREAS = ['all', ...codes.area.values] as const;
 
-/** 권역 필터(기존 `?area=`, round-06 Q130 A). 대상 노선·역·계획·운행 계통의 권역 또는 사건에 적은 권역 */
+/** 권역 필터(기존 `?area=`, round-06 Q130 A). 대상 철도 노선·역·계획·운행 노선의 권역 또는 사건에 적은 권역 */
 export function TimelineAreaTabs({ area, href }: { area: string; href: (area: string) => string }) {
   return (
     <div className="filters">

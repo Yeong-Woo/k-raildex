@@ -12,7 +12,7 @@ import { entityPath, paths } from '@/lib/urls';
 export const metadata: Metadata = {
   ...pageMeta(
     '한국철도도감 — 대한민국 철도의 지금과 앞으로',
-    '대한민국 철도의 노선·역·운행 계통·시간표와 계획 사업(단계·기대 일정·근거 고시)을 출처와 함께 정리한 비상업 공개 자료.',
+    '대한민국 철도의 철도 노선·역·운행 노선·시간표와 계획 사업(단계·기대 일정·근거 고시)을 출처와 함께 정리한 비상업 공개 자료.',
     '/',
   ),
   title: { absolute: '한국철도도감 — 대한민국 철도의 지금과 앞으로' },
@@ -63,7 +63,7 @@ export default async function HomePage() {
             지금과 앞으로
           </h1>
           <p>
-            노선·역·운행 계통·열차와 계획 사업을 <b>출처와 함께</b> 정리합니다.
+            철도 노선·역·운행 노선·열차와 계획 사업을 <b>출처와 함께</b> 정리합니다.
           </p>
           <form className="bigsearch" action={paths.search()} method="get" role="search" aria-label="홈 검색">
             <svg
@@ -101,7 +101,7 @@ export default async function HomePage() {
           <div className="stats" role="list" aria-label="수록 현황">
             <div role="listitem">
               <b>{fmtNum(s.lines.total)}</b>
-              <span>노선</span>
+              <span>철도 노선</span>
             </div>
             <div role="listitem">
               <b>{fmtNum(s.stations.total)}</b>
@@ -109,7 +109,7 @@ export default async function HomePage() {
             </div>
             <div role="listitem">
               <b>{fmtNum(s.services.total)}</b>
-              <span>운행 계통</span>
+              <span>운행 노선</span>
             </div>
             <div role="listitem">
               <b>{fmtNum(s.plans.total)}</b>
@@ -132,8 +132,8 @@ export default async function HomePage() {
           <div className="entries">
             <a className="entry" href={paths.lines()}>
               <span className="n">{fmtNum(s.lines.total)}</span>
-              <b>노선</b>
-              <span>법적 분류·권역별 물리 노선</span>
+              <b>철도 노선</b>
+              <span>법적 분류·권역별 철도 노선</span>
             </a>
             <a className="entry" href={paths.stations()}>
               <span className="n">{fmtNum(s.stations.total)}</span>
@@ -142,7 +142,7 @@ export default async function HomePage() {
             </a>
             <a className="entry" href={paths.services()}>
               <span className="n">{fmtNum(s.services.total)}</span>
-              <b>운행 계통</b>
+              <b>운행 노선</b>
               <span>열차·광역전철 정차 패턴</span>
             </a>
             <a className="entry" href={paths.plans()}>
@@ -304,7 +304,7 @@ export default async function HomePage() {
                     <a href={paths.stationRegion(a.code)}>{a.name_ko}</a>
                   </h3>
                   <p className="muted num" style={{ fontSize: 'var(--kr-text-xs)', margin: '0 0 var(--kr-space-2)' }}>
-                    노선 {fmtNum(a.lines)} · 역 {fmtNum(a.stations)} · 운행 계통 {fmtNum(a.services)} · 계획{' '}
+                    노선 {fmtNum(a.lines)} · 역 {fmtNum(a.stations)} · 운행 노선 {fmtNum(a.services)} · 계획{' '}
                     {fmtNum(a.plans)}
                   </p>
                   <div className="regions">

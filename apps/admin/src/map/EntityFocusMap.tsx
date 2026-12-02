@@ -1,7 +1,7 @@
 /**
- * 개체 지도 강조(2026-11-28 사용자 요청): 역 그룹·정거장·노선·운행 계통·시설 상세의 "지도" 탭.
+ * 개체 지도 강조(2026-11-28 사용자 요청): 역 그룹·정거장·철도 노선·운행 노선·시설 상세의 "지도" 탭.
  * 현재 지도(노선 선형·역 그룹 점·시설 선로)를 옅게 깔고, 개체 자신(primary)은 굵게·강조색 테두리로,
- * 둘레(context — 지나는 노선, 노선의 역 그룹·지선·시설 등)는 노선색으로 그린다. 강조 목록: GET /v1/admin/map/focus/:type/:id.
+ * 둘레(context — 지나는 철도 노선, 노선의 역 그룹·지선·시설 등)는 노선색으로 그린다. 강조 목록: GET /v1/admin/map/focus/:type/:id.
  * 그리기만 한다(OSM 선형·좌표를 저장하지 않음, C-5).
  */
 import { useQuery } from '@tanstack/react-query';
@@ -399,7 +399,7 @@ function FocusList({
   onFly: (kind: 'line' | 'station' | 'facility', id: string) => void;
 }) {
   const groups = [
-    ['line', '노선', set.line_ids],
+    ['line', '철도 노선', set.line_ids],
     ['station', '역 그룹', set.station_ids],
     ['facility', '시설', set.facility_ids],
   ] as const;

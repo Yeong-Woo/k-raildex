@@ -26,7 +26,7 @@ export function Crumbs({ items }: { items: Crumb[] }) {
   );
 }
 
-/** 머리 띠. colors 가 여럿이면 줄무늬(역 = 지나는 노선 색) */
+/** 머리 띠. colors 가 여럿이면 줄무늬(역 = 지나는 철도 노선 색) */
 export function DetailBand({
   colors,
   crumbs,

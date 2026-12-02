@@ -1,6 +1,6 @@
 /**
  * 열차 페이지(ST-10·ST-36 — `/trains/<운영기관>/<열차번호>/`): 현재 판 운행(요일마다 다르면 여럿)의 정차 시각표·운행일·
- * 등급·차량 형식·운행 계통·경로 노선·열차번호대, 열차 메모·관계, 다른 판(개정 이력), 출처. 자료가 없으면 404.
+ * 등급·차량 형식·운행 노선·경로 철도 노선·열차번호대, 열차 메모·관계, 다른 판(개정 이력), 출처. 자료가 없으면 404.
  * 열차번호는 차량번호·편성번호와 다르고, 등급은 차량 형식과 다르다(C-3).
  */
 import type { Metadata } from 'next';
@@ -76,7 +76,7 @@ function TripBlock({ trip, idx }: { trip: Trip; idx: number }) {
               <span className="name-sub">{trip.special_days.map((d) => codeLabel('specialDay', d)).join('·')}</span>
             ) : null}
           </dd>
-          <dt>운행 계통</dt>
+          <dt>운행 노선</dt>
           <dd>
             {trip.service ? <a href={paths.service(trip.service.id)}>{trip.service.name_ko}</a> : '미정'}
             {trip.via_services.length ? (

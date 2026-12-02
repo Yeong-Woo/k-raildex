@@ -1,4 +1,4 @@
-# Round 08 OSM 전국 대조 — 역·시설·노선 누락 후보
+# Round 08 OSM 전국 대조 — 역·시설·철도 노선 누락 후보
 
 - 작성일: 2026-11-28. Overpass 로 대한민국 철도 노드(railway=station·halt·yard·junction·service_station, public_transport=station 중 train·subway·light_rail) 1,588개의 **태그(이름)만** 받아 DB 역 그룹·별칭·시설 이름과 대조했다(좌표는 받지 않음·저장하지 않음, C-5). 노선은 이미 적재한 `osm.relation`(route=tracks·subway·light_rail·train) 중 어느 노선에도 배정되지 않은 것을 뽑았다.
 - OSM 은 사실의 출처가 아니다(ODbL, C-6). 아래는 **찾아볼 후보**이고, 넣을 때는 고시·운영기관 자료로 확인한다.
@@ -32,7 +32,7 @@ DB 에 이름이 없는 OSM 기지: 성북차량분소·안산차량분소(코�
 | 8258701·2205952     | 부산 도시철도 4호선         | line-busan-4 배정 확인                      |
 | 17585166 등         | 인천국제공항 셔틀트레인     | 범위 밖(공항 내부 시설)                     |
 
-- 수도권 전철 1·4·9호선 route=subway relation 다수가 배정 없음 — 이것은 운행 계통 경로라 노선 선형 배정 대상이 아니다(노선은 route=tracks 로 배정).
+- 수도권 전철 1·4·9호선 route=subway relation 다수가 배정 없음 — 이것은 운행 노선 경로라 노선 선형 배정 대상이 아니다(노선은 route=tracks 로 배정).
 
 ## 4. 질문
 

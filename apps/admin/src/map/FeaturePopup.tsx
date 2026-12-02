@@ -1,7 +1,7 @@
 /**
- * 지도 공용 정보 팝업: 역 점·노선(계획) 선을 클릭하면 이름·상태·노선·개통 정보와 편집 링크를 보여 준다.
+ * 지도 공용 정보 팝업: 역 점·철도 노선(계획) 선을 클릭하면 이름·상태·철도 노선·개통 정보와 편집 링크를 보여 준다.
  * 지도 응답의 속성으로 바로 그리고, 자세한 값은 개체 API 로 채운다(React 트리를 팝업 DOM 에 붙임).
- * 고른 노선·계획 선·역은 지도에서 강조하고, 클릭 지점에 노선이 여러 개 겹치면(예: 동탄역 GTX-A·수서평택고속선) 먼저 고르게 한다.
+ * 고른 철도 노선·계획 선·역은 지도에서 강조하고, 클릭 지점에 노선이 여러 개 겹치면(예: 동탄역 GTX-A·수서평택고속선) 먼저 고르게 한다.
  */
 import { useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -115,7 +115,7 @@ function StationBody({ id, props, onPick }: { id: string; props: Record<string, 
             : label('stationKind', props.stop_class)}
         </Row>
       ) : null}
-      <Row k="노선">
+      <Row k="철도 노선">
         {lineIds.length
           ? lineIds.map((l, i) => (
               <span key={l}>
@@ -178,7 +178,7 @@ function LineBody({ id, props }: { id: string; props: Record<string, unknown> })
       <Row k="연장">{d?.length_km != null ? `${d.length_km}km` : null}</Row>
       <Row k="개통">{d?.opened ? formatFuzzy(d.opened) : null}</Row>
       <div className="text-[11px] text-fg-muted">{id}</div>
-      <EditLink type="line" id={id} text="노선 편집" />
+      <EditLink type="line" id={id} text="철도 노선 편집" />
     </>
   );
 }
@@ -202,7 +202,7 @@ function PlanBody({ id, props }: { id: string; props: Record<string, unknown> })
   );
 }
 
-const KIND_LABEL: Record<PopupTarget['kind'], string> = { station: '역 그룹', line: '노선', plan: '계획' };
+const KIND_LABEL: Record<PopupTarget['kind'], string> = { station: '역 그룹', line: '철도 노선', plan: '계획' };
 /** 지도와 같은 색: 노선색 → 없으면 지도 기본색(현재 노선 검정에 가까운 색, 계획 단계 기본색) */
 const swatchOf = (t: PopupTarget) =>
   typeof t.props.color === 'string' && t.props.color
@@ -436,7 +436,7 @@ export function useFeaturePopup(map: MlMap | null, layers: string[], enabled = t
         { layers: present },
       );
       const picked = pickTargets(feats, present);
-      // 노선·계획 선 위의 OSM 객체 점을 누르면 그 점 팝업(OsmFeatureLayer)에 맡긴다
+      // 철도 노선·계획 선 위의 OSM 객체 점을 누르면 그 점 팝업(OsmFeatureLayer)에 맡긴다
       if (picked.length && picked.every((t) => t.kind !== 'station') && hitsOsmFeature(map, clickBox(e.point)))
         open?.popup.remove();
       else if (picked.length) showFeaturePopup(map, qc, [e.lngLat.lng, e.lngLat.lat], picked, present);

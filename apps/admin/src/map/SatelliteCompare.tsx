@@ -1,5 +1,5 @@
 /**
- * 위성 비교(FR-ADM-076, Q68 A): Google Maps(위성) 위에 우리 노선·역·계획 선형을 겹쳐 그린다. 관리 앱 전용.
+ * 위성 비교(FR-ADM-076, Q68 A): Google Maps(위성) 위에 우리 철도 노선·역·계획 선형을 겹쳐 그린다. 관리 앱 전용.
  * 구글에서 얻은 좌표·지명은 저장하지 않는다 — 이 화면에는 쓰기 기능이 없다. 좌표 수정은 [지도 편집]에서.
  * 키(VITE_GOOGLE_MAPS_API_KEY)가 없으면 안내만 보여 준다.
  */
@@ -51,8 +51,8 @@ export function SatelliteCompare() {
             <Satellite className="size-5" /> 위성 비교 — Google Maps 키가 필요합니다
           </div>
           <p className="text-fg-muted">
-            구글 위성 사진 위에 우리 노선·역·계획 선형을 겹쳐 보는 관리 앱 전용 화면입니다(Q68 A). 관리 앱 빌드 환경에{' '}
-            <code>VITE_GOOGLE_MAPS_API_KEY</code>(관리 앱 도메인으로 제한한 키)를 넣으면 켜집니다.
+            구글 위성 사진 위에 우리 철도 노선·역·계획 선형을 겹쳐 보는 관리 앱 전용 화면입니다(Q68 A). 관리 앱 빌드
+            환경에 <code>VITE_GOOGLE_MAPS_API_KEY</code>(관리 앱 도메인으로 제한한 키)를 넣으면 켜집니다.
           </p>
           <ul className="mt-3 list-disc pl-5 text-fg-muted">
             <li>구글에서 얻은 좌표·지명은 저장하지 않습니다.</li>

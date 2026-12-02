@@ -98,7 +98,7 @@ export const publicMapPlansSchema = collection(
     .strict(),
 );
 
-/** 운행 계통 선형(지도 "운행 계통" 강조, FR-WEB-029). 계통이 다니는 구간을 노선 선형에서 자른 파생 값 */
+/** 운행 노선 선형(지도 "운행 노선" 강조, FR-WEB-029). 운행 노선이 다니는 구간을 노선 선형에서 자른 파생 값 */
 export const publicMapServiceSchema = z
   .object({
     type: z.literal('FeatureCollection'),
@@ -111,7 +111,7 @@ export const publicMapServiceSchema = z
             service_id: z.string(),
             name_ko: z.string(),
             kind: z.string(),
-            /** 계통 색, 없으면 대표 노선 색(Q127 A, v_service_color). 둘 다 없으면 null */
+            /** 운행 노선 색, 없으면 대표 노선 색(Q127 A, v_service_color). 둘 다 없으면 null */
             color: z.string().nullable(),
             color_basis: z.enum(['service', 'line']).nullable(),
             /** operating = 정차 구간, under_construction·planned = 운행 예정 노선(정차역 없음) */

@@ -23,7 +23,7 @@ export function StationTable({
           <tr>
             <th scope="col">역</th>
             <th scope="col">역번호</th>
-            <th scope="col">노선</th>
+            <th scope="col">철도 노선</th>
             {showRegion ? <th scope="col">시·도</th> : null}
             <th scope="col">상태</th>
             <th scope="col">구분(정차 열차)</th>
@@ -41,7 +41,7 @@ export function StationTable({
                 <td data-label="역번호" className="num" style={{ fontSize: 'var(--kr-text-xs)' }}>
                   {s.station_codes.join(' · ') || '—'}
                 </td>
-                <td data-label="노선">
+                <td data-label="철도 노선">
                   <span className="chips">
                     {s.line_ids.map((id) => {
                       const l = lineIndex.get(id);

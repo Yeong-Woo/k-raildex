@@ -121,7 +121,7 @@ const EXPLAIN: Record<string, string> = {
     '역 권역: 시·도가 있으면 그 권역 하나, 없으면 소속 노선 권역(v_station_area). 기존은 일부 역(32)에 areas 가 없었다.',
   'station.line_classes': '소속 노선 rail_class 합집합(없으면 conventional) — 정거장 차이를 따라간다.',
   'station.service_kinds':
-    '정차 계통 = 정차 패턴의 정거장, 패턴이 없으면 소속 노선 모든 역(v_station_service). 기존은 정차 패턴의 역 id 로 계산해 운행 계통 노선에 없는 역도 정차로 셌다. 새 정차 패턴은 정거장을 가리키므로, 운행 계통 노선(service_line)에 그 역의 정거장이 없으면 이관 때 정차역에서 뺐다(extra.dropped_stops, reason not_on_service_lines — Soft 목록 X-service-dropped-stops 로 관리 앱에서 보정 대상). 운행 계통 노선을 보태거나 정차역을 다시 넣으면 사라지는 차이(데이터 보정 과제, 코드 차이 아님).',
+    '정차 운행 노선 = 정차 패턴의 정거장, 패턴이 없으면 소속 노선 모든 역(v_station_service). 기존은 정차 패턴의 역 id 로 계산해 운행 노선의 철도 노선에 없는 역도 정차로 셌다. 새 정차 패턴은 정거장을 가리키므로, 운행 노선의 철도 노선(service_line)에 그 역의 정거장이 없으면 이관 때 정차역에서 뺐다(extra.dropped_stops, reason not_on_service_lines — Soft 목록 X-service-dropped-stops 로 관리 앱에서 보정 대상). 운행 노선의 철도 노선을 보태거나 정차역을 다시 넣으면 사라지는 차이(데이터 보정 과제, 코드 차이 아님).',
   'plan.stage':
     '현재 단계 = stage_override ?? 단계 이력 규칙(plan_current_stage). 기존 build-plans.ts 규칙을 이식했고 같은 날 폐기·휴면 정렬(0018)을 고쳤다.',
   'plan.target_open':
@@ -210,7 +210,7 @@ async function main(): Promise<void> {
   }
   counts.push(['정거장', legacy.lineStations.length, lineStationTotal]);
 
-  // 이관 때 뺀 정차역(service.extra.dropped_stops) — 정차 계통 차이의 원인 표시
+  // 이관 때 뺀 정차역(service.extra.dropped_stops) — 정차 운행 노선 차이의 원인 표시
   const dropped = new Map<string, string[]>();
   for (const r of (
     await db.query<{ station_id: string; service: string }>(

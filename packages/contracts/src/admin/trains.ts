@@ -34,7 +34,7 @@ export const adminTimetableEditionSchema = z
   .strict();
 export type AdminTimetableEdition = z.infer<typeof adminTimetableEditionSchema>;
 
-/** 열차 문제(품질 X-trip-* 와 같은 조건): 미해석 정차 수 · 계통 미배정 · 열차번호대 없음 · 중련 후보(상대 열차번호) */
+/** 열차 문제(품질 X-trip-* 와 같은 조건): 미해석 정차 수 · 운행 노선 미배정 · 열차번호대 없음 · 중련 후보(상대 열차번호) */
 export const adminTrainProblemsSchema = z
   .object({
     unresolved_stops: z.number().int(),
@@ -164,7 +164,7 @@ export const adminTrainDetailSchema = z
   .strict();
 export type AdminTrainDetail = z.infer<typeof adminTrainDetailSchema>;
 
-/** 미해석 정차의 정거장 후보(그 운행 계통 노선 위 정거장, 이름 유사순) */
+/** 미해석 정차의 정거장 후보(그 운행 노선의 철도 노선 위 정거장, 이름 유사순) */
 export const adminStopCandidatesSchema = z
   .object({
     trip_id: z.string(),
@@ -206,7 +206,7 @@ export const adminDepartureSchema = z
   .strict();
 export type AdminDeparture = z.infer<typeof adminDepartureSchema>;
 
-/** 열차 단위 발차 묶음: 정거장 × 계통 × 계통 방향 × 요일 구분 */
+/** 열차 단위 발차 묶음: 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분 */
 export const adminDepartureGroupSchema = z
   .object({
     line_station_id: z.string(),

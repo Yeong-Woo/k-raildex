@@ -93,8 +93,8 @@ function TripCard({ trip: t }: { trip: AdminTrainTrip }) {
       <dl className="mb-2 grid grid-cols-1 gap-x-4 gap-y-1 text-xs md:grid-cols-3">
         <Item k="등급">{t.train_class?.name_ko ?? '—'}</Item>
         <Item k="차량 형식">{t.rolling_stock_model?.name_ko ?? '—'}</Item>
-        <Item k="방향(계통 기준)">{codeLabel('direction', t.direction)}</Item>
-        <Item k="주 계통">
+        <Item k="방향(운행 노선 기준)">{codeLabel('direction', t.direction)}</Item>
+        <Item k="주 운행 노선">
           {t.service ? (
             <Link to="/data/$type/$id" params={{ type: 'service', id: t.service.id }} search={{}} className="underline">
               {t.service.name_ko}
@@ -103,7 +103,7 @@ function TripCard({ trip: t }: { trip: AdminTrainTrip }) {
             <span className="text-danger">미배정</span>
           )}
         </Item>
-        <Item k="경유 계통">{t.via_services.map((v) => v.name_ko).join(', ') || '—'}</Item>
+        <Item k="경유 운행 노선">{t.via_services.map((v) => v.name_ko).join(', ') || '—'}</Item>
         <Item k="원문 기점→종점">
           {t.origin_raw ?? '—'} → {t.dest_raw ?? '—'}
         </Item>
@@ -248,8 +248,8 @@ function UnresolvedStop({ tripId, stop }: { tripId: string; stop: AdminTrainStop
       >
         <p className="mb-2 text-xs text-fg-muted">
           고른 정거장에 별칭(종류 원문 이름, 출처 = 판의 출처 {cand.data?.source_id ?? ''})을 더하는 변경 묶음을 draft
-          로 냅니다. 변경 묶음 화면에서 승인해야 반영됩니다. 후보 = 이 열차 계통 노선 위 정거장(이름 유사순) — 없으면
-          이름으로 찾으세요.
+          로 냅니다. 변경 묶음 화면에서 승인해야 반영됩니다. 후보 = 이 열차 운행 노선의 철도 노선 위 정거장(이름 유사순)
+          — 없으면 이름으로 찾으세요.
         </p>
         <form
           className="mb-2 flex gap-2"

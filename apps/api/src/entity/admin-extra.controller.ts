@@ -122,7 +122,7 @@ export class AdminExtraController {
     return { items: await schemaCases(this.svc.db) };
   }
 
-  /** 한 개체에서 계획·노선·정거장·역 그룹·시설·지도 선형·OSM relation 까지 관계 추적 */
+  /** 한 개체에서 계획·철도 노선·정거장·역 그룹·시설·지도 선형·OSM relation 까지 관계 추적 */
   @Get('schema/trace')
   @RequireScope('admin:read')
   async schemaTrace(@Query() query: Q) {
@@ -306,7 +306,7 @@ export class AdminExtraController {
     return { line_id: id, items, total: items.length };
   }
 
-  /** 정거장 순서 표(위키백과 역 목록형): 번호·이름·구분·접속 노선·역간 거리·영업 거리·소재지, 앞뒤 정거장 */
+  /** 정거장 순서 표(위키백과 역 목록형): 번호·이름·구분·접속 철도 노선·역간 거리·영업 거리·소재지, 앞뒤 정거장 */
   @Get('lines/:id/stops')
   @RequireScope('admin:read')
   async lineStops(@Param('id') id: string) {

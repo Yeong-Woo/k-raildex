@@ -15,7 +15,7 @@ export default function NotFound() {
         <label htmlFor="nf-q" className="sr-only">
           검색어
         </label>
-        <input id="nf-q" name="q" type="search" placeholder="역·노선·계획 검색" />
+        <input id="nf-q" name="q" type="search" placeholder="역·철도 노선·계획 검색" />
         <button type="submit" className="btn primary">
           검색
         </button>

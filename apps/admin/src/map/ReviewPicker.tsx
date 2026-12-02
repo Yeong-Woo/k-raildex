@@ -1,6 +1,6 @@
 /**
- * 지도 편집·노선 편집의 고르기 목록(FR-ADM-070): 역·노선 전체를 보여 주고, 품질 규칙에 걸린 개체는 빨간 태그(검수 필요),
- * 걸린 규칙이 없으면 초록 태그(정상). 검색·태그 필터. 역 이름 옆에 지나는 노선 이름을 함께 쓴다.
+ * 지도 편집·철도 노선 편집의 고르기 목록(FR-ADM-070): 역·철도 노선 전체를 보여 주고, 품질 규칙에 걸린 개체는 빨간 태그(검수 필요),
+ * 걸린 규칙이 없으면 초록 태그(정상). 검색·태그 필터. 역 이름 옆에 지나는 철도 노선 이름을 함께 쓴다.
  * 계획 선형 편집(type plan)도 같은 목록: 현재 단계·표시 선형 품질·이어진 노선, 선형 없음/개략만 필터.
  * 규칙 고르기(select)로 특정 품질 규칙에 걸린 것만 볼 수 있다.
  * 데이터: GET /v1/admin/quality/entities/:type (규칙 SQL 을 합친 것이라 품질 화면과 같은 결과)
@@ -34,10 +34,10 @@ type Filter = 'all' | 'issue' | 'ok' | 'nogeom' | 'schematic';
 export type ReviewType = 'station' | 'line' | 'plan' | 'facility';
 
 const TEXT: Record<ReviewType, { placeholder: string; label: string }> = {
-  station: { placeholder: '역 그룹 이름·노선 이름·id', label: '역 그룹 검색' },
-  line: { placeholder: '노선 이름·id', label: '노선 검색' },
-  plan: { placeholder: '계획 이름·노선 이름·id', label: '계획 검색' },
-  facility: { placeholder: '시설 이름·담당 노선·id', label: '시설 검색' },
+  station: { placeholder: '역 그룹 이름·철도 노선 이름·id', label: '역 그룹 검색' },
+  line: { placeholder: '노선 이름·id', label: '철도 노선 검색' },
+  plan: { placeholder: '계획 이름·철도 노선 이름·id', label: '계획 검색' },
+  facility: { placeholder: '시설 이름·담당 철도 노선·id', label: '시설 검색' },
 };
 
 export function useReviewList(type: ReviewType) {

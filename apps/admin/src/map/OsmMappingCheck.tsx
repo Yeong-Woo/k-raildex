@@ -279,7 +279,7 @@ export function OsmMappingCheck({
   const aside = (
     <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
       <div>
-        <Label>노선</Label>
+        <Label>철도 노선</Label>
         <RefInput target="line" value={lineId} onChange={onLineChange} />
       </div>
       {line.data ? (
@@ -291,7 +291,7 @@ export function OsmMappingCheck({
               params={{ type: 'line', id: line.data.line.id }}
               search={{}}
               className="text-fg-muted"
-              title="노선 상세"
+              title="철도 노선 상세"
             >
               <ExternalLink className="size-3.5" />
             </Link>
