@@ -23,7 +23,7 @@ import { Badge, Button, Card, cn, Input, Label, Select, Textarea } from '@k-rail
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
-import { curveThrough, lengthKm, parseLineGeoJson, round6, type Coord } from './geo';
+import { curveThrough, lengthKm, mergeViaWithStops, parseLineGeoJson, round6, type Coord } from './geo';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 import {
   boundsOf,
@@ -300,6 +300,16 @@ export function PlanGeometryEditor({
         }>
       >(`/v1/admin/line/${encodeURIComponent(activeLineId!)}`),
   });
+  // 이 노선의 정거장(순서대로) — 개략 선형은 정거장을 모두 지나야 한다(2026-12-03, 품질 X-schematic-missing-stop)
+  const lineStops = useQuery({
+    queryKey: ['line-stations', activeLineId],
+    enabled: !!activeLineId,
+    queryFn: () =>
+      api<{ items: { station_id: string; station_name_ko: string | null; name_ko: string | null; status: string }[] }>(
+        `/v1/admin/lines/${encodeURIComponent(activeLineId!)}/stations`,
+      ),
+  });
+  const stopIds = (lineStops.data?.items ?? []).filter((x) => x.status !== 'closed').map((x) => x.station_id);
   const geo = useQuery({
     queryKey: ['map', 'line-own-geometry', activeLineId],
     enabled: !!activeLineId,
@@ -968,6 +978,65 @@ export function PlanGeometryEditor({
                 onAdd={(v) => update((d) => ({ ...d, via: [...d.via, v] }))}
                 stations={stations.data ?? null}
               />
+              {stopIds.length
+                ? (() => {
+                    const missing = stopIds.filter((id) => !draft.via.some((v) => v.id === id));
+                    const merged = mergeViaWithStops(
+                      draft.via.map((v) => v.id),
+                      stopIds,
+                    );
+                    const same = merged.length === draft.via.length && merged.every((id, i) => id === draft.via[i]!.id);
+                    return (
+                      <div className="flex items-center gap-2 text-xs" data-testid="via-sync">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={same}
+                          onClick={() => {
+                            const byId = new Map(draft.via.map((v) => [v.id, v]));
+                            const noCoord: string[] = [];
+                            const via: Via[] = [];
+                            for (const id of merged) {
+                              const have = byId.get(id);
+                              if (have) {
+                                via.push(have);
+                                continue;
+                              }
+                              const f = stations.data?.features.find((x) => x.properties?.station_id === id);
+                              const p = f?.properties;
+                              if (!f || !p) {
+                                const it = lineStops.data?.items.find((x) => x.station_id === id);
+                                noCoord.push(it?.name_ko ?? it?.station_name_ko ?? id);
+                                continue;
+                              }
+                              const coord =
+                                (p.own_coord as Coord | null) ??
+                                ((f.geometry as { coordinates: Coord }).coordinates.slice(0, 2) as Coord);
+                              via.push({ id, name: String(p.name_ko ?? id), coord });
+                            }
+                            update((d) => ({ ...d, via }));
+                            if (noCoord.length)
+                              toast.error(
+                                `좌표가 없어 넣지 못한 정거장: ${noCoord.join(', ')} — 좌표(또는 좌표 빌림)를 먼저 넣으세요`,
+                              );
+                            else
+                              toast.success('노선의 정거장을 경유 목록에 반영했습니다 — 선 모양을 확인하고 저장하세요');
+                          }}
+                        >
+                          노선의 정거장 반영
+                        </Button>
+                        <span className={missing.length ? 'text-warn' : 'text-fg-muted'}>
+                          {missing.length
+                            ? `정거장 ${stopIds.length}곳 중 ${missing.length}곳이 경유 목록에 없습니다`
+                            : same
+                              ? `정거장 ${stopIds.length}곳을 모두 지납니다`
+                              : '정거장 순서가 노선과 다릅니다'}
+                        </span>
+                      </div>
+                    );
+                  })()
+                : null}
               <label className="flex items-center gap-2 text-xs">
                 <input
                   type="checkbox"

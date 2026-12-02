@@ -142,3 +142,27 @@ export function bestInsertIndex(points: (Coord | null)[], c: Coord | null): numb
   }
   return best;
 }
+
+/**
+ * 개략 선형의 경유 목록에 노선의 정거장을 반영한다(2026-12-03 — 정거장이 기준, 개략 선형은 정거장을 모두 포함).
+ * - 뼈대 = 정거장 순서(stops). 경유 목록의 정거장 순서가 노선과 다르면 노선 순서로 고친다.
+ * - 정거장이 아닌 기존 경유점은 원래 바로 앞에 있던 정거장 뒤에 그대로 둔다(앞에 정거장이 없으면 맨 앞).
+ * 같은 id 가 이웃해 되풀이되면 하나로.
+ */
+export function mergeViaWithStops(via: readonly string[], stops: readonly string[]): string[] {
+  const stopSet = new Set(stops);
+  const head: string[] = [];
+  const after = new Map<string, string[]>();
+  let anchor: string | null = null;
+  for (const v of via) {
+    if (stopSet.has(v)) {
+      anchor = v;
+      continue;
+    }
+    const list = anchor === null ? head : (after.get(anchor) ?? after.set(anchor, []).get(anchor)!);
+    list.push(v);
+  }
+  const out = [...head];
+  for (const s of [...new Set(stops)]) out.push(s, ...(after.get(s) ?? []));
+  return out.filter((x, i) => x !== out[i - 1]);
+}

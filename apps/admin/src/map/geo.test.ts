@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { bboxParam, bestInsertIndex, curveThrough, haversineKm, lengthKm, parseLineGeoJson, type Coord } from './geo';
+import {
+  bboxParam,
+  bestInsertIndex,
+  curveThrough,
+  haversineKm,
+  lengthKm,
+  mergeViaWithStops,
+  parseLineGeoJson,
+  type Coord,
+} from './geo';
 
 describe('geo', () => {
   it('하버사인 길이', () => {
@@ -81,5 +90,17 @@ describe('geo', () => {
     expect(bestInsertIndex([a, e], null)).toBe(2);
     expect(bestInsertIndex([null, null], [127, 37])).toBe(2);
     expect(bestInsertIndex([], [127, 37])).toBe(0);
+  });
+
+  it('개략 선형 경유 목록에 노선의 정거장 반영: 정거장 순서가 뼈대, 다른 경유점은 앞 정거장 뒤에 그대로', () => {
+    // 빠진 정거장(다) 끼움, 정거장이 아닌 경유점(x)은 나 뒤에 남음
+    expect(mergeViaWithStops(['가', '나', 'x', '라'], ['가', '나', '다', '라'])).toEqual(['가', '나', 'x', '다', '라']);
+    // 경유 목록의 정거장 순서가 노선과 다르면 노선 순서로
+    expect(mergeViaWithStops(['나', '가'], ['가', '나'])).toEqual(['가', '나']);
+    // 앞에 정거장이 없는 경유점은 맨 앞, 빈 목록이면 정거장 그대로
+    expect(mergeViaWithStops(['x', '가'], ['가', '나'])).toEqual(['x', '가', '나']);
+    expect(mergeViaWithStops([], ['가', '나'])).toEqual(['가', '나']);
+    // 이미 모두 있으면 그대로
+    expect(mergeViaWithStops(['가', 'x', '나'], ['가', '나'])).toEqual(['가', 'x', '나']);
   });
 });

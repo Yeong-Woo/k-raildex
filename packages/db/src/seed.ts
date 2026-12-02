@@ -77,6 +77,8 @@ export const EXTERNAL_SYSTEMS: readonly {
   { code: 'kric_station_info', name: '국가철도공단 철도역 정보', entity: 'station' },
   { code: 'korail_station_loc', name: '코레일 역 위치', entity: 'station' },
   { code: 'korail_stn_cd', name: '역코드 — 한국철도공사 전산', entity: 'station', role: 'stn_code' },
+  // 2026-12-03: 열차운행정보 API(B551457/run/v2)의 stn_cd — "39" + 다섯 자리. 전산 역코드(korail_stn_cd)와 같은 체계라는 근거가 없어 따로 둔다
+  { code: 'korail_run_stn_cd', name: '한국철도공사 열차운행정보 역 코드(7자리)', entity: 'station' },
   { code: 'tago_train', name: 'TAGO 열차정보 역 ID', entity: 'station' },
   { code: 'kric_route', name: '레일포털 노선정보 노선번호', entity: 'line' },
   {

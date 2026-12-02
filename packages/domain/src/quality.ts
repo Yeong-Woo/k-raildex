@@ -420,6 +420,37 @@ export const QUALITY_RULES: readonly QualityRule[] = [
              AND coalesce(p.editor_note, '') NOT LIKE '%노선 연결 안 함%'`,
   },
   {
+    // 2026-12-03 사용자 결정: 정거장이 기준 — 개략 선형은 그 노선의 정거장을 모두 지나야 한다(선형 편집의 "노선의 정거장 반영" 단추로 채운다)
+    id: 'X-schematic-missing-stop',
+    title: '개략 선형이 노선의 정거장을 빠뜨림',
+    sql: `SELECT 'line' AS entity_type, g.line_id AS entity_id,
+                 '경유 목록에 없는 정거장 ' || count(*) || '곳: ' ||
+                   string_agg(coalesce(x.name_ko, s.name_ko), ', ' ORDER BY x.seq) AS detail,
+                 g.line_id AS sort_key
+            FROM line_geometry g
+            JOIN line l ON l.id = g.line_id AND l.deleted_at IS NULL
+            JOIN line_station x ON x.line_id = g.line_id AND x.deleted_at IS NULL AND x.status IS DISTINCT FROM 'closed'
+            JOIN station s ON s.id = x.station_id AND s.deleted_at IS NULL
+           WHERE g.deleted_at IS NULL AND g.kind = 'schematic' AND NOT (x.station_id = ANY (g.via_station_ids))
+           GROUP BY g.id, g.line_id`,
+  },
+  {
+    // 지도 일원화 ML-5: 한 노선에 신설·연장 계획이 둘 이상인데 구간(시작·끝 정거장)이 없으면 노선 전체를 가장 이른 계획 하나로 그린다
+    id: 'X-line-plans-no-section',
+    title: '한 노선에 신설·연장 계획이 여럿인데 구간 미지정',
+    sql: `SELECT 'line' AS entity_type, pl.line_id AS entity_id,
+                 '구간 없는 연결 ' || count(*) || '건: ' || string_agg(p.name_ko, ', ' ORDER BY p.id) AS detail,
+                 pl.line_id AS sort_key
+            FROM plan_line pl
+            JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
+            JOIN line l ON l.id = pl.line_id AND l.deleted_at IS NULL
+            LEFT JOIN v_plan_stage st ON st.plan_id = pl.plan_id
+           WHERE pl.role IN ('new', 'extends') AND pl.is_representative AND pl.dropped_precision IS NULL
+             AND (pl.from_line_station_id IS NULL OR pl.to_line_station_id IS NULL)
+             AND st.stage IS DISTINCT FROM 'opened' AND st.stage IS DISTINCT FROM 'abandoned' AND st.stage IS DISTINCT FROM 'dormant'
+           GROUP BY pl.line_id HAVING count(*) > 1`,
+  },
+  {
     // 2026-11-30 사용자 결정(LG.4): 착공 전 노선(계획안)은 범주·법적 분류를 모르면 비운다(0065) — 추측으로 채우지 않고 검수 목록에 올린다.
     // 착공부터는 CHECK 로 둘 다 필수라 착공 전 노선만 걸린다. 근거(계획 고시·보고서)로 채우면 빠진다
     id: 'X-line-class-unknown',

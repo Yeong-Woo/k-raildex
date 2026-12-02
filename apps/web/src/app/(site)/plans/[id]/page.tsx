@@ -438,19 +438,29 @@ export default async function PlanPage({ params }: { params: Params }) {
           <SourcesSection groups={src} title={p.name_ko} path={path} />
         </div>
         <aside className="aside" aria-label="계획 정보">
-          <div className="panel">
-            <h3>미래 지도</h3>
-            <p style={{ margin: '0 0 var(--kr-space-3)', fontSize: 'var(--kr-text-sm)' }}>
-              {p.shape
-                ? mapYear
-                  ? `${mapYear}년 지도에 이 계획을 더해 봅니다.`
-                  : '목표 미정 칸에서 이 계획을 봅니다.'
-                : '지도에 그릴 선형이 아직 없습니다(위치 미확인).'}
-            </p>
-            <a className="btn primary" href={p.map_path} style={{ width: '100%', justifyContent: 'center' }}>
-              미래 지도에서 보기
-            </a>
-          </div>
+          {/* 지도의 선은 철도 노선이다(ML-1·ML-2) — 연결된 철도 노선이 없는 계획은 지도에서 볼 수 없다 */}
+          {p.lines.length ? (
+            <div className="panel">
+              <h3>미래 지도</h3>
+              <p style={{ margin: '0 0 var(--kr-space-3)', fontSize: 'var(--kr-text-sm)' }}>
+                {p.shape
+                  ? mapYear
+                    ? `${mapYear}년 지도에서 이 계획의 철도 노선을 봅니다.`
+                    : '목표 미정 칸에서 이 계획의 철도 노선을 봅니다.'
+                  : '연결된 철도 노선에 지도 선형이 아직 없습니다(위치 미확인).'}
+              </p>
+              <a className="btn primary" href={p.map_path} style={{ width: '100%', justifyContent: 'center' }}>
+                미래 지도에서 보기
+              </a>
+            </div>
+          ) : (
+            <div className="panel">
+              <h3>미래 지도</h3>
+              <p style={{ margin: 0, fontSize: 'var(--kr-text-sm)' }}>
+                연결된 철도 노선이 없어 지도에 표시되지 않습니다.
+              </p>
+            </div>
+          )}
           <div className="panel">
             <h3>선 모양 = 단계</h3>
             <LineStyleLegend />
