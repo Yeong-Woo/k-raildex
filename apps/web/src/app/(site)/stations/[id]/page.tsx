@@ -140,7 +140,15 @@ export default async function StationPage({ params, searchParams }: { params: Pa
           s.lines.length ? (
             <>
               {s.lines.map((l) => (
-                <LineChip key={l.line_id} line={{ id: l.line_id, name_ko: l.line_name_ko, color: l.line_color }} />
+                <LineChip
+                  key={l.line_id}
+                  line={{
+                    id: l.line_id,
+                    name_ko: l.line_name_ko,
+                    color: l.line_color,
+                    status: lineIndex.get(l.line_id)?.status,
+                  }}
+                />
               ))}
             </>
           ) : undefined
@@ -171,7 +179,15 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                     style={{ ['--c' as string]: l.line_color ?? undefined }}
                   >
                     <div className="top">
-                      <LineChip line={{ id: l.line_id, name_ko: l.line_name_ko, color: l.line_color }} short />
+                      <LineChip
+                        line={{
+                          id: l.line_id,
+                          name_ko: l.line_name_ko,
+                          color: l.line_color,
+                          status: lineIndex.get(l.line_id)?.status,
+                        }}
+                        short
+                      />
                       <b>
                         <a href={paths.line(l.line_id)} style={{ color: 'inherit', textDecoration: 'none' }}>
                           {l.line_name_ko}
@@ -234,10 +250,22 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                           </>
                         ) : null}
                       </dd>
-                      {l.km != null ? (
+                      {l.km != null || l.prev_gap_km != null || l.next_gap_km != null ? (
                         <>
                           <dt>거리</dt>
-                          <dd className="num">{fmtKm(l.km)} km</dd>
+                          <dd className="num">
+                            {[
+                              l.prev_gap_km != null && l.prev[0]
+                                ? `‹ ${l.prev[0].name_ko} ${fmtKm(l.prev_gap_km)} km`
+                                : null,
+                              l.next_gap_km != null && l.next[0]
+                                ? `${l.next[0].name_ko} › ${fmtKm(l.next_gap_km)} km`
+                                : null,
+                              l.km != null ? `시점부터 ${fmtKm(l.km)} km` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </dd>
                         </>
                       ) : null}
                       {l.branch ? (

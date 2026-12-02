@@ -17,6 +17,7 @@ import {
   DISCLAIMER,
   FREIGHT_LINE,
   GEOMETRY_QUALITY_LABELS,
+  FUTURE_OPEN_LINE,
   STAGE_COLORS,
   STATUS_COLORS,
   type BasemapId,
@@ -1053,11 +1054,11 @@ function LineServices({
 
 function Legend({ odbl }: { odbl: boolean }) {
   const rows: { dash?: string; w: number; label: string; color: string; op?: number }[] = [
-    { w: 4, label: '공사·시운전 이상(실선)', color: STAGE_COLORS.construction! },
+    { w: 4, label: '개통 가정 — 공사·시운전 이상(검은 실선)', color: FUTURE_OPEN_LINE },
     { w: 4, dash: '8 5', label: '기본계획~실시설계(굵은 점선)', color: STAGE_COLORS.basic_plan! },
     { w: 2, dash: '3 3', label: '그 전 단계(가는 점선)', color: STAGE_COLORS.feasibility! },
     { w: 2, dash: '3 3', label: '선형 미확정(개략)', color: '#7A8798', op: 0.75 },
-    { w: 2.5, label: '운영 중(공식 노선색, 없으면 검정에 가까운 색)', color: NO_COLOR_LINE },
+    { w: 2.5, label: '운영 중(공식 노선색 — 한국철도공사 노선은 코레일 블루)', color: NO_COLOR_LINE },
     { w: 3, dash: '8 5', label: CONSTRUCTION_LINE.label, color: CONSTRUCTION_LINE.color },
     { w: FREIGHT_LINE.width, label: FREIGHT_LINE.label, color: FREIGHT_LINE.color },
   ];
@@ -1084,7 +1085,7 @@ function Legend({ odbl }: { odbl: boolean }) {
         <li>
           <svg width="36" height="12" aria-hidden="true">
             <line x1="0" y1="8" x2="36" y2="8" stroke={NO_COLOR_LINE} strokeWidth="2.5" />
-            <line x1="0" y1="3" x2="36" y2="3" stroke={STAGE_COLORS.construction!} strokeWidth="3" />
+            <line x1="0" y1="3" x2="36" y2="3" stroke={FUTURE_OPEN_LINE} strokeWidth="3" />
           </svg>
           {GEOMETRY_QUALITY_LABELS.osm_existing}(기존 노선 옆에)
         </li>

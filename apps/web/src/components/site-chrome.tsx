@@ -6,8 +6,8 @@ import { ThemeToggle } from './theme-toggle';
 
 const NAV: NavItem[] = [
   { href: paths.lines(), label: '철도 노선', match: '/lines/' },
-  { href: paths.stations(), label: '역', match: '/stations/' },
   { href: paths.services(), label: '운행 노선', match: '/services/' },
+  { href: paths.stations(), label: '정거장', match: '/stations/' },
   { href: paths.plans(), label: '계획', match: '/plans/' },
   { href: paths.map(), label: '지도', match: '/map/' },
   { href: paths.timeline(), label: '연표', match: '/timeline/' },

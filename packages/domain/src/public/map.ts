@@ -85,7 +85,9 @@ export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<
               json_build_object('station_id', m.station_id, 'name_ko', m.name_ko, 'display_name', (SELECT d.display_name FROM v_station_display d WHERE d.station_id = m.station_id), 'status', m.status,
                 'approximate', m.coord_basis IS NOT NULL, 'future', m.status NOT IN ('operating', 'suspended'),
                 'plan_ids', '[]'::json, 'line_ids', m.line_ids) AS properties, m.snapped
-         FROM mv_map_station m ORDER BY m.station_id`,
+         FROM mv_map_station m
+        -- 현재 지도에는 계획 단계(착공 전) 역 그룹을 그리지 않는다(2026-12-02 — 공사 중은 굵은 점선 노선과 함께 보인다)
+        WHERE m.status <> 'planned' ORDER BY m.station_id`,
     );
     const snapped = rows.some((r) => (r as FRow & { snapped: boolean }).snapped);
     return {

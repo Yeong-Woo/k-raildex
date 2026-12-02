@@ -296,12 +296,30 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
               (lp.coord_basis IS NOT NULL) AS approximate, (lp.borrowed_from_id IS NOT NULL) AS coord_borrowed,
               lp.address_road, lp.address_jibun,
               CASE WHEN o.id IS NULL THEN NULL ELSE json_build_object('id', o.id, 'name_ko', o.name_ko) END AS operator,
+              -- 이웃 정거장: 운영 중(휴업 포함)이면 운영 중인 이웃만, 미개통이면 폐지를 뺀 이웃, 폐지면 순서상 이웃 그대로(2026-12-02)
               coalesce((SELECT json_agg(json_build_object('id', n.station_id, 'name_ko', n.name_ko) ORDER BY n.seq DESC)
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq < v.seq
-                                   AND n.branch IS NOT DISTINCT FROM v.branch ORDER BY n.seq DESC LIMIT 1) n), '[]'::json) AS prev,
+                                   AND n.branch IS NOT DISTINCT FROM v.branch
+                                   AND (CASE WHEN v.status IN ('operating', 'suspended') THEN n.status IN ('operating', 'suspended')
+                                             WHEN v.status = 'closed' THEN true ELSE n.status <> 'closed' END)
+                                 ORDER BY n.seq DESC LIMIT 1) n), '[]'::json) AS prev,
+              (SELECT abs(n.km - v.km)::float8 FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq < v.seq
+                  AND n.branch IS NOT DISTINCT FROM v.branch
+                  AND (CASE WHEN v.status IN ('operating', 'suspended') THEN n.status IN ('operating', 'suspended')
+                                             WHEN v.status = 'closed' THEN true ELSE n.status <> 'closed' END)
+                ORDER BY n.seq DESC LIMIT 1) AS prev_gap_km,
+              -- 이웃 정거장: 운영 중(휴업 포함)이면 운영 중인 이웃만, 미개통이면 폐지를 뺀 이웃, 폐지면 순서상 이웃 그대로(2026-12-02)
               coalesce((SELECT json_agg(json_build_object('id', n.station_id, 'name_ko', n.name_ko) ORDER BY n.seq)
                           FROM (SELECT * FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq > v.seq
-                                   AND n.branch IS NOT DISTINCT FROM v.branch ORDER BY n.seq LIMIT 1) n), '[]'::json) AS next
+                                   AND n.branch IS NOT DISTINCT FROM v.branch
+                                   AND (CASE WHEN v.status IN ('operating', 'suspended') THEN n.status IN ('operating', 'suspended')
+                                             WHEN v.status = 'closed' THEN true ELSE n.status <> 'closed' END)
+                                 ORDER BY n.seq LIMIT 1) n), '[]'::json) AS next,
+              (SELECT abs(n.km - v.km)::float8 FROM v_station_line n WHERE n.line_id = v.line_id AND n.seq > v.seq
+                  AND n.branch IS NOT DISTINCT FROM v.branch
+                  AND (CASE WHEN v.status IN ('operating', 'suspended') THEN n.status IN ('operating', 'suspended')
+                                             WHEN v.status = 'closed' THEN true ELSE n.status <> 'closed' END)
+                ORDER BY n.seq LIMIT 1) AS next_gap_km
          FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id
          JOIN v_line_station_display d ON d.line_station_id = v.line_station_id
          LEFT JOIN v_line_station_point lp ON lp.line_station_id = v.line_station_id

@@ -31,16 +31,32 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 type Stop = LineDetail['stations'][number];
 
-function groupStops(stops: Stop[]) {
+/** 폐지된 정거장 한 곳 + 순서상 앞뒤의 남아 있는 정거장(같은 본선·지선 안)과 그 거리 */
+type ClosedStop = { stop: Stop; prev: Stop | null; next: Stop | null };
+
+/**
+ * 정거장 순서 묶기. 폐지된 정거장은 순서에서 빼 따로 모은다(2026-12-02 사용자 지시) —
+ * 노선 자체가 폐지된 경우(lineClosed)는 모든 정거장이 폐지이므로 그대로 순서에 둔다.
+ */
+function groupStops(stops: Stop[], lineClosed: boolean) {
   const main: Stop[] = [];
   const branches = new Map<string, Stop[]>();
   const unconfirmed: Stop[] = [];
-  for (const s of [...stops].sort((a, b) => a.seq - b.seq)) {
-    if (!s.order_confirmed) unconfirmed.push(s);
+  const closed: ClosedStop[] = [];
+  const sorted = [...stops].sort((a, b) => a.seq - b.seq);
+  for (const s of sorted) {
+    if (s.status === 'closed' && !lineClosed) {
+      const same = sorted.filter((x) => x.branch === s.branch && x.order_confirmed && x.status !== 'closed');
+      closed.push({
+        stop: s,
+        prev: s.order_confirmed ? (same.filter((x) => x.seq < s.seq).at(-1) ?? null) : null,
+        next: s.order_confirmed ? (same.find((x) => x.seq > s.seq) ?? null) : null,
+      });
+    } else if (!s.order_confirmed) unconfirmed.push(s);
     else if (s.branch) branches.set(s.branch, [...(branches.get(s.branch) ?? []), s]);
     else main.push(s);
   }
-  return { main, branches: [...branches.entries()], unconfirmed };
+  return { main, branches: [...branches.entries()], unconfirmed, closed };
 }
 
 function RouteList({
@@ -98,7 +114,7 @@ export default async function LinePage({ params }: { params: Params }) {
   const [l, lineIndex] = await Promise.all([getLine(id), getLineIndex()]);
   const path = paths.line(l.id);
   const src = groupSources(l.sources, l.id);
-  const { main, branches, unconfirmed } = groupStops(l.stations);
+  const { main, branches, unconfirmed, closed } = groupStops(l.stations, l.status === 'closed');
   const transfers = [...new Set(l.stations.flatMap((s) => s.transfer_line_ids))]
     .map((x) => lineIndex.get(x))
     .filter((x) => !!x);
@@ -122,7 +138,7 @@ export default async function LinePage({ params }: { params: Params }) {
             : []),
           { label: l.name_ko },
         ]}
-        mark={<LineMark name={l.name_ko} color={l.color} />}
+        mark={<LineMark name={l.name_ko} color={l.color} status={l.status} />}
         title={l.alternative_name ? `${l.name_ko} · ${l.alternative_name}` : l.name_ko}
         sub={
           [l.name_en, l.name_full && l.name_full !== l.name_ko ? l.name_full : null, l.name_hanja]
@@ -220,7 +236,8 @@ export default async function LinePage({ params }: { params: Params }) {
       />
       <Toc
         items={[
-          { id: 'stations', label: '정거장 순서', count: l.stations.length },
+          { id: 'stations', label: '정거장 순서', count: l.stations.length - closed.length },
+          ...(closed.length ? [{ id: 'closed-stations', label: '폐지된 정거장', count: closed.length }] : []),
           { id: 'services', label: '운행 노선', count: l.services.length },
           ...(l.branches.length ? [{ id: 'branches', label: '지선', count: l.branches.length }] : []),
           { id: 'history', label: '연혁', count: l.events.length },
@@ -246,7 +263,7 @@ export default async function LinePage({ params }: { params: Params }) {
                 이 노선에는 아직 개통하지 않은 역이 {unopenedCount}개 있습니다(공사 중·계획 구간 포함).
               </p>
             ) : null}
-            {l.stations.length === 0 ? (
+            {l.stations.length - closed.length === 0 ? (
               <p className="empty surface">정거장 순서가 아직 없습니다(미확인).</p>
             ) : (
               <div className="surface" style={{ padding: 'var(--kr-space-2) var(--kr-space-4)' }}>
@@ -284,6 +301,60 @@ export default async function LinePage({ params }: { params: Params }) {
               </div>
             )}
           </Section>
+
+          {closed.length ? (
+            <Section
+              id="closed-stations"
+              title="폐지된 정거장"
+              sub={`${closed.length}곳 — 정거장 순서에는 넣지 않습니다`}
+            >
+              <div className="surface" style={{ padding: 'var(--kr-space-2) var(--kr-space-4)' }}>
+                <ul className="closed-stops" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                  {closed.map(({ stop, prev, next }) => {
+                    const gap = (o: Stop | null) =>
+                      o && o.km != null && stop.km != null ? ` ${fmtKm(Math.abs(o.km - stop.km))} km` : '';
+                    return (
+                      <li
+                        key={`${stop.station_id}-${stop.seq}`}
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          gap: 'var(--kr-space-2)',
+                          alignItems: 'baseline',
+                          padding: 'var(--kr-space-2) 0',
+                          borderBottom: '1px solid var(--kr-border)',
+                        }}
+                      >
+                        <a href={paths.station(stop.station_id)}>{stop.display_name}</a>
+                        {stop.branch ? <span className="badge outline">지선 {stop.branch}</span> : null}
+                        {stop.closed ? (
+                          <span className="name-sub">
+                            폐지 <FuzzyDateText value={stop.closed} />
+                          </span>
+                        ) : null}
+                        {prev || next ? (
+                          <span className="name-sub num" style={{ marginLeft: 'auto' }}>
+                            {prev ? (
+                              <>
+                                ‹ <a href={paths.station(prev.station_id)}>{prev.name_ko}</a>
+                                {gap(prev)}
+                              </>
+                            ) : null}
+                            {prev && next ? ' · ' : ''}
+                            {next ? (
+                              <>
+                                <a href={paths.station(next.station_id)}>{next.name_ko}</a> ›{gap(next)}
+                              </>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            </Section>
+          ) : null}
 
           <Section id="services" title="이 노선을 지나는 운행 노선">
             {l.services.length === 0 ? (

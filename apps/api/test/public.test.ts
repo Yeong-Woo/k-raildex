@@ -285,6 +285,7 @@ describe('철도 노선·역·운행 노선', () => {
     const one = a.lines.find((l) => l.line_id === 'line-fx-one')!;
     expect(one.next).toEqual([{ id: 'stn-fx-b', name_ko: '나' }]);
     expect(one.prev).toEqual([]);
+    expect(one.prev_gap_km).toBeNull(); // 이웃이 없으면 거리도 없다(2026-12-02 이웃 거리)
     expect(a.timetables).toHaveLength(1);
     expect(a.timetables[0]).toMatchObject({
       count: 2,

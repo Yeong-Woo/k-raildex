@@ -38,6 +38,11 @@ export const STAGE_FALLBACK_COLOR = '#7A8798';
 
 /** 공식 노선색이 없는 노선(현재 지도) — 검정에 가까운 색(2026-11-28 사용자 요청) */
 export const NO_COLOR_LINE = '#222222';
+/**
+ * 시점 지도에서 개통을 가정해 실선으로 그리는 계획 노선(공사·시운전 이상, 자체 노선색 없음) — 검은색(2026-12-02 사용자 결정).
+ * 단계 대표색(주황)은 운영 중인 노선색(3호선 등)과 헷갈려서 현재 노선에 없는 색을 쓴다. 단계 배지 색(STAGE_COLORS)은 그대로.
+ */
+export const FUTURE_OPEN_LINE = '#000000';
 /** 공사 중 노선(현재 지도) — 노선색과 관계없이 진한 회색 점선(2026-11-28 사용자 요청) */
 export const CONSTRUCTION_LINE = { color: '#4B5058', dasharray: [2, 1.2], label: '공사 중(진한 회색 점선)' } as const;
 /** 공사 중 선: 공사 중 way(is_construction) 또는 노선 상태 공사 중 */

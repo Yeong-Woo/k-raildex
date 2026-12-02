@@ -6,7 +6,7 @@ import { pageMeta } from '@/lib/site';
 import { paths } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
-  '역',
+  '정거장',
   '대한민국 철도역 목록 — 정차 열차 기준(고속열차·일반열차·광역전철·도시철도), 권역·시·도별, 개통·미개통·폐지, 노선별 역번호.',
   '/stations/',
 );
@@ -18,7 +18,7 @@ export default async function StationsPage({ searchParams }: { searchParams: SP 
   return (
     <div className="container" style={{ paddingBottom: 'var(--kr-space-12)' }}>
       <div className="page-head">
-        <h1>역</h1>
+        <h1>정거장</h1>
         <p className="lead">
           여객역 목록입니다. 구분은 그 역에 서는 열차(운행 노선) 기준이고, 정차 정보가 없으면 지나는 노선의 법적 분류로
           봅니다. 신호장·차량기지 같은 시설은 기본으로 빼고("시설" 필터로 볼 수 있음), 아직 개통하지 않은 역은

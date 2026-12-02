@@ -36,6 +36,7 @@ import {
   STAGE_COLORS,
   STAGE_FALLBACK_COLOR,
   CONSTRUCTION_LINE,
+  FUTURE_OPEN_LINE,
   NO_COLOR_LINE,
   STATUS_COLORS,
   existingSectionOffsetExpression,
@@ -80,6 +81,9 @@ const LINE_COLOR = [
   CONSTRUCTION_LINE.color,
   ['!=', ['coalesce', ['get', 'color'], ''], ''],
   ['get', 'color'],
+  // 개통을 가정해 실선으로 그리는 계획 노선(노선색 없음) = 검은색(2026-12-02)
+  ['all', ['!=', ['coalesce', ['get', 'plan_id'], ''], ''], ['==', ['get', 'line_style'], 'solid']],
+  FUTURE_OPEN_LINE,
   ['!=', ['coalesce', ['get', 'stage'], ''], ''],
   ['match', ['get', 'stage'], ...matchPairs(STAGE_COLORS), STAGE_FALLBACK_COLOR],
   NO_COLOR_LINE,
@@ -151,22 +155,24 @@ function lineLayers(): LayerSpecification[] {
       paint,
     } as unknown as LayerSpecification);
   }
+  // 노선 위 노선명(2026-12-02): 모든 여객 노선 — 글자색 = 선 색. 화물 전용·이름 없는 선은 뺀다
   layers.push({
-    id: 'plan-label',
+    id: 'line-label',
     type: 'symbol',
     source: 'lines',
     minzoom: 7.5,
-    filter: ['all', isPlan, ['==', ['coalesce', ['get', 'color'], ''], '']],
+    filter: ['all', ['!', isFreightExpression()], ['!=', ['coalesce', ['get', 'name_ko'], ''], '']],
     layout: {
       'symbol-placement': 'line',
       'text-field': ['get', 'name_ko'],
       'text-font': FONT,
-      'text-size': 12,
-      'symbol-spacing': 400,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 8, 11, 12, 13],
+      'symbol-spacing': 420,
       'text-max-angle': 35,
+      'text-offset': [0, -0.9],
     },
     paint: {
-      'text-color': ['match', ['coalesce', ['get', 'stage'], ''], ...matchPairs(STAGE_COLORS), STAGE_FALLBACK_COLOR],
+      'text-color': LINE_COLOR,
       'text-halo-color': '#FFFFFF',
       'text-halo-width': 2,
     },

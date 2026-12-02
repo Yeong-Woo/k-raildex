@@ -187,8 +187,12 @@ export const publicStationLineSectionSchema = z
     address_road: z.string().nullable(),
     address_jibun: z.string().nullable(),
     operator: pubRefSchema.nullable(),
+    /** 이웃 정거장: 운영 중이면 운영 중인 이웃만, 폐지된 정거장이면 순서상 이웃 그대로 */
     prev: z.array(pubRefSchema),
     next: z.array(pubRefSchema),
+    /** 이웃 정거장까지의 영업 거리(km, 두 쪽 모두 거리가 있을 때만) */
+    prev_gap_km: z.number().nullable(),
+    next_gap_km: z.number().nullable(),
   })
   .strict();
 
