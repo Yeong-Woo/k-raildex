@@ -10,6 +10,7 @@
  *   (미리 보기·--apply 같은 규칙, completeness.ts).
  * - --propose-aliases: 트랜잭션이 끝난 뒤 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(ST-39, aliases.ts).
  */
+import { parseOperatorFiles, type OperatorFormat } from './parse-operator';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { ensureServiceUser, type Queryable } from '@k-raildex/domain';
@@ -49,8 +50,32 @@ export function datasetKeyOf(format: TrainFormat, scope: string): string {
   if (format === 'ktx') return 'korail_ktx_timetable';
   if (format === 'intercity') return 'korail_intercity_timetable';
   if (format === 'seoul') return 'seoul_metro_timetable';
-  return scope === 'kric_std_ops' ? 'kric_std_ops' : 'korail_metro_ops';
+  // 코레일 운행정보만 코레일 노선 묶음 코드, 그 밖(표준데이터·기관 파일)은 노선코드 대응표
+  return scope === 'korail_metro' ? 'korail_metro_ops' : 'kric_std_ops';
 }
+
+/** 운영기관 파일·API 원문 형식(parse-operator) — 수집기 안에서는 ops 형식으로 다룬다 */
+const OPERATOR_FORMATS: Record<OperatorFormat, FormatDefaults & { title: string }> = {
+  incheon: {
+    scope: 'incheon_transit',
+    operator: 'op-incheon-transit',
+    basis: 'data_as_of',
+    title: '인천교통공사 1호선 열차운행시각표',
+  },
+  daegu: {
+    scope: 'daegu_transit',
+    operator: 'op-daegu-transit',
+    basis: 'data_as_of',
+    title: '대구교통공사 열차시각표',
+  },
+  busan: {
+    scope: 'busan_transit',
+    operator: 'op-busan-transit',
+    basis: 'data_as_of',
+    title: '부산교통공사 열차시각표(오픈 API)',
+  },
+};
+const isOperatorFormat = (f: string): f is OperatorFormat => f in OPERATOR_FORMATS;
 
 export const editionId = (operatorId: string, scope: string, validFrom: string): string =>
   `tte-${operatorId.replace(/^op-/, '')}-${scope.replace(/_/g, '-')}-${validFrom.replace(/-/g, '')}`;
@@ -64,7 +89,7 @@ export function dateFromName(name: string): string | null {
 }
 
 export interface TrainRunOptions {
-  format: TrainFormat;
+  format: TrainFormat | OperatorFormat;
   file: string;
   sourceId: string;
   scope?: string;
@@ -115,8 +140,9 @@ export interface TrainImportResult extends ImportResult {
 
 export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): Promise<TrainImportResult> {
   const log = opts.log ?? (() => {});
-  const fmt = opts.format;
-  const d = DEFAULTS[fmt];
+  const opFmt = isOperatorFormat(opts.format) ? OPERATOR_FORMATS[opts.format] : null;
+  const fmt: TrainFormat = isOperatorFormat(opts.format) ? 'ops' : opts.format;
+  const d = opFmt ?? DEFAULTS[fmt];
   const scope = opts.scope ?? d.scope;
   if (!/^[a-z0-9_]+$/.test(scope)) throw new Error(`범위 이름은 [a-z0-9_]: ${scope}`);
   const datasetKey = datasetKeyOf(fmt, scope);
@@ -137,7 +163,11 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     const operatorId = opts.operatorId ?? d.operator;
     if (!net.operators.has(operatorId)) throw new Error(`운영기관이 없음: ${operatorId}`);
     log(`${fmt} 자료 읽는 중: ${opts.file}`);
-    const parsed = opts.parsed ?? (await parseTrainFile(fmt, opts.file, scope));
+    const parsed =
+      opts.parsed ??
+      (isOperatorFormat(opts.format)
+        ? parseOperatorFiles(opts.format, opts.file)
+        : await parseTrainFile(fmt, opts.file, scope));
     log(`조각 ${parsed.pieces.length}`);
     const bo: BuildOptions = {
       format: fmt,
@@ -163,7 +193,9 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         valid_from: validFrom,
         valid_basis: opts.validBasis ?? d.basis,
         data_as_of: dataAsOf,
-        title: titleOf(fmt, scope, validFrom, dataAsOf, net.operators.get(b.operator_id) ?? b.operator_id),
+        title: opFmt
+          ? `${opFmt.title} (기준일 ${dataAsOf ?? validFrom})`
+          : titleOf(fmt, scope, validFrom, dataAsOf, net.operators.get(b.operator_id) ?? b.operator_id),
         source_id: opts.sourceId,
         note: null,
       };

@@ -402,7 +402,7 @@ function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: D
   const primaryPiece = chain.find((rp) => rp.service_id === primary) ?? head;
 
   // 운행일
-  const days = daysOf(opts.format, head.p.days_raw);
+  const days = head.p.days ?? daysOf(opts.format, head.p.days_raw);
   if (!days) bump(diag.day_fail, head.p.days_raw);
 
   // 등급·차량 형식

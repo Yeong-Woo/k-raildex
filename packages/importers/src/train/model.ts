@@ -22,6 +22,8 @@ export interface RawStop {
 export interface RawPiece {
   train_no: string;
   days_raw: string;
+  /** 자료가 운행일을 따로 밝힌 경우(기관 파일의 요일 구분) — 있으면 days_raw 해석 대신 이 값을 쓴다 */
+  days?: TripDays;
   /** 운행 노선 대응표의 source_code: 시트 이름 · 노선번호 · 호선 */
   route_code: string;
   route_label?: string | null;
