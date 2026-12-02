@@ -85,9 +85,8 @@ export * from './glossary-term';
 export * from './facility';
 export * from './rolling-stock-model';
 export * from './document';
-export * from './timetable';
 
-/** 개체 종류 → 계약. document·timetable_set 은 개체가 아니므로 따로 export 한다 */
+/** 개체 종류 → 계약. document 는 개체가 아니므로 따로 export 한다 */
 export const entityContracts = {
   source: { create: SourceCreateSchema, update: SourceUpdateSchema, read: SourceReadSchema },
   operator: { create: OperatorCreateSchema, update: OperatorUpdateSchema, read: OperatorReadSchema },

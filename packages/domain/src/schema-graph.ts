@@ -103,8 +103,6 @@ export const TABLE_LABELS: Record<string, string> = {
   source_document: '출처 문서',
   stop_pattern: '정차 패턴',
   stop_pattern_stop: '정차 패턴 정차역',
-  timetable_entry: '시간표 행',
-  timetable_set: '시간표 묶음',
   train_number_range_line: '열차번호대 노선',
   train_number_range_service: '열차번호대 운행 노선',
   transfer_center_plan: '환승센터 계획',
@@ -134,7 +132,6 @@ export const TABLE_LABELS: Record<string, string> = {
   v_station_review: '역 그룹 검수',
   v_station_service: '역 그룹 정차 운행 노선',
   v_station_status: '역 그룹 상태',
-  v_timetable_summary: '시간표 요약',
   v_unopened_target: '미개통 목표',
 };
 

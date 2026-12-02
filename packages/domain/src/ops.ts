@@ -474,20 +474,10 @@ export async function lastValidation(db: Queryable): Promise<ValidationResult | 
  */
 export const IMPORTER_TASK_LIST: readonly { task: string; label: string; description: string }[] = [
   {
-    task: 'tago-timetable',
-    label: 'TAGO 지하철 시간표',
-    description: '국토교통부 TAGO 지하철 시간표 → 시간표 세트 교체(수도권 기본)',
-  },
-  {
-    task: 'kric-train-ops',
-    label: '레일포털 열차 운행정보',
-    description: 'KRIC 운행정보(노선번호별) → 운행정보 보강 세트 교체',
-  },
-  {
     task: 'train-timetable',
     label: '열차 단위 시간표',
     description:
-      'KTX·일반열차 시간표·코레일 운행정보·서울교통공사 시각표 → 시간표 판(train_trip). 기본은 미리 보기(되돌림) — 운행정보 반영은 사용자 허락 뒤(ST-34)',
+      'KTX·일반열차·관광열차 시간표·코레일 운행정보·광역전철 시간표 파일·서울교통공사 시각표·도시철도 기관 자료 → 시간표 판(train_trip). 기본은 미리 보기(되돌림) — 운행정보 반영은 사용자 허락 뒤(ST-34)',
   },
   {
     task: 'osm-rail',

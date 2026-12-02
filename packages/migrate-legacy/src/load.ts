@@ -2,22 +2,18 @@
  * 적재(WP 3.9). 개체는 모두 도메인 적용기(applyChangeset, origin legacy_migration, 작성자 system "legacy-migration")로 쓴다.
  * - 단계(docs/07-migration.md 2절 순서)마다 변경 묶음 하나: cs-<날짜>-legacy-migration-<nn>-<단계>.
  *   한 묶음이 너무 크면 롤백·진단이 어려워 단계로 나눴다(모두 origin legacy_migration).
- * - 시간표(timetable_set·entry)와 id_redirect 는 개체가 아닌 기계적 데이터라 SQL 한 트랜잭션으로 쓴다
+ * - id_redirect 는 개체가 아닌 기계적 데이터라 SQL 한 트랜잭션으로 쓴다(시간표는 이관하지 않는다 — 0084)
  *   (수집기의 시간표 재수집과 같은 성격, CLAUDE.md 3절 8 "자동 반영은 기계적 갱신뿐").
  * - 기존 변경 묶음 170건은 본문만 보관하는 op 없는 변경 묶음으로(Q36 A).
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TimetableSet } from '@k-raildex/contracts';
 import { migrate, seedReference } from '@k-raildex/db';
 import { applyChangeset, DomainError, ensureServiceUser, type Queryable } from '@k-raildex/domain';
 import { parseDocument } from 'yaml';
-import { finishRun, replaceTimetableSetsNoTx, runKricTrainOps, startRun, TAGO_TASK } from './importers';
 import { legacyIngestConfig, writeIngestConfig } from './ingest-config';
 import type { LegacyData } from './read/legacy';
 
-export const legacyTagoDir = (root: string) => join(root, 'data/public/raw/src-tago-subway/timetable');
-export const legacyKricDir = (root: string) => join(root, 'data/public/raw/src-kric-file-train-ops');
 import type { IdRedirect, Stage, TransformResult } from './transform';
 
 export type Log = (msg: string) => void;
@@ -84,13 +80,8 @@ export async function applyStages(
   return timings;
 }
 
-/** 시간표·id 리다이렉트: 한 트랜잭션 SQL. 시간표 쓰기는 수집기의 writer(replaceTimetableSetsNoTx)를 쓴다 */
-export async function writeMechanical(
-  db: Queryable,
-  sets: TimetableSet[],
-  redirects: IdRedirect[],
-  runId: number | null = null,
-): Promise<void> {
+/** id 리다이렉트: 한 트랜잭션 SQL(개체가 아닌 기계적 데이터) */
+export async function writeMechanical(db: Queryable, redirects: IdRedirect[]): Promise<void> {
   await db.query('BEGIN');
   try {
     for (const r of redirects) {
@@ -99,9 +90,6 @@ export async function writeMechanical(
         [r.old_id, r.new_id, r.reason],
       );
     }
-    const bySource = new Map<string, TimetableSet[]>();
-    for (const s of sets) bySource.set(s.source_id, [...(bySource.get(s.source_id) ?? []), s]);
-    for (const [source_id, list] of bySource) await replaceTimetableSetsNoTx(db, { source_id, keys: [] }, list, runId);
     await db.query('COMMIT');
   } catch (e) {
     await db.query('ROLLBACK').catch(() => {});
@@ -154,7 +142,7 @@ export async function runLoad(
   db: Queryable,
   legacy: LegacyData,
   tr: TransformResult,
-  opts: { date?: string; log?: Log; timetables?: boolean } = {},
+  opts: { date?: string; log?: Log } = {},
 ): Promise<RunResult> {
   const log = opts.log ?? (() => {});
   const date = opts.date ?? new Date().toISOString().slice(0, 10);
@@ -165,25 +153,9 @@ export async function runLoad(
   const t1 = performance.now();
   // 수집기 설정(ingest.config) — 기존 보정 파일 이관
   await writeIngestConfig(db, legacyIngestConfig(legacy.root));
-  // TAGO 세트(수집기 구현으로 변환된 것) + id 리다이렉트. 시간표는 수집 실행(ingest.run) 단위로 기록(Q98 A)
-  const ttRun = tr.timetables.length
-    ? await startRun(db, TAGO_TASK, 'manual', { origin: 'legacy_migration', from_raw: legacyTagoDir(legacy.root) })
-    : null;
-  await writeMechanical(db, tr.timetables, tr.redirects, ttRun?.id ?? null);
-  if (ttRun)
-    await finishRun(db, ttRun, {
-      sets: tr.timetables.length,
-      entries: tr.timetables.reduce((a, s) => a + s.entries.length, 0),
-    });
-  log(
-    `  시간표(TAGO) 세트 ${tr.timetables.length}건·id 리다이렉트 ${tr.redirects.length}건 ${((performance.now() - t1) / 1000).toFixed(1)}s`,
-  );
-  // 레일포털 운행정보 보강 세트(Q104 A): 수집기 kric-train-ops 를 DB 에 대해 실행
-  const kricDir = legacyKricDir(legacy.root);
-  if (opts.timetables !== false && existsSync(kricDir)) {
-    const r = await runKricTrainOps(db, { fromRaw: kricDir, trigger: 'manual' });
-    log(`  시간표(운행정보) run ${r.runId}: 세트 ${String(r.stats.sets)}, 행 ${String(r.stats.entries)}`);
-  }
+  // id 리다이렉트(시간표는 이관하지 않는다 — 0084)
+  await writeMechanical(db, tr.redirects);
+  log(`  id 리다이렉트 ${tr.redirects.length}건 ${((performance.now() - t1) / 1000).toFixed(1)}s`);
   const timetableMs = performance.now() - t1;
   const legacyChangesets = await archiveLegacyChangesets(db, legacy.root, author);
   log(`  기존 변경 묶음 ${legacyChangesets}건 보관`);

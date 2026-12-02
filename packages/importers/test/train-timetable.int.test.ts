@@ -316,36 +316,22 @@ describe('train-timetable 수집기(DB)', () => {
     expect(r3.stats.aliases).toMatchObject({ changeset_id: null, ops: 0, skipped: 0, manual: ['없는곳'] });
   });
 
-  it('표준데이터 완전성(ST-43): 옛 역별 시간표 대비 기준 미만이면 그 기관 판은 건너뜀(--apply 도)', async () => {
-    await q(
-      `INSERT INTO timetable_set (id, station_id, line_station_id, route_code, day_type, direction, source_id)
-       VALUES ('tt-fx-std-a', 'stn-fx-a', 'ls-fx-one--fx-a', 'I0001', 'weekday', 'down', $1)`,
-      [SRC],
-    );
-    await q(
-      `INSERT INTO timetable_entry (set_id, minute, ord) SELECT 'tt-fx-std-a', g, g - 299 FROM generate_series(300, 309) g`,
-    );
+  it('표준데이터 완전성(ST-43): 자체 기준(정거장 포함·운행 시간대·발차 간격) 미달이면 그 기관 판은 건너뜀(--apply 도)', async () => {
     const base = { format: 'ops' as const, file: OPS, sourceId: SRC, scope: 'kric_std_ops', validFrom: '2026-06-01' };
-    // 평일 열차 2(K101·K105) / 옛 발차 10 → 20%
+    // 평일 열차 몇 편뿐 — 운행 시간대·발차 간격에서 걸린다
     const r1 = await runTrainTimetable(fx.client, { ...base, apply: true });
     expect(r1.stats.skipped_editions).toEqual([
-      { id: 'tte-fx-metro-kric-std-ops-20260601', reason: expect.stringMatching(/일부만 있음 — 완전성 20\.0%/) },
+      { id: 'tte-fx-metro-kric-std-ops-20260601', reason: expect.stringMatching(/일부만 있음\(자체 기준\)/) },
     ]);
     expect(r1.reports[0]!.markdown).toContain('건너뜀');
     expect(await q(`SELECT 1 FROM timetable_edition WHERE scope = 'kric_std_ops'`)).toEqual([]);
-    // 기준을 낮추면 쓴다(dry-run)
-    const r2 = await runTrainTimetable(fx.client, { ...base, minCompleteness: 0.2 });
-    expect(r2.stats.skipped_editions).toEqual([]);
-    expect(r2.reports[0]!.summary).toMatchObject({ trips: 4, completeness: 0.2 });
-    // 코레일 부분은 비율과 관계없이 건너뜀
+    // 코레일 부분은 기준과 관계없이 건너뜀
     const net = await loadTrainNetwork(fx.client);
-    const korail = await stdCompleteness(
-      fx.client,
+    const korail = stdCompleteness(
       { operator_id: 'op-korail', trips: [], data_as_of: null, diag: {} as BuiltEdition['diag'] },
       net,
       0,
     );
     expect(korail.skip).toMatch(/코레일 부분/);
-    await q(`DELETE FROM timetable_set WHERE id = 'tt-fx-std-a'`);
   });
 });

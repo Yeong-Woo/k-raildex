@@ -61,7 +61,6 @@ export function renderMarkdown(r: VerifyResult): string {
     `- 미설명 차이(필드·누락·추가): **${r.unexplained}**`,
     `- 계산 단계 ≠ 기존 stage: ${r.stageMismatch.length}`,
     `- 이벤트: 테이블 ${r.events.stored} + 파생 뷰 ${r.events.derived}, 기존 id 중 새 DB(테이블∪뷰)에 없는 것 ${r.events.legacyIdsMissing.length}`,
-    `- 시간표: 세트 ${r.timetables.sets}, 행 ${r.timetables.entries}`,
     '- FK 위반: 0 (DB 외래 키가 적재 때 강제)',
     '',
     '## 1. 개체 수',
@@ -81,8 +80,12 @@ export function renderMarkdown(r: VerifyResult): string {
       `- 기존 이벤트 id 중 테이블·파생 뷰에 없는 것 ${r.events.legacyIdsMissing.length}: ${r.events.legacyIdsMissing.slice(0, 30).join(', ')}`,
       '',
     );
-  md.push('## 5. 시간표 요약', '');
-  md.push(...diffSection(r.timetables.summaryDiffs));
+  md.push(
+    '## 5. 시간표 요약',
+    '',
+    '시간표는 이관하지 않는다(옛 역별 세트는 0084 에서 없앰 — 열차 단위 수집기가 새로 넣는다).',
+    '',
+  );
   md.push('## 6. 계획', '', `### 계산 단계 ≠ 기존 stage (${r.stageMismatch.length})`, '');
   for (const s of r.stageMismatch.slice(0, 100)) md.push(`- ${s.id}: 기존 ${s.legacy} → 계산 ${s.computed ?? '없음'}`);
   md.push('', '### 역할 초안 통계', '');

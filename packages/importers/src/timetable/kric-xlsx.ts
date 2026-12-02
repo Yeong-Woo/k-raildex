@@ -13,7 +13,27 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ExcelJS from 'exceljs';
-import type { KricFile, KricTrain } from './kric';
+
+export interface KricTrain {
+  no: string;
+  day: string;
+  kind: string;
+  from: string;
+  to: string;
+  stops: [string, string, string][];
+}
+
+export interface KricFile {
+  source_id?: string;
+  file_id?: number;
+  label?: string;
+  line_no: string;
+  line_name?: string;
+  data_as_of?: string;
+  retrieved_at?: string;
+  rows?: number;
+  trains: KricTrain[];
+}
 
 export const KRIC_FILEDATA_ID = 900;
 export const KRIC_FILEDATA_LABEL = '전체 기관';

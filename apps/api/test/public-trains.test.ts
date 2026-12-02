@@ -185,17 +185,6 @@ beforeAll(async () => {
     ['ls-fx-two--fx-e', 4800, null],
   ]);
   await c.query(`SELECT refresh_trip_path()`);
-  // 옛 역별 시간표: 가(1호선)는 열차 자료가 있어 쓰지 않고, 가(2호선)는 열차 자료가 없어 그대로(ST-21)
-  await c.query(
-    `INSERT INTO timetable_set (id, station_id, line_station_id, service_id, route_code, day_type, direction, direction_label, source_id)
-     VALUES ('tt-fx-a-one-weekday-down', 'stn-fx-a', 'ls-fx-one--fx-a', 'svc-fx-one', 'R1', 'weekday', 'down', '다 방면', $1),
-            ('tt-fx-a-two-weekday-down', 'stn-fx-a', 'ls-fx-two--fx-a', NULL, 'R2', 'weekday', 'down', '마 방면', $1)`,
-    [SRC],
-  );
-  await c.query(
-    `INSERT INTO timetable_entry (set_id, minute, dest_name, train_no, ord)
-     VALUES ('tt-fx-a-one-weekday-down', 300, '다', '', 1), ('tt-fx-a-two-weekday-down', 310, '마', '', 1)`,
-  );
 });
 afterAll(async () => t?.close());
 
@@ -312,12 +301,11 @@ describe('열차 엔드포인트', () => {
   });
 });
 
-describe('역 그룹 시간표: 정거장마다 열차 단위 ↔ 옛 세트(ST-21)', () => {
-  it('상세 요약: 1호선 정거장은 열차 단위, 2호선 정거장은 옛 세트', async () => {
+describe('역 그룹 시간표: 현재 판 열차 운행에서 계산(ST-3)', () => {
+  it('상세 요약: 열차 자료가 있는 정거장만(1호선)', async () => {
     const a = await ok('/v1/public/stations/stn-fx-a', publicStationDetailSchema);
     expect(a.timetable_sources.map((x) => [x.line_station_id, x.kind, x.editions.map((e) => e.id)])).toEqual([
       ['ls-fx-one--fx-a', 'trips', ['tte-fx-now']],
-      ['ls-fx-two--fx-a', 'legacy_sets', []],
     ]);
     expect(
       a.timetables.map((x) => [
@@ -335,7 +323,6 @@ describe('역 그룹 시간표: 정거장마다 열차 단위 ↔ 옛 세트(ST-
       ['trips', 'ls-fx-one--fx-a', 'svc-fx-axis', 'unknown', 'weekday', 1, 611],
       ['trips', 'ls-fx-one--fx-a', 'svc-fx-axis', 'unknown', 'saturday', 1, 611],
       ['trips', 'ls-fx-one--fx-a', 'svc-fx-axis', 'unknown', 'holiday', 1, 611],
-      ['legacy_sets', 'ls-fx-two--fx-a', null, 'down', 'weekday', 1, 310],
     ]);
     expect(a.timetables.find((x) => x.kind === 'trips')!.edition_id).toBe('tte-fx-now');
   });
@@ -372,10 +359,6 @@ describe('역 그룹 시간표: 정거장마다 열차 단위 ↔ 옛 세트(ST-
       ['101', 363, null],
       ['107', 500, '월·금만'],
     ]);
-    expect(tt.sets.some((s) => s.set_id === 'tt-fx-a-one-weekday-down')).toBe(false);
-    expect(tt.sets.find((s) => s.set_id === 'tt-fx-a-two-weekday-down')).toMatchObject({
-      kind: 'legacy_sets',
-      entries: [{ minute: 310, operator_id: null, run_type: null, train_class: null }],
-    });
+    expect(tt.sets.every((s) => s.kind === 'trips')).toBe(true);
   });
 });

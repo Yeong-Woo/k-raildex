@@ -52,6 +52,13 @@ export async function failRun(
  * 실행 기록으로 감싼다. dryRun 이면 기록하지 않고 id 0 핸들을 준다(DB 에 아무것도 쓰지 않음).
  * fn 이 돌려준 stats 를 기록하고, 던지면 failed 로 남긴 뒤 다시 던진다.
  */
+/** 수집기 과제의 결과(실행 id · 통계 · 로그 줄) */
+export interface ImportResult {
+  runId: number | null;
+  stats: Record<string, unknown>;
+  log: string[];
+}
+
 export async function withRun<T extends { stats: Record<string, unknown> }>(
   db: Queryable,
   task: string,

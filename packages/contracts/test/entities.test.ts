@@ -25,7 +25,6 @@ import {
   StationCreateSchema,
   StationReadSchema,
   StationUpdateSchema,
-  TimetableSetSchema,
   TrainNumberRangeCreateSchema,
   TrainNumberRangeUpdateSchema,
   TransferCenterCreateSchema,
@@ -627,25 +626,5 @@ describe('other entities', () => {
     expect(DocumentCreateSchema.parse(doc).publishable).toBe(false);
     expectFail(DocumentCreateSchema, { ...doc, license_class: 'restricted', publishable: true }, 'publishable');
     expectFail(DocumentCreateSchema, { ...doc, kind: 'figure_crop' }, 'parent_document_id');
-    const tt = {
-      id: 'tt-seoul-k1-weekday-up',
-      station_id: 'stn-seoul',
-      route_code: 'K1',
-      day_type: 'weekday',
-      direction: 'up',
-      source_id: SRC,
-    };
-    expect(TimetableSetSchema.parse({ ...tt, entries: [{ minute: 300 }] }).entries[0]?.train_no).toBe('');
-    expectFail(TimetableSetSchema, { ...tt, entries: [{ minute: 1680 }] }, 'entries.0.minute');
-    // 같은 분·다른 종착 행 허용(0016: 행 순서가 PK)
-    expect(
-      TimetableSetSchema.parse({
-        ...tt,
-        entries: [
-          { minute: 300, dest_name: 'A' },
-          { minute: 300, dest_name: 'B' },
-        ],
-      }).entries,
-    ).toHaveLength(2);
   });
 });

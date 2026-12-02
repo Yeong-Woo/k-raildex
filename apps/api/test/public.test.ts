@@ -109,15 +109,6 @@ beforeAll(async () => {
   await c.query(
     `INSERT INTO id_redirect (old_id, new_id, reason) VALUES ('fx_national_rail_4', 'pp-fx-national-rail-4', '시험')`,
   );
-  await c.query(
-    `INSERT INTO timetable_set (id, station_id, line_station_id, service_id, route_code, day_type, direction, direction_label, day_note, source_id)
-     VALUES ('tt-fx-a-weekday-down', 'stn-fx-a', 'ls-fx-one--fx-a', 'svc-fx-one', 'R1', 'weekday', 'down', '다 방면',
-             '운행정보 요일구분 "평일" — 평일 다이아', 'src-fixture-notice')`,
-  );
-  await c.query(
-    `INSERT INTO timetable_entry (set_id, minute, dest_name, train_no, ord) VALUES ('tt-fx-a-weekday-down', 330, '다', '1001', 1),
-       ('tt-fx-a-weekday-down', 345, '다', '1003', 2)`,
-  );
   // Q119 A: 관리용 검수 표시 줄은 공개 응답에서 빠진다
   await c.query(
     `UPDATE plan_milestone SET note = E'근거 메모\n기존 target_open 이관 — 출처는 계획 출처 중 공식 자료에서 자동 선택(검수 필요)'
@@ -286,13 +277,8 @@ describe('철도 노선·역·운행 노선', () => {
     expect(one.next).toEqual([{ id: 'stn-fx-b', name_ko: '나' }]);
     expect(one.prev).toEqual([]);
     expect(one.prev_gap_km).toBeNull(); // 이웃이 없으면 거리도 없다(2026-12-02 이웃 거리)
-    expect(a.timetables).toHaveLength(1);
-    expect(a.timetables[0]).toMatchObject({
-      count: 2,
-      first_minute: 330,
-      day_note: '평일 다이아',
-      line_id: 'line-fx-one',
-    });
+    // 열차 자료가 없으면 역별 시각표도 없다(옛 역별 세트는 0084 에서 없앰)
+    expect(a.timetables).toEqual([]);
     // 원문 요일구분은 공개하지 않는다(Q139 B)
     expect(a).not.toHaveProperty('timetable_source_notes');
     const d = await ok('/v1/public/stations/stn-fx-d', publicStationDetailSchema);
@@ -301,8 +287,7 @@ describe('철도 노선·역·운행 노선', () => {
     expect(d.plans.map((p) => [p.plan_id, p.role])).toEqual([['plan-fx-ext', 'new']]);
 
     const tt = await ok('/v1/public/timetable/stn-fx-a', publicTimetableSchema);
-    expect(tt.sets[0]!.entries.map((e) => e.minute)).toEqual([330, 345]);
-    expect(tt.sets[0]!.day_note).toBe('평일 다이아');
+    expect(tt.sets).toEqual([]);
   });
 
   it('운행 노선', async () => {

@@ -206,13 +206,12 @@ export type PublicTrain = z.infer<typeof publicTrainSchema>;
 
 // ------------------------------------------------------------------ 역 시간표 출처 종류(ST-21)
 
-/** 정거장마다 하나: 현재 판 열차 자료가 있으면 trips(열차 단위 계산), 없으면 legacy_sets(옛 역별 시간표 세트) */
+/** 정거장마다 하나: 현재 판 열차 자료(trips — 열차 단위 계산). 옛 역별 시간표 세트는 0084 에서 없앴다 */
 export const publicTimetableSourceSchema = z
   .object({
-    /** null = 정거장 미정 세트(legacy_sets 만) */
     line_station_id: z.string().nullable(),
     line_id: z.string().nullable(),
-    kind: z.enum(['trips', 'legacy_sets']),
+    kind: z.enum(['trips']),
     editions: z.array(publicTimetableEditionSchema),
   })
   .strict();

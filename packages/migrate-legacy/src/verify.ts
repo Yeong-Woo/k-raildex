@@ -371,7 +371,6 @@ export interface VerifyResult {
   counts: { entity: string; legacy: number | null; migrated: number; note: string }[];
   diffs: EntityDiff[];
   events: { stored: number; derived: number; legacyIdsMissing: string[]; fieldDiffs: EntityDiff };
-  timetables: { sets: number; entries: number; summaryDiffs: EntityDiff };
   hardViolations: Violation[];
   stageMismatch: { id: string; legacy: string; computed: string | null }[];
   roleStats: Record<string, number>;
@@ -495,8 +494,6 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
     `SELECT count(*) AS n FROM v_event_derived d WHERE NOT EXISTS (SELECT 1 FROM event e WHERE e.id = d.id)`,
   );
   const storedEvents = await live('event');
-  const ttSets = await cnt(`SELECT count(*) AS n FROM timetable_set`);
-  const ttEntries = await cnt(`SELECT count(*) AS n FROM timetable_entry`);
   const counts: VerifyResult['counts'] = [
     { entity: 'source', legacy: own.sources.items.length, migrated: await live('source'), note: '' },
     {
@@ -552,18 +549,6 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
       legacy: tr.counts.glossary_term ?? 0,
       migrated: await live('glossary_term'),
       note: 'TERMINOLOGY.md 파싱 항목 수',
-    },
-    {
-      entity: 'timetable_set',
-      legacy: build.timetableSummaries.length,
-      migrated: ttSets,
-      note: 'TAGO + 운행정보 보강(수집기 kric-train-ops 결과, 5절 설명)',
-    },
-    {
-      entity: 'timetable_entry',
-      legacy: build.timetableSummaries.reduce((a, s) => a + s.count, 0),
-      migrated: ttEntries,
-      note: '기존 = 요약 count 합(운행정보 보강 세트 포함)',
     },
   ];
 
@@ -695,77 +680,9 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
   );
   const legacyIdsMissing = build.events.filter((e) => !allIds.has(e.id)).map((e) => e.id);
 
-  // ---- 시간표 요약
-  const ttRev = await rows(
-    db,
-    `SELECT set_id AS id, station_id, service_id, route_code, day_type, direction, direction_label, data_as_of,
-            first_minute, last_minute, count, by_hour FROM v_timetable_summary`,
-  );
-  const hhmm = (m: unknown) =>
-    m == null
-      ? undefined
-      : `${String(Math.floor(Number(m) / 60)).padStart(2, '0')}:${String(Number(m) % 60).padStart(2, '0')}`;
-  const ttCombos = new Set(ttRev.map((r) => `${String(r.station_id)}|${String(r.service_id)}|${String(r.day_type)}`));
-  // 분기역 세트를 정거장별로 나눔(Q148, lineStationSplitter) — 원래 id + "--<노선>"
-  const splitBases = new Set(
-    ttRev
-      .map((r) => String(r.id))
-      .filter((id) => id.includes('--'))
-      .map((id) => id.split('--')[0]!),
-  );
-  const legacyOpsStations = new Set(
-    build.timetableSummaries
-      .filter((s) => !s.route_code.startsWith('MTR'))
-      .map((s) => `${s.station_id}|${s.route_code}`),
-  );
-  const ttDiff = diffEntity(
-    'timetable_summary',
-    build.timetableSummaries.map((s) => ({ ...(s as unknown as Obj) })),
-    ttRev.map((r) => ({
-      ...r,
-      first: hhmm(r.first_minute),
-      last: hhmm(r.last_minute),
-      count: Number(r.count),
-    })),
-    (o) => String(o.id),
-    [
-      'station_id',
-      'service_id',
-      'route_code',
-      'day_type',
-      'direction',
-      'direction_label',
-      'data_as_of',
-      'first',
-      'last',
-      'count',
-      'by_hour',
-    ],
-    (f, l, m) => {
-      if (splitBases.has(String(l.id)) && ['first', 'last', 'count', 'by_hour', 'direction_label'].includes(f))
-        return '분기역 시간표를 정거장별로 나눔(Q148) — 정거장 미정 행만 남음';
-      if (!String(l.route_code).startsWith('MTR') && ['first', 'last', 'count', 'by_hour'].includes(f) && !m.count)
-        return '운행정보 보강 세트 시각 행 미재구성(kric-train-ops 미실행)';
-      return null;
-    },
-    // 운행정보 보강 세트는 수집기 kric-train-ops 가 새 DB(역명·별칭·정차 패턴)로 다시 만든다(Q104 A) — 기존과 다른 세트의 설명
-    (kind, r) => {
-      const id = String(r.id);
-      if (kind === 'missing' && splitBases.has(id)) return '분기역 시간표를 정거장별 세트로 나눔(Q148)';
-      if (kind === 'extra' && id.includes('--') && splitBases.has(id.split('--')[0]!))
-        return '분기역 시간표를 정거장별 세트로 나눔(Q148)';
-      if (String(r.route_code).startsWith('MTR')) return null;
-      const k = `${String(r.station_id)}|${String(r.service_id)}|${String(r.day_type)}`;
-      if (kind === 'missing' && r.direction === 'unknown' && ttCombos.has(k))
-        return '방향 unknown 세트 → 정차정거장 순서로 상·하행 판정(같은 역·운행 노선·요일 세트가 이미 있어 생략)';
-      if (kind === 'extra' && !legacyOpsStations.has(`${String(r.station_id)}|${String(r.route_code)}`))
-        return '기존에 해석하지 못한 운행정보 역명을 새 DB 역명·별칭으로 해석(새 역의 세트)';
-      return null;
-    },
-  );
-
+  // 시간표 요약 대조는 0084(옛 역별 세트 제거)와 함께 없앴다 — 시간표는 이관 대상이 아니다
   const diffs = [stationDiff, lsDiff, lineDiff, planDiff];
-  const all = [...diffs, evDiff, ttDiff];
+  const all = [...diffs, evDiff];
   const unexplained =
     all.reduce(
       (a, d) =>
@@ -784,7 +701,6 @@ export async function runVerify(db: Queryable, legacy: LegacyData, tr: Transform
     counts,
     diffs,
     events: { stored: storedEvents, derived: derivedEvents, legacyIdsMissing, fieldDiffs: evDiff },
-    timetables: { sets: ttSets, entries: ttEntries, summaryDiffs: ttDiff },
     hardViolations,
     stageMismatch,
     roleStats,

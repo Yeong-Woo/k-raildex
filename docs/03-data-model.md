@@ -875,39 +875,15 @@ CREATE TABLE route_map (
 
 노선도에 붙는 근거 텍스트·링크·이미지는 `entity_attachment`.
 
-### 4-17. 계획 시간표 (Q30 A)
+### 4-17. 계획 시간표 (Q30 A) — 제거됨(0084, 2026-12-03)
 
-```sql
-CREATE TABLE timetable_set (
-  id              text PRIMARY KEY,       -- tt-<역>-<route_code>-<day>-<dir>
-  station_id      text NOT NULL REFERENCES station(id),
-  line_station_id text REFERENCES line_station(id),   -- 정거장(Q72 A). 해석 못 하면 NULL + 품질 목록
-  service_id      text REFERENCES service(id),
-  route_code      text NOT NULL,
-  day_type text NOT NULL, direction text NOT NULL, direction_label text, day_note text,
-  data_as_of text, source_id text NOT NULL REFERENCES source(id), import_run_id bigint,
-  UNIQUE NULLS NOT DISTINCT (station_id, route_code, day_type, direction, line_station_id)  -- 분기역 시간표는 정거장별 세트(Q148, 0037)
-);
-CREATE TABLE timetable_entry (
-  set_id text REFERENCES timetable_set(id) ON DELETE CASCADE,
-  minute smallint NOT NULL CHECK (minute BETWEEN 0 AND 1679),
-  dest_name text, dest_station_id text REFERENCES station(id),
-  train_no text NOT NULL DEFAULT '', note text,
-  ord integer NOT NULL CHECK (ord >= 1),   -- 세트 안 순서(0016: 열차번호 없는 TAGO 의 같은 분·다른 종착 행 보존)
-  PRIMARY KEY (set_id, ord)
-);
-CREATE INDEX ON timetable_entry (set_id, minute);
-```
+역별 시간표 표 `timetable_set`·`timetable_entry` 와 요약 뷰 `v_timetable_summary` 는 **없앴다**. 열차 단위 시간표(4-17-1)가 역별 시각표를 계산해 내므로(ST-3) 2026-12-02 에 데이터를 비웠고, 0084 에서 표·뷰와 그것을 쓰던 수집기(`tago-timetable` · `kric-train-ops`), 품질 규칙 V-S14, 관리 앱의 "옛 세트 대조"를 함께 지웠다. 옛 정의는 `packages/db/sql/0010_timetable.sql` 에 남아 있다(마이그레이션 이력).
 
-시간표는 기계적 갱신(수집기가 세트 통째 교체, 소프트 삭제 대상 아님 — 감사는 수집 실행 단위: `import_run_id` → `ingest.run.id`, 08 문서 3-1-1절).
-
-**기계적 데이터 쓰기 경로(Q98 A)** — "모든 쓰기는 도메인 적용기"의 명시적 예외. 시간표(`timetable_set`·`timetable_entry`)와 이관 때의 id 리다이렉트(`id_redirect`, 상위 계획 `pp-`·환승센터 `xc-` — 관리 앱의 ID 변경·역 병합 리다이렉트는 적용기가 쓴다)는 개체가 아닌 기계적 데이터라 적용기·변경 묶음을 거치지 않고 SQL 한 트랜잭션으로 쓴다(시간표는 `packages/importers` 의 writer 하나 — 수집기와 이관 도구가 같이 쓴다). 감사는 수집 실행 `ingest.run`(params·stats·리포트) 단위이고, 세트의 `import_run_id` 가 그 실행을 가리킨다. 사실(개체) 변경은 이 경로로 쓰지 않는다. `osm` 스키마(참고 데이터, osm-rail)도 같은 성격이다.
-
-`day_note` 표시(Q111 A): 수집기는 `원문 — 해석…`(예 `운행정보 요일구분 "토요일+공휴일" — 토요일·공휴일 공통 다이아`)으로 쓰고, 공개 사이트는 해석 부분만 시간표에 보이고 원문 표기는 출처 절에 둔다(contracts `splitDayNote`).
+**기계적 데이터 쓰기 경로(Q98 A)** — "모든 쓰기는 도메인 적용기"의 명시적 예외. 열차 단위 시간표(4-17-1 — `timetable_edition`·`train_trip`·`train_trip_stop`)와 이관 때의 id 리다이렉트(`id_redirect`, 상위 계획 `pp-`·환승센터 `xc-` — 관리 앱의 ID 변경·역 병합 리다이렉트는 적용기가 쓴다), `osm` 스키마는 개체가 아닌 기계적 데이터라 적용기·변경 묶음을 거치지 않고 수집기 writer 가 SQL 한 트랜잭션으로 쓰며, 수집 실행 `ingest.run` 으로 감사한다(08 문서 3-1-1절).
 
 ### 4-17-1. 열차 단위 시간표 (0075, 2026-12-01 ST-3·ST-6·ST-17~ST-27)
 
-열차 하나하나의 정차 시각을 **판** 단위로 저장하고 역 시간표·운행구간은 뷰로 계산한다. 위 역별 시간표(`timetable_set/entry`)는 새 구조로 옮긴 뒤 **대조 기준**으로 쓰고 지운다(ST-21). 모두 기계적 데이터 쓰기 경로(Q98 A — 수집기 writer, `ingest.run` 으로 감사). **2026-12-01 기준 데이터 없음**(운행정보 반영 보류).
+열차 하나하나의 정차 시각을 **판** 단위로 저장하고 역 시간표·운행구간은 뷰로 계산한다. 옛 역별 시간표(`timetable_set/entry`)는 대조 기준으로 쓴 뒤 0084 에서 지웠다(ST-21). 모두 기계적 데이터 쓰기 경로(Q98 A — 수집기 writer, `ingest.run` 으로 감사). **2026-12-01 기준 데이터 없음**(운행정보 반영 보류).
 
 ```sql
 CREATE TABLE timetable_edition (           -- 시간표 판: 자료 하나 = 판(ST-6·ST-19·ST-27)
@@ -1202,7 +1178,6 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 | `v_plan_line_section`                                                                                                                              | 개량·선로 공용 계획 노선의 기존 노선 구간 선형(`line_section_geom`, OSM 선형을 시작·끝 정거장 사이에서 자름 — ODbL, 0052)                                                                                                                                                                                                      | 관리 앱 계획 선형 편집·지도         |
 | `v_map_at(year)`                                                                                                                                   | **시점별 지도**(미래 지도, 6-1절)                                                                                                                                                                                                                                                                                              | (신설)                              |
 | `v_event_all`                                                                                                                                      | event ∪ 파생 이벤트                                                                                                                                                                                                                                                                                                            | events.json                         |
-| `v_timetable_summary`                                                                                                                              | 세트별 첫차·막차·편수·by_hour[24]                                                                                                                                                                                                                                                                                              | timetable-summaries.json            |
 | `mv_search` (물리화)                                                                                                                               | 이름·별칭·정식 명칭·역번호·초성·용어                                                                                                                                                                                                                                                                                           | search-index.json                   |
 | `mv_map_station`, `mv_map_line` (물리화)                                                                                                           | 현재 지도 재료(시설 제외, 근사 좌표 스냅)                                                                                                                                                                                                                                                                                      | map/*.geojson                       |
 | `v_map_stop_point` (0046)                                                                                                                          | 관리 앱 지도의 여객역 아닌 역 그룹 점(운전 취급·화물역, 폐지 포함). 스냅 규칙은 `mv_map_station` 과 같고 `stop_class` = 정거장의 코레일 정거장 등급(조차장·신호장·신호소) 또는 역 그룹 종류. 공개 지도는 쓰지 않음                                                                                                             | `/v1/admin/map/current-stations`    |
@@ -1293,7 +1268,6 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 | V-S11 | 미개통 계획(scope line)인데 기대 일정(개통 예정) 없음 — 미래 지도에 안 나옴                                                                                                                                                                                                               |
 | V-S12 | 미래 지도 대상인데 선형이 schematic 뿐                                                                                                                                                                                                                                                    |
 | V-S13 | 개통 예정이 지났는데 미개통(지연)                                                                                                                                                                                                                                                         |
-| V-S14 | 시간표 세트의 정거장 미해석                                                                                                                                                                                                                                                               |
 | V-S15 | 역 그룹·시설의 도로명주소·지번주소 중 비어 있음(0050, 2026-11-29). 관리 앱 [주소 변환]으로 채운다                                                                                                                                                                                         |
 | V-S16 | 출처가 출처 계열(상위 계층)을 가리키지 않음(0051)                                                                                                                                                                                                                                         |
 | V-S17 | 지방자치단체 계열 출처인데 `region_code`(시·도) 없음(0051)                                                                                                                                                                                                                                |
@@ -1310,7 +1284,7 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 4. 공개 사이트·검색·파생 뷰·데이터 덤프에서 제외. 관리 앱 **휴지통**에서 보기·복구(`restore` op).
 5. 영구 삭제(purge)는 관리자가 휴지통에서 명시적으로 할 때만(참조·감사 스냅샷은 남김).
 6. 실재했던 개체는 삭제가 아니라 상태(`closed`·`abandoned`)로 둔다. 삭제는 잘못 만든 레코드·중복에만.
-7. **역 병합**(merge_station): A → B. A 의 정거장을 B 아래로 옮기고(같은 노선이 이미 있으면 하나로 합침), A 를 가리키는 행(plan_station, transfer_center_station, event_target, timetable_set, external_ref, entity_name, record_source, entity_attachment)을 B 로, A 의 이름을 B 의 `entity_name(former)` 로, `id_redirect(A→B)`, A 는 소프트 삭제. 한 변경 묶음.
+7. **역 병합**(merge_station): A → B. A 의 정거장을 B 아래로 옮기고(같은 노선이 이미 있으면 하나로 합침), A 를 가리키는 행(plan_station, transfer_center_station, event_target, external_ref, entity_name, record_source, entity_attachment)을 B 로, A 의 이름을 B 의 `entity_name(former)` 로, `id_redirect(A→B)`, A 는 소프트 삭제. 한 변경 묶음.
 
 ## 10. 기존 스키마 → 새 스키마 대응 요약
 

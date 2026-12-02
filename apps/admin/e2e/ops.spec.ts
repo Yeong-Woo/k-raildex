@@ -88,6 +88,6 @@ test('작업: 실행 양식 → 목록(대기·자동 새로 고침) → 상세 
 
   // 수집기 과제는 정적 목록에서
   await form.getByLabel('작업').selectOption('importer.run');
-  await expect(form.getByLabel('과제')).toContainText('tago-timetable');
-  await expect(form.getByLabel('과제')).toContainText('kric-train-ops');
+  await expect(form.getByLabel('과제')).toContainText('train-timetable');
+  await expect(form.getByLabel('과제')).toContainText('osm-rail');
 });

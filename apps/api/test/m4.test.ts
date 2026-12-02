@@ -204,7 +204,7 @@ describe('첨부 API', () => {
 describe('품질·지도 API', () => {
   it('품질', async () => {
     const s = (await req('GET', '/v1/admin/quality')).json();
-    expect(s.rules.map((r: { id: string }) => r.id)).toContain('V-S14');
+    expect(s.rules.map((r: { id: string }) => r.id)).toContain('V-S13');
     expect(s.rules.find((r: { id: string }) => r.id === 'V-S10').count).toBe(2);
     const items = (await req('GET', '/v1/admin/quality/V-S10?limit=1')).json();
     expect(items).toMatchObject({ total: 2, limit: 1 });

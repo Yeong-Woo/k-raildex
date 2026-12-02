@@ -15,10 +15,8 @@ import {
   secToHm,
   secToHms,
   type AdminDepartureGroup,
-  type AdminLegacySet,
   type AdminStationTimetable,
   type AdminStopCandidates,
-  type AdminTimetableCompare,
   type AdminTimetableEdition,
   type AdminTrainDetail,
   type AdminTrainList,
@@ -537,112 +535,9 @@ export async function proposeStopAlias(
 
 // ------------------------------------------------------------------ 역 그룹 시간표(ST-38)
 
-/** 여러 값 차이(같은 분이 여럿이면 남는 만큼) */
-function multisetDiff(a: number[], b: number[]): number[] {
-  const left = new Map<number, number>();
-  for (const x of b) left.set(x, (left.get(x) ?? 0) + 1);
-  const out: number[] = [];
-  for (const x of [...a].sort((p, q) => p - q)) {
-    const n = left.get(x) ?? 0;
-    if (n > 0) left.set(x, n - 1);
-    else out.push(x);
-  }
-  return out;
-}
-const overlap = (a: number[], b: number[]) => a.length - multisetDiff(a, b).length;
-
 /**
- * 새(열차 단위) ↔ 옛(역별 세트) 대조: 정거장 · 요일 구분마다 방향 코드가 같은 것끼리 먼저 짝짓고, 남은 것은 발차 분이 가장 많이
- * 겹치는 짝(옛 자료의 방향 표기가 운행 노선 방향과 다를 때), 그래도 남으면 따로(new_only·legacy_only).
- */
-export function compareTimetables(
-  groups: readonly Pick<AdminDepartureGroup, 'line_station_id' | 'direction' | 'day_type' | 'departures'>[],
-  legacy: readonly Pick<AdminLegacySet, 'set_id' | 'line_station_id' | 'direction' | 'day_type' | 'entries'>[],
-): AdminTimetableCompare[] {
-  type Side = { dir: Code<'direction'>; minutes: number[]; sets: string[] };
-  const byKey = new Map<string, { ls: string | null; day: Code<'dayType'>; nw: Side[]; old: Side[] }>();
-  const slot = (ls: string | null, day: Code<'dayType'>) => {
-    const k = `${ls ?? ''}|${day}`;
-    let s = byKey.get(k);
-    if (!s) byKey.set(k, (s = { ls, day, nw: [], old: [] }));
-    return s;
-  };
-  const add = (list: Side[], dir: Code<'direction'>, minutes: number[], set?: string) => {
-    let x = list.find((y) => y.dir === dir);
-    if (!x) list.push((x = { dir, minutes: [], sets: [] }));
-    x.minutes.push(...minutes);
-    if (set) x.sets.push(set);
-  };
-  for (const g of groups)
-    add(
-      slot(g.line_station_id, g.day_type).nw,
-      g.direction,
-      g.departures.map((d) => d.minute),
-    );
-  for (const s of legacy)
-    add(
-      slot(s.line_station_id, s.day_type).old,
-      s.direction,
-      s.entries.map((e) => e.minute),
-      s.set_id,
-    );
-  const out: AdminTimetableCompare[] = [];
-  const row = (
-    ls: string | null,
-    day: Code<'dayType'>,
-    n: Side | null,
-    o: Side | null,
-    match: AdminTimetableCompare['match'],
-  ): AdminTimetableCompare => ({
-    line_station_id: ls,
-    day_type: day,
-    new_direction: n?.dir ?? null,
-    legacy_direction: o?.dir ?? null,
-    legacy_set_ids: o?.sets ?? [],
-    match,
-    new_count: n?.minutes.length ?? 0,
-    legacy_count: o?.minutes.length ?? 0,
-    legacy_only_minutes: o ? multisetDiff(o.minutes, n?.minutes ?? []) : [],
-    new_only_minutes: n ? multisetDiff(n.minutes, o?.minutes ?? []) : [],
-  });
-  const dayIdx = (d: string) => (codes.dayType.values as readonly string[]).indexOf(d);
-  const slots = [...byKey.values()].sort(
-    (a, b) =>
-      Number(a.ls === null) - Number(b.ls === null) ||
-      (a.ls ?? '').localeCompare(b.ls ?? '') ||
-      dayIdx(a.day) - dayIdx(b.day),
-  );
-  for (const s of slots) {
-    const nw = [...s.nw];
-    const old = [...s.old];
-    for (const n of [...nw]) {
-      const o = old.find((x) => x.dir === n.dir);
-      if (!o) continue;
-      out.push(row(s.ls, s.day, n, o, 'direction'));
-      nw.splice(nw.indexOf(n), 1);
-      old.splice(old.indexOf(o), 1);
-    }
-    for (;;) {
-      let best: { n: Side; o: Side; v: number } | null = null;
-      for (const n of nw)
-        for (const o of old) {
-          const v = overlap(n.minutes, o.minutes);
-          if (v > 0 && (!best || v > best.v)) best = { n, o, v };
-        }
-      if (!best) break;
-      out.push(row(s.ls, s.day, best.n, best.o, 'minutes'));
-      nw.splice(nw.indexOf(best.n), 1);
-      old.splice(old.indexOf(best.o), 1);
-    }
-    for (const n of nw) out.push(row(s.ls, s.day, n, null, 'new_only'));
-    for (const o of old) out.push(row(s.ls, s.day, null, o, 'legacy_only'));
-  }
-  return out;
-}
-
-/**
- * 역 그룹 시간표(관리, 읽기 전용): 판 선택(기본 = 오늘 유효한 판 전부) · 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분 발차 +
- * 옛 역별 시간표 세트와 대조. 발차 = 서는 정거장 중 그 열차의 마지막 정차가 아닌 곳(공개 역 시간표와 같은 규칙), 시각 = 출발(없으면 도착).
+ * 역 그룹 시간표(관리, 읽기 전용): 판 선택(기본 = 오늘 유효한 판 전부) · 정거장 × 운행 노선 × 운행 노선 방향 × 요일 구분 발차.
+ * (옛 역별 시간표 세트와의 대조는 0084 에서 표와 함께 없앴다.) 발차 = 서는 정거장 중 그 열차의 마지막 정차가 아닌 곳(공개 역 시간표와 같은 규칙), 시각 = 출발(없으면 도착).
  */
 export async function adminStationTimetable(
   db: Queryable,
@@ -663,7 +558,7 @@ export async function adminStationTimetable(
         ? editions.map((e) => e.id)
         : [edition]
       : editions.filter((e) => e.state === 'current').map((e) => e.id);
-  const [lss, dep, sets] = await Promise.all([
+  const [lss, dep] = await Promise.all([
     db.query<{ id: string; line: Ref; name_ko: string }>(
       `SELECT ls.id, json_build_object('id', l.id, 'name_ko', l.name_ko) AS line, coalesce(ls.name_ko, s.name_ko) AS name_ko
          FROM line_station ls JOIN line l ON l.id = ls.line_id AND l.deleted_at IS NULL JOIN station s ON s.id = ls.station_id
@@ -695,15 +590,6 @@ export async function adminStationTimetable(
           AND EXISTS (SELECT 1 FROM train_trip_stop x WHERE x.trip_id = s.trip_id AND x.stops AND x.seq > s.seq)
         ORDER BY sec, v.train_no`,
       [stationId, editionIds],
-    ),
-    db.query<Row & { set_id: string }>(
-      `SELECT ts.id AS set_id, ts.line_station_id, ts.service_id, ts.route_code, ts.direction, ts.direction_label, ts.day_type,
-              ts.day_note, ts.data_as_of::text AS data_as_of, ts.source_id,
-              coalesce((SELECT json_agg(json_build_object('minute', e.minute, 'dest_name', e.dest_name, 'train_no', e.train_no)
-                                        ORDER BY e.minute, e.ord) FROM timetable_entry e WHERE e.set_id = ts.id), '[]'::json) AS entries
-         FROM timetable_set ts WHERE ts.station_id = $1
-        ORDER BY ts.line_station_id NULLS LAST, ts.day_type, ts.direction, ts.id`,
-      [stationId],
     ),
   ]);
   const groups = new Map<string, AdminDepartureGroup>();
@@ -740,26 +626,11 @@ export async function adminStationTimetable(
       dayIdx(a.day_type) - dayIdx(b.day_type) ||
       dirIdx(a.direction) - dirIdx(b.direction),
   );
-  const legacy: AdminLegacySet[] = sets.rows.map((r) => ({
-    set_id: r.set_id,
-    line_station_id: (r.line_station_id as string | null) ?? null,
-    service_id: (r.service_id as string | null) ?? null,
-    route_code: String(r.route_code),
-    direction: dirOf(r.direction),
-    direction_label: (r.direction_label as string | null) ?? null,
-    day_type: (isCode('dayType', r.day_type) ? r.day_type : 'weekday') as Code<'dayType'>,
-    day_note: (r.day_note as string | null) ?? null,
-    data_as_of: (r.data_as_of as string | null) ?? null,
-    source_id: String(r.source_id),
-    entries: r.entries as AdminLegacySet['entries'],
-  }));
   return {
     station: st.rows[0],
     editions,
     edition_ids: editionIds,
     line_stations: lss.rows,
     groups: groupList,
-    legacy_sets: legacy,
-    compare: compareTimetables(groupList, legacy),
   };
 }

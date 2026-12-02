@@ -210,14 +210,6 @@ export const QUALITY_RULES: readonly QualityRule[] = [
              AND s.stage IS DISTINCT FROM 'opened' AND s.stage IS DISTINCT FROM 'abandoned'`,
   },
   {
-    id: 'V-S14',
-    title: '시간표 세트의 정거장 미해석',
-    sql: `SELECT 'station' AS entity_type, ts.station_id AS entity_id,
-                 ts.id || ' (' || ts.route_code || ', ' || ts.day_type || ', ' || ts.direction || ')' AS detail, ts.id AS sort_key
-            FROM timetable_set ts JOIN station s ON s.id = ts.station_id AND s.deleted_at IS NULL
-           WHERE ts.line_station_id IS NULL`,
-  },
-  {
     // 2026-11-29 사용자 지시: 주소를 도로명주소·지번주소로 나누고(0050) 하나라도 비면 검수 — 주소 변환(관리 앱)으로 채운다
     id: 'V-S15',
     title: '도로명주소·지번주소 중 비어 있음',

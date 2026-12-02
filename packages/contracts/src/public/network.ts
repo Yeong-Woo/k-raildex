@@ -198,10 +198,10 @@ export const publicStationLineSectionSchema = z
 
 export const publicTimetableSummarySchema = z
   .object({
-    /** 옛 세트면 세트 id, 열차 단위 계산이면 `trips-<정거장>-<운행 노선>-<방향>-<요일 묶음>` */
+    /** `trips-<정거장>-<운행 노선>-<방향>-<요일 묶음>` */
     set_id: z.string(),
-    /** trips = 현재 판 열차 운행으로 계산(ST-3), legacy_sets = 옛 역별 시간표 세트(ST-21) — 정거장마다 하나 */
-    kind: z.enum(['trips', 'legacy_sets']),
+    /** trips = 현재 판 열차 운행으로 계산(ST-3). 옛 역별 시간표 세트(legacy_sets)는 0084 에서 없앴다 */
+    kind: z.enum(['trips']),
     line_station_id: z.string().nullable(),
     /** 열차 단위일 때 판 id */
     edition_id: z.string().nullable(),
@@ -211,7 +211,7 @@ export const publicTimetableSummarySchema = z
     day_type: z.enum(codes.dayType.values),
     direction: z.enum(codes.direction.values),
     direction_label: z.string().nullable(),
-    /** 요일 설명 해석 부분을 짧게(splitDayNote shown, Q111 A·Q139 B). 원문 요일구분은 공개하지 않음 */
+    /** 요일 설명(일부 요일만 다니는 열차 묶음 등). 원문 요일구분은 공개하지 않음 */
     day_note: z.string().nullable(),
     data_as_of: z.string().nullable(),
     source_id: z.string().nullable(),

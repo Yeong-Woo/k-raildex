@@ -1,6 +1,6 @@
 /**
  * 이관 CLI (WP 3.11). DATABASE_URL·LEGACY_ROOT 환경 변수.
- *   pnpm migrate:run [--reset] [--no-timetables]   빈 DB(또는 --reset)에 전량 적재
+ *   pnpm migrate:run [--reset]   빈 DB(또는 --reset)에 전량 적재
  *   pnpm migrate:verify                            역변환·대조 → docs/legacy/migration-report-<날짜>.md + .json
  *   pnpm migrate:check                             변환만 하고 계약(zod) 검사(DB 없음)
  *   pnpm migrate:config                            수집기 설정(ingest.config)만 기존 보정 파일에서 다시 넣는다(이미 이관한 DB 용)
@@ -33,7 +33,7 @@ async function withDb<T>(fn: (c: pg.Client) => Promise<T>): Promise<T> {
 
 async function main(): Promise<void> {
   if (cmd === 'check') {
-    const tr = transformAll(loadLegacy(), { timetables: !args.includes('--no-timetables') });
+    const tr = transformAll(loadLegacy());
     const issues = checkContracts(tr);
     console.log(JSON.stringify(tr.counts));
     for (const i of issues.slice(0, 50)) console.log(`${i.entity_type} ${i.id} ${i.path}: ${i.message}`);
@@ -44,7 +44,7 @@ async function main(): Promise<void> {
   if (cmd === 'run') {
     const legacy = loadLegacy();
     log(`기존 저장소: ${legacy.root}`);
-    const tr = transformAll(legacy, { timetables: !args.includes('--no-timetables') });
+    const tr = transformAll(legacy);
     const issues = checkContracts(tr);
     if (issues.length) {
       for (const i of issues.slice(0, 50)) console.error(`${i.entity_type} ${i.id} ${i.path}: ${i.message}`);
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     }
     await withDb(async (db) => {
       if (args.includes('--reset')) await resetDatabase(db, log);
-      const r = await runLoad(db, legacy, tr, { log, timetables: !args.includes('--no-timetables') });
+      const r = await runLoad(db, legacy, tr, { log });
       log(`완료 ${(r.totalMs / 1000).toFixed(1)}s — ${JSON.stringify(tr.counts)}`);
     });
     return;
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
     });
     return;
   }
-  console.error('사용법: cli.ts run [--reset] [--no-timetables] | verify | check | config | headers');
+  console.error('사용법: cli.ts run [--reset] | verify | check | config | headers');
   process.exitCode = 2;
 }
 

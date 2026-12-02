@@ -108,19 +108,6 @@ beforeAll(async () => {
   await trip('tte-fx-now', '9001', 'svc-fx-one', 32, '토요일', abc(40000));
   await trip('tte-fx-old', '101', 'svc-fx-one', 31, '평일', abc(3600));
   await c.query(`SELECT refresh_trip_path()`);
-  // 옛 역별 시간표(가, 1호선 정거장): 평일은 방향 표기가 'down'(새 자료는 운행 노선 기준 up) — 분이 겹쳐 짝이 된다, 휴일은 방향이 같다
-  await c.query(
-    `INSERT INTO timetable_set (id, station_id, line_station_id, service_id, route_code, day_type, direction, direction_label, source_id)
-     VALUES ('tt-fx-a-wd', 'stn-fx-a', 'ls-fx-one--fx-a', 'svc-fx-one', 'R1', 'weekday', 'down', '다 방면', $1),
-            ('tt-fx-a-ho', 'stn-fx-a', 'ls-fx-one--fx-a', 'svc-fx-one', 'R1', 'holiday', 'up', '다 방면', $1),
-            ('tt-fx-a-two', 'stn-fx-a', 'ls-fx-two--fx-a', NULL, 'R2', 'weekday', 'down', '마 방면', $1)`,
-    [SRC],
-  );
-  await c.query(
-    `INSERT INTO timetable_entry (set_id, minute, dest_name, train_no, ord)
-     VALUES ('tt-fx-a-wd', 360, '다', '', 1), ('tt-fx-a-wd', 360, '다', '', 2), ('tt-fx-a-wd', 361, '다', '', 3),
-            ('tt-fx-a-ho', 420, '다', '', 1), ('tt-fx-a-two', 310, '마', '', 1)`,
-  );
 });
 afterAll(async () => t?.close());
 
@@ -232,7 +219,7 @@ describe('열차 상세', () => {
 });
 
 describe('역 그룹 시간표', () => {
-  it('정거장 × 운행 노선 × 방향 × 요일 구분 발차와 옛 세트 대조', async () => {
+  it('정거장 × 운행 노선 × 방향 × 요일 구분 발차', async () => {
     const s = await ok('/v1/admin/stations/stn-fx-a/timetable', adminStationTimetableSchema);
     expect(s.edition_ids).toEqual(['tte-fx-now']);
     expect(s.editions.map((e) => e.id)).toEqual(['tte-fx-now', 'tte-fx-old']);
@@ -246,29 +233,6 @@ describe('역 그룹 시간표', () => {
       [360, '102'],
     ]);
     expect(s.groups.some((g) => g.service === null && g.departures.some((d) => d.train_no === '105'))).toBe(true);
-
-    const cmp = (day: string, ls = 'ls-fx-one--fx-a') =>
-      s.compare.filter((x) => x.line_station_id === ls && x.day_type === day);
-    // 평일: 옛 'down' ↔ 새 'up' 을 분 겹침으로 짝. 105(운행 노선 미배정 — 방향 미상)는 짝 없이 새 자료에만
-    expect(cmp('weekday')).toEqual([
-      expect.objectContaining({
-        match: 'minutes',
-        new_direction: 'up',
-        legacy_direction: 'down',
-        legacy_set_ids: ['tt-fx-a-wd'],
-        new_count: 2,
-        legacy_count: 3,
-        legacy_only_minutes: [361],
-        new_only_minutes: [],
-      }),
-      expect.objectContaining({ match: 'new_only', new_direction: 'unknown', new_only_minutes: [500] }),
-    ]);
-    expect(cmp('holiday')).toEqual([
-      expect.objectContaining({ match: 'direction', new_count: 1, legacy_count: 1, legacy_only_minutes: [] }),
-    ]);
-    expect(cmp('weekday', 'ls-fx-two--fx-a')).toEqual([
-      expect.objectContaining({ match: 'legacy_only', legacy_set_ids: ['tt-fx-a-two'], new_count: 0 }),
-    ]);
 
     const old = await ok('/v1/admin/stations/stn-fx-a/timetable?edition=tte-fx-old', adminStationTimetableSchema);
     expect(old.groups.flatMap((g) => g.departures.map((d) => [d.minute, d.train_no]))).toEqual([[60, '101']]);

@@ -67,8 +67,6 @@ export async function mergePreview(db: Queryable, fromId: string, intoId: string
     `SELECT t AS table, c::int AS count FROM (
        SELECT 'transfer_center_station' AS t, count(*) AS c FROM transfer_center_station WHERE station_id = $1
        UNION ALL SELECT 'event_target', count(*) FROM event_target WHERE entity_id = $1
-       UNION ALL SELECT 'timetable_set', count(*) FROM timetable_set WHERE station_id = $1
-       UNION ALL SELECT 'timetable_entry', count(*) FROM timetable_entry WHERE dest_station_id = $1
        UNION ALL SELECT 'line(시종점)', count(*) FROM line WHERE (start_station_id = $1 OR end_station_id = $1) AND deleted_at IS NULL
        UNION ALL SELECT 'station(병합할 역)', count(*) FROM station
                   WHERE merge_into_id = $1 AND id <> $1 AND deleted_at IS NULL

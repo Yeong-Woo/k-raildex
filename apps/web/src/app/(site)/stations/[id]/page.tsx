@@ -68,7 +68,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
   const fromServices = s.services.length > 0;
   const trains = s.services.filter((x) => serviceGroupOf(x.kind) === 'train');
   const metros = s.services.filter((x) => serviceGroupOf(x.kind) === 'metro');
-  // 정거장 탭(round-07 Q148): 시간표가 둘 이상 노선(정거장)에 붙으면 노선별로 나눠 보인다. 정거장 미정 세트는 "철도 노선 미정" 탭
+  // 정거장 탭(round-07 Q148): 시간표가 둘 이상 노선(정거장)에 붙으면 노선별로 나눠 보인다.
   const ttKey = (lid: string | null) => lid ?? 'none';
   const ttLines = [...new Set(s.timetables.map((t) => ttKey(t.line_id)))];
   const ttSelRaw = firstParam(sp.tt);
@@ -76,20 +76,11 @@ export default async function StationPage({ params, searchParams }: { params: Pa
   const shownTts = ttLines.length > 1 ? s.timetables.filter((t) => ttKey(t.line_id) === ttSel) : s.timetables;
   const dayTypes = [...new Set(shownTts.map((t) => t.day_type))].sort(compareDayType);
   const lineColor = (lid: string | null) => (lid ? (lineIndex.get(lid)?.color ?? null) : null);
-  const asOf = [
-    ...new Set(
-      s.timetables
-        .filter((t) => t.kind === 'legacy_sets')
-        .map((t) => t.data_as_of)
-        .filter(Boolean),
-    ),
-  ];
-  // ST-21: 정거장마다 열차 단위(현재 판) 또는 옛 역별 시간표 — 판 제목을 머리에
+  // 시간표 머리: 현재 판 제목(역별 시각표는 열차 운행에서 계산한다 — ST-3)
   const editions = [...new Map(s.timetable_sources.flatMap((x) => x.editions).map((e) => [e.id, e])).values()];
-  const ttSub = [
-    ...editions.map((e) => `${e.title}(${e.valid_from} ${e.valid_basis === 'revision' ? '시행' : '기준일 기준'})`),
-    ...(asOf.length ? [`자료 기준 ${asOf.join(', ')}`] : []),
-  ].join(' · ');
+  const ttSub = editions
+    .map((e) => `${e.title}(${e.valid_from} ${e.valid_basis === 'revision' ? '시행' : '기준일 기준'})`)
+    .join(' · ');
 
   return (
     <>

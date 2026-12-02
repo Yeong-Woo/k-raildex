@@ -218,47 +218,6 @@ export const adminDepartureGroupSchema = z
   .strict();
 export type AdminDepartureGroup = z.infer<typeof adminDepartureGroupSchema>;
 
-/** 옛 역별 시간표 세트(timetable_set/entry, ST-21 대조 기준) */
-export const adminLegacySetSchema = z
-  .object({
-    set_id: z.string(),
-    line_station_id: z.string().nullable(),
-    service_id: z.string().nullable(),
-    route_code: z.string(),
-    direction: z.enum(codes.direction.values),
-    direction_label: z.string().nullable(),
-    day_type: z.enum(codes.dayType.values),
-    day_note: z.string().nullable(),
-    data_as_of: z.string().nullable(),
-    source_id: z.string(),
-    entries: z.array(
-      z.object({ minute: z.number().int(), dest_name: z.string().nullable(), train_no: z.string() }).strict(),
-    ),
-  })
-  .strict();
-export type AdminLegacySet = z.infer<typeof adminLegacySetSchema>;
-
-/**
- * 새(열차 단위) ↔ 옛(역별 세트) 대조 한 줄: 정거장 · 요일 구분 · 방향 짝.
- * match = direction(방향 코드가 같음) · minutes(방향 코드는 다르지만 발차 분이 가장 많이 겹침) · new_only · legacy_only(짝 없음)
- */
-export const adminTimetableCompareSchema = z
-  .object({
-    line_station_id: z.string().nullable(),
-    day_type: z.enum(codes.dayType.values),
-    new_direction: z.enum(codes.direction.values).nullable(),
-    legacy_direction: z.enum(codes.direction.values).nullable(),
-    legacy_set_ids: z.array(z.string()),
-    match: z.enum(['direction', 'minutes', 'new_only', 'legacy_only']),
-    new_count: z.number().int(),
-    legacy_count: z.number().int(),
-    /** 옛 세트에만 있는 분 · 새 자료에만 있는 분(같은 분이 여럿이면 남는 만큼 되풀이) */
-    legacy_only_minutes: z.array(z.number().int()),
-    new_only_minutes: z.array(z.number().int()),
-  })
-  .strict();
-export type AdminTimetableCompare = z.infer<typeof adminTimetableCompareSchema>;
-
 export const adminStationTimetableSchema = z
   .object({
     station: ref,
@@ -268,8 +227,6 @@ export const adminStationTimetableSchema = z
     edition_ids: z.array(z.string()),
     line_stations: z.array(z.object({ id: z.string(), line: ref, name_ko: z.string() }).strict()),
     groups: z.array(adminDepartureGroupSchema),
-    legacy_sets: z.array(adminLegacySetSchema),
-    compare: z.array(adminTimetableCompareSchema),
   })
   .strict();
 export type AdminStationTimetable = z.infer<typeof adminStationTimetableSchema>;

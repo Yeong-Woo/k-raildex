@@ -9,8 +9,6 @@
   },
   "scripts": {
     "check": "tsc -p tsconfig.json",
-    "tago-timetable": "tsx src/cli.ts tago-timetable",
-    "kric-train-ops": "tsx src/cli.ts kric-train-ops",
     "osm-rail": "tsx src/cli.ts osm-rail",
     "importer": "tsx src/cli.ts"
   },

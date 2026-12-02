@@ -745,7 +745,6 @@ async function mergeStation(
     if (twin.rows[0]) {
       const t = twin.rows[0].id;
       await db.query(`UPDATE stop_pattern_stop SET line_station_id = $2 WHERE line_station_id = $1`, [ls.id, t]);
-      await db.query(`UPDATE timetable_set SET line_station_id = $2 WHERE line_station_id = $1`, [ls.id, t]);
       await db.query(`UPDATE plan_line SET from_line_station_id = $2 WHERE from_line_station_id = $1`, [ls.id, t]);
       await db.query(`UPDATE plan_line SET to_line_station_id = $2 WHERE to_line_station_id = $1`, [ls.id, t]);
       await db.query(`UPDATE line_station SET managed_by_id = $2 WHERE managed_by_id = $1 AND id <> $2`, [ls.id, t]);
@@ -798,8 +797,6 @@ async function mergeStation(
     );
     await db.query(`UPDATE ${table} SET ${col} = $2 WHERE ${col} = $1`, [fromId, intoId]);
   }
-  await db.query(`UPDATE timetable_set SET station_id = $2 WHERE station_id = $1`, [fromId, intoId]);
-  await db.query(`UPDATE timetable_entry SET dest_station_id = $2 WHERE dest_station_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE station SET merge_into_id = NULL WHERE id = $1`, [fromId]);
   await db.query(`UPDATE station SET merge_into_id = $2 WHERE merge_into_id = $1`, [fromId, intoId]);
   await db.query(`UPDATE line SET start_station_id = $2 WHERE start_station_id = $1`, [fromId, intoId]);
@@ -882,7 +879,6 @@ async function mergeService(ctx: Ctx, op: Extract<Op, { op: 'merge_service' }>):
       WHERE $1 = ANY (via_service_ids)`,
     [aId, bId],
   );
-  await db.query(`UPDATE timetable_set SET service_id = $2 WHERE service_id = $1`, [aId, bId]);
   await db.query(
     `DELETE FROM event_target a USING event_target b WHERE a.entity_id = $1 AND b.entity_id = $2 AND a.event_id = b.event_id`,
     [aId, bId],
@@ -921,7 +917,6 @@ async function mergeService(ctx: Ctx, op: Extract<Op, { op: 'merge_service' }>):
 /** 정거장 참조를 다른 정거장으로(같은 역 그룹 정거장 합치기) */
 async function repointStop(db: Queryable, fromLs: string, toLs: string): Promise<void> {
   await db.query(`UPDATE stop_pattern_stop SET line_station_id = $2 WHERE line_station_id = $1`, [fromLs, toLs]);
-  await db.query(`UPDATE timetable_set SET line_station_id = $2 WHERE line_station_id = $1`, [fromLs, toLs]);
   await db.query(`UPDATE plan_line SET from_line_station_id = $2 WHERE from_line_station_id = $1`, [fromLs, toLs]);
   await db.query(`UPDATE plan_line SET to_line_station_id = $2 WHERE to_line_station_id = $1`, [fromLs, toLs]);
   await db.query(`UPDATE line_station SET managed_by_id = $2 WHERE managed_by_id = $1 AND id <> $2`, [fromLs, toLs]);

@@ -37,16 +37,16 @@ describe('작업 API', () => {
   it('과제 목록·작업 보내기(허용 작업만)', async () => {
     const tasks = (await req('GET', '/v1/admin/jobs/importer-tasks')).json();
     expect(tasks.items.map((x: { task: string }) => x.task)).toEqual(
-      expect.arrayContaining(['tago-timetable', 'kric-train-ops']),
+      expect.arrayContaining(['train-timetable', 'osm-rail']),
     );
     expect(tasks.jobs.map((x: { name: string }) => x.name)).toContain('validate-all');
     t.jobs.sent.length = 0;
-    const a = await req('POST', '/v1/admin/jobs', { name: 'importer.run', data: { task: 'kric-train-ops' } });
+    const a = await req('POST', '/v1/admin/jobs', { name: 'importer.run', data: { task: 'osm-rail' } });
     expect(a.statusCode).toBe(202);
     expect(a.json()).toMatchObject({ name: 'importer.run', deduplicated: false });
     expect(t.jobs.sent[0]).toEqual({
       name: 'importer.run',
-      data: { task: 'kric-train-ops', options: { trigger: 'manual' } },
+      data: { task: 'osm-rail', options: { trigger: 'manual' } },
     });
     expect((await req('POST', '/v1/admin/jobs', { name: 'validate-all' })).statusCode).toBe(202);
     expect((await req('POST', '/v1/admin/jobs', { name: 'cleanup-api-calls', data: { days: 3 } })).statusCode).toBe(

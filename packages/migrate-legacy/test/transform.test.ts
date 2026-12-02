@@ -12,7 +12,6 @@ import { applyKricNameFixes } from '../src/ingest-config';
 import { milestoneBasisOf, transformPlan } from '../src/transform/plan';
 import { operatorOfEnum } from '../src/transform/operator-map';
 import { transformGlossary } from '../src/transform/misc';
-import { tagoMinute, transformTagoTimetables } from '../src/transform/timetable';
 import { topoSort } from '../src/transform';
 import { renderHeaders } from '../src/headers';
 
@@ -406,70 +405,6 @@ describe('용어 사전', () => {
     expect(terms[0]!.definition).toBe('빠른 철도.\n\n- 연혁: 2004 개통');
     expect(terms[1]).toMatchObject({ id: 'term-2-1', term_ko: '기관' });
     for (const t of terms) expect(entityContracts.glossary_term.create.safeParse(t).success).toBe(true);
-  });
-});
-
-describe('시간표', () => {
-  it('TAGO 시각(04시 이전 24~27시)', () => {
-    expect(tagoMinute('053000')).toBe(330);
-    expect(tagoMinute('003000')).toBe(24 * 60 + 30);
-    expect(tagoMinute('0')).toBeNull();
-  });
-  it('묶음·방향·중복 제거', () => {
-    const raw = {
-      subwayStationId: 'MTRS11001',
-      retrieved_at: '2026-10-11',
-      items: [
-        {
-          subwayRouteId: 'MTRS11',
-          depTime: '053000',
-          arrTime: '0',
-          dailyTypeCode: '01',
-          upDownTypeCode: 'U',
-          endSubwayStationNm: '끝',
-        },
-        {
-          subwayRouteId: 'MTRS11',
-          depTime: '053000',
-          arrTime: '0',
-          dailyTypeCode: '01',
-          upDownTypeCode: 'U',
-          endSubwayStationNm: '끝',
-        },
-        { subwayRouteId: 'MTRS11', depTime: '0', arrTime: '060000', dailyTypeCode: '01', upDownTypeCode: 'U' },
-      ],
-    };
-    const report = new MigrationReport();
-    const sets = transformTagoTimetables(
-      [raw],
-      [{ route_id: 'MTRS11', name: '1호선', direction: { U: 'inner' } }],
-      new Map([['MTRS11001', 'stn-ga']]),
-      [
-        {
-          id: 'tt-ga-mtrs11-weekday-inner',
-          station_id: 'stn-ga',
-          route_code: 'MTRS11',
-          day_type: 'weekday',
-          direction: 'inner',
-          direction_label: '끝 방면',
-          first: '05:30',
-          last: '06:00',
-          count: 3,
-          by_hour: [],
-          detail_file: '',
-          data_as_of: '2026-10-11',
-          provenance: P(['src-tago-subway']),
-        },
-      ],
-      { stationIds: new Set(['stn-ga']), serviceLines: new Map(), lsByStation: new Map() },
-      report,
-    );
-    expect(sets.map((s) => s.id)).toEqual(['tt-ga-mtrs11-weekday-inner']);
-    expect(sets[0]!.entries.map((e) => [e.minute, e.dest_name])).toEqual([
-      [330, '끝'],
-      [360, null],
-    ]);
-    expect(report.issues.get('시간표 행 수 ≠ 기존 요약 count')).toEqual(['tt-ga-mtrs11-weekday-inner: 2 vs 3']);
   });
 });
 

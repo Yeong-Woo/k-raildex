@@ -568,18 +568,3 @@ export function summarizeSet(s: TtSet) {
     by_hour: byHour,
   };
 }
-
-/** 열차 자료가 없는 정거장(옛 세트)의 출처 종류 항목 */
-export function legacySources(
-  sets: readonly { line_station_id: string | null; line_id: string | null }[],
-  tripLineStations: ReadonlySet<string>,
-): TtSource[] {
-  const seen = new Map<string, TtSource>();
-  for (const s of sets) {
-    if (s.line_station_id && tripLineStations.has(s.line_station_id)) continue;
-    const k = s.line_station_id ?? '';
-    if (!seen.has(k))
-      seen.set(k, { line_station_id: s.line_station_id, line_id: s.line_id, kind: 'legacy_sets', editions: [] });
-  }
-  return [...seen.values()];
-}

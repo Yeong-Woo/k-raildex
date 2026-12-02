@@ -10,14 +10,6 @@ import { secToHhmm, type TrainFormat } from './model';
 import type { StopResolver, TrainNetwork } from './network';
 import type { EditionInput, TrainWriteStats } from './writer';
 
-/** 옛 역별 시간표 대조에 쓰는 운행 노선 종류(같은 성격의 옛 세트만 비교) */
-const OLD_KINDS: Record<TrainFormat, string[]> = {
-  ktx: ['high_speed'],
-  intercity: ['intercity'],
-  ops: ['wide_area', 'metro'],
-  seoul: ['metro', 'wide_area'],
-};
-
 const esc = (s: unknown) => String(s ?? '').replace(/\|/g, '\\|');
 const countBy = <T>(xs: T[], k: (x: T) => string) => {
   const m = new Map<string, number>();
@@ -275,97 +267,7 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
       '',
     );
 
-  // 7) 옛 역별 시간표 대조
-  const kinds = OLD_KINDS[x.format];
-  const cmp = await db.query<{
-    ls: string;
-    station: string;
-    line: string;
-    direction: string;
-    day_type: string;
-    old_n: number | null;
-    new_n: number | null;
-  }>(
-    `WITH new AS (
-       SELECT s.line_station_id AS ls, v.service_direction AS direction, d.day_type, count(*)::int AS n
-         FROM train_trip_stop s JOIN v_train_trip v ON v.trip_id = s.trip_id
-        CROSS JOIN (VALUES ('weekday', 4), ('saturday', 32), ('holiday', 192)) AS d(day_type, bit)
-        WHERE v.edition_id = $1 AND s.line_station_id IS NOT NULL AND v.days & d.bit <> 0
-        GROUP BY 1, 2, 3
-     ), old AS (
-       SELECT t.line_station_id AS ls, t.direction, t.day_type, count(e.*)::int AS n
-         FROM timetable_set t JOIN timetable_entry e ON e.set_id = t.id
-         LEFT JOIN service sv ON sv.id = t.service_id
-        WHERE t.line_station_id IN (SELECT ls FROM new) AND (sv.kind IS NULL OR sv.kind = ANY($2::text[]))
-        GROUP BY 1, 2, 3
-     )
-     SELECT coalesce(n.ls, o.ls) AS ls, st.name_ko AS station, l.name_ko AS line,
-            coalesce(n.direction, o.direction) AS direction, coalesce(n.day_type, o.day_type) AS day_type,
-            o.n AS old_n, n.n AS new_n
-       FROM new n FULL JOIN old o ON o.ls = n.ls AND o.direction = n.direction AND o.day_type = n.day_type
-       JOIN line_station x ON x.id = coalesce(n.ls, o.ls) JOIN station st ON st.id = x.station_id JOIN line l ON l.id = x.line_id`,
-    [ed.id, kinds],
-  );
-  const withOld = cmp.rows.filter((r) => r.old_n !== null);
-  md.push(
-    '## 7. 옛 역별 시간표 대조(ST-21)',
-    '',
-    `같은 정거장·방향·요일 종류(평일 = 수요일 비트, 토요일, 휴일 = 일요일·공휴일 비트)에서 옛 timetable_set/entry 행 수와 새 열차 자료 정차 수. 옛 세트는 운행 노선 종류 ${kinds.join('·')} 또는 운행 노선 없음만. 새 자료 방향은 v_train_trip.service_direction(운행 노선 상행 방면 정거장 없으면 자료 방향).`,
-    '',
-  );
-  if (!withOld.length) md.push('대조할 옛 역별 시간표가 없다(같은 정거장에 옛 세트 없음).', '');
-  else {
-    const sum = (k: 'old_n' | 'new_n') => cmp.rows.reduce((a, r) => a + (r[k] ?? 0), 0);
-    const matched = cmp.rows.filter((r) => r.old_n !== null && r.new_n !== null);
-    md.push(
-      `- 조합 ${cmp.rows.length}: 둘 다 있음 ${matched.length} · 옛 것만 ${cmp.rows.filter((r) => r.new_n === null).length} · 새 것만 ${cmp.rows.filter((r) => r.old_n === null).length}. 합계 옛 ${sum('old_n')} / 새 ${sum('new_n')}`,
-      `- 둘 다 있는 조합 중 수가 같은 것 ${matched.filter((r) => r.old_n === r.new_n).length}`,
-      '',
-      '차이 큰 순:',
-      '',
-      '| 정거장 | 노선 | 방향 | 요일 | 옛 | 새 | 차이 |',
-      '|---|---|---|---|---:|---:|---:|',
-    );
-    const sorted = [...cmp.rows].sort(
-      (a, b) =>
-        Math.abs((b.new_n ?? 0) - (b.old_n ?? 0)) - Math.abs((a.new_n ?? 0) - (a.old_n ?? 0)) ||
-        a.ls.localeCompare(b.ls),
-    );
-    for (const r of sorted.slice(0, L))
-      md.push(
-        `| ${esc(r.station)} (${r.ls}) | ${esc(r.line)} | ${r.direction} | ${r.day_type} | ${r.old_n ?? '-'} | ${r.new_n ?? '-'} | ${(r.new_n ?? 0) - (r.old_n ?? 0)} |`,
-      );
-    // 역 그룹 단위(방향·정거장 무시) — 접속역 정거장 선택·방향 정의 차이를 빼고 본 차이
-    const byStn = new Map<string, { station: string; day_type: string; old: number; neu: number }>();
-    const stnOf = new Map(
-      (
-        await db.query<{ id: string; station_id: string }>(
-          `SELECT id, station_id FROM line_station WHERE id = ANY($1::text[])`,
-          [[...new Set(cmp.rows.map((r) => r.ls))]],
-        )
-      ).rows.map((r) => [r.id, r.station_id]),
-    );
-    for (const r of cmp.rows) {
-      const k = `${stnOf.get(r.ls)}|${r.day_type}`;
-      const e = byStn.get(k) ?? { station: `${r.station} (${stnOf.get(r.ls)})`, day_type: r.day_type, old: 0, neu: 0 };
-      byStn.set(k, e);
-      e.old += r.old_n ?? 0;
-      e.neu += r.new_n ?? 0;
-    }
-    const stnRows = [...byStn.values()].filter((e) => e.old > 0);
-    md.push(
-      '',
-      `역 그룹 단위(방향·정거장 무시, 옛 세트가 있는 것 ${stnRows.length} — 수가 같은 것 ${stnRows.filter((e) => e.old === e.neu).length}) 차이 큰 순:`,
-      '',
-      '| 역 그룹 | 요일 | 옛 | 새 | 차이 |',
-      '|---|---|---:|---:|---:|',
-      ...stnRows
-        .sort((a, b) => Math.abs(b.neu - b.old) - Math.abs(a.neu - a.old) || a.station.localeCompare(b.station))
-        .slice(0, L)
-        .map((e) => `| ${esc(e.station)} | ${e.day_type} | ${e.old} | ${e.neu} | ${e.neu - e.old} |`),
-      '',
-    );
-  }
+  // 7) 옛 역별 시간표 대조(ST-21)는 0084 에서 표와 함께 없앴다 — 절 번호는 그대로 둔다(8절 이하)
 
   // 8) 다른 판과 겹치는 열차(ST-24 — 같은 운영기관·열차번호, 요일 비트가 겹치는 운행)
   const ov = await db.query<{
@@ -446,7 +348,6 @@ export async function editionReport(x: ReportInput): Promise<{ markdown: string;
     service_routes: routeRows,
     line_change_trips: pu.multi,
     coupling_candidates: cc.rows.length,
-    old_compare_rows: withOld.length,
     key_collisions: diag.key_collisions.length,
     day_fail: [...diag.day_fail.values()].reduce((a, b) => a + b, 0),
     overlap_pairs: ov.rows.reduce((a, r) => a + r.pairs, 0),

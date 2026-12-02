@@ -18,7 +18,7 @@ import { basename, dirname, join } from 'node:path';
 import { ensureServiceUser, type Queryable } from '@k-raildex/domain';
 import type { RunTrigger } from '../core/run';
 import { withRun } from '../core/run';
-import type { ImportResult } from '../timetable/tago';
+import type { ImportResult } from '../core/run';
 import { aliasReportMarkdown, proposeSourceRawAliases, type AliasProposalResult } from './aliases';
 import { buildTrips, type BuildOptions } from './build';
 import { completenessMarkdown, DEFAULT_MIN_COMPLETENESS, stdCompleteness, type Completeness } from './completeness';
@@ -226,7 +226,7 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     const minRatio = opts.minCompleteness ?? DEFAULT_MIN_COMPLETENESS;
     const completeness = new Map<string, Completeness>();
     if (scope === 'kric_std_ops')
-      for (const { ed, b } of editions) completeness.set(ed.id, await stdCompleteness(db, b, net, minRatio));
+      for (const { ed, b } of editions) completeness.set(ed.id, stdCompleteness(b, net, minRatio));
     const only = opts.onlyOperators?.length ? new Set(opts.onlyOperators) : null;
     const notChosen = (b: { operator_id: string }) => (only ? !only.has(b.operator_id) : false);
     for (const { ed, b } of editions) {
@@ -265,7 +265,7 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         const c = completeness.get(ed.id);
         if (c) {
           r.markdown += '\n' + completenessMarkdown(c, minRatio);
-          r.summary.completeness = c.ratio;
+          r.summary.completeness = c.internal.coverage;
         }
         reports.push({ id: ed.id, ...r });
       }
@@ -291,7 +291,7 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
             '',
             completenessMarkdown(c, minRatio),
           ].join('\n'),
-          summary: { edition: ed.id, trips: b.trips.length, skipped: c.skip, completeness: c.ratio },
+          summary: { edition: ed.id, trips: b.trips.length, skipped: c.skip, completeness: c.internal.coverage },
         });
       }
       await db.query(opts.apply ? 'COMMIT' : 'ROLLBACK');

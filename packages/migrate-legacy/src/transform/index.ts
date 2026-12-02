@@ -1,7 +1,7 @@
 /**
  * 전체 변환: 기존 데이터 → 계약 Create 형태의 op 묶음(적재 순서 = docs/07-migration.md 2절).
  */
-import type { EntityType, LineStationCreate, OperatorCreate, TimetableSet } from '@k-raildex/contracts';
+import type { EntityType, LineStationCreate, OperatorCreate } from '@k-raildex/contracts';
 import type { Op } from '@k-raildex/domain';
 import type { LegacyData } from '../read/legacy';
 import { parseTerminology } from '../read/terminology';
@@ -21,8 +21,6 @@ import { OPERATORS } from './operator-map';
 import { planRelations, transformPlan, transformPlanProgram } from './plan';
 import { transformService, transformTrainClass } from './service';
 import { transformSource } from './source';
-import { tagoStationMap, transformTagoTimetables } from './timetable';
-import type { TagoRouteConfig } from '../importers';
 
 export interface Stage {
   key: string;
@@ -38,7 +36,6 @@ export interface IdRedirect {
 
 export interface TransformResult {
   stages: Stage[];
-  timetables: TimetableSet[];
   redirects: IdRedirect[];
   report: MigrationReport;
   /** 개체 종류별 생성 수 */
@@ -68,7 +65,7 @@ export function topoSort<T>(items: T[], idOf: (t: T) => string, depOf: (t: T) =>
   return out;
 }
 
-export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } = {}): TransformResult {
+export function transformAll(legacy: LegacyData): TransformResult {
   const report = new MigrationReport();
   fuzzyRepairs.length = 0;
   const { build, own } = legacy;
@@ -287,24 +284,7 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
     );
   } else report.add('용어 사전 없음', 'docs/TERMINOLOGY.md');
 
-  // 14. 시간표 — TAGO 세트는 수집기 구현(buildTagoSets)으로. 운행정보 보강 세트는 적재 단계에서 수집기 kric-train-ops 로(load.ts)
-  let timetables: TimetableSet[] = [];
-  if (opts.timetables !== false) {
-    timetables = transformTagoTimetables(
-      (function* () {
-        for (const f of legacy.tagoTimetableFiles) yield legacy.readTago(f);
-      })(),
-      own.tagoRoutes as unknown as TagoRouteConfig[],
-      tagoStationMap(build.stations),
-      build.timetableSummaries,
-      {
-        stationIds: new Set(build.stations.map((s) => s.id)),
-        serviceLines: new Map(own.services.items.map((s) => [s.id, s.line_ids])),
-        lsByStation,
-      },
-      report,
-    );
-  }
+  // 14. 시간표는 이관하지 않는다(옛 역별 세트는 0084 에서 없앰 — 열차 단위 수집기가 새로 넣는다)
 
   // 17. id 리다이렉트(상위 계획 pp-, 환승센터 xc-)
   const redirects: IdRedirect[] = [
@@ -321,5 +301,5 @@ export function transformAll(legacy: LegacyData, opts: { timetables?: boolean } 
   ];
 
   for (const r of fuzzyRepairs) report.add('퍼지 날짜 "일·월 00" 정밀도 보정', r);
-  return { stages, timetables, redirects, report, counts };
+  return { stages, redirects, report, counts };
 }
