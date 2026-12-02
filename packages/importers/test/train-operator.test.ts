@@ -10,6 +10,9 @@ import {
   parseBusanRows,
   parseDaeguText,
   parseIncheon1Text,
+  diagramTime,
+  parseDiagramGrid,
+  sheetKeyOf,
   type RawPiece,
   type TLineStation,
   type TrainNetwork,
@@ -244,5 +247,71 @@ describe('자체 완전성 기준: 자정을 넘긴 막차', () => {
       (s) => s < 12 * 3600 || s > 14 * 3600,
     );
     expect(internalCheck(edition(deps), lsNet, ['line-x'], 0.9).ok).toBe(false);
+  });
+});
+
+describe('코레일 광역전철 노선별 시간표(정거장마다 도착·출발 두 줄)', () => {
+  it('시트 이름 → 노선·요일·방향', () => {
+    expect(sheetKeyOf('경부장항_평일_상', '1호선', null)).toEqual({
+      route: '경부장항',
+      holiday: false,
+      direction: 'up',
+    });
+    expect(sheetKeyOf('경인급행 하행(휴일)', '경인선_급행', null)).toEqual({
+      route: '경인급행',
+      holiday: true,
+      direction: 'down',
+    });
+    expect(sheetKeyOf('평일(상)', '안산과천', null)).toEqual({ route: '안산과천', holiday: false, direction: 'up' });
+    expect(sheetKeyOf('ITX청춘 하행', '경의중앙선_경춘', true)).toEqual({
+      route: 'ITX청춘',
+      holiday: true,
+      direction: 'down',
+    });
+    expect(sheetKeyOf('서울급행', '1호선', false)).toEqual({ route: '서울급행', holiday: false, direction: 'up' });
+    expect(sheetKeyOf('경춘선 상행', '경의중앙선_경춘', null)).toBeNull(); // 요일을 알 수 없음
+  });
+  it('시각: 1900·1904 날짜 체계, 자정 넘김, 글자', () => {
+    expect(diagramTime(new Date(Date.UTC(1899, 11, 30, 5, 30, 30)))).toBe(19830);
+    expect(diagramTime(new Date(Date.UTC(1904, 0, 1, 5, 30, 0)))).toBe(19800);
+    expect(diagramTime(new Date(Date.UTC(1899, 11, 31, 0, 10, 0)))).toBe(87000);
+    expect(diagramTime('06:00:00')).toBe(21600);
+    expect(diagramTime('        ')).toBeNull();
+  });
+  it('도착 없이 출발만 = 통과, 다른 열차가 서는 정거장을 지나가면 급행, 운전 정거장만 지나가면 일반', () => {
+    const t = (h: number, m: number, s = 0) => new Date(Date.UTC(1899, 11, 30, h, m, s));
+    const grid = {
+      name: '시험_평일_상',
+      rows: [
+        ['조정안'],
+        ['시발역', '가', '가', '나'],
+        ['종착역', '라', '라', '라'],
+        ['열차번호', 'K2', 'K4', 'S6'],
+        ['가', '', '', ''],
+        [null, t(6, 0), t(7, 0), null],
+        ['나', t(6, 3), '', ''], // K4 는 나를 통과(급행)
+        [null, t(6, 3, 30), t(7, 2), t(8, 0)],
+        ['신호장', '', '', ''], // 아무도 서지 않는 운전 정거장
+        [null, t(6, 5), t(7, 4), t(8, 2)],
+        ['라', t(6, 10), t(7, 8), t(8, 7)],
+        [null, null, null, null],
+      ],
+    } as unknown as Parameters<typeof parseDiagramGrid>[0];
+    const pieces: RawPiece[] = [];
+    parseDiagramGrid(grid, { route: '시험', holiday: false, direction: 'up' }, 'f [s]', pieces, new Map());
+    expect(pieces.map((p) => [p.train_no, p.run_type, p.origin_raw, p.dest_raw])).toEqual([
+      ['K2', 'local', '가', '라'],
+      ['K4', 'express', '가', '라'],
+      ['S6', 'local', '나', '라'],
+    ]);
+    expect(pieces[1]!.stops).toEqual([
+      { name: '가', arr: null, dep: 25200 },
+      { name: '나', arr: 25320, dep: 25320, pass: true },
+      { name: '신호장', arr: 25440, dep: 25440, pass: true },
+      { name: '라', arr: 25680, dep: null },
+    ]);
+    // S6: 첫 정거장(나)은 출발만 있어도 정차
+    expect(pieces[2]!.stops[0]).toEqual({ name: '나', arr: null, dep: 28800 });
+    expect(pieces[0]).toMatchObject({ days: { days: 31 }, direction: 'up', route_code: '시험' });
   });
 });

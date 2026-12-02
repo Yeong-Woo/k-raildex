@@ -55,7 +55,8 @@ export function sheetKeyOf(sheet: string, fileRoute: string, fileHoliday: boolea
   if (holiday === null || !dir) return null;
   const route =
     n
-      .replace(/평일|휴일|상행|하행|\(상\)|\(하\)|\(\)/g, ' ')
+      .replace(/평일|휴일|상행|하행|\(상\)|\(하\)/g, ' ')
+      .replace(/\(\s*\)/g, ' ')
       .replace(/[_\s]+(상|하)(?=$|[_\s])/g, ' ')
       .replace(/[_\s]+/g, ' ')
       .trim()
