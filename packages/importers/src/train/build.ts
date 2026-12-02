@@ -23,6 +23,7 @@ import {
 } from './model';
 import {
   looseKey,
+  canonicalTrainNo,
   evenUpDirection,
   parityDirection,
   prefixOperator,
@@ -197,6 +198,7 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
       continue;
     }
     const op = tripOperatorOf(p, edOp);
+    p.train_no = canonicalTrainNo(net, op, p.train_no);
     const ed = edOf(edOp);
     ed.diag.pieces++;
     if (p.data_as_of && (!ed.asOf || p.data_as_of > ed.asOf)) ed.asOf = p.data_as_of;

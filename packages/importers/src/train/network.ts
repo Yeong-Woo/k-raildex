@@ -229,6 +229,19 @@ export function prefixOperator(
 }
 
 /**
+ * 숫자만 있는 열차번호를 그 운영기관 번호대의 접두로 맞춘다(2026-12-02): 서울교통공사 시각표는 자기 열차의 접두를 생략한다
+ * (3018 — 번호대·코레일 자료는 S3018, 5호선 SMRT5001). 접두 없는 번호대에 드는 번호(KTX 101 등)와, 접두가 하나로 정해지지 않는 번호는 그대로.
+ */
+export function canonicalTrainNo(net: Pick<TrainNetwork, 'ranges'>, operatorId: string, trainNo: string): string {
+  if (!/^\d+$/.test(trainNo)) return trainNo;
+  const n = Number(trainNo);
+  const hit = net.ranges.filter((r) => r.operator_id === operatorId && n >= r.range_from && n <= r.range_to);
+  if (!hit.length || hit.some((r) => !r.code_prefix)) return trainNo;
+  const prefixes = new Set(hit.map((r) => r.code_prefix!));
+  return prefixes.size === 1 ? `${[...prefixes][0]!}${trainNo}` : trainNo;
+}
+
+/**
  * 방향이 없는 자료의 기본 규칙(2026-12-02 사용자 결정): 열차번호 짝수 = 상행, 홀수 = 하행.
  * 서울교통공사 시각표(방향 있음)의 10,916개 운행에서 100% 일치 — 코레일 광역 운행정보(방향 칸 없음)에 쓴다.
  */

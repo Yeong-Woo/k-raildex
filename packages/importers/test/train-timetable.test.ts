@@ -10,6 +10,7 @@ import {
   buildTrips,
   decideAlias,
   nameScore,
+  canonicalTrainNo,
   evenUpDirection,
   prefixOperator,
   rawVariants,
@@ -115,6 +116,9 @@ describe('열차 운영기관 = 열차번호 접두(ST-42)', () => {
     // 노선 운영기관이 그 접두를 쓰면 범위 밖 번호도 그 기관(9호선 E9902)
     expect(prefixOperator({ ranges: RANGES }, 'B5000', 'op-neotrans')).toBe('op-neotrans');
     expect(prefixOperator({ ranges: RANGES }, 'K7501', 'op-neotrans')).toBe('op-korail');
+    // 숫자만 있는 번호는 그 기관 번호대의 접두로(서울교통공사 3018 → S3018), 접두 없는 번호대에 들면 그대로
+    expect(canonicalTrainNo({ ranges: RANGES }, 'op-seoul-metro', '902')).toBe('S902');
+    expect(canonicalTrainNo({ ranges: RANGES }, 'op-korail', '101')).toBe('101');
     // 방향 없는 자료: 짝수 상행·홀수 하행
     expect([evenUpDirection('K802'), evenUpDirection('K7501'), evenUpDirection('X')]).toEqual(['up', 'down', null]);
     expect(prefixOperator({ ranges: RANGES }, 'B9500')).toBeNull();
@@ -432,8 +436,8 @@ describe('서울교통공사 시각표 CSV', () => {
       operatorId: 'op-seoul-metro',
     });
     expect(ed!.trips.find((x) => x.train_no === 'K201')!.operator_id).toBe('op-korail');
-    expect(ed!.trips.find((x) => x.train_no === '2001')!.operator_id).toBe('op-seoul-metro');
-    const five = ed!.trips.filter((x) => x.train_no === '5001').map((x) => x.days_raw);
+    expect(ed!.trips.find((x) => x.train_no === 'S2001')!.operator_id).toBe('op-seoul-metro');
+    const five = ed!.trips.filter((x) => x.train_no === 'S5001').map((x) => x.days_raw);
     expect(five.sort()).toEqual(['SAT', 'SAT #5']);
     expect(ed!.diag.key_collisions).toHaveLength(1);
   });
