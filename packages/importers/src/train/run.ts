@@ -10,6 +10,7 @@
  *   (미리 보기·--apply 같은 규칙, completeness.ts).
  * - --propose-aliases: 트랜잭션이 끝난 뒤 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(ST-39, aliases.ts).
  */
+import { parseKorailDiagramFiles } from './parse-korail-diagram';
 import { parseOperatorFiles, type OperatorFormat } from './parse-operator';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -51,11 +52,18 @@ export function datasetKeyOf(format: TrainFormat, scope: string): string {
   if (format === 'intercity') return 'korail_intercity_timetable';
   if (format === 'seoul') return 'seoul_metro_timetable';
   // 코레일 운행정보만 코레일 노선 묶음 코드, 그 밖(표준데이터·기관 파일)은 노선코드 대응표
+  if (scope === 'korail_metro_diagram') return 'korail_metro_diagram';
   return scope === 'korail_metro' ? 'korail_metro_ops' : 'kric_std_ops';
 }
 
 /** 운영기관 파일·API 원문 형식(parse-operator) — 수집기 안에서는 ops 형식으로 다룬다 */
-const OPERATOR_FORMATS: Record<OperatorFormat, FormatDefaults & { title: string }> = {
+const OPERATOR_FORMATS: Record<OperatorFormat | 'korail_diagram', FormatDefaults & { title: string }> = {
+  korail_diagram: {
+    scope: 'korail_metro_diagram',
+    operator: KORAIL,
+    basis: 'revision',
+    title: '한국철도공사 광역전철 시간표(노선별 파일)',
+  },
   incheon: {
     scope: 'incheon_transit',
     operator: 'op-incheon-transit',
@@ -75,7 +83,7 @@ const OPERATOR_FORMATS: Record<OperatorFormat, FormatDefaults & { title: string 
     title: '부산교통공사 열차시각표(오픈 API)',
   },
 };
-const isOperatorFormat = (f: string): f is OperatorFormat => f in OPERATOR_FORMATS;
+const isOperatorFormat = (f: string): f is OperatorFormat | 'korail_diagram' => f in OPERATOR_FORMATS;
 
 export const editionId = (operatorId: string, scope: string, validFrom: string): string =>
   `tte-${operatorId.replace(/^op-/, '')}-${scope.replace(/_/g, '-')}-${validFrom.replace(/-/g, '')}`;
@@ -89,7 +97,7 @@ export function dateFromName(name: string): string | null {
 }
 
 export interface TrainRunOptions {
-  format: TrainFormat | OperatorFormat;
+  format: TrainFormat | OperatorFormat | 'korail_diagram';
   file: string;
   sourceId: string;
   scope?: string;
@@ -165,9 +173,11 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     log(`${fmt} 자료 읽는 중: ${opts.file}`);
     const parsed =
       opts.parsed ??
-      (isOperatorFormat(opts.format)
-        ? parseOperatorFiles(opts.format, opts.file)
-        : await parseTrainFile(fmt, opts.file, scope));
+      (opts.format === 'korail_diagram'
+        ? await parseKorailDiagramFiles(opts.file)
+        : isOperatorFormat(opts.format)
+          ? parseOperatorFiles(opts.format, opts.file)
+          : await parseTrainFile(fmt, opts.file, scope));
     log(`조각 ${parsed.pieces.length}`);
     const bo: BuildOptions = {
       format: fmt,

@@ -3,7 +3,7 @@
  * 열: 고유번호 · 호선 · 역사코드 · 역사명 · 주중주말(DAY·SAT·END) · 방향(UP·DOWN·IN·OUT) · 급행여부(1 = 급행) · 열차코드 ·
  *     열차도착시간 · 열차출발시간("HH:MM:SS", 자정 넘으면 24·25시) · 출발역 · 도착역.
  * - 운행 키 = (호선, 주중주말, 열차코드). 행은 역 순으로 실려 있어 시각 순으로 다시 늘어놓는다.
- * - `00:00:00` = 시각 없음(첫 역 도착·끝 역 출발 자리). 자정 넘김은 24시 표기 — 00~03시 값이 저녁 값과 섞이면 +86400.
+ * - `00:00:00` = 시각 없음(첫 역 도착·끝 역 출발 자리). 중간 정거장의 도착만 없으면 통과(급행 통과역). 자정 넘김은 24시 표기 — 00~03시 값이 저녁 값과 섞이면 +86400.
  */
 import { readFileSync } from 'node:fs';
 import { clockSec, warn, type ParsedFile, type RawPiece, type TripDirection } from './model';
@@ -75,7 +75,8 @@ export function parseSeoulCsvText(text: string): ParsedFile {
   for (let i = 1; i < lines.length; i++) {
     if (!lines[i]!.trim()) continue;
     const c = csvCells(lines[i]!);
-    const code = c[C.code] ?? '';
+    // 3호선의 코레일 열차는 "3002K" 처럼 기관 글자가 뒤에 붙어 있다 — 다른 자료와 같은 "K3002" 로(같은 열차로 묶이게, 2026-12-02)
+    const code = (c[C.code] ?? '').replace(/^(\d+)([A-Z])$/, '$2$1');
     const line = c[C.line] ?? '';
     const day = c[C.day] ?? '';
     if (!code || !line) continue;
@@ -118,6 +119,14 @@ export function parseSeoulCsvText(text: string): ParsedFile {
         if (s.dep !== null && s.dep < 4 * 3600) s.dep += 86400;
       }
     T.stops.sort((a, b) => (a.arr ?? a.dep!) - (b.arr ?? b.dep!) || (a.dep ?? a.arr!) - (b.dep ?? b.arr!));
+    // 통과(2026-12-02): 중간 정거장에 도착 없이 출발(통과 시각)만 있으면 서지 않는다 — 1호선 급행의 통과역이 이렇게 실린다
+    // (코레일 노선별 시간표와 같은 표기. 서울교통공사 자체 열차에는 이런 행이 없다)
+    T.stops.forEach((s, i) => {
+      if (i > 0 && i < T.stops.length - 1 && s.arr === null && s.dep !== null) {
+        s.pass = true;
+        s.arr = s.dep;
+      }
+    });
     if (T.stops.length) pieces.push(T);
   }
   return { format: 'seoul', pieces, data_as_of: null, meta: { rows, trips: pieces.length }, warnings };

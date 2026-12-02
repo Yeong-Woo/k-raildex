@@ -18,6 +18,7 @@ export * from './train/parse-matrix';
 export * from './train/parse-ops';
 export * from './train/parse-seoul';
 export * from './train/parse-operator';
+export * from './train/parse-korail-diagram';
 export * from './train/build';
 export * from './train/writer';
 export * from './train/report';

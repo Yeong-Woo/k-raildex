@@ -299,3 +299,67 @@ describe('같은 열차가 여러 판에 있으면 최신 자료만(0080, ST-24)
     ]);
   });
 });
+
+describe('발행 기관이 다른 판의 같은 열차는 정차 기록이 온전한 쪽(0083, ST-46 재보완)', () => {
+  it('늦은 판이라도 정차 기록이 적으면 밀려나고, 다른 기관의 판은 운행 노선 단위로 밀어내지 않는다', async () => {
+    // 발행 기관 둘: 픽스처의 운영기관 + 새로 만든 두 번째 기관
+    const first = (
+      await db.query<{ id: string; kind: string }>(
+        `SELECT id, kind FROM operator WHERE deleted_at IS NULL ORDER BY id LIMIT 1`,
+      )
+    ).rows[0]!;
+    const pubA = first.id;
+    const pubB = 'op-fx-second';
+    await apply([
+      {
+        op: 'create',
+        entity_type: 'operator',
+        data: {
+          id: pubB,
+          name_ko: '둘째 기관',
+          kind: first.kind,
+          status: 'active',
+          checked_at: '2026-12-02',
+          sources: src,
+        },
+      },
+    ]);
+    await db.query(
+      `INSERT INTO timetable_edition (id, operator_id, scope, valid_from, valid_basis, data_as_of, title, source_id) VALUES
+         ('tte-fx-full', $1, 'fx_full', '2026-03-01', 'data_as_of', '2026-03-01', '전 구간 자료', 'src-fixture-notice'),
+         ('tte-fx-part', $2, 'fx_part', '2026-07-01', 'data_as_of', '2026-07-01', '일부 구간 자료(더 늦음)', 'src-fixture-notice')`,
+      [pubA, pubB],
+    );
+    const svc = (await db.query<{ id: string }>(`SELECT id FROM service WHERE deleted_at IS NULL ORDER BY id LIMIT 1`))
+      .rows[0]!.id;
+    const add = async (edition: string, no: string, stops: number) => {
+      const { rows } = await db.query<{ id: number }>(
+        `INSERT INTO train_trip (edition_id, operator_id, train_no, service_id, run_type, days, days_raw)
+         VALUES ($1, $2, $3, $4, 'local', 31, '평일') RETURNING id`,
+        [edition, pubA, no, svc],
+      );
+      for (let i = 1; i <= stops; i++)
+        await db.query(`INSERT INTO train_trip_stop (trip_id, seq, raw_name, dep_sec) VALUES ($1, $2, $3, $4)`, [
+          rows[0]!.id,
+          i,
+          `역${i}`,
+          i * 100,
+        ]);
+    };
+    await add('tte-fx-full', '900', 3); // 전 구간
+    await add('tte-fx-part', '900', 1); // 같은 열차, 일부만(늦은 판)
+    await add('tte-fx-full', '901', 2); // 늦은 판에 없는 열차 — 같은 운행 노선이지만 발행 기관이 달라 남는다
+    await add('tte-fx-full', '902', 2);
+    await add('tte-fx-part', '902', 2); // 정차 기록 수가 같으면 늦은 판
+    await db.query(`SELECT refresh_trip_path()`);
+    const cur = await db.query<{ train_no: string; edition_id: string }>(
+      `SELECT t.train_no, t.edition_id FROM v_trip_current c JOIN train_trip t ON t.id = c.trip_id
+        WHERE t.train_no IN ('900', '901', '902') ORDER BY 1, 2`,
+    );
+    expect(cur.rows).toEqual([
+      { train_no: '900', edition_id: 'tte-fx-full' },
+      { train_no: '901', edition_id: 'tte-fx-full' },
+      { train_no: '902', edition_id: 'tte-fx-part' },
+    ]);
+  });
+});
