@@ -209,7 +209,7 @@ describe('기계적 데이터: 판·열차 운행 뷰', () => {
       { train_no: '103', path_key: 'line-fx-one', change_from_station_ids: [], change_to_station_ids: [] },
       {
         train_no: '105',
-        path_key: 'line-fx-one>stn-fx-c~stn-fx-e>line-fx-two',
+        path_key: 'line-fx-one>line-fx-two',
         change_from_station_ids: ['stn-fx-c'],
         change_to_station_ids: ['stn-fx-e'],
       },
