@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { internalCheck } from '../src/train/completeness';
+import type { RawPiece } from '../src/train/model';
 import {
   buildTrips,
   decideAlias,
@@ -364,6 +365,95 @@ describe('일반열차 시간표(열차 = 열)', () => {
       service_id: 'svc-b',
       via_service_ids: ['svc-a'],
     });
+  });
+});
+
+describe('일반열차 시간표 — 코레일 운행정보 API 대조에서 찾은 결함(2026-12-03)', () => {
+  const piece = (over: Partial<RawPiece>): RawPiece => ({
+    train_no: '1801',
+    days_raw: '',
+    route_code: '시험선',
+    direction: 'down',
+    run_type: 'local',
+    class_raw: '무궁화',
+    notes: [],
+    source_ref: 'x',
+    stops: [],
+    ...over,
+  });
+  const build = (pieces: RawPiece[]) =>
+    buildTrips({ format: 'intercity', pieces, data_as_of: null, meta: {}, warnings: new Map() }, net(), {
+      format: 'intercity',
+      datasetKey: 'korail_intercity_timetable',
+      operatorId: 'op-korail',
+    })[0]!;
+
+  it('정거장 줄이 운행 순서와 다르면(가지 선) 시각 순으로 놓는다 — 자정 넘김은 그대로', async () => {
+    const { parseIntercityGrids } = await import('../src/train/parse-matrix');
+    const rows: unknown[][] = [
+      ['시험선 하행', null, null],
+      ['시발역', '나', '가'],
+      ['열차종별', '무궁화', '무궁화'],
+      ['열차번호', 1491, 1493],
+      ['가', '07:10:00', '23:50:00'],
+      ['나', '07:00:00', '23:58:00'],
+      ['다', '07:19:00', '00:10:00'],
+      ['비 고', null, null],
+      ['종착역', '다', '다'],
+    ];
+    const p = parseIntercityGrids([{ name: '시험선', rows }]);
+    expect(p.pieces.find((x) => x.train_no === '1491')!.stops.map((s) => s.name)).toEqual(['나', '가', '다']);
+    expect(p.pieces.find((x) => x.train_no === '1493')!.stops.map((s) => s.name)).toEqual(['가', '나', '다']);
+    expect([...p.warnings.keys()]).toContain('정거장 줄 순서와 운행 순서가 달라 시각 순으로 놓은 열차');
+  });
+
+  it('경유 노선 시트의 조각에 비고(운행일)가 없으면 같은 열차의 하나뿐인 운행일을 따라 한 열차로 합친다', () => {
+    const ed = build([
+      piece({
+        days_raw: '월화수목금',
+        stops: [
+          { name: '가', arr: null, dep: 3600 },
+          { name: '나', arr: null, dep: 4200 },
+          { name: '다', arr: 4800, dep: null },
+        ],
+      }),
+      piece({
+        route_code: '연장선',
+        stops: [
+          { name: '나', arr: null, dep: 4200 },
+          { name: '다', arr: 4800, dep: null },
+        ],
+      }),
+    ]);
+    expect(ed.trips).toHaveLength(1);
+    expect(ed.trips[0]).toMatchObject({ days: 31, service_id: 'svc-a' });
+    expect(ed.trips[0]!.stops.map((s) => s.raw_name)).toEqual(['가', '나', '다']);
+  });
+
+  it('다른 조각에 모두 들어 있는 조각의 시각이 5분 넘게 어긋나면 그 조각의 정차는 버린다(자료 오류)', () => {
+    const ed = build([
+      piece({
+        stops: [
+          { name: '가', arr: null, dep: 55200 },
+          { name: '나', arr: null, dep: 55800 },
+          { name: '다', arr: 56400, dep: null },
+        ],
+      }),
+      piece({
+        route_code: '연장선',
+        stops: [
+          { name: '가', arr: null, dep: 68400 },
+          { name: '나', arr: 55800, dep: null },
+        ],
+      }),
+    ]);
+    expect(ed.trips).toHaveLength(1);
+    expect(ed.trips[0]!.stops.map((s) => [s.raw_name, s.arr_sec ?? s.dep_sec])).toEqual([
+      ['가', 55200],
+      ['나', 55800],
+      ['다', 56400],
+    ]);
+    expect(ed.diag.notes.join('\n')).toContain('시각이 어긋나는 부분 조각을 버림');
   });
 });
 

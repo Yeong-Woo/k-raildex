@@ -272,7 +272,22 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
   const out: BuiltEdition[] = [];
   for (const [edOp, ed] of [...editions.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const groups = new Map<string, RPiece[]>();
+    // 일반열차 시간표: 다른 시트(경유 노선)의 조각에 비고(운행일)가 빠져 있으면 같은 열차의 하나뿐인 운행일을 따른다
+    // (동해선 1804 "월화수목금" + 대구선 1804 "" → 한 열차. 안 그러면 경유 구간만 가진 열차가 따로 생긴다)
+    const daysOfTrain = new Map<string, Set<string>>();
+    if (opts.format === 'intercity')
+      for (const rp of ed.pieces) {
+        const k = `${rp.operator_id}|${rp.p.train_no}`;
+        if (rp.p.days_raw) (daysOfTrain.get(k) ?? daysOfTrain.set(k, new Set()).get(k)!).add(rp.p.days_raw);
+      }
     for (const rp of ed.pieces) {
+      const only = daysOfTrain.get(`${rp.operator_id}|${rp.p.train_no}`);
+      if (!rp.p.days_raw && only?.size === 1) {
+        rp.p = { ...rp.p, days_raw: [...only][0]! };
+        ed.diag.notes.push(
+          `운행일이 빈 조각을 같은 열차의 운행일로: ${rp.p.train_no} ${rp.p.source_ref} → "${rp.p.days_raw}"`,
+        );
+      }
       const k = `${rp.operator_id}|${rp.p.train_no}|${rp.p.days_raw}`;
       (groups.get(k) ?? groups.set(k, []).get(k)!).push(rp);
     }
@@ -329,7 +344,28 @@ function chainPieces(ps: RPiece[]): RPiece[][] {
 
 function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: Diagnostics): BuiltTrip | null {
   const head = chain[0]!;
-  let all: (RStop & { from: RPiece })[] = chain.flatMap((rp) => rp.stops.map((s) => ({ ...s, from: rp })));
+  // 다른 조각에 모두 들어 있는 조각(경유 노선 시트의 일부 구간)인데 같은 역의 시각이 5분 넘게 다르면 자료 오류 —
+  // 더 온전한 조각의 시각을 쓰고 이 조각의 정차는 버린다(운행 노선 배정에는 그대로 센다)
+  const dropped = new Set<RPiece>();
+  const tOf = (s: RStop) => s.dep ?? s.arr ?? 0;
+  for (const a of chain)
+    for (const b of chain) {
+      if (a === b || dropped.has(b) || a.stops.length >= b.stops.length) continue;
+      const bt = new Map<string, number[]>();
+      for (const s of b.stops) (bt.get(stopKey(s)) ?? bt.set(stopKey(s), []).get(stopKey(s))!).push(tOf(s) % 86400);
+      if (!a.stops.every((s) => bt.has(stopKey(s)))) continue;
+      const far = a.stops.filter((s) => bt.get(stopKey(s))!.every((t) => Math.abs(t - (tOf(s) % 86400)) > 300));
+      if (far.length) {
+        dropped.add(a);
+        diag.notes.push(
+          `다른 조각과 시각이 어긋나는 부분 조각을 버림: ${a.p.train_no} ${a.p.source_ref} (${far.map((s) => s.name).join('·')}) — ${b.p.source_ref} 를 따름`,
+        );
+        break;
+      }
+    }
+  let all: (RStop & { from: RPiece })[] = chain
+    .filter((rp) => !dropped.has(rp))
+    .flatMap((rp) => rp.stops.map((s) => ({ ...s, from: rp })));
   if (!all.length) return null;
   if (chain.length > 1) {
     // 조각마다 자정 넘김을 따로 폈으므로, 합친 운행의 폭이 18시간을 넘으면 이른 시각을 다음 날로

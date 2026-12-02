@@ -259,6 +259,16 @@ export function parseIntercityGrids(grids: SheetGrid[], opts: { skipSheets?: str
             warn(warnings, '정차 시각이 없는 열차', `${g.name}!${colLetter(tc.col)}${r + 1} ${tc.no}`);
             continue;
           }
+          // 표의 정거장 줄은 지리 순서라 가지 선(광주선 극락강·광주)에서는 운행 순서와 다르다 — 시각이 조금 되돌아가면 시각 순으로
+          // (12시간 이상 되돌아가는 것은 자정 넘김이라 건드리지 않는다)
+          const drops = raw
+            .slice(1)
+            .map((x, i) => raw[i]!.sec - x.sec)
+            .filter((d) => d > 0);
+          if (drops.length && drops.every((d) => d < 12 * 3600)) {
+            raw.sort((a, b) => a.sec - b.sec);
+            warn(warnings, '정거장 줄 순서와 운행 순서가 달라 시각 순으로 놓은 열차', `${g.name} ${tc.no}`);
+          }
           const days = daysOrNote(daysRow >= 0 ? daysCell(at(g, daysRow, tc.col)) : '', notes, warnings, g.name, tc.no);
           pieces.push({
             train_no: tc.no,

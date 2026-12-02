@@ -6,7 +6,7 @@
 - 수도권 쪽 끝(서울·용산·행신·수서·청량리)을 앞에 둔다.
 - 앞뒤·함께 섬 통계: 고속열차는 대상 운행 노선을 모아서 센다(한 운행 노선만 보면 김천구미↔서대구처럼 우연히 함께 선 적 없는 쌍을 갈림길로 잘못 본다).
   일반열차는 운행 노선별로 센다(망이 수도권에서 뻗는 나무 꼴이 아니라 모으면 방향이 서로 어긋난다).
-- 옛 패턴에 있던 기점·종점 쌍이 새 결과에서 빠지는 운행 노선은 건드리지 않는다.
+- 옛 패턴의 기점·종점 쌍을 다니는 열차가 이제 없으면 그 패턴은 지운다(2026-12-03 일반열차 판 정정 뒤: 대구선 포항–경주, 서해선 홍성–합덕, 호남선 극락강–목포 → 광주–목포).
 - 기점과 종점이 같은 열차는 빼고 보고한다. 한 줄로 늘어놓을 수 없는 묶음이 하나라도 있는 운행 노선은 건드리지 않는다.
 - 정차역의 철도 노선이 운행 노선의 소속 노선에 없으면 그 노선을 소속 노선에 더한다(V-H05).
 입력: DB 의 현재 운행(v_trip_current). 사용: python3 stop_patterns_by_pair_2026_12_03.py [svc-id …] [--apply] [--show]
@@ -95,9 +95,16 @@ def patterns_of(svc: str, trips: list[list[str]], bad: list[str]) -> list[dict]:
         return not any((lt(x, z) and lt(z, y)) or (lt(y, z) and lt(z, x)) for z in ALL if z != x and z != y)
 
     def order_of(seqs):
+        # 이 묶음 열차들의 앞뒤 관계를 먼저 따르고(가지 선: 광주–극락강–광주송정 은 용산–광주 열차와 방향이 반대), 모르는 쌍만 전체 통계로
+        own_b = collections.Counter()
+        for t in map(stn, seqs):
+            for i in range(len(t)):
+                for j in range(i + 1, len(t)):
+                    own_b[(t[i], t[j])] += 1
+        W = lambda x, y: own_b[(x, y)] * 100000 + B(x, y)
         order = []
         for st in sorted({x for s in seqs for x in stn(s)}, key=lambda x: (-S(x), x)):
-            cost = [sum(B(st, y) for y in order[:k]) + sum(B(y, st) for y in order[k:]) for k in range(len(order) + 1)]
+            cost = [sum(W(st, y) for y in order[:k]) + sum(W(y, st) for y in order[k:]) for k in range(len(order) + 1)]
             order.insert(min(range(len(cost)), key=lambda q: (cost[q], q)), st)
         # 함께 선 적이 없어 앞뒤를 모르는 이웃 쌍은, 같은 철도 노선이면 그 노선의 정거장 순서로(방향은 앞뒤를 아는 쌍에서)
         sign = collections.Counter()
@@ -184,9 +191,9 @@ for svc in TARGETS:
             nm, par, rest = p['name_ko'].partition('(')
             p['name_ko'] = '–'.join(nm.split('–')[::-1]) + par + rest
     ends = lambda ps: {frozenset((LS[p['stops'][0]][0], LS[p['stops'][-1]][0])) for p in ps}
-    if KIND[svc] != 'high_speed' and not ends(old) <= ends(pats):
-        print(f'{svc}: 건드리지 않음(옛 쌍이 빠짐)')
-        continue
+    gone = [p['name_ko'] for p in old if frozenset((LS[p['stops'][0]][0], LS[p['stops'][-1]][0])) not in ends(pats)]
+    if gone:
+        print(f'   이제 다니는 열차가 없는 옛 패턴(지움): {", ".join(gone)}')
     key = lambda ps: sorted((p['code'], p['name_ko'], tuple(p['stops'])) for p in ps)
     if key(old) == key(pats):
         print(f'{svc}: 변화 없음({len(pats)})')
