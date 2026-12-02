@@ -273,6 +273,8 @@ export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = [
         fixed('format', 'json'),
         p('railOprIsttCd', '운영기관 코드', { required: true, example: 'S1' }),
         p('lnCd', '선 코드', { required: true, example: '1' }),
+        p('stinCd', '역 코드(주면 그 역만)', { example: '135' }),
+        p('stinNm', '역 이름', { example: '용산' }),
       ],
       key_param: 'serviceKey',
       key_env: 'KRIC_KEY',
@@ -281,7 +283,13 @@ export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = [
       source_id: 'src-kric-api-station-info',
       note: '운영기관 코드 + 선 코드를 둘 다 줘야 응답한다(코드 목록은 API 가 주지 않음). resultCode 00 정상 · 03 데이터 없음 · 30 미등록 키 · 41 승인 대기',
     },
-    presets: [{ name: '예시 — 서울교통공사 1호선(10건)', params: { railOprIsttCd: 'S1', lnCd: '1' } }],
+    presets: [
+      { name: '예시 — 서울교통공사 1호선(10건)', params: { railOprIsttCd: 'S1', lnCd: '1' } },
+      {
+        name: '예시 — 코레일 1호선 용산(1건)',
+        params: { railOprIsttCd: 'KR', lnCd: '1', stinCd: '135', stinNm: '용산' },
+      },
+    ],
   },
   {
     legacy: 'future-rail-db packages/pipeline/src/ingest/fetch-kric.ts',
@@ -630,6 +638,10 @@ export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = [
         name: '예시 — 공항철도 서울역 평일',
         params: { railOprIsttCd: 'AR', lnCd: 'A1', stinCd: 'A01', dayCd: '8' },
       },
+      {
+        name: '예시 — 1호선 서울역 평일(레일포털 샘플)',
+        params: { railOprIsttCd: 'S1', lnCd: '1', stinCd: '150', dayCd: '8' },
+      },
     ],
   },
   {
@@ -654,7 +666,119 @@ export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = [
     },
     presets: [{ name: '예시 — 3호선 불광', params: { railOprIsttCd: 'S1', lnCd: '3', stinCd: '322' } }],
   },
+  {
+    legacy: `${RAW}/KRIC OpenAPI.md`,
+    endpoint: {
+      id: 'kric-subway-timetable-exp',
+      provider: 'kric',
+      name_ko: '레일포털 — 도시·광역철도 열차별 운행시각표(급행)(trainUseInfo/subwayTimetableExp)',
+      base_url: 'https://openapi.kric.go.kr/openapi/trainUseInfo/subwayTimetableExp',
+      params: [
+        fixed('format', 'json'),
+        p('railOprIsttCd', '운영기관 코드', { required: true, example: 'KR' }),
+        p('lnCd', '선 코드', { required: true, example: '1' }),
+        p('stinCd', '역 코드', { required: true, example: '152' }),
+        p('dayCd', '요일(7 토요일·8 평일·9 휴일)', {
+          required: true,
+          kind: 'enum',
+          options: ['7', '8', '9'],
+          default: '8',
+        }),
+      ],
+      key_param: 'serviceKey',
+      key_env: 'KRIC_KEY',
+      response_format: 'json',
+      rows_path: 'body',
+      doc_url:
+        'https://data.kric.go.kr/rips/M_01_02/detail.do?id=434&service=trainUseInfo&operation=subwayTimetableExp',
+      note: '2026-12-02 호출 결과: resultCode 41(승인 대기 중) — 승인되면 응답 항목을 확인한다. 변수는 레일포털 샘플 URL 대로',
+    },
+    presets: [
+      {
+        name: '예시 — 1호선 부평 평일(레일포털 샘플)',
+        params: { railOprIsttCd: 'KR', lnCd: '1', stinCd: '152', dayCd: '8' },
+      },
+    ],
+  },
+  {
+    legacy: `${RAW}/KRIC OpenAPI.md`,
+    endpoint: {
+      id: 'kric-station-transfer-info',
+      provider: 'kric',
+      name_ko: '레일포털 — 역사별 환승정보(convenientInfo/stationTransferInfo)',
+      base_url: 'https://openapi.kric.go.kr/openapi/convenientInfo/stationTransferInfo',
+      params: [
+        fixed('format', 'json'),
+        p('railOprIsttCd', '운영기관 코드', { required: true, example: 'S1' }),
+        p('lnCd', '선 코드', { required: true, example: '3' }),
+        p('stinCd', '역 코드', { required: true, example: '312' }),
+      ],
+      key_param: 'serviceKey',
+      key_env: 'KRIC_KEY',
+      response_format: 'json',
+      rows_path: 'body',
+      note: '2026-12-02 호출 결과: resultCode 41(승인 대기 중) — 승인되면 응답 항목을 확인한다. 변수는 레일포털 샘플 URL 대로',
+    },
+    presets: [{ name: '예시 — 3호선 불광(레일포털 샘플)', params: { railOprIsttCd: 'S1', lnCd: '3', stinCd: '312' } }],
+  },
+  {
+    legacy: `${RAW}/KRIC OpenAPI.md`,
+    endpoint: {
+      id: 'kric-station-timetable',
+      provider: 'kric',
+      name_ko: '레일포털 — 역사별 운행시각표(convenientInfo/stationTimetable)',
+      base_url: 'https://openapi.kric.go.kr/openapi/convenientInfo/stationTimetable',
+      params: [
+        fixed('format', 'json'),
+        p('railOprIsttCd', '운영기관 코드', { required: true, example: 'S1' }),
+        p('lnCd', '선 코드', { required: true, example: '3' }),
+        p('stinCd', '역 코드', { required: true, example: '312' }),
+        p('dayCd', '요일(7 토요일·8 평일·9 휴일)', {
+          required: true,
+          kind: 'enum',
+          options: ['7', '8', '9'],
+          default: '8',
+        }),
+      ],
+      key_param: 'serviceKey',
+      key_env: 'KRIC_KEY',
+      response_format: 'json',
+      rows_path: 'body',
+      note: '2026-12-02 호출 결과: resultCode 41(승인 대기 중) — 승인되면 응답 항목을 확인한다. 변수는 레일포털 샘플 URL 대로',
+    },
+    presets: [
+      {
+        name: '예시 — 3호선 불광 평일(레일포털 샘플)',
+        params: { railOprIsttCd: 'S1', lnCd: '3', stinCd: '312', dayCd: '8' },
+      },
+    ],
+  },
   // --- 공공데이터포털 파일 데이터 API(api.odcloud.kr) ---
+  od(
+    'korail-ktx-stations',
+    '한국철도공사 KTX 노선별 역정보',
+    '/15127571/v1/uddi:ab540482-aa65-411d-908b-c961aadae08b',
+    '철도운영기관·고속철도명·노선명·순번·역명·주소(102행)',
+    { source_id: 'src-korail-ktx-stations' },
+  ),
+  od(
+    'korail-logistics-bases',
+    '한국철도공사 철도물류기지 현황',
+    '/15028070/v1/uddi:f3e536cb-55d2-4575-b42e-b6976b9dc358',
+    '구분(CY·CFS …)·면적·물류기지 조성역(11행)',
+  ),
+  od(
+    'kr-korail-station-distance',
+    '국가철도공단 코레일 역간거리',
+    '/15081858/v1/uddi:0036fae1-90a2-42f0-9393-c2da578f7d35',
+    '철도운영기관명·선명·역명·역간거리(km)(447행)',
+  ),
+  od(
+    'kr-seoul-metro-station-distance',
+    '국가철도공단 서울교통공사 역간거리',
+    '/15081860/v1/uddi:4d9ddd46-f2fe-4521-8c6f-d33cd8579cad',
+    '철도운영기관명·선명·역명·역간거리(318행)',
+  ),
   od(
     'korail-station-location',
     '한국철도공사 역 위치 정보',
