@@ -78,6 +78,8 @@ export interface TrainRunOptions {
   proposeAliases?: boolean;
   /** 표준데이터 기관별 판 완전성 기준(0~1, 기본 0.9 — ST-43) */
   minCompleteness?: number;
+  /** 이 운영기관의 판만 넣는다(표준데이터처럼 기관별로 판이 나뉘는 자료 — 나머지는 건너뜀으로 보고) */
+  onlyOperators?: string[];
   trigger?: RunTrigger;
   log?: (m: string) => void;
   /** 이미 읽은 자료(시험용) */
@@ -172,9 +174,16 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     const completeness = new Map<string, Completeness>();
     if (scope === 'kric_std_ops')
       for (const { ed, b } of editions) completeness.set(ed.id, await stdCompleteness(db, b, net, minRatio));
-    const skipped = editions.filter(({ ed }) => completeness.get(ed.id)?.skip);
-    const used = editions.filter(({ ed }) => !completeness.get(ed.id)?.skip);
-    for (const { ed } of skipped) log(`판 ${ed.id}: 건너뜀 — ${completeness.get(ed.id)!.skip}`);
+    const only = opts.onlyOperators?.length ? new Set(opts.onlyOperators) : null;
+    const notChosen = (b: { operator_id: string }) => (only ? !only.has(b.operator_id) : false);
+    for (const { ed, b } of editions) {
+      const c = completeness.get(ed.id);
+      if (notChosen(b) && c && !c.skip) c.skip = '고르지 않은 운영기관(--operators)';
+    }
+    const skipped = editions.filter(({ ed, b }) => completeness.get(ed.id)?.skip || notChosen(b));
+    const used = editions.filter((e) => !skipped.includes(e));
+    for (const { ed } of skipped)
+      log(`판 ${ed.id}: 건너뜀 — ${completeness.get(ed.id)?.skip ?? '고르지 않은 운영기관(--operators)'}`);
     const resolver = new StopResolver(net);
     const writes: TrainWriteStats[] = [];
     const reports: { id: string; markdown: string; summary: Record<string, unknown> }[] = [];
@@ -208,7 +217,15 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         reports.push({ id: ed.id, ...r });
       }
       for (const { ed, b } of skipped) {
-        const c = completeness.get(ed.id)!;
+        const c = completeness.get(ed.id);
+        if (!c) {
+          reports.push({
+            id: ed.id,
+            markdown: `# 열차 시간표 판 미리 보기 — ${ed.id}\n\n> **건너뜀** — 고르지 않은 운영기관(--operators).\n`,
+            summary: { edition: ed.id, trips: b.trips.length, skipped: '고르지 않은 운영기관(--operators)' },
+          });
+          continue;
+        }
         reports.push({
           id: ed.id,
           markdown: [

@@ -45,6 +45,7 @@ export const ImporterOptionsSchema = z
     proposeAliases: z.boolean().optional(),
     /** train-timetable: 표준데이터 기관별 판 완전성 기준 0~1(기본 0.9, ST-43) */
     minCompleteness: z.number().min(0).max(1).optional(),
+    onlyOperators: z.array(z.string()).optional(),
   })
   .strict();
 export type ImporterOptions = z.infer<typeof ImporterOptionsSchema>;
@@ -114,6 +115,7 @@ export async function runImporter(
         apply: o.apply,
         proposeAliases: o.proposeAliases,
         minCompleteness: o.minCompleteness,
+        onlyOperators: o.onlyOperators,
         trigger: o.trigger,
         log,
       });

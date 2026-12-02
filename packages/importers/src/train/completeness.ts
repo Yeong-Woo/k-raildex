@@ -6,6 +6,7 @@
  * - 옛 시간표가 없는 기관(광주·부산·대구 등 — 옛 역별 시간표는 수도권뿐)은 **자체 기준**(2026-12-02 사용자 결정)으로 본다:
  *   평일 열차가 ① 운영 노선의 운영 중 여객 정거장 90% 이상(기준 비율)에 서고 ② 가장 붐비는 정거장에서 첫차~막차가 15시간 이상이며
  *   ③ 그 사이 가장 긴 발차 간격이 40분 이하. 일부 열차만 든 자료는 ②·③에서 걸린다.
+ *   하루는 원으로 본다 — 가장 긴 간격 하나는 밤 휴지로 보고 뺀다(자정 넘긴 막차 때문에 간격이 290분으로 잡히던 결함, 2026-12-02).
  * - 코레일 부분(op-korail)은 항상 건너뛴다(코레일 운행정보 파일이 원천). 기준(기본 0.9) 미만·비율 없음도 건너뛴다 — 미리 보기·--apply 같은 규칙.
  */
 import type { Queryable } from '@k-raildex/domain';
@@ -56,11 +57,16 @@ export function internalCheck(b: BuiltEdition, net: TrainNetwork, opLines: strin
   const covered = [...want].filter((id) => deps.has(id)).length;
   const coverage = want.size ? covered / want.size : 0;
   const busiest = [...deps.values()].sort((a, c) => c.length - a.length)[0] ?? [];
-  const sorted = [...busiest].sort((a, c) => a - c);
-  let maxGap = 0;
-  for (let i = 1; i < sorted.length; i++) maxGap = Math.max(maxGap, sorted[i]! - sorted[i - 1]!);
-  const span = sorted.length ? (sorted[sorted.length - 1]! - sorted[0]!) / 3600 : 0;
-  const maxGapMin = sorted.length > 1 ? maxGap / 60 : Infinity;
+  // 하루를 원으로 본다(2026-12-02): 자정을 넘긴 막차(00:10)와 첫차(05:00) 사이는 "밤 휴지"이지 빠진 열차가 아니다.
+  // 시각을 24시간으로 접어 정렬하고, 가장 긴 간격 하나(밤 휴지)를 뺀 나머지에서 운행 시간대와 최대 발차 간격을 잰다.
+  const sorted = [...new Set(busiest.map((x) => ((x % 86400) + 86400) % 86400))].sort((a, c) => a - c);
+  const gaps: number[] = [];
+  for (let i = 1; i < sorted.length; i++) gaps.push(sorted[i]! - sorted[i - 1]!);
+  if (sorted.length > 1) gaps.push(sorted[0]! + 86400 - sorted[sorted.length - 1]!);
+  gaps.sort((a, c) => c - a);
+  const night = gaps[0] ?? 86400;
+  const span = sorted.length > 1 ? (86400 - night) / 3600 : 0;
+  const maxGapMin = gaps.length > 1 ? gaps[1]! / 60 : Infinity;
   return {
     coverage,
     span_hours: span,
