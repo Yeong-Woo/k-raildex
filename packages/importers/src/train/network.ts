@@ -228,6 +228,15 @@ export function prefixOperator(
   return ops.size === 1 ? [...ops][0]! : null;
 }
 
+/**
+ * 방향이 없는 자료의 기본 규칙(2026-12-02 사용자 결정): 열차번호 짝수 = 상행, 홀수 = 하행.
+ * 서울교통공사 시각표(방향 있음)의 10,916개 운행에서 100% 일치 — 코레일 광역 운행정보(방향 칸 없음)에 쓴다.
+ */
+export function evenUpDirection(trainNo: string): 'up' | 'down' | null {
+  const m = /(\d+)$/.exec(trainNo);
+  return m ? (Number(m[1]) % 2 === 0 ? 'up' : 'down') : null;
+}
+
 /** 번호대 홀짝 규칙 → 방향 */
 export function parityDirection(range: TRange | null, trainNo: string): 'up' | 'down' | null {
   const m = /(\d+)$/.exec(trainNo);

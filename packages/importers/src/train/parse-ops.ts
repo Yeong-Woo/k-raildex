@@ -33,6 +33,8 @@ export class OpsRowParser {
   dataAsOf = '';
   readonly warnings = new Map<string, string[]>();
   private trips = new Map<string, RawPiece>();
+  /** 중간 정거장의 도착 = 출발을 통과로 본다(코레일 운행정보만 — 다른 기관 자료는 시각 하나만 주는 곳이 있다) */
+  passByEqualTimes = false;
 
   push(rowNumber: number, vals: unknown[], sheet = ''): void {
     if (!this.header.length) {
@@ -123,6 +125,11 @@ export class OpsRowParser {
         continue;
       }
       t.stops = t.stops.filter((s: RawStop) => s.arr !== null || s.dep !== null);
+      // 중간 정거장에서 도착 = 출발이면 통과(2026-12-02 확인 — 급행의 구일·오류동, 운전 정거장 고모·가천·마전이 그렇게 실린다)
+      if (this.passByEqualTimes)
+        t.stops.forEach((s: RawStop, i: number) => {
+          if (i > 0 && i < t.stops.length - 1 && s.arr !== null && s.arr === s.dep) s.pass = true;
+        });
       if (t.stops.length) pieces.push(t);
     }
     return { pieces, skipped };
@@ -160,8 +167,9 @@ async function eachFirstSheetRow(path: string, onRow: (n: number, cells: unknown
 }
 
 /** 운행정보 xlsx(첫 시트) → 조각 */
-export async function parseOpsXlsx(path: string): Promise<ParsedFile> {
+export async function parseOpsXlsx(path: string, opts: { passByEqualTimes?: boolean } = {}): Promise<ParsedFile> {
   const p = new OpsRowParser();
+  p.passByEqualTimes = opts.passByEqualTimes === true;
   const sheet = await eachFirstSheetRow(path, (n, cells) => p.push(n, cells));
   const { pieces, skipped } = p.finish();
   for (const [k, n] of Object.entries(skipped)) warn(p.warnings, '행이 적어 건너뛴 노선번호(셀 깨짐)', `${k} (${n}행)`);

@@ -95,7 +95,8 @@ export async function writeEditionNoTx(
       params,
     );
     const idOf = new Map(r.rows.map((x) => [`${x.operator_id}|${x.train_no}|${x.days_raw}`, x.id]));
-    const cols: [string[], number[], (string | null)[], string[], (number | null)[], (number | null)[]] = [
+    const cols: [string[], number[], (string | null)[], string[], (number | null)[], (number | null)[], boolean[]] = [
+      [],
       [],
       [],
       [],
@@ -112,11 +113,12 @@ export async function writeEditionNoTx(
         cols[3].push(s.raw_name);
         cols[4].push(s.arr_sec);
         cols[5].push(s.dep_sec);
+        cols[6].push(s.stops);
       }
     }
     await db.query(
-      `INSERT INTO train_trip_stop (trip_id, seq, line_station_id, raw_name, arr_sec, dep_sec)
-       SELECT * FROM unnest($1::bigint[], $2::int[], $3::text[], $4::text[], $5::int[], $6::int[])`,
+      `INSERT INTO train_trip_stop (trip_id, seq, line_station_id, raw_name, arr_sec, dep_sec, stops)
+       SELECT * FROM unnest($1::bigint[], $2::int[], $3::text[], $4::text[], $5::int[], $6::int[], $7::boolean[])`,
       cols,
     );
     stops += cols[0].length;

@@ -14,6 +14,8 @@ export interface RawStop {
   name: string;
   arr: number | null;
   dep: number | null;
+  /** 통과(서지 않음) — 자료가 밝힌 경우만: 코레일 운행정보는 중간 정거장의 도착 = 출발이 통과(급행 통과역·운전 정거장) */
+  pass?: boolean;
 }
 
 /** 자료 한 조각(시트 한 열·한 행, 운행정보 한 열차) — 같은 열차가 여러 시트에 나오면 조각 여럿 */

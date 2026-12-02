@@ -10,6 +10,7 @@ import {
   buildTrips,
   decideAlias,
   nameScore,
+  evenUpDirection,
   prefixOperator,
   rawVariants,
   type NameStat,
@@ -114,6 +115,8 @@ describe('열차 운영기관 = 열차번호 접두(ST-42)', () => {
     // 노선 운영기관이 그 접두를 쓰면 범위 밖 번호도 그 기관(9호선 E9902)
     expect(prefixOperator({ ranges: RANGES }, 'B5000', 'op-neotrans')).toBe('op-neotrans');
     expect(prefixOperator({ ranges: RANGES }, 'K7501', 'op-neotrans')).toBe('op-korail');
+    // 방향 없는 자료: 짝수 상행·홀수 하행
+    expect([evenUpDirection('K802'), evenUpDirection('K7501'), evenUpDirection('X')]).toEqual(['up', 'down', null]);
     expect(prefixOperator({ ranges: RANGES }, 'B9500')).toBeNull();
     expect(prefixOperator({ ranges: RANGES }, '1001')).toBeNull();
     expect(prefixOperator({ ranges: RANGES }, 'Q12')).toBeNull();
@@ -325,10 +328,10 @@ describe('일반열차 시간표(열차 = 열)', () => {
     });
     // 다(접속역)는 두 시트 시각(00:10 도착, 00:12 출발)을 한 정차로, 다음 정차역(라 — 노선 B) 쪽 정거장
     expect(t.stops).toEqual([
-      { seq: 1, line_station_id: 'ls-a-ga', raw_name: '가', arr_sec: null, dep_sec: 85200 },
-      { seq: 2, line_station_id: 'ls-a-na', raw_name: '나', arr_sec: 86100, dep_sec: 86220 },
-      { seq: 3, line_station_id: 'ls-b-da', raw_name: '다', arr_sec: 87000, dep_sec: 87120 },
-      { seq: 4, line_station_id: 'ls-b-ra', raw_name: '라', arr_sec: 88200, dep_sec: null },
+      { seq: 1, line_station_id: 'ls-a-ga', raw_name: '가', arr_sec: null, dep_sec: 85200, stops: true },
+      { seq: 2, line_station_id: 'ls-a-na', raw_name: '나', arr_sec: 86100, dep_sec: 86220, stops: true },
+      { seq: 3, line_station_id: 'ls-b-da', raw_name: '다', arr_sec: 87000, dep_sec: 87120, stops: true },
+      { seq: 4, line_station_id: 'ls-b-ra', raw_name: '라', arr_sec: 88200, dep_sec: null, stops: true },
     ]);
     expect(ed!.trips.find((x) => x.train_no === '1203')).toMatchObject({ train_class_id: 'tc-itx-saemaeul', days: 31 });
   });

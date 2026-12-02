@@ -23,6 +23,7 @@ import {
 } from './model';
 import {
   looseKey,
+  evenUpDirection,
   parityDirection,
   prefixOperator,
   rangeOf,
@@ -48,6 +49,8 @@ export interface BuiltStop {
   raw_name: string;
   arr_sec: number | null;
   dep_sec: number | null;
+  /** false = 통과(자료가 밝힌 경우만) */
+  stops: boolean;
 }
 
 export interface BuiltTrip {
@@ -204,6 +207,8 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
     if (p.stops.length < before)
       ed.diag.notes.push(`시각 범위 밖 정차 ${before - p.stops.length}개 뺌: ${p.source_ref}`);
     if (!p.stops.length) continue;
+    // 운행 노선 배정은 서는 정거장만으로(통과하는 운전 정거장이 점수를 흐리지 않게)
+    const stopNames = p.stops.filter((s) => !s.pass).map((s) => s.name);
     const names = p.stops.map((s) => s.name);
     const cands = net.sourceRoutes.get(`${opts.datasetKey}|${p.route_code}`) ?? [];
     let serviceId: string | null = null;
@@ -213,16 +218,21 @@ export function buildTrips(parsed: ParsedFile, net: TrainNetwork, opts: BuildOpt
       ed.diag.assign_fail.set(p.route_code, f);
       f.pieces++;
     } else {
-      const sk = `${p.route_code}|${names.join(',')}`;
+      const sk = `${p.route_code}|${stopNames.join(',')}`;
       if (!scoreCache.has(sk)) {
         const scored = cands
           .map((id, ord) => {
             const lines = new Set(net.services.get(id)?.line_ids ?? []);
-            return { id, ord, n: names.filter((n) => resolver.candidates(n, lines, id).length > 0).length };
+            return { id, ord, n: stopNames.filter((n) => resolver.candidates(n, lines, id).length > 0).length };
           })
-          .sort((a, b) => b.n - a.n || a.ord - b.ord);
+          // 같은 점수면 철도 노선 범위가 좁은 운행 노선(대경선 열차가 경부선 전체를 가진 1호선으로 가지 않게), 그다음 대응표 순서
+          .sort(
+            (a, b) =>
+              b.n - a.n ||
+              (net.services.get(a.id)?.line_ids.length ?? 0) - (net.services.get(b.id)?.line_ids.length ?? 0) ||
+              a.ord - b.ord,
+          );
         const top = scored[0]!;
-        // 같은 점수면 대응표 순서(ord)
         scoreCache.set(sk, top.n === 0 ? null : top.id);
       }
       serviceId = scoreCache.get(sk) ?? null;
@@ -366,6 +376,7 @@ function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: D
     raw_name: s.name,
     arr_sec: s.arr,
     dep_sec: s.dep,
+    stops: !s.pass,
   }));
   const last = stops[stops.length - 1]!;
   if (stops.length > 1 && last.arr_sec === null) {
@@ -410,7 +421,8 @@ function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: D
 
   const notes = [...new Set(chain.flatMap((rp) => rp.p.notes))];
   const direction =
-    primaryPiece.p.direction ?? (opts.format === 'ops' ? parityDirection(range, head.p.train_no) : null);
+    primaryPiece.p.direction ??
+    (opts.format === 'ops' ? (parityDirection(range, head.p.train_no) ?? evenUpDirection(head.p.train_no)) : null);
   return {
     operator_id: head.operator_id,
     train_no: head.p.train_no,

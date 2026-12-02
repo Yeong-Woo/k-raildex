@@ -84,10 +84,11 @@ export interface TrainRunOptions {
   parsed?: ParsedFile;
 }
 
-export async function parseTrainFile(format: TrainFormat, file: string): Promise<ParsedFile> {
+export async function parseTrainFile(format: TrainFormat, file: string, scope?: string): Promise<ParsedFile> {
   if (format === 'ktx') return parseKtxGrids(await readXlsxGrids(file));
   if (format === 'intercity') return parseIntercityGrids(await readXlsxGrids(file));
-  if (format === 'ops') return parseOpsXlsx(file);
+  // 코레일 운행정보는 통과 정거장을 도착 = 출발로 싣는다(표준데이터는 기관마다 달라 적용하지 않음)
+  if (format === 'ops') return parseOpsXlsx(file, { passByEqualTimes: (scope ?? 'korail_metro') === 'korail_metro' });
   return parseSeoulCsv(file);
 }
 
@@ -134,7 +135,7 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
     const operatorId = opts.operatorId ?? d.operator;
     if (!net.operators.has(operatorId)) throw new Error(`운영기관이 없음: ${operatorId}`);
     log(`${fmt} 자료 읽는 중: ${opts.file}`);
-    const parsed = opts.parsed ?? (await parseTrainFile(fmt, opts.file));
+    const parsed = opts.parsed ?? (await parseTrainFile(fmt, opts.file, scope));
     log(`조각 ${parsed.pieces.length}`);
     const bo: BuildOptions = {
       format: fmt,
