@@ -21,6 +21,8 @@ import {
   getApiEndpoint,
   guessMapping,
   interpretResult,
+  PARAM_NAME_PATTERN,
+  normalizeParams,
   keyStatuses,
   listApiCalls,
   listApiPresets,
@@ -266,6 +268,20 @@ describe('외부 API: 카탈로그', () => {
     expect(r1.created.length).toBe(API_CATALOG_SEED.length);
     const r2 = await seedApiCatalog(db, author);
     expect(r2.updated.length).toBe(API_CATALOG_SEED.length);
+    // 예시 즐겨찾기: 두 번 돌려도 늘지 않는다(이름 기준 upsert)
+    const presetCount = API_CATALOG_SEED.reduce((n, x) => n + (x.presets?.length ?? 0), 0);
+    expect(r1.presets).toBe(presetCount);
+    expect((await listApiPresets(db)).length).toBe(presetCount);
+    // 조건 검색 변수 이름(cond[…])·파일 데이터 API
+    const run = await getApiEndpoint(db, 'korail-run-info', { env });
+    expect(run.params.map((x) => x.name)).toContain('cond[run_ymd::GTE]');
+    expect(normalizeParams(run, { 'cond[trn_no::EQ]': '00101' })).toMatchObject({
+      'cond[trn_no::EQ]': '00101',
+      returnType: 'JSON',
+    });
+    expect((await getApiEndpoint(db, 'odcloud-gwangju-timetable', { env })).base_url).toMatch(
+      /^https:\/\/api\.odcloud\.kr\/api\/15111497\/v1\/uddi:/,
+    );
     const tago = await getApiEndpoint(db, 'tago-subway-station-list', { env });
     expect(tago.compare).toEqual({ code_field: 'subwayStationId', name_field: 'subwayStationName' });
     expect(tago.paging).toMatchObject({ page_param: 'pageNo' });
@@ -446,6 +462,28 @@ describe('외부 API: 호출', () => {
       code: 'ERROR:INVALID_KEY',
       ok: false,
     });
+    // 국토교통부 새 형식: Response.header(200 정상) · Error(50 자료 없음은 정상 취급, 52 필수 변수 없음)
+    expect(
+      interpretResult('data_go_kr', { Response: { header: { resultCode: '200', resultMsg: 'SUCCESS' } } }, 200),
+    ).toMatchObject({ code: '200', ok: true });
+    expect(interpretResult('data_go_kr', { Error: { code: '50', message: 'NO_DATA_FOUND' } }, 200)).toMatchObject({
+      code: '50',
+      ok: true,
+    });
+    expect(
+      interpretResult('data_go_kr', { Error: { code: '52', message: 'MISSING_REQUIRED_PARAMETER' } }, 200),
+    ).toMatchObject({ code: '52', ok: false });
+    // 코레일 열차운행정보: resultCode 0 = 정상
+    expect(
+      interpretResult('data_go_kr', { response: { header: { resultCode: '0', resultMsg: '정상' } } }, 200),
+    ).toMatchObject({ code: '00', ok: true });
+    // 파일 데이터 API 오류
+    expect(interpretResult('data_go_kr', { code: -401, msg: '인증키는 필수 항목 입니다.' }, 401)).toMatchObject({
+      code: '-401',
+      ok: false,
+    });
+    expect(PARAM_NAME_PATTERN.test('cond[type::EQ]')).toBe(true);
+    expect(PARAM_NAME_PATTERN.test('a[b]c')).toBe(false);
     expect(maskKey('a=x%2By&b=x+y', 'x+y')).toBe('a=***&b=***');
   });
 

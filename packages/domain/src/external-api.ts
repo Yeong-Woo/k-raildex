@@ -59,6 +59,9 @@ export const PROVIDER_HEADERS: Partial<Record<ApiProvider, Record<string, string
 
 export const KEY_ENV_PATTERN = /^(DATA_GO_KR_KEY|KRIC_KEY|VWORLD_API_KEY|SEOUL_OPEN_KEY|LAW_GO_KR_OC)(_[A-Z0-9]+)*$/;
 
+/** 매개변수 이름: 영문 이름 + (선택) 대괄호 조건 한 개 — `cond[type::EQ]`·`cond[run_ymd::GTE]` */
+export const PARAM_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_.]*(\[[A-Za-z0-9_]+(::[A-Z]+)?\])?$/;
+
 export const CALL_TIMEOUT_MS = 30_000;
 export const CALL_MAX_BYTES = 20 * 1024 * 1024;
 export const ALL_PAGES_DEFAULT_CAP = 20;
@@ -99,7 +102,13 @@ export const KRIC_CODES: Readonly<Record<string, string>> = {
 };
 
 /** 성공으로 보는 결과 코드(데이터 없음 포함) */
-const OK_CODES = ['00', '03', 'OK', 'NOT_FOUND', 'INFO-000', 'INFO-200'];
+const OK_CODES = ['00', '03', '200', 'OK', 'NOT_FOUND', 'INFO-000', 'INFO-200'];
+
+/** 국토교통부 새 형식(1613000/UrbanRailwayLine 등) 오류: { Error: { code, message } } — 2026-12-02 호출로 확인한 값 */
+export const DATA_GO_KR_ERROR_CODES: Readonly<Record<string, string>> = {
+  '50': '데이터 없음',
+  '52': '필수 요청 매개변수 없음',
+};
 
 // ---------------------------------------------------------------------------
 // 카탈로그 형식
@@ -107,7 +116,8 @@ const OK_CODES = ['00', '03', 'OK', 'NOT_FOUND', 'INFO-000', 'INFO-200'];
 
 export const apiParamDefSchema = z
   .object({
-    name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_.]*$/, { message: '매개변수 이름 형식 오류' }),
+    /** 이름 뒤 대괄호 조건(공공데이터포털 조건 검색 `cond[run_ymd::GTE]`)까지 허용 */
+    name: z.string().regex(PARAM_NAME_PATTERN, { message: '매개변수 이름 형식 오류' }),
     label: z.string().optional(),
     description: z.string().optional(),
     required: z.boolean().default(false),
@@ -613,8 +623,19 @@ export function interpretResult(
       ok: false,
     };
   }
+  // 국토교통부 새 형식 오류: { Error: { code, message } }
+  if (isPlainObject(parsed.Error) && parsed.Error.code != null) {
+    const code = String(parsed.Error.code);
+    const msg = str(parsed.Error.message);
+    const meaning = DATA_GO_KR_ERROR_CODES[code];
+    return { code, message: meaning ? (msg ? `${meaning} (${msg})` : meaning) : msg, ok: httpOk && code === '50' };
+  }
+  // 공공데이터포털 파일 데이터 API(api.odcloud.kr) 오류: { code: -401, msg }
+  if (typeof parsed.code === 'number' && parsed.code < 0 && parsed.data === undefined)
+    return { code: String(parsed.code), message: str(parsed.msg), ok: false };
   const header =
     (getPath(parsed, 'response.header') as AnyObject | undefined) ??
+    (getPath(parsed, 'Response.header') as AnyObject | undefined) ??
     (isPlainObject(parsed.header) ? (parsed.header as AnyObject) : undefined);
   if (isPlainObject(header) && header.resultCode != null) {
     const raw = str(header.resultCode)!;
