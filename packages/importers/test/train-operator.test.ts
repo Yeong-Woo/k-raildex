@@ -3,7 +3,6 @@
  * 통과 정거장 시험은 2026-12-02 사고(통과 표시를 넣으면서 정거장 이름이 한 칸씩 어긋남)의 재발 방지용이다.
  */
 import { describe, expect, it } from 'vitest';
-import type { RawPiece } from '../src/train/model';
 import { internalCheck } from '../src/train/completeness';
 import {
   buildTrips,
