@@ -200,7 +200,7 @@ beforeAll(async () => {
 afterAll(async () => t?.close());
 
 describe('운행 노선 상세: 판·운행구간·경유 열차', () => {
-  it('운행구간을 방향별로 묶고 이름을 만든다(도시철도는 열차 목록 없음)', async () => {
+  it('운행구간을 방향·종점·운행유형으로 묶고 이름을 만든다(도시철도 — 기점은 목록, 열차 목록 없음)', async () => {
     const s = await ok('/v1/public/services/svc-fx-one', publicServiceDetailSchema);
     expect(s.timetable_editions.map((e) => [e.id, e.valid_basis, e.operator.id])).toEqual([
       ['tte-fx-now', 'revision', 'op-fx-metro'],
@@ -215,11 +215,12 @@ describe('운행 노선 상세: 판·운행구간·경유 열차', () => {
         r.first_time,
       ]),
     ).toEqual([
-      ['up', '다행(가발)', 2, 1, 1, '06:00'],
+      // 도시철도는 방향·종점·운행유형으로 묶는다(기점 가·나 → "다행" 한 줄), 평일 횟수 많은 순
+      ['up', '다행', 3, 2, 1, '06:00'],
       ['up', '다행 급행', 1, 1, 0, '06:20'],
-      ['up', '다행(나발)', 1, 1, 0, '08:20'],
       ['down', '가행', 1, 0, 1, '06:30'],
     ]);
+    expect(s.routes[0]!.origins.map((o) => o.name_ko)).toEqual(['가', '나']);
     const exp = s.routes.find((r) => r.run_type === 'express')!;
     expect(exp.train_classes).toEqual([{ id: 'tc-fx-rapid', name_ko: '시험 쾌속' }]);
     expect(exp.lines.map((l) => l.id)).toEqual(['line-fx-one']);

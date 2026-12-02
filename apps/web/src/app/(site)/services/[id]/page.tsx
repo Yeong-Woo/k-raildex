@@ -31,7 +31,7 @@ function RouteTable({ routes }: { routes: Route[] }) {
           <tr>
             <th scope="col">운행구간</th>
             <th scope="col" className="r">
-              열차
+              하루 열차
             </th>
             <th scope="col" className="r">
               첫차·막차
@@ -46,15 +46,30 @@ function RouteTable({ routes }: { routes: Route[] }) {
               <td>
                 <b>{r.label}</b>
                 <span className="name-sub">
-                  <a href={paths.station(r.origin.id)}>{r.origin.name_ko}</a> →{' '}
-                  <a href={paths.station(r.dest.id)}>{r.dest.name_ko}</a>
+                  {r.origins.length > 1 ? (
+                    <>
+                      기점{' '}
+                      {r.origins.map((o, i) => (
+                        <span key={o.id}>
+                          {i ? '·' : ''}
+                          <a href={paths.station(o.id)}>{o.name_ko}</a>
+                        </span>
+                      ))}{' '}
+                      → <a href={paths.station(r.dest.id)}>{r.dest.name_ko}</a>
+                    </>
+                  ) : (
+                    <>
+                      <a href={paths.station(r.origin.id)}>{r.origin.name_ko}</a> →{' '}
+                      <a href={paths.station(r.dest.id)}>{r.dest.name_ko}</a>
+                    </>
+                  )}
                   {!r.is_major_path && r.lines.length ? ` · ${r.lines.map((l) => l.name_ko).join('·')}` : ''}
                 </span>
               </td>
               <td data-label="열차" className="r num">
-                {fmtNum(r.trip_count)}
+                평일 {fmtNum(r.weekday_trip_count)}
                 <span className="name-sub">
-                  평일 {r.weekday_trip_count} · 토 {r.saturday_trip_count} · 휴일 {r.holiday_trip_count}
+                  토 {r.saturday_trip_count} · 휴일 {r.holiday_trip_count}
                 </span>
               </td>
               <td data-label="첫차·막차" className="r num nowrap">
@@ -87,7 +102,7 @@ function RouteTable({ routes }: { routes: Route[] }) {
                           {x.train_no}
                         </a>
                       ))}
-                      {r.trains.length < r.trip_count ? <span className="muted">…</span> : null}
+                      {r.trains.length >= 60 ? <span className="muted">…</span> : null}
                     </span>
                   ) : (
                     '—'

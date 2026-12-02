@@ -34,6 +34,8 @@ export const publicServiceRouteSchema = z
   .object({
     direction: z.enum(codes.direction.values),
     origin: pubRefSchema,
+    /** 기점 목록(열차 많은 순). 광역·도시 운행 노선은 방향·종점·운행유형으로 묶어 기점이 여럿일 수 있다(2026-12-02) — origin 은 그 첫째 */
+    origins: z.array(pubRefSchema),
     dest: pubRefSchema,
     run_type: z.enum(codes.runType.values),
     /** 경로 키(노선>접속역>노선…, ST-31). 빈 값 = 경로 미계산 */
@@ -45,6 +47,7 @@ export const publicServiceRouteSchema = z
     origin_qualify: z.boolean(),
     /** 표시 이름(contracts serviceRouteName — 수기 이름이 있으면 그것) */
     label: z.string(),
+    /** 열차 운행 수(같은 번호의 요일별 운행을 따로 센 값 — 하루 횟수는 아래 요일 구분별 수) */
     trip_count: z.number().int(),
     weekday_trip_count: z.number().int(),
     saturday_trip_count: z.number().int(),

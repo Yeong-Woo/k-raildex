@@ -72,6 +72,60 @@ const TRAIN_LIST_PER_ROUTE = 60;
 
 type ServiceTimetable = Pick<PublicServiceDetail, 'timetable_editions' | 'routes' | 'via_trains'>;
 
+/** 광역전철·도시철도는 운행구간을 방향·종점·운행유형으로 묶는다("인천행", "용산행 급행" — 2026-12-02 사용자 결정). 간선은 기점→종점 그대로 */
+const GROUP_BY_DEST_KINDS = new Set(['wide_area', 'metro']);
+type RouteItem = ServiceTimetable['routes'][number];
+
+const minHm = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a < b ? a : b);
+const maxHm = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a > b ? a : b);
+
+function groupByDest(routes: RouteItem[]): RouteItem[] {
+  const groups = new Map<string, RouteItem[]>();
+  for (const r of routes) {
+    const k = [r.direction, r.dest.id, r.run_type].join('|');
+    (groups.get(k) ?? groups.set(k, []).get(k)!).push(r);
+  }
+  const out: RouteItem[] = [];
+  for (const g of groups.values()) {
+    const byTrips = [...g].sort((a, b) => b.weekday_trip_count - a.weekday_trip_count || b.trip_count - a.trip_count);
+    const main = byTrips[0]!;
+    const origins: RouteItem['origins'] = [];
+    for (const r of byTrips) if (!origins.some((o) => o.id === r.origin.id)) origins.push(r.origin);
+    const classes = new Map(g.flatMap((r) => r.train_classes).map((c) => [c.id, c]));
+    const sum = (f: (r: RouteItem) => number) => g.reduce((n, r) => n + f(r), 0);
+    out.push({
+      ...main,
+      origins,
+      is_major_path: true,
+      via_name: null,
+      via_kind: null,
+      origin_qualify: false,
+      label: serviceRouteName({
+        dest_name: main.dest.name_ko,
+        origin_name: main.origin.name_ko,
+        run_type: main.run_type,
+        origin_qualify: false,
+      }),
+      trip_count: sum((r) => r.trip_count),
+      weekday_trip_count: sum((r) => r.weekday_trip_count),
+      saturday_trip_count: sum((r) => r.saturday_trip_count),
+      holiday_trip_count: sum((r) => r.holiday_trip_count),
+      first_time: g.reduce<string | null>((m, r) => minHm(m, r.first_time), null),
+      last_time: g.reduce<string | null>((m, r) => maxHm(m, r.last_time), null),
+      train_classes: [...classes.values()].sort((a, b) => a.id.localeCompare(b.id)),
+      trains: null,
+    });
+  }
+  // 방향 → 평일 횟수 많은 순
+  return out.sort(
+    (a, b) =>
+      dirIdx(a.direction) - dirIdx(b.direction) ||
+      b.weekday_trip_count - a.weekday_trip_count ||
+      b.trip_count - a.trip_count ||
+      a.dest.name_ko.localeCompare(b.dest.name_ko, 'ko'),
+  );
+}
+
 export async function serviceTimetable(db: Queryable, serviceId: string, kind: string): Promise<ServiceTimetable> {
   const [editions, routes, via] = await Promise.all([
     db.query<{ j: PublicTimetableEdition }>(
@@ -146,36 +200,38 @@ export async function serviceTimetable(db: Queryable, serviceId: string, kind: s
       String(a.dest_name).localeCompare(String(b.dest_name), 'ko') ||
       a.path_key.localeCompare(b.path_key),
   );
+  const routeList = sorted.map((r) => ({
+    direction: r.direction as Code<'direction'>,
+    origin: r.origin as { id: string; name_ko: string },
+    origins: [r.origin as { id: string; name_ko: string }],
+    dest: r.dest as { id: string; name_ko: string },
+    run_type: r.run_type as Code<'runType'>,
+    path_key: r.path_key,
+    is_major_path: Boolean(r.is_major_path),
+    via_name: (r.via_name as string | null) ?? null,
+    via_kind: (r.via_kind as 'station' | 'line' | null) ?? null,
+    origin_qualify: Boolean(r.origin_qualify),
+    label: serviceRouteName({
+      label_ko: r.label_ko as string | null,
+      dest_name: String(r.dest_name),
+      origin_name: String(r.origin_name),
+      run_type: r.run_type,
+      origin_qualify: Boolean(r.origin_qualify),
+      via_name: r.via_name as string | null,
+    }),
+    trip_count: r.trip_count,
+    weekday_trip_count: r.weekday_trip_count as number,
+    saturday_trip_count: r.saturday_trip_count as number,
+    holiday_trip_count: r.holiday_trip_count as number,
+    first_time: secToHm(r.first_sec as number | null),
+    last_time: secToHm(r.last_sec as number | null),
+    train_classes: r.train_classes as { id: string; name_ko: string }[],
+    lines: r.lines as { id: string; name_ko: string; color: string | null }[],
+    trains: listTrains ? (trainsByRoute.get(key(r)) ?? []) : null,
+  }));
   return {
     timetable_editions: editions.rows.map((r) => r.j),
-    routes: sorted.map((r) => ({
-      direction: r.direction as Code<'direction'>,
-      origin: r.origin as { id: string; name_ko: string },
-      dest: r.dest as { id: string; name_ko: string },
-      run_type: r.run_type as Code<'runType'>,
-      path_key: r.path_key,
-      is_major_path: Boolean(r.is_major_path),
-      via_name: (r.via_name as string | null) ?? null,
-      via_kind: (r.via_kind as 'station' | 'line' | null) ?? null,
-      origin_qualify: Boolean(r.origin_qualify),
-      label: serviceRouteName({
-        label_ko: r.label_ko as string | null,
-        dest_name: String(r.dest_name),
-        origin_name: String(r.origin_name),
-        run_type: r.run_type,
-        origin_qualify: Boolean(r.origin_qualify),
-        via_name: r.via_name as string | null,
-      }),
-      trip_count: r.trip_count,
-      weekday_trip_count: r.weekday_trip_count as number,
-      saturday_trip_count: r.saturday_trip_count as number,
-      holiday_trip_count: r.holiday_trip_count as number,
-      first_time: secToHm(r.first_sec as number | null),
-      last_time: secToHm(r.last_sec as number | null),
-      train_classes: r.train_classes as { id: string; name_ko: string }[],
-      lines: r.lines as { id: string; name_ko: string; color: string | null }[],
-      trains: listTrains ? (trainsByRoute.get(key(r)) ?? []) : null,
-    })),
+    routes: GROUP_BY_DEST_KINDS.has(kind) ? groupByDest(routeList) : routeList,
     via_trains: via.rows
       .sort((a, b) => (a.first_sec ?? Infinity) - (b.first_sec ?? Infinity) || a.train_no.localeCompare(b.train_no))
       .map((r) => ({
