@@ -221,11 +221,12 @@ describe('품질·지도 API', () => {
     const lines = (await req('GET', '/v1/admin/map/lines?at=future')).json();
     expect(lines.type).toBe('FeatureCollection');
     expect(lines.features.map((f: { id: string }) => f.id).sort()).toEqual([
+      // 0085: 선은 철도 노선(ML-1) — 계획은 선 모양·색을 주는 속성(plan_id)
+      'line:line-fx-ext',
       'line:line-fx-one',
-      'plan:plan-fx-ext',
-      'plan:plan-fx-replace',
+      'line:line-fx-replace',
     ]);
-    const rep = lines.features.find((f: { id: string }) => f.id === 'plan:plan-fx-replace');
+    const rep = lines.features.find((f: { id: string }) => f.id === 'line:line-fx-replace');
     expect(rep.properties).toMatchObject({
       plan_id: 'plan-fx-replace',
       color: '#123456',

@@ -99,10 +99,15 @@ describe('기존 노선 구간(0052)', () => {
       gaps: 0,
     });
     const m = await mapAtLines(db, { year: null, stage_min: 'concept', include_undated: true });
-    const f = m.features.find((x) => x.id === 'plan:plan-fx-share');
-    expect(f?.properties).toMatchObject({ quality: 'osm_existing', odbl: true, status: 'planned' });
-    // 기존 노선은 그대로 그린다(숨기지 않음)
-    expect(m.features.some((x) => x.id === 'line:line-fx-one')).toBe(true);
+    // 0085(ML-6): 기존 노선을 함께 쓰는 계획은 선을 따로 그리지 않는다 — 기존 노선 그대로, 그 노선의 plan_ids·plans 에 계획이 실린다
+    expect(m.features.some((x) => String(x.id).startsWith('plan:'))).toBe(false);
+    const one = m.features.find((x) => x.id === 'line:line-fx-one');
+    expect(one?.properties.plan_ids).toContain('plan-fx-share');
+    expect(
+      (one?.properties.plans as { plan_id: string; role: string }[]).find((x) => x.plan_id === 'plan-fx-share'),
+    ).toMatchObject({
+      role: 'shares',
+    });
   });
 
   it('신설 노선이 있는 계획은 그 노선의 개략 선형을 버리지 않고 구간과 합친다(0054 — CTX, LG: 선형은 노선에)', async () => {
@@ -238,7 +243,7 @@ describe('OSM 공사 선형 ∪ 자체 선형(0055 — 결정 B, LG 노선 단�
     expect(maxLng).toBeCloseTo(127.3, 3);
     const m = await mapAtLines(db, { year: null, stage_min: 'concept', include_undated: true });
     // LG: 자체 선형의 OSM 밖 부분은 노선 선형(v_line_shape)에 들어 있어 계획 선 하나로 그린다(따로 ':own' 없음)
-    const f = m.features.find((x) => x.id === 'plan:plan-fx-union');
+    const f = m.features.find((x) => x.id === 'line:line-fx-union');
     expect(f?.properties).toMatchObject({ quality: 'osm_construction', line_id: 'line-fx-union' });
     expect((f?.geometry as { coordinates: unknown[] }).coordinates).toHaveLength(2);
     expect(m.features.some((x) => x.id === 'plan:plan-fx-union:own')).toBe(false);

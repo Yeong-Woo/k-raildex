@@ -400,10 +400,13 @@ describe('지도(6.5)', () => {
     expect(cur.features.map((f) => f.id)).not.toContain('stn-fx-closed');
     const y2030 = await ok('/v1/public/map/lines.geojson?at=2030', publicMapLinesSchema);
     expect(y2030.at).toBe(2030);
-    expect(y2030.features.map((f) => f.id)).toContain('plan:plan-fx-ext');
-    expect(y2030.features.find((f) => f.id === 'plan:plan-fx-ext')?.properties.passenger).toBe(true);
+    // 0085: 선은 철도 노선 — 연장 구간 노선이 계획 단계의 선으로, 연결된 계획 요약이 함께 온다
+    const ext = y2030.features.find((f) => f.id === 'line:line-fx-ext');
+    expect(ext?.properties).toMatchObject({ passenger: true, plan_id: 'plan-fx-ext', plan_ids: ['plan-fx-ext'] });
+    expect(ext?.properties.plans[0]).toMatchObject({ plan_id: 'plan-fx-ext', role: 'extends' });
     const y2026 = await ok('/v1/public/map/lines.geojson?at=2026', publicMapLinesSchema);
-    expect(y2026.features.map((f) => f.id)).not.toContain('plan:plan-fx-ext');
+    expect(y2026.features.map((f) => f.id)).not.toContain('line:line-fx-ext');
+    expect(y2026.features.map((f) => f.id)).toContain('line:line-fx-ext:construction');
     const st2030 = await ok('/v1/public/map/stations.geojson?at=2030', publicMapStationsSchema);
     expect(st2030.features.find((f) => f.id === 'stn-fx-d')?.properties).toMatchObject({
       future: true,

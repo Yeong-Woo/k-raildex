@@ -89,6 +89,10 @@ const LINE_COLOR = [
   NO_COLOR_LINE,
 ];
 
+/** 이 선(철도 노선)이 그 계획에 연결돼 있는가 — 선 모양을 준 계획(plan_id)이거나 연결된 계획 목록(plan_ids)에 있음 */
+export const ofPlan = (p: Record<string, unknown>, planId: string): boolean =>
+  p.plan_id === planId || (Array.isArray(p.plan_ids) && (p.plan_ids as unknown[]).includes(planId));
+
 const isSchematic = ['==', ['get', 'quality'], 'schematic'];
 const isPlan = ['!=', ['coalesce', ['get', 'plan_id'], ''], ''];
 
@@ -641,7 +645,13 @@ export default function MapCanvas({
       if (!m) return false;
       const lf: unknown[] = ['any'];
       if (highlight.line) lf.push(['==', ['get', 'line_id'], highlight.line]);
-      if (highlight.plan) lf.push(['==', ['get', 'plan_id'], highlight.plan]);
+      // #plan= 은 그 계획에 연결된 철도 노선들을 강조한다(ML-3) — 배열 속성은 식에서 믿을 수 없어 선 id 목록으로 거른다
+      if (highlight.plan) {
+        const ids = (lines?.features ?? [])
+          .filter((f) => ofPlan(f.properties, highlight.plan!))
+          .map((f) => f.properties.feature_id);
+        if (ids.length) lf.push(['in', ['get', 'feature_id'], ['literal', ids]]);
+      }
       m.setFilter('hl-line', (lf.length > 1 ? lf : ['==', ['get', 'feature_id'], '__none__']) as never);
       m.setFilter('hl-station', ['==', ['get', 'station_id'], highlight.station ?? '__none__'] as never);
       const key = `${highlight.line ?? ''}|${highlight.plan ?? ''}|${highlight.station ?? ''}`;
@@ -662,7 +672,7 @@ export default function MapCanvas({
       const fs = (lines?.features ?? []).filter(
         (f) =>
           (highlight.line && f.properties.line_id === highlight.line) ||
-          (highlight.plan && f.properties.plan_id === highlight.plan),
+          (highlight.plan && ofPlan(f.properties, highlight.plan)),
       );
       const b = boundsOf(fs);
       if (b) {

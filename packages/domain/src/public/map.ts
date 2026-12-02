@@ -131,8 +131,10 @@ export async function publicMapLines(db: Queryable, q: PublicMapAt): Promise<Fea
               'stage', NULL, 'line_style', 'solid', 'color', m.color,
               'color_basis', CASE WHEN m.color IS NULL THEN 'status' ELSE 'line' END,
               'quality', 'osm', 'odbl', true, 'delayed', false, 'target_value', NULL, 'target_precision', NULL,
-              'passenger', m.passenger_service) AS properties
+              'passenger', m.passenger_service,
+              'plan_ids', coalesce(to_json(lp.plan_ids), '[]'::json), 'plans', coalesce(lp.plans, '[]'::json)) AS properties
        FROM mv_map_line m
+       LEFT JOIN v_line_plan_summary lp ON lp.line_id = m.line_id
       -- 폐지 노선(옛 선로, 0041)은 현재 지도가 아니다 — 관리 앱 지도에서만 보인다. 착공 전 노선(상태 비움, LG-2)은 공사 선로만(is_construction)
       WHERE coalesce(m.status, 'planned') NOT IN ('closed', 'abandoned') AND (m.status IS NOT NULL OR m.is_construction)
      UNION ALL
@@ -146,8 +148,10 @@ export async function publicMapLines(db: Queryable, q: PublicMapAt): Promise<Fea
               'stage', NULL, 'line_style', 'solid', 'color', l.color,
               'color_basis', CASE WHEN l.color IS NULL THEN 'status' ELSE 'line' END,
               'quality', s.quality, 'odbl', s.odbl, 'delayed', false, 'target_value', NULL, 'target_precision', NULL,
-              'passenger', l.passenger_service)
+              'passenger', l.passenger_service,
+              'plan_ids', coalesce(to_json(lp.plan_ids), '[]'::json), 'plans', coalesce(lp.plans, '[]'::json))
        FROM v_line_shape s JOIN line l ON l.id = s.line_id AND l.deleted_at IS NULL AND l.status = 'under_construction'
+       LEFT JOIN v_line_plan_summary lp ON lp.line_id = l.id
       WHERE NOT EXISTS (SELECT 1 FROM mv_map_line m WHERE m.line_id = l.id AND m.is_construction)
       ORDER BY 1`,
   );

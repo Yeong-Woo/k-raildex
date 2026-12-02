@@ -76,6 +76,22 @@ export const publicMapLinesSchema = collection(
       target_precision: z.string().nullable(),
       /** false = 여객 미취급(화물 전용) 노선 — 지도는 회색 가는 선(Q115 A) */
       passenger: z.boolean(),
+      /** 이 철도 노선에 연결된 계획 전부(#plan= 강조, ML-3). plan_id 는 선 모양·색을 준 계획 하나 */
+      plan_ids: z.array(z.string()),
+      /** 패널의 계획 한 줄 요약(ML-8): 신설·연장이 먼저, 개통 목표가 이른 순 */
+      plans: z.array(
+        z
+          .object({
+            plan_id: z.string(),
+            name_ko: z.string(),
+            role: z.string(),
+            stage: z.string().nullable(),
+            target_value: z.string().nullable(),
+            target_precision: z.string().nullable(),
+            delayed: z.boolean(),
+          })
+          .strict(),
+      ),
     })
     .strict(),
 );

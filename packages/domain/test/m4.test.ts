@@ -707,10 +707,11 @@ describe('품질·지도(픽스처)', () => {
     // 공사 중 연장 구간 노선은 개통 목표 전에도 공사 중으로(자체 개략 선형, 0027)
     expect(ids(now)).toEqual(['line:line-fx-ext:construction', 'line:line-fx-one', 'line:line-fx-two']);
     const y2030 = await mapAtLines(db, { year: 2030, stage_min: 'basic_plan', include_undated: false });
-    expect(ids(y2030)).toEqual(['line:line-fx-one', 'line:line-fx-two', 'plan:plan-fx-ext']);
+    // 0085: 선은 철도 노선(ML-1) — 연장 구간 노선이 계획 단계의 선으로
+    expect(ids(y2030)).toEqual(['line:line-fx-ext', 'line:line-fx-one', 'line:line-fx-two']);
     const fut = await mapAtLines(db, { year: null, stage_min: 'basic_plan', include_undated: false });
-    expect(ids(fut)).toEqual(['line:line-fx-one', 'plan:plan-fx-ext', 'plan:plan-fx-replace']);
-    const ext = fut.features.find((f) => f.id === 'plan:plan-fx-ext')!;
+    expect(ids(fut)).toEqual(['line:line-fx-ext', 'line:line-fx-one', 'line:line-fx-replace']);
+    const ext = fut.features.find((f) => f.id === 'line:line-fx-ext')!;
     expect(ext.properties).toMatchObject({
       color: '#0052A4',
       color_basis: 'extends_line',

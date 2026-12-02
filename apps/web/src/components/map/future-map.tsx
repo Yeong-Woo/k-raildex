@@ -45,7 +45,7 @@ import {
   type StageKey,
   type StationFeatureProps,
 } from '@/lib/map-years';
-import type { FC, MapView, Pick } from './map-canvas';
+import { ofPlan, type FC, type MapView, type Pick } from './map-canvas';
 
 const MapCanvas = dynamic(() => import('./map-canvas'), {
   ssr: false,
@@ -349,8 +349,9 @@ export function FutureMap({
       const p = list[0]!;
       if (p.kind === 'station') setHash({ station: String(p.props.station_id) });
       else if (p.kind === 'depot') setHash({ facility: String(p.props.facility_id) });
-      else if (p.props.plan_id) setHash({ plan: String(p.props.plan_id) });
+      // 선은 항상 철도 노선이다(ML-1) — 계획은 노선 패널의 요약에서 넘어간다
       else if (p.props.line_id) setHash({ line: String(p.props.line_id) });
+      else if (p.props.plan_id) setHash({ plan: String(p.props.plan_id) });
     } else if (list.length === 0) {
       setHash({});
     }
@@ -377,7 +378,8 @@ export function FutureMap({
   const selFacility = hash.facility
     ? depots?.features.find((f) => f.properties.facility_id === hash.facility)?.properties
     : undefined;
-  const selPlanLine = hash.plan ? lines.find((f) => f.properties.plan_id === hash.plan)?.properties : undefined;
+  const planLines = hash.plan ? lines.filter((f) => ofPlan(f.properties, hash.plan!)).map((f) => f.properties) : [];
+  const selPlanLine = planLines[0];
 
   return (
     <div className={`fmap${sheet ? ' sheet-open' : ''}`}>
@@ -625,6 +627,7 @@ export function FutureMap({
           picks={picks}
           plan={plan}
           planLine={selPlanLine}
+          planLines={planLines}
           line={selLine}
           station={selStation}
           facility={selFacility}
@@ -767,6 +770,7 @@ function InfoCard({
   picks,
   plan,
   planLine,
+  planLines,
   line,
   station,
   facility,
@@ -781,6 +785,8 @@ function InfoCard({
   picks: Pick[];
   plan: PlanSummary | null | 'loading';
   planLine: Record<string, unknown> | undefined;
+  /** 이 계획에 연결돼 지금 보기에 그려진 철도 노선(ML-3) */
+  planLines: Record<string, unknown>[];
   line: Record<string, unknown> | undefined;
   station: Record<string, unknown> | undefined;
   facility: Record<string, unknown> | undefined;
@@ -813,16 +819,16 @@ function InfoCard({
                       ? { facility: String(p.props.facility_id) }
                       : p.kind === 'station'
                         ? { station: String(p.props.station_id) }
-                        : p.props.plan_id
-                          ? { plan: String(p.props.plan_id) }
-                          : { line: String(p.props.line_id) },
+                        : p.props.line_id
+                          ? { line: String(p.props.line_id) }
+                          : { plan: String(p.props.plan_id) },
                   )
                 }
               >
                 {String(p.props.name_ko)}
               </button>
               <span className="muted">
-                {p.kind === 'station' ? '역' : p.kind === 'depot' ? '차량기지' : p.props.plan_id ? '계획' : '철도 노선'}
+                {p.kind === 'station' ? '역' : p.kind === 'depot' ? '차량기지' : p.props.line_id ? '철도 노선' : '계획'}
               </span>
             </li>
           ))}
@@ -918,11 +924,30 @@ function InfoCard({
                 : '지도 선형 없음(위치 미확인)'}
             </dd>
           </dl>
-          {!planLine && plan.shape ? (
+          {planLines.length ? (
+            <>
+              <p className="fp-hint">이 계획의 철도 노선(지도에 강조) — 누르면 노선 정보를 봅니다.</p>
+              <ul className="fp-list" data-testid="plan-lines">
+                {[...new Map(planLines.map((l) => [String(l.line_id), l])).values()].map((l) => (
+                  <li key={String(l.line_id)}>
+                    <button
+                      type="button"
+                      className="linkish strong"
+                      onClick={() => onChoose({ line: String(l.line_id) })}
+                    >
+                      {String(l.name_ko)}
+                    </button>
+                    <span className="muted">{statusText(l.status)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {!planLine ? (
             <p className="fp-hint">
               {atYear
-                ? `${atYear}년 지도에는 아직 보이지 않습니다(개통 예정이 더 늦거나 단계 필터 밖).`
-                : '지금 보기에는 없습니다.'}
+                ? `${atYear}년 지도에는 이 계획의 노선이 보이지 않습니다(개통 예정이 더 늦거나 단계 필터 밖, 또는 노선 선형 없음).`
+                : '지금 보기에는 이 계획의 노선이 없습니다(단계 필터 밖이거나 노선 선형 없음).'}
             </p>
           ) : null}
           <a
@@ -950,8 +975,12 @@ function InfoCard({
             {statusText(line.status)}
           </p>
         ) : (
-          <p className="fp-hint">이 보기에는 선이 없습니다.</p>
+          <p className="fp-hint">
+            이 보기에는 선이 없습니다(아직 개통 전이면 미래 시점·단계 필터를 바꿔 보세요. 선형이 없는 노선은 그리지
+            않습니다).
+          </p>
         )}
+        <LinePlans plans={line?.plans} />
         <LineServices lineId={hash.line} services={services} onChoose={onChoose} />
         <a
           className="btn"
@@ -1024,6 +1053,45 @@ function InfoCard({
 }
 
 /** 노선 정보 창: 이 노선을 지나는 운행 노선 — 누르면 운행 노선 전체 구간 강조 */
+/** 철도 노선에 연결된 계획 한 줄 요약(ML-8): 역할 · 단계 · 개통 목표 · 지연 → 계획 상세 */
+function LinePlans({ plans }: { plans: unknown }) {
+  const list = (Array.isArray(plans) ? plans : []) as {
+    plan_id: string;
+    name_ko: string;
+    role: string;
+    stage: string | null;
+    target_value: string | null;
+    target_precision: string | null;
+    delayed: boolean;
+  }[];
+  if (!list.length) return null;
+  return (
+    <>
+      <p className="eyebrow" style={{ marginTop: 'var(--kr-space-3)' }}>
+        연결된 계획
+      </p>
+      <ul className="fp-list" data-testid="line-plans">
+        {list.map((p) => (
+          <li key={`${p.plan_id}-${p.role}`}>
+            <a className="linkish strong" href={`/plans/${encodeURIComponent(p.plan_id)}/`}>
+              {p.name_ko}
+            </a>
+            <span className="muted">
+              {isCode('planLineRole', p.role) ? codeLabel('planLineRole', p.role) : p.role}
+              {' · '}
+              {p.stage && isCode('planStage', p.stage) ? codeLabel('planStage', p.stage) : '단계 미정'}
+              {p.stage === 'opened'
+                ? ''
+                : ` · ${p.target_value ? targetLabel(p.target_value, p.target_precision as never) : '목표 미정'}`}
+              {p.delayed ? ' · 지연' : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function LineServices({
   lineId,
   services,

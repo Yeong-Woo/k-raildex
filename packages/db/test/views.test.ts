@@ -391,18 +391,23 @@ describe('시점별 지도(미래 지도)', () => {
 
   it('2030: 연장(시공, 기존 노선색 실선)이 더해진다', async () => {
     const rows = await lineIds(2030);
-    expect(rows.map((r) => r.feature_id)).toEqual(['line:line-one', 'line:line-two', 'plan:plan-ext']);
-    expect(rows[2]).toMatchObject({ color: '#0052A4', color_basis: 'extends_line', line_style: 'solid' });
+    // 0085: 선은 철도 노선 — 연장 구간 노선 자신(line:<노선>)이 계획 단계의 선 모양으로
+    expect(rows.map((r) => r.feature_id)).toEqual(['line:line-one', 'line:line-one-ext', 'line:line-two']);
+    expect(rows[1]).toMatchObject({ color: '#0052A4', color_basis: 'extends_line', line_style: 'solid' });
   });
 
-  it('연장 구간 노선의 계획 선형은 합칠 노선 이름으로(현재 ↔ 시점 전환에 이름이 바뀌지 않게)', async () => {
-    const { rows } = await db.query(`SELECT name_ko FROM map_at_lines(2030) WHERE feature_id = 'plan:plan-ext'`);
-    expect(rows).toEqual([{ name_ko: '일호선' }]);
+  it('연장 구간 노선은 색만 합칠 노선에서 빌리고 이름·식별자는 구간 노선 자신(ML-7), 선 모양을 준 계획이 plan_id', async () => {
+    const { rows } = await db.query(
+      `SELECT name_ko, line_id, plan_id, status FROM map_at_lines(2030) WHERE feature_id = 'line:line-one-ext'`,
+    );
+    expect(rows).toEqual([
+      { name_ko: '일호선 연장 구간', line_id: 'line-one-ext', plan_id: 'plan-ext', status: 'planned' },
+    ]);
   });
 
   it('2032: 대체 계획 반영 → 이호선 숨김, 공식색 굵은 점선', async () => {
     const rows = await lineIds(2032);
-    expect(rows.map((r) => r.feature_id)).toEqual(['line:line-one', 'plan:plan-ext', 'plan:plan-replace']);
+    expect(rows.map((r) => r.feature_id)).toEqual(['line:line-one', 'line:line-one-ext', 'line:line-replace']);
     expect(rows[2]).toMatchObject({ color: '#123456', color_basis: 'official', line_style: 'dashed_bold' });
   });
 
@@ -410,8 +415,8 @@ describe('시점별 지도(미래 지도)', () => {
     const rows = (await db.query(`SELECT feature_id FROM map_at_lines(NULL, 'construction')`)).rows.map(
       (r) => r.feature_id,
     );
-    expect(rows).toContain('plan:plan-ext');
-    expect(rows).not.toContain('plan:plan-replace');
+    expect(rows).toContain('line:line-one-ext');
+    expect(rows).not.toContain('line:line-replace');
   });
 
   it('역: 공사 중 신설역 다역은 개통 목표 전(현재)에도 보인다', async () => {
@@ -443,8 +448,8 @@ describe('시점별 지도(미래 지도)', () => {
         `SELECT feature_id, name_ko, color_basis FROM map_at_lines(2030) WHERE plan_id = 'plan-ext' ORDER BY feature_id`,
       );
       expect(rows).toEqual([
-        { feature_id: 'plan:plan-ext', name_ko: '일호선', color_basis: 'extends_line' },
-        { feature_id: 'plan:plan-ext:line-new2', name_ko: '삼호선', color_basis: expect.any(String) },
+        { feature_id: 'line:line-new2', name_ko: '삼호선', color_basis: expect.any(String) },
+        { feature_id: 'line:line-one-ext', name_ko: '일호선 연장 구간', color_basis: 'extends_line' },
       ]);
       // 개통 목표(2029-H2) 전 시점에도 공사 중 구간은 '공사 중'으로 보인다
       const before = await db.query(
@@ -473,8 +478,38 @@ describe('시점별 지도(미래 지도)', () => {
       expect(await at(new Date().getFullYear())).toEqual([
         { feature_id: 'line:line-one-ext:construction', status: 'under_construction', quality: 'schematic' },
       ]);
-      // 개통 목표(2029-H2) 이후에는 계획 선 하나만
-      expect(await at(2030)).toEqual([{ feature_id: 'plan:plan-ext', status: 'planned', quality: 'schematic' }]);
+      // 개통 목표(2029-H2) 이후에는 그 노선이 계획 단계의 선 하나로
+      expect(await at(2030)).toEqual([{ feature_id: 'line:line-one-ext', status: 'planned', quality: 'schematic' }]);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('단계가 없는 미개통 노선(계획 없음·단계 이력 없는 계획)은 "목표 미정 포함 + 모든 단계"에서만, 가는 점선으로(ML-4)', async () => {
+    await db.query('BEGIN');
+    try {
+      await db.query(`INSERT INTO entity (id, type) VALUES ('line-nostage', 'line')`);
+      await db.query(
+        `INSERT INTO line (id, name_ko, category, rail_class, checked_at) VALUES ('line-nostage', '단계없는선', 'metro', 'urban', $1)`,
+        [D],
+      );
+      await db.query(
+        `INSERT INTO line_geometry (line_id, kind, geom, source_id)
+         SELECT 'line-nostage', 'traced', ST_GeomFromText('MULTILINESTRING((127.5 37.5, 127.6 37.6))', 4326), source_id
+           FROM line_geometry LIMIT 1`,
+      );
+      const at = async (y: number | null, stage: string, undated: boolean) =>
+        (
+          await db.query(
+            `SELECT feature_id, status, stage, line_style, plan_id FROM map_at_lines($1, $2, $3) WHERE line_id = 'line-nostage'`,
+            [y, stage, undated],
+          )
+        ).rows;
+      expect(await at(null, 'concept', true)).toEqual([
+        { feature_id: 'line:line-nostage', status: 'planned', stage: null, line_style: 'dashed_thin', plan_id: null },
+      ]);
+      expect(await at(null, 'basic_plan', true)).toEqual([]); // 단계 기준을 올리면 빠진다(가장 낮은 단계로 봄)
+      expect(await at(2040, 'concept', false)).toEqual([]); // 연도 보기에는 없다(목표 미정)
     } finally {
       await db.query('ROLLBACK');
     }

@@ -296,7 +296,13 @@ describe('운영 중 노선을 짓는 개통 전 계획(0067 — GTX-A)', () => 
     const ids = (
       await rows<{ feature_id: string }>(`SELECT feature_id FROM map_at_lines(NULL, 'concept', true) ORDER BY 1`)
     ).map((r) => r.feature_id);
-    expect(ids).toContain('plan:plan-fx-op');
-    expect(ids).not.toContain('line:line-fx-one:construction');
+    // 0085: 공사 선로는 그 노선의 선(line:<노선>:construction) 하나로, 선 모양은 반영된 계획 단계에서
+    expect(ids.filter((x) => x === 'line:line-fx-one:construction')).toHaveLength(1);
+    expect(ids.some((x) => x.startsWith('plan:'))).toBe(false);
+    expect(
+      await rows(
+        `SELECT plan_id, status FROM map_at_lines(NULL, 'concept', true) WHERE feature_id = 'line:line-fx-one:construction'`,
+      ),
+    ).toEqual([{ plan_id: 'plan-fx-op', status: 'planned' }]);
   });
 });

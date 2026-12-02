@@ -511,7 +511,15 @@ export default async function LinePage({ params }: { params: Params }) {
             <h3>지도</h3>
             <a
               className="btn"
-              href={paths.map(`line=${encodeURIComponent(l.id)}`)}
+              // 개통 전(착공 전) 노선은 현재 지도에 없다 — 미래 전체 + 모든 단계 보기로 연다(ML-3, 공사 중은 현재 지도에도 있음)
+              href={
+                l.status === 'operating' ||
+                l.status === 'suspended' ||
+                l.status === 'under_construction' ||
+                l.status === 'closed'
+                  ? paths.map(`line=${encodeURIComponent(l.id)}`)
+                  : `/map/?at=future&stage=all#line=${encodeURIComponent(l.id)}`
+              }
               style={{ width: '100%', justifyContent: 'center' }}
             >
               지도에서 보기

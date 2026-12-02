@@ -187,6 +187,14 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     ...refs.rows.map((r) => r.source_id),
   ]);
   const at = plan.target_open?.value ? plan.target_open.value.slice(0, 4) : 'future';
+  // 지도는 이 계획에 연결된 철도 노선을 강조한다(ML-3) — 그 노선이 보이는 단계 기준으로 연다(기본은 기본계획 이상)
+  const stageOf = (plan as { stage?: string | null }).stage ?? null;
+  const stageKey =
+    stageOf === null || ['concept', 'plan_listed', 'prefeasibility'].includes(stageOf)
+      ? '&stage=all'
+      : ['feasibility', 'strategic_eia'].includes(stageOf)
+        ? '&stage=feasibility'
+        : '';
   return {
     ...(plan as unknown as PublicPlanDetail),
     stage_events: events.rows as PublicPlanDetail['stage_events'],
@@ -196,7 +204,7 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     stations: stations.rows as PublicPlanDetail['stations'],
     relations: relations.rows as PublicPlanDetail['relations'],
     transfer_centers: centers.rows as PublicPlanDetail['transfer_centers'],
-    map_path: `/map/?at=${at}#plan=${id}`,
+    map_path: `/map/?at=${at}${stageKey}#plan=${id}`,
     events: evts,
     names: names.get(id) ?? [],
     sources,
