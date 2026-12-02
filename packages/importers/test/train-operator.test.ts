@@ -3,6 +3,7 @@
  * 통과 정거장 시험은 2026-12-02 사고(통과 표시를 넣으면서 정거장 이름이 한 칸씩 어긋남)의 재발 방지용이다.
  */
 import { describe, expect, it } from 'vitest';
+import type { RawPiece } from '../src/train/model';
 import { internalCheck } from '../src/train/completeness';
 import {
   buildTrips,
@@ -313,5 +314,52 @@ describe('코레일 광역전철 노선별 시간표(정거장마다 도착·출
     // S6: 첫 정거장(나)은 출발만 있어도 정차
     expect(pieces[2]!.stops[0]).toEqual({ name: '나', arr: null, dep: 28800 });
     expect(pieces[0]).toMatchObject({ days: { days: 31 }, direction: 'up', route_code: '시험' });
+  });
+});
+
+describe('코레일 관광열차 시각표(parse-korail-tour)', () => {
+  it('제목의 요일: 범위(월요일을 넘겨 도는 것 포함)와 요일로 옮길 수 없는 조건', async () => {
+    const { tourDays, tourTitle } = await import('../src/train/parse-korail-tour');
+    expect(tourDays('목~일')).toBe(8 + 16 + 32 + 64);
+    expect(tourDays('목~월')).toBe(8 + 16 + 32 + 64 + 1);
+    expect(tourDays('2·7일 장날')).toBeNull();
+    expect(tourTitle('남도해양열차(경전선)(금~일)')).toMatchObject({
+      name: '남도해양열차(경전선)',
+      days: 16 + 32 + 64,
+    });
+    expect(tourTitle('정선아리랑열차(2·7일 장날, 토~일)')).toMatchObject({
+      name: '정선아리랑열차',
+      days: 32 + 64,
+      extra: ['2·7일 장날'],
+    });
+    expect(tourTitle('강릉')).toBeNull();
+  });
+
+  it('열차별 표: 같은 세 칸 아래에 이어지는 표는 위 제목을 따르고, 합친 칸의 되풀이는 한 번만 읽는다', async () => {
+    const { parseTourGrid } = await import('../src/train/parse-korail-tour');
+    const t = (h: number, m: number) => new Date(Date.UTC(1899, 11, 30, h, m));
+    const rows: unknown[][] = [
+      ['백두대간협곡열차(목~월)', '백두대간협곡열차(목~월)', '백두대간협곡열차(목~월)'],
+      ['#2511(영주→철암)', '#2511(영주→철암)', '#2511(영주→철암)'],
+      ['역명', '도착', '출발'],
+      ['영주', null, '08:30'],
+      ['분천', t(9, 38), t(9, 59)],
+      ['철암', t(11, 5), null],
+      ['#2512(철암→분천)', '#2512(철암→분천)', '#2512(철암→분천)'],
+      ['역명', '도착', '출발'],
+      ['철암', null, t(11, 35)],
+      ['분천', t(12, 39), null],
+    ];
+    const pieces: RawPiece[] = [];
+    const warnings = new Map<string, string[]>();
+    parseTourGrid({ name: '열차시각', rows }, 'f [열차시각]', pieces, warnings);
+    expect(
+      pieces.map((p) => [p.train_no, p.route_code, p.days?.days, p.stops.length, p.origin_raw, p.dest_raw]),
+    ).toEqual([
+      ['2511', '백두대간협곡열차', 121, 3, '영주', '철암'],
+      ['2512', '백두대간협곡열차', 121, 2, '철암', '분천'],
+    ]);
+    expect(pieces[0]!.stops[1]).toEqual({ name: '분천', arr: 9 * 3600 + 38 * 60, dep: 9 * 3600 + 59 * 60 });
+    expect(warnings.size).toBe(0);
   });
 });
