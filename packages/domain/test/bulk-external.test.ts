@@ -324,7 +324,7 @@ describe('외부 API: 카탈로그', () => {
     await domainError(getApiEndpoint(db, 'law-drf-admrul-service'), 'not_found');
     const r3 = await seedApiCatalog(db, author);
     expect(r3.skipped).toEqual(['law-drf-admrul-service']);
-  });
+  }, 120_000); // 시드 63건 + 예시 즐겨찾기를 세 번 돌린다 — 전체 시험 부하에서는 30초를 넘는다
 });
 
 describe('외부 API: 호출', () => {
