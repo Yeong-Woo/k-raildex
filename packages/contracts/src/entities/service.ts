@@ -15,17 +15,27 @@ import {
   recReadFields,
 } from './common';
 
-/** 정차 패턴. stops = 정차하는 정거장 id 순서(≥ 2, V-H05) */
+/** 정차 패턴. stops = 정차하는 정거장 id 순서(≥ 2, V-H05). 순환(0006)이면 시작과 같은 역 그룹의 정거장으로 끝나 닫는다(V-H05c — 역 그룹은 DB 검증) */
 export const stopPatternSchema = z
   .object({
     code: z.string().min(1),
     name_ko: z.string().min(1),
     name_en: optText(),
     type: z.enum(codes.stopPatternType.values),
+    is_loop: z.boolean().default(false),
+    direction: z.enum(codes.direction.values).nullish(),
     note: optText(),
     stops: z.array(idSchema('line_station')).min(2, { message: '정차 패턴 역은 2개 이상(V-H05)' }),
   })
-  .strict();
+  .strict()
+  .superRefine((p, ctx) => {
+    if (p.is_loop && p.stops.length < 3)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stops'],
+        message: '순환 정차 패턴은 정거장 3개 이상 — 끝은 시작과 같은 역 그룹(V-H05c)',
+      });
+  });
 export type StopPattern = z.infer<typeof stopPatternSchema>;
 
 /** 운행 노선 대응표 service_source_route(0075, ST-15): 자료의 노선코드·시트 → 이 운행 노선 */

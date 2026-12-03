@@ -303,6 +303,8 @@ export const publicStopPatternSchema = z
     name_ko: z.string(),
     name_en: z.string().nullable(),
     type: z.enum(codes.stopPatternType.values),
+    is_loop: z.boolean(),
+    direction: z.enum(codes.direction.values).nullable(),
     note: z.string().nullable(),
     stops: z.array(
       z

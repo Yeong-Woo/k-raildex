@@ -366,6 +366,36 @@ describe('일반열차 시간표(열차 = 열)', () => {
       via_service_ids: ['svc-a'],
     });
   });
+
+  it('번호대가 조각(시트)에 없는 운행 노선 하나만 가리키면 그 운행 노선이 주 운행 노선, 시트의 운행 노선은 모두 경유(순환, 2026-12-04)', async () => {
+    const p = await parseTrainFile('intercity', join(FX, 'intercity.xlsx'));
+    const base = net();
+    const [ed] = buildTrips(
+      p,
+      net({
+        services: new Map([
+          ...base.services,
+          ['svc-loop', { id: 'svc-loop', name_ko: '순환', kind: 'intercity', line_ids: ['line-a', 'line-b'] }],
+        ]),
+        ranges: [
+          {
+            id: 'tnr-loop',
+            operator_id: 'op-korail',
+            code_prefix: null,
+            range_from: 1200,
+            range_to: 1209,
+            train_class_id: null,
+            parity_rule: null,
+            service_ids: ['svc-loop'],
+          },
+        ],
+      }),
+      { format: 'intercity', datasetKey: 'korail_intercity_timetable', operatorId: 'op-korail' },
+    );
+    const t = ed!.trips.find((x) => x.train_no === '1201')!;
+    expect(t.service_id).toBe('svc-loop');
+    expect([...t.via_service_ids].sort()).toEqual(['svc-a', 'svc-b']);
+  });
 });
 
 describe('일반열차 시간표 — 코레일 운행정보 API 대조에서 찾은 결함(2026-12-03)', () => {

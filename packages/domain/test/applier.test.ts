@@ -64,6 +64,8 @@ describe('픽스처 적재', () => {
         name_ko: '완행',
         name_en: null,
         type: 'local',
+        is_loop: false,
+        direction: null,
         note: null,
         stops: ['ls-fx-one--fx-a', 'ls-fx-one--fx-b', 'ls-fx-one--fx-c'],
       },
@@ -72,6 +74,8 @@ describe('픽스처 적재', () => {
         name_ko: '급행',
         name_en: null,
         type: 'express',
+        is_loop: false,
+        direction: null,
         note: null,
         stops: ['ls-fx-one--fx-a', 'ls-fx-one--fx-c'],
       },
@@ -162,6 +166,63 @@ describe('수정', () => {
     );
     const svc = await readEntity(db, 'service', 'svc-fx-one');
     expect((svc?.stop_patterns as unknown[]).length).toBe(2); // 그대로
+  });
+
+  it('순환 정차 패턴(0006): 3개 이상·시작과 같은 역 그룹으로 끝나야 하고, 순환·방향이 그대로 돌아온다(V-H05c)', async () => {
+    const loop = ['ls-fx-one--fx-a', 'ls-fx-one--fx-b', 'ls-fx-one--fx-c', 'ls-fx-one--fx-a'];
+    await expectDomainError(
+      apply([
+        {
+          op: 'update',
+          entity_type: 'service',
+          id: 'svc-fx-one',
+          data: {
+            stop_patterns: [{ code: 'loop', name_ko: '순환', type: 'local', is_loop: true, stops: loop.slice(0, 2) }],
+          },
+        },
+      ]),
+      'validation',
+      'schema',
+    );
+    await expectDomainError(
+      apply([
+        {
+          op: 'update',
+          entity_type: 'service',
+          id: 'svc-fx-one',
+          data: {
+            stop_patterns: [{ code: 'loop', name_ko: '순환', type: 'local', is_loop: true, stops: loop.slice(0, 3) }],
+          },
+        },
+      ]),
+      'validation',
+      'V-H05c',
+    );
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'service',
+        id: 'svc-fx-one',
+        data: {
+          stop_patterns: [
+            { code: 'loop-in', name_ko: '순환(내선)', type: 'local', is_loop: true, direction: 'inner', stops: loop },
+          ],
+        },
+      },
+    ]);
+    const svc = await readEntity(db, 'service', 'svc-fx-one');
+    expect(svc?.stop_patterns).toEqual([
+      {
+        code: 'loop-in',
+        name_ko: '순환(내선)',
+        name_en: null,
+        type: 'local',
+        is_loop: true,
+        direction: 'inner',
+        note: null,
+        stops: loop,
+      },
+    ]);
   });
 
   it('노선 단위 계획은 반영 내역이 필요(V-H04)', async () => {

@@ -56,6 +56,19 @@ export const HARD_RULES: HardRule[] = [
            WHERE (sp.service_id = ANY($1) OR x.id = ANY($1)) AND x.deleted_at IS NOT NULL`,
   },
   {
+    // 0006: 순환 정차 패턴은 시작과 같은 역 그룹의 정거장으로 끝난다(서해·장항선 순환 = 서해선 홍성 → … → 장항선 홍성)
+    id: 'V-H05c',
+    message: '순환 정차 패턴의 끝 정거장이 시작 정거장과 다른 역 그룹',
+    sql: `SELECT sp.service_id AS entity_id, sp.code AS detail
+            FROM stop_pattern sp
+           WHERE sp.service_id = ANY($1) AND sp.is_loop
+             AND (SELECT ls.station_id FROM stop_pattern_stop ps JOIN line_station ls ON ls.id = ps.line_station_id
+                   WHERE ps.pattern_id = sp.id ORDER BY ps.seq LIMIT 1)
+                 IS DISTINCT FROM
+                 (SELECT ls.station_id FROM stop_pattern_stop ps JOIN line_station ls ON ls.id = ps.line_station_id
+                   WHERE ps.pattern_id = sp.id ORDER BY ps.seq DESC LIMIT 1)`,
+  },
+  {
     id: 'V-H06',
     message: '노선 기점·종점 역이 그 노선의 역 목록에 없음',
     sql: `SELECT l.id AS entity_id, s AS detail FROM line l,

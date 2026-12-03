@@ -110,8 +110,13 @@ async function readStopPatterns(db: Queryable, serviceId: string): Promise<AnyOb
     name_ko: string;
     name_en: string | null;
     type: string;
+    is_loop: boolean;
+    direction: string | null;
     note: string | null;
-  }>(`SELECT id, code, name_ko, name_en, type, note FROM stop_pattern WHERE service_id = $1 ORDER BY seq`, [serviceId]);
+  }>(
+    `SELECT id, code, name_ko, name_en, type, is_loop, direction, note FROM stop_pattern WHERE service_id = $1 ORDER BY seq`,
+    [serviceId],
+  );
   const out: AnyObject[] = [];
   for (const p of rows) {
     const stops = await db.query<{ line_station_id: string }>(
@@ -123,6 +128,8 @@ async function readStopPatterns(db: Queryable, serviceId: string): Promise<AnyOb
       name_ko: p.name_ko,
       name_en: p.name_en,
       type: p.type,
+      is_loop: p.is_loop,
+      direction: p.direction,
       note: p.note,
       stops: stops.rows.map((s) => s.line_station_id),
     });

@@ -625,7 +625,9 @@ CREATE TABLE stop_pattern (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   service_id text NOT NULL REFERENCES service(id),
   code text NOT NULL, name_ko text NOT NULL, name_en text,
-  type text NOT NULL,             -- local|express|rapid|limited
+  type text NOT NULL,             -- local|express|rapid|limited|through
+  is_loop boolean NOT NULL DEFAULT false,   -- 순환(0006): 정거장 목록은 시작과 같은 역 그룹의 정거장으로 끝난다(V-H05c)
+  direction text,                 -- 순환 방향 up|down|inner|outer|unknown (코드값 direction — 열차 운행과 같은 값, 0006)
   seq integer NOT NULL, note text,
   UNIQUE (service_id, code)
 );
@@ -643,6 +645,7 @@ CREATE TABLE stop_pattern_stop (           -- 정차역 = 정거장 (Q72 A)
   - `service_source_route(service_id, dataset_key, source_code, label, note, ord)` 운행 노선 대응표(ST-15) — 자료의 노선코드·시트·호선 → 후보 운행 노선. 같은 `(dataset_key, source_code)` 에 후보가 여럿일 수 있다(0076 — 코레일 운행정보 I4101 = 1호선 + 대경선 열차): 수집기가 정차 정거장이 운행 노선의 철도 노선 위에 있는 쪽을 고른다. 계약 `service.source_routes`.
   - `service_route_label(service_id, direction, origin_station_id, dest_station_id, run_type, path_key, name_ko, name_en, ord, note)` 운행구간 이름 보정(ST-2·ST-16 — "종점행 + 유형", 기점만 다르면 "(용산발)"). 키는 계산 운행구간 `v_service_route` 와 같다. 계약 `service.route_labels`.
   - `stop_pattern.type` 에 `through`(직통) — 운행유형과 같은 목록.
+- **순환 정차 패턴(0006, 2026-12-04)**: 기점 = 종점인 패턴(서해·장항선 순환, 서울 2호선 내선·외선). `is_loop` + `direction`. 계약은 순환이면 정거장 3개 이상을 요구하고(superRefine), 검증 V-H05c 가 끝 정거장이 시작과 같은 역 그룹인지 DB 에서 본다(서해선 홍성 → … → 장항선 홍성처럼 철도 노선이 달라도 된다). 관리 앱 정차 패턴 표에서는 순환 패턴을 읽기 전용으로 보인다(정거장 순서가 철도 노선 순서와 달라서).
 
 ### 4-10. 상위 계획 `plan_program`
 

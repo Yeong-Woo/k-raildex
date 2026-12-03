@@ -5,6 +5,7 @@
  *   운행정보·서울 시각표는 이어지는 조각만(앞 조각 끝 역 = 다음 조각 첫 역, 1시간 안) 합친다 — 이어지지 않으면 다른 열차로 보고
  *   열차 키가 겹치므로 요일 원문 뒤에 " #<자료 코드>" 를 붙이고 보고서에 남긴다.
  * - 주 운행 노선 = 열차번호대가 가리키는 운행 노선(조각 운행 노선 중), 없으면 정차역이 가장 많은 조각의 운행 노선. 나머지 = 경유 운행 노선.
+ *   번호대가 조각에 없는 운행 노선 하나만 가리키면 그 운행 노선이 주 운행 노선(시트를 걸치는 순환 운행 노선 — 2026-12-04).
  */
 import { baseKey } from '../timetable/names';
 import {
@@ -434,7 +435,13 @@ function combine(chain: RPiece[], net: TrainNetwork, opts: BuildOptions, diag: D
     if (rp.service_id) svcStops.set(rp.service_id, (svcStops.get(rp.service_id) ?? 0) + rp.stops.length);
   const bySize = [...svcStops.entries()].sort((a, b) => b[1] - a[1]);
   const viaRange = bySize.find(([id]) => range?.service_ids.includes(id));
-  const primary = (viaRange ?? bySize[0])?.[0] ?? null;
+  // 번호대가 가리키는 운행 노선이 조각(시트)의 운행 노선에 없고 하나뿐이면 그 운행 노선(서해·장항선 순환처럼 시트를 걸치는 운행 노선, 2026-12-04).
+  // 조각의 운행 노선은 모두 경유로 남는다
+  const rangeOnly =
+    !viaRange && range?.service_ids.length === 1 && net.services.has(range.service_ids[0]!)
+      ? range.service_ids[0]!
+      : null;
+  const primary = rangeOnly ?? (viaRange ?? bySize[0])?.[0] ?? null;
   const primaryPiece = chain.find((rp) => rp.service_id === primary) ?? head;
 
   // 운행일

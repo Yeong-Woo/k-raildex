@@ -1192,8 +1192,19 @@ async function writeChildren(
     const patterns = (row[STOP_PATTERNS_FIELD] as AnyObject[] | undefined) ?? [];
     for (const [i, pt] of patterns.entries()) {
       const r = await ctx.db.query<{ id: string }>(
-        `INSERT INTO stop_pattern (service_id, code, name_ko, name_en, type, seq, note) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [id, pt.code, pt.name_ko, pt.name_en ?? null, pt.type, i + 1, pt.note ?? null],
+        `INSERT INTO stop_pattern (service_id, code, name_ko, name_en, type, is_loop, direction, seq, note)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+        [
+          id,
+          pt.code,
+          pt.name_ko,
+          pt.name_en ?? null,
+          pt.type,
+          pt.is_loop ?? false,
+          pt.direction ?? null,
+          i + 1,
+          pt.note ?? null,
+        ],
       );
       const pid = r.rows[0]!.id;
       for (const [j, ls] of ((pt.stops as string[]) ?? []).entries()) {

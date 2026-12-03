@@ -435,7 +435,7 @@ export async function publicService(db: Queryable, id: string): Promise<PublicSe
       [id],
     ),
     db.query(
-      `SELECT sp.code, sp.name_ko, sp.name_en, sp.type, sp.note,
+      `SELECT sp.code, sp.name_ko, sp.name_en, sp.type, sp.is_loop, sp.direction, sp.note,
               coalesce((SELECT json_agg(json_build_object('station_id', v.station_id, 'name_ko', v.name_ko, 'line_id', v.line_id,
                                                           'station_code', v.station_code) ORDER BY ps.seq)
                           FROM stop_pattern_stop ps JOIN v_station_line v ON v.line_station_id = ps.line_station_id

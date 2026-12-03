@@ -1,4 +1,5 @@
-/** 정차 패턴 매트릭스(FR-ADM-052): 운행 노선의 철도 노선들의 정거장(행) × 패턴(열), ● 정차 / — 통과 */
+/** 정차 패턴 매트릭스(FR-ADM-052): 운행 노선의 철도 노선들의 정거장(행) × 패턴(열), ● 정차 / — 통과.
+ * 순환 패턴(0006 is_loop)은 정거장 순서가 철도 노선 순서와 달라 여기서 정차를 바꾸지 않는다(읽기 전용 — 시간표에서 만든다). */
 import { useQueries } from '@tanstack/react-query';
 import { codeLabel, codes, type StopPattern } from '@k-raildex/contracts';
 import { Button, cn, Input, Select } from '@k-raildex/ui';
@@ -69,6 +70,7 @@ export function StopPatternMatrix({
     onChange(value.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const toggle = (i: number, lsId: string) => {
     const p = value[i]!;
+    if (p.is_loop) return;
     const stops = p.stops.includes(lsId) ? p.stops.filter((s) => s !== lsId) : [...p.stops, lsId];
     setPattern(i, { stops: orderStops(stops, candIds) });
   };
@@ -77,7 +79,15 @@ export function StopPatternMatrix({
     while (value.some((p) => p.code === `p${n}`)) n++;
     onChange([
       ...value,
-      { code: `p${n}`, name_ko: `패턴 ${n}`, name_en: null, type: 'local', note: null, stops: [...candIds] },
+      {
+        code: `p${n}`,
+        name_ko: `패턴 ${n}`,
+        name_en: null,
+        type: 'local',
+        is_loop: false,
+        note: null,
+        stops: [...candIds],
+      },
     ]);
   };
 
@@ -136,6 +146,11 @@ export function StopPatternMatrix({
                         </option>
                       ))}
                     </Select>
+                    {p.is_loop ? (
+                      <span className="text-[11px] text-fg-muted">
+                        순환{p.direction ? ` · ${codeLabel('direction', p.direction)}` : ''} — 읽기 전용
+                      </span>
+                    ) : null}
                     <span className={cn('text-[11px]', p.stops.length < 2 ? 'text-danger' : 'text-fg-muted')}>
                       정차 {p.stops.length}역{p.stops.length < 2 ? ' — 2역 이상 필요(V-H05)' : ''}
                     </span>
@@ -159,6 +174,7 @@ export function StopPatternMatrix({
                           role="checkbox"
                           aria-checked={on}
                           aria-label={`${p.name_ko}: ${c.label}`}
+                          disabled={p.is_loop}
                           onClick={() => toggle(i, c.id)}
                           className={cn(
                             'h-7 w-full text-base leading-none hover:bg-muted',
