@@ -13,7 +13,7 @@
 | `docs/review/`                        | 결정 질문 라운드(README.md 규칙)                                                     |
 | `docs/legacy/`                        | 기존 시스템 문서 사본(읽기 전용 참고)                                                |
 
-- 설계와 다르게 구현해야 하면 **문서를 먼저 고친다**. 사용자 판단이 필요한 선택이면 멈추지 말고 `docs/review/notes.md` 에 적고 임시 가정으로 진행한 뒤 라운드가 끝날 때 `docs/review/round-NN.md` 질문으로 올린다(형식은 docs/review/README.md). 결정이 아닌 것(버그·정리·검수)은 질문하지 않고 처리한다.
+- 설계와 다르게 구현해야 하면 **문서를 먼저 고친다**. 사용자 판단이 필요한 선택이면 멈추지 말고 `docs/review/notes.md` 에 적고 임시 가정으로 진행한 뒤 질문을 모아 `docs/review/review-YYMMDD.md`(올린 날, 2026-12-03 부터 — 옛 `round-NN.md`)로 올린다(형식은 docs/review/README.md). 결정이 아닌 것(버그·정리·검수)은 질문하지 않고 처리한다.
 - 이미 결정된 사항을 다시 묻지 않는다.
 
 ## 2. 서브 에이전트 규칙
