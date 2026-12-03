@@ -23,7 +23,10 @@ export async function setupTestDatabase(project: TestProject): Promise<() => Pro
   let stop: (() => Promise<unknown>) | undefined;
   if (!adminUrl) {
     const { PostgreSqlContainer } = await import('@testcontainers/postgresql');
-    const container = await new PostgreSqlContainer('postgis/postgis:17-3.5').start();
+    // 시험 DB 는 버리는 DB — 디스크 동기화를 끈다(연달아 돌리면 앞 실행의 쓰기와 겹쳐 느려지고 실패하던 것, 2026-12-04)
+    const container = await new PostgreSqlContainer('postgis/postgis:17-3.5')
+      .withCommand(['-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off'])
+      .start();
     adminUrl = container.getConnectionUri();
     stop = () => container.stop();
   }
