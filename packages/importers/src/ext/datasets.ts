@@ -144,10 +144,13 @@ export function stationEvents(text: unknown): EventOut[] {
               : /승격|격하|무배치|배치간이역|보통역|간이역/.test(what)
                 ? 'grade'
                 : 'other';
-    const date = d ? `${y}-${mo!.padStart(2, '0')}-${d.padStart(2, '0')}` : null;
+    // 없는 날짜(원문 "1934.09.31")는 날짜 칸에 넣지 않는다 — 원문만
+    const dt = d ? new Date(Date.UTC(Number(y), Number(mo) - 1, Number(d))) : null;
+    const real =
+      !!dt && dt.getUTCFullYear() === Number(y) && dt.getUTCMonth() === Number(mo) - 1 && dt.getUTCDate() === Number(d);
     out.push({
       seq: out.length + 1,
-      event_date: date && !Number.isNaN(Date.parse(date)) ? date : null,
+      event_date: real ? `${y}-${mo!.padStart(2, '0')}-${d!.padStart(2, '0')}` : null,
       event_raw: m[0].trim(),
       kind,
     });
