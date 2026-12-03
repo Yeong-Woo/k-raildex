@@ -48,13 +48,28 @@ function province(s: string): string {
   return s;
 }
 
-/** 도로명주소: 시·도 이름, 괄호 참고항목 뒤의 덧붙임("… (동자동) 공항철도 서울역") 떼기 */
+/**
+ * 도로명주소: 시·도 이름을 지금 이름으로, 건물번호 뒤의 덧붙임을 뗀다 — 괄호 참고항목은 남긴다.
+ * "… 청파로 378 (동자동) 공항철도 서울역" → "… 청파로 378 (동자동)", "… 다대로 지하 230 장림역" → "… 다대로 지하 230"
+ * 건물번호 = 도로명(…로·…길) 바로 뒤(또는 "지하" 뒤)의 숫자(-숫자). 찾지 못하면 시·도 이름만 고친다.
+ */
 export function roadAddress(v: unknown): string | null {
-  let s = str(v);
-  if (s === null) return null;
-  s = province(s);
-  const m = /^(.*\([^()]*\))\s*\S.*$/.exec(s);
-  if (m?.[1] && /\d/.test(m[1])) s = m[1];
+  const s0 = str(v);
+  if (s0 === null) return null;
+  const s = province(s0);
+  const tokens = s.split(' ');
+  const isRoad = (t: string | undefined) => !!t && /(로|길)(\d+(번)?길)?$/.test(t);
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i]!;
+    const prev = tokens[i - 1];
+    const number = /^(지하)?\d+(-\d+)?(\(.*\))?$/.test(t);
+    const hit = number && (isRoad(prev) || (prev === '지하' && !t.startsWith('지하') && isRoad(tokens[i - 2])));
+    if (!hit) continue;
+    const keep = tokens.slice(0, i + 1);
+    const next = tokens.slice(i + 1).join(' ');
+    const paren = /^(\([^()]*\))/.exec(next);
+    return (paren ? [...keep, paren[1]] : keep).join(' ');
+  }
   return s;
 }
 
