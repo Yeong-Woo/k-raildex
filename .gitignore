@@ -13,3 +13,7 @@ coverage/
 
 # Next.js 가 만드는 파일(apps/web)
 next-env.d.ts
+
+# Python 바이트코드
+__pycache__/
+*.pyc
