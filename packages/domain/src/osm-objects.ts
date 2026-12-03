@@ -516,17 +516,8 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
     };
   }
 
-  if (category === 'way') {
-    if (osmType !== 'w') throw new DomainError('not_found', `선로 묶음은 way(w…)만: ${ref}`);
-    const { rows } = await db.query<Row>(
-      `WITH ${WAY_GROUP_CTE}
-       ${WAY_SELECT}
-         FROM tg LEFT JOIN tm ON tm.k = tg.gkey
-        WHERE tg.gkey = (SELECT gkey FROM tw WHERE id = $1::bigint)`,
-      [osmId],
-    );
-    const row = rows[0];
-    if (!row) throw new DomainError('not_found', `OSM 선로 묶음 ${ref} 가 없음(이름 없는 선로·계획 선로는 묶지 않음)`);
+  /** 선로 묶음·계획 선로의 세부: 묶음에 든 way 를 구성원으로(둘이 같은 모양 — 품질 검토 C-9) */
+  const waysDetail = async (row: Row): Promise<OsmObjectDetail> => {
     const { members, features } = await wayMembers(
       db,
       `SELECT id AS way_id, NULL::text AS role, ord::int AS seq FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, ord)`,
@@ -539,6 +530,19 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
       members,
       geojson: { type: 'FeatureCollection', features, attribution: ODBL },
     };
+  };
+  if (category === 'way') {
+    if (osmType !== 'w') throw new DomainError('not_found', `선로 묶음은 way(w…)만: ${ref}`);
+    const { rows } = await db.query<Row>(
+      `WITH ${WAY_GROUP_CTE}
+       ${WAY_SELECT}
+         FROM tg LEFT JOIN tm ON tm.k = tg.gkey
+        WHERE tg.gkey = (SELECT gkey FROM tw WHERE id = $1::bigint)`,
+      [osmId],
+    );
+    const row = rows[0];
+    if (!row) throw new DomainError('not_found', `OSM 선로 묶음 ${ref} 가 없음(이름 없는 선로·계획 선로는 묶지 않음)`);
+    return waysDetail(row);
   }
 
   if (category === 'proposed') {
@@ -552,18 +556,7 @@ export async function osmObject(db: Queryable, category: OsmObjectCategory, ref:
     );
     const row = rows[0];
     if (!row) throw new DomainError('not_found', `OSM 계획 선로 ${ref} 가 없음`);
-    const { members, features } = await wayMembers(
-      db,
-      `SELECT id AS way_id, NULL::text AS role, ord::int AS seq FROM unnest($1::bigint[]) WITH ORDINALITY AS u(id, ord)`,
-      [row.way_ids ?? []],
-    );
-    return {
-      category,
-      item: toItem(row),
-      tags: row.tags ?? {},
-      members,
-      geojson: { type: 'FeatureCollection', features, attribution: ODBL },
-    };
+    return waysDetail(row);
   }
 
   const { rows } = await db.query<Row & { geometry: unknown; area: unknown }>(

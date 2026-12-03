@@ -1257,9 +1257,11 @@ function pick(o: AnyObject, keys: string[]): AnyObject {
   return out;
 }
 
-function same(a: unknown, b: unknown): boolean {
+/** 값이 같은가(객체 키 순서·undefined/null 차이는 무시) — 되돌리기(revert)도 쓴다 */
+export function sameValue(a: unknown, b: unknown): boolean {
   return JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
 }
+const same = sameValue;
 
 /** 비교용: 객체 키 정렬, undefined → null */
 function normalize(v: unknown): unknown {

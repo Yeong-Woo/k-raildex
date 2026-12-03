@@ -15,7 +15,7 @@
  * 충돌: update 는 그 op 가 바꾼 필드가 지금 after 값과 다르면(그 뒤에 다시 바뀜) 409.
  */
 import type { EntityType } from '@k-raildex/contracts';
-import { applyChangeset, type ApplyResult, type Op } from './applier';
+import { applyChangeset, sameValue, type ApplyResult, type Op } from './applier';
 import { isAttachmentOp, revertAttachmentChange, type AttachmentWriteResult } from './attachments';
 import type { Queryable } from './db';
 import { DomainError, type Violation } from './errors';
@@ -56,17 +56,7 @@ async function currentId(db: Queryable, id: string): Promise<string> {
   return r.rows[0]?.new_id ?? id;
 }
 
-function normalize(v: unknown): unknown {
-  if (v === undefined) return null;
-  if (Array.isArray(v)) return v.map(normalize);
-  if (v && typeof v === 'object') {
-    const out: AnyObject = {};
-    for (const k of Object.keys(v as AnyObject).sort()) out[k] = normalize((v as AnyObject)[k]);
-    return out;
-  }
-  return v;
-}
-const same = (a: unknown, b: unknown) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+const same = sameValue;
 
 async function inverseOp(db: Queryable, o: OpRow): Promise<Op | null> {
   const type = o.entity_type;

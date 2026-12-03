@@ -124,7 +124,7 @@ export async function publicMapLines(db: Queryable, q: PublicMapAt): Promise<Fea
   }
   const { rows } = await db.query<FRow>(
     `SELECT 'line:' || m.line_id || CASE WHEN m.is_construction THEN ':construction' ELSE '' END AS id,
-            ST_AsGeoJSON(m.geom, 6)::json AS geometry,
+            ST_AsGeoJSON(m.geom, 5)::json AS geometry, -- 5자리 ≈ 1m(품질 검토 F-4 — 응답 2.4MB 를 줄인다. 지도 최대 확대에서도 구별되지 않는다)
             json_build_object('feature_id', 'line:' || m.line_id || CASE WHEN m.is_construction THEN ':construction' ELSE '' END,
               'line_id', m.line_id, 'plan_id', NULL, 'name_ko', m.name_ko,
               'status', CASE WHEN m.is_construction THEN 'under_construction' ELSE m.status END,
