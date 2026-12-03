@@ -26,8 +26,10 @@ export interface SchemaTable {
   entity_type: string | null;
   /** 한국어 이름(개체 표는 관리 앱 개체 이름, 하위 표·뷰는 TABLE_LABELS) */
   label_ko: string | null;
-  /** 대략적인 행 수(pg_class.reltuples, 뷰는 null) */
+  /** 행 수(뷰는 null). 소프트 삭제(deleted_at)가 있는 표는 살아 있는 행만 센다 */
   rows: number | null;
+  /** false = 큰 표라 통계 추정값(pg_class.reltuples) — 화면에 "약"을 붙인다 */
+  rows_exact: boolean;
   columns: SchemaColumn[];
 }
 export interface SchemaRelation {
@@ -199,6 +201,9 @@ const LOGICAL: SchemaRelation[] = [
   ),
 ];
 
+/** 이 행 수(추정)까지는 실제로 센다 — 그보다 큰 표(열차 정차 등)는 추정값 */
+const EXACT_COUNT_MAX = 200_000;
+
 export async function schemaGraph(db: Queryable): Promise<SchemaGraph> {
   const entityOf = new Map<string, string>();
   for (const [type, spec] of Object.entries(ENTITY_SPECS)) entityOf.set(spec.table, type);
@@ -237,11 +242,30 @@ export async function schemaGraph(db: Queryable): Promise<SchemaGraph> {
         entity_type: et,
         label_ko: et ? entityUiMeta[et as EntityType].label : (TABLE_LABELS[key] ?? null),
         rows: r.rows == null ? null : Number(r.rows),
+        rows_exact: false,
         columns: [],
       };
       tables.set(key, t);
     }
     t.columns.push({ name: r.column, type: r.type, nullable: r.nullable, pk: r.pk });
+  }
+  // 행 수: 통계 추정값은 분석 전 표에서 0, 삭제 행까지 세어 틀렸다(품질 검토 A-2). 큰 표가 아니면 실제로 센다
+  const countable = [...tables.values()].filter((t) => t.kind === 'table' && (t.rows ?? 0) <= EXACT_COUNT_MAX);
+  if (countable.length) {
+    const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    const sql = countable
+      .map((t, i) => {
+        const [schema, name] = t.name.includes('.') ? t.name.split('.') : ['public', t.name];
+        const alive = t.columns.some((c) => c.name === 'deleted_at') ? ' WHERE deleted_at IS NULL' : '';
+        return `SELECT ${i} AS i, count(*)::bigint AS n FROM ${ident(schema!)}.${ident(name!)}${alive}`;
+      })
+      .join(' UNION ALL ');
+    const counts = await db.query<{ i: number; n: string }>(sql);
+    for (const c of counts.rows) {
+      const t = countable[c.i]!;
+      t.rows = Number(c.n);
+      t.rows_exact = true;
+    }
   }
   const fks = await db.query<{ fs: string; ft: string; fc: string[]; ts: string; tt: string; tc: string[] }>(
     `SELECT fn.nspname AS fs, f.relname AS ft,

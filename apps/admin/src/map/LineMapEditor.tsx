@@ -122,6 +122,7 @@ export function LineMapEditor({
   const ls = useLineStations(lineId);
   const { rows, setRows } = ls;
   const fitWanted = useRef(!keepView);
+  const [listOpen, setListOpen] = useState(false);
   /** 고른 노선 해제(노선 목록으로). 저장 안 한 정거장 순서가 있으면 묻는다 */
   const clearLine = () => {
     if (ls.dirty && !window.confirm('저장하지 않은 정거장 순서 변경이 있습니다. 버리고 노선 선택을 해제할까요?'))
@@ -409,14 +410,29 @@ export function LineMapEditor({
   return (
     <>
       <aside className="flex w-96 shrink-0 flex-col gap-3 overflow-y-auto border-r border-border bg-bg-elevated p-3 text-sm">
-        <div className={cn('flex min-h-0 flex-col', lineId ? 'h-64 shrink-0' : 'flex-1')}>
-          <Label>철도 노선</Label>
+        {/* 노선을 고른 뒤에는 목록을 접어 편집 패널에 자리를 준다(품질 검토 U-10). 목록은 숨기기만 해 찾던 조건을 그대로 둔다 */}
+        <div className={cn('flex min-h-0 flex-col', !lineId ? 'flex-1' : listOpen ? 'h-64 shrink-0' : 'shrink-0')}>
+          <div className="flex items-center">
+            <Label>철도 노선</Label>
+            {lineId ? (
+              <button
+                type="button"
+                className="ml-auto text-xs text-primary hover:underline"
+                data-testid="lm-list-toggle"
+                aria-expanded={listOpen}
+                onClick={() => setListOpen((o) => !o)}
+              >
+                {listOpen ? '목록 접기' : '다른 노선 고르기'}
+              </button>
+            ) : null}
+          </div>
           <ReviewPicker
             type="line"
             selectedId={lineId}
-            className="min-h-0 flex-1"
+            className={cn('min-h-0 flex-1', lineId && !listOpen ? 'hidden' : '')}
             onSelect={(it) => {
               fitWanted.current = true;
+              setListOpen(false);
               onLineChange(it.id);
             }}
           />
@@ -445,7 +461,7 @@ export function LineMapEditor({
               <Link to="/data/$type/$id" params={{ type: 'line', id: lineId }} search={{}}>
                 노선 상세 편집 →
               </Link>
-              <Link to="/osm" search={{ view: 'mapping', line: lineId } as never}>
+              <Link to="/map" search={{ tab: 'edit', target: 'line', mode: 'osm', line: lineId } as never}>
                 선형(OSM 배정) 점검 →
               </Link>
             </div>

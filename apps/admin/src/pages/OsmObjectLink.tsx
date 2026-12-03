@@ -244,7 +244,7 @@ export function LinkPanel({ cat, detail }: { cat: LinkCategory; detail: OsmObjec
                 <td className="py-1 pr-2">
                   <Link
                     to="/data/$type/$id"
-                    params={{ type: c.type, id: c.id }}
+                    params={{ type: c.type.replace(/_/g, '-'), id: c.id }}
                     search={c.type === 'line_station' || c.type === 'facility' ? { tab: 'osm' } : {}}
                     className="font-medium hover:underline"
                   >

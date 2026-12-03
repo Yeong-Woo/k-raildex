@@ -12,7 +12,8 @@ export function ValidationPanel() {
   const qc = useQueryClient();
   const last = useQuery({
     queryKey: ['validation-last'],
-    queryFn: () => apiOptional<ValidationResult>('/v1/admin/validate-all/last'),
+    // 결과가 아직 없으면 204 → null
+    queryFn: async () => (await apiOptional<ValidationResult>('/v1/admin/validate-all/last')) ?? null,
   });
   const runSync = useMutation({
     mutationFn: () => api<ValidationResult>('/v1/admin/validate-all?sync=true', { method: 'POST' }),

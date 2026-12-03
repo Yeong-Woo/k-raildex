@@ -273,7 +273,7 @@ test('OSM 탭: 노선 [OSM](위치에서 분리)·역 그룹 [OSM] 좌표·OSM �
   await expect(page.getByText('OSM 선형 대응').first()).toBeVisible();
   await expect(page.getByTestId('line-osm-mapping-link')).toHaveAttribute(
     'href',
-    /\/osm\?view=mapping&line=line-fx-one/,
+    /\/map\?tab=edit&target=line&mode=osm&line=line-fx-one/,
   );
   // 정보 탭에는 OSM 대응이 없다
   await page.goto('/data/line/line-fx-one');

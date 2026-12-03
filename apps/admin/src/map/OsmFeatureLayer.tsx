@@ -440,28 +440,37 @@ export function OsmMatchRows({
         ) : !matches?.length ? (
           <span className="text-fg-muted">없음</span>
         ) : (
-          <ul className="flex flex-col gap-0.5">
-            {matches.map((m) => (
-              <li key={m.ref}>
-                <span className="mr-1 inline-block size-2 rounded-full border-2" style={{ borderColor: MATCH_COLOR }} />
-                {m.name ?? '(이름 없음)'}{' '}
-                <a href={osmUrl(m)} target="_blank" rel="noreferrer" className="text-primary underline">
-                  {m.ref}
-                </a>
-                <span className="text-fg-muted">
-                  {' '}
-                  · {osmKindLabel(m.kind)}
-                  {m.source ? ` · ${SOURCE_LABEL[m.source] ?? m.source}` : ''}
-                </span>
-                <span className="block font-semibold" data-testid="osm-match-distance">
-                  {m.distance_m != null ? `우리 좌표에서 ${m.distance_m.toLocaleString('ko-KR')} m` : '우리 좌표 없음'}
-                  {pending ? (
-                    <span className="font-normal text-primary"> · 새 좌표에서 {distM(m.coord, pending)} m</span>
-                  ) : null}
-                </span>
-              </li>
-            ))}
-          </ul>
+          // 대응 객체가 많으면(소사 12개 등) 접어 둔다 — 아래 좌표 단추가 화면 밖으로 밀리지 않게(품질 검토 U-11)
+          <details open={matches.length <= 3}>
+            <summary className="cursor-pointer">{matches.length}개</summary>
+            <ul className="flex flex-col gap-0.5">
+              {matches.map((m) => (
+                <li key={m.ref}>
+                  <span
+                    className="mr-1 inline-block size-2 rounded-full border-2"
+                    style={{ borderColor: MATCH_COLOR }}
+                  />
+                  {m.name ?? '(이름 없음)'}{' '}
+                  <a href={osmUrl(m)} target="_blank" rel="noreferrer" className="text-primary underline">
+                    {m.ref}
+                  </a>
+                  <span className="text-fg-muted">
+                    {' '}
+                    · {osmKindLabel(m.kind)}
+                    {m.source ? ` · ${SOURCE_LABEL[m.source] ?? m.source}` : ''}
+                  </span>
+                  <span className="block font-semibold" data-testid="osm-match-distance">
+                    {m.distance_m != null
+                      ? `우리 좌표에서 ${m.distance_m.toLocaleString('ko-KR')} m`
+                      : '우리 좌표 없음'}
+                    {pending ? (
+                      <span className="font-normal text-primary"> · 새 좌표에서 {distM(m.coord, pending)} m</span>
+                    ) : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
         {matches?.length ? (
           <span className="block text-[10px] text-fg-muted">

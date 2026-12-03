@@ -1,5 +1,5 @@
 /** 위젯 디스패처 — UI 메타데이터의 widget 종류로 입력 컴포넌트를 고른다 */
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { codes, formatFuzzy, isValidFuzzy, type CodeDomain, type FuzzyDate, type Widget } from '@k-raildex/contracts';
 import { Button, Input, Select, Textarea } from '@k-raildex/ui';
 import { Plus, Trash2 } from 'lucide-react';
@@ -121,7 +121,7 @@ export function WidgetInput({ widget, value, onChange, schema, id, disabled }: W
       );
     }
     case 'fuzzy':
-      return <FuzzyInput value={value as FuzzyDate | null} onChange={onChange} />;
+      return <FuzzyInput id={id} value={value as FuzzyDate | null} onChange={onChange} />;
     case 'point':
       return <PointInput value={value as { lat: number; lng: number } | null} onChange={onChange} />;
     case 'ref':
@@ -291,7 +291,15 @@ const PRECISIONS = [
 ] as const;
 
 /** 퍼지 날짜(FR-ADM-031): 정밀도 → 입력 형태 */
-function FuzzyInput({ value, onChange }: { value: FuzzyDate | null; onChange: (v: unknown) => void }) {
+function FuzzyInput({
+  value,
+  onChange,
+  id,
+}: {
+  value: FuzzyDate | null;
+  onChange: (v: unknown) => void;
+  id?: string | undefined;
+}) {
   const p = value?.precision ?? '';
   const v = value?.value ?? '';
   const valid = !value || isValidFuzzy(value.value, value.precision);
@@ -304,6 +312,8 @@ function FuzzyInput({ value, onChange }: { value: FuzzyDate | null; onChange: (v
   return (
     <div className="flex items-center gap-2">
       <Select
+        id={id}
+        aria-label="날짜 정밀도"
         className="w-24 shrink-0"
         value={p}
         onChange={(e) => {
@@ -321,6 +331,7 @@ function FuzzyInput({ value, onChange }: { value: FuzzyDate | null; onChange: (v
       </Select>
       {p && p !== 'unknown' ? (
         <Input
+          aria-label="날짜 값"
           aria-invalid={!valid}
           placeholder={placeholder[p]}
           type={p === 'day' ? 'date' : p === 'month' ? 'month' : 'text'}
@@ -352,6 +363,7 @@ function PointInput({
         type="number"
         step="any"
         placeholder="위도"
+        aria-label="위도"
         value={value?.lat ?? ''}
         onChange={(e) => set('lat', e.target.value)}
       />
@@ -359,6 +371,7 @@ function PointInput({
         type="number"
         step="any"
         placeholder="경도"
+        aria-label="경도"
         value={value?.lng ?? ''}
         onChange={(e) => set('lng', e.target.value)}
       />
@@ -376,7 +389,11 @@ function StringList({ value, onChange }: { value: string[]; onChange: (v: unknow
     <div className="flex flex-col gap-1.5">
       {value.map((s, i) => (
         <div key={i} className="flex gap-1">
-          <Input value={s} onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))} />
+          <Input
+            aria-label={`${i + 1}번째 값`}
+            value={s}
+            onChange={(e) => onChange(value.map((x, j) => (j === i ? e.target.value : x)))}
+          />
           <Button
             variant="ghost"
             size="icon"
@@ -528,12 +545,32 @@ function ObjectFields({
         const w = inferWidget(k, s);
         const wide = w.kind === 'refs' || w.kind === 'json' || w.kind === 'string_list' || w.kind === 'textarea';
         return (
-          <div key={k} className={wide ? 'md:col-span-2' : ''}>
-            <label className="mb-0.5 block text-xs text-fg-muted">{CHILD_LABELS[k] ?? k}</label>
-            <WidgetInput widget={w} schema={s} value={value[k]} onChange={(nv) => onChange({ ...value, [k]: nv })} />
-          </div>
+          <ChildField key={k} label={CHILD_LABELS[k] ?? k} wide={wide}>
+            {(id) => (
+              <WidgetInput
+                id={id}
+                widget={w}
+                schema={s}
+                value={value[k]}
+                onChange={(nv) => onChange({ ...value, [k]: nv })}
+              />
+            )}
+          </ChildField>
         );
       })}
+    </div>
+  );
+}
+
+/** 하위 객체의 칸 하나: 라벨과 입력을 id 로 잇는다(품질 검토 A-10 — 라벨 없는 입력) */
+function ChildField({ label, wide, children }: { label: string; wide: boolean; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return (
+    <div className={wide ? 'md:col-span-2' : ''}>
+      <label htmlFor={id} className="mb-0.5 block text-xs text-fg-muted">
+        {label}
+      </label>
+      {children(id)}
     </div>
   );
 }

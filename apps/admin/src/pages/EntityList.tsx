@@ -65,6 +65,29 @@ export function EntityList() {
   const total = query.data?.total ?? 0;
   const statusDomain = type === 'plan' ? 'planStage' : 'status';
 
+  /** 열 제목 정렬(품질 검토 A-8): 누를 때마다 오름차순 → 내림차순 → 기본 순서 */
+  const sortTh = (field: string, label: string) => {
+    const dir = search.sort === field ? 'asc' : search.sort === `-${field}` ? 'desc' : null;
+    const next = dir === null ? field : dir === 'asc' ? `-${field}` : undefined;
+    return (
+      <th
+        key={field}
+        className="px-3 py-2"
+        aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none'}
+      >
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 hover:text-fg"
+          title={`${label} 기준 정렬`}
+          onClick={() => void navigate({ search: { ...search, sort: next, offset: undefined } })}
+        >
+          {label}
+          <span aria-hidden="true">{dir === 'asc' ? '▲' : dir === 'desc' ? '▼' : '↕'}</span>
+        </button>
+      </th>
+    );
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
@@ -91,6 +114,7 @@ export function EntityList() {
         />
         <Select
           className="w-40"
+          aria-label={type === 'plan' ? '단계' : '상태'}
           value={search.status ?? ''}
           onChange={(e) =>
             void navigate({ search: { ...search, status: e.target.value || undefined, offset: undefined } })
@@ -120,6 +144,7 @@ export function EntityList() {
         </Select>
         <Select
           className="w-32"
+          aria-label="검수 상태"
           value={search.review_status ?? ''}
           onChange={(e) =>
             void navigate({ search: { ...search, review_status: e.target.value || undefined, offset: undefined } })
@@ -161,9 +186,9 @@ export function EntityList() {
           <table className="w-full text-sm">
             <thead className="text-left text-xs text-fg-muted">
               <tr>
-                <th className="px-3 py-2">이름</th>
-                <th className="px-3 py-2">id</th>
-                <th className="px-3 py-2">{type === 'plan' ? '현재 단계' : '상태'}</th>
+                {sortTh('name_ko', '이름')}
+                {sortTh('id', 'id')}
+                {sortTh(type === 'plan' ? 'stage' : 'status', type === 'plan' ? '현재 단계' : '상태')}
                 {infoHeaders.map((h) => (
                   <th key={h} className="px-3 py-2">
                     {h}
@@ -171,7 +196,7 @@ export function EntityList() {
                 ))}
                 {hasReview ? <th className="px-3 py-2">점검</th> : null}
                 <th className="px-3 py-2">검수</th>
-                <th className="px-3 py-2">수정</th>
+                {sortTh('updated_at', '수정')}
               </tr>
             </thead>
             <tbody>

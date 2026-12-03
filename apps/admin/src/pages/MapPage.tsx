@@ -61,7 +61,14 @@ export function MapPage() {
   const navigate = useNavigate({ from: '/map' });
   const tool = TOOL_TABS.includes(raw.tool as ToolTab) ? (raw.tool as ToolTab) : null;
   const tab: RouteTab | ToolTab = tool ?? search.tab ?? 'edit';
-  const target: PickKind = raw.target === 'line' ? 'line' : raw.target === 'facility' ? 'facility' : 'station';
+  // target 이 없어도 line·facility 만 있으면 그 대상으로 연다(`/map?tab=edit&line=…` — 품질 검토 U-14)
+  const hasId = (k: string) => typeof raw[k] === 'string' && raw[k] !== '';
+  const target: PickKind =
+    raw.target === 'line' || (!raw.target && hasId('line') && !hasId('station'))
+      ? 'line'
+      : raw.target === 'facility' || (!raw.target && hasId('facility') && !hasId('station'))
+        ? 'facility'
+        : 'station';
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
   const lineMode: LineMode = raw.mode === 'shape' || raw.mode === 'osm' ? raw.mode : 'stops';
   // 옛 주소: 노선 지도 편집(?tool=line) → 지도 편집 노선 대상, 계획 없이 노선만 연 미래 노선 편집 → 노선 [선형]
@@ -124,8 +131,12 @@ export function MapPage() {
               }
             />
           ) : tab === 'osm' ? (
-            // 2026-11-30: OSM 매핑 점검은 [OSM 수집] 화면의 탭으로 옮김 — 옛 주소는 그쪽으로
-            <Navigate to="/osm" search={{ view: 'mapping', line: str(raw.line) ?? undefined }} replace />
+            // OSM 매핑 점검 = 지도 편집 → 철도 노선 → OSM 대응(2026-12-03 한 곳으로) — 옛 주소는 그쪽으로
+            <Navigate
+              to="/map"
+              search={{ tab: 'edit', target: 'line', mode: 'osm', line: str(raw.line) ?? undefined } as never}
+              replace
+            />
           ) : tab === 'edit' ? (
             <div className="absolute inset-0 flex flex-col">
               <div

@@ -327,17 +327,18 @@ export const QUALITY_RULES: readonly QualityRule[] = [
     // (예: "별개 역 확인: stn-magok"), 같은 역이면 병합, 좌표가 틀렸으면 좌표를 고친다.
     id: 'X-station-near-other-name',
     title: '이름이 다른 역이 150m 안에 있음(같은 역·근사 좌표 확인)',
-    sql: `SELECT 'station' AS entity_type, a.id AS entity_id,
-                 b.id || ' ' || b.name_ko || ' 와 ' || round(ST_Distance(pa.geom, pb.geom)::numeric) || 'm' AS detail,
+    // 대표점을 한 번만 구하고(구체화), 거리 계산 앞에 경계 상자로 거른다 — 모든 쌍의 geography 거리를 재면 2초가 넘었다(품질 검토 A-3)
+    sql: `WITH p AS MATERIALIZED (
+            SELECT s.id, s.name_ko, s.editor_note, sp.geom, sp.geom::geometry AS g   -- 역 그룹 대표점(0072)
+              FROM station s JOIN v_station_point sp ON sp.station_id = s.id AND sp.geom IS NOT NULL
+             WHERE s.deleted_at IS NULL AND s.kind = 'station' AND s.merge_into_id IS NULL)
+          SELECT 'station' AS entity_type, a.id AS entity_id,
+                 b.id || ' ' || b.name_ko || ' 와 ' || round(ST_Distance(a.geom, b.geom)::numeric) || 'm' AS detail,
                  a.name_ko || a.id AS sort_key
-            FROM station a JOIN station b ON b.id > a.id AND b.name_ko <> a.name_ko
-            JOIN v_station_point pa ON pa.station_id = a.id AND pa.geom IS NOT NULL   -- 역 그룹 대표점(0072)
-            JOIN v_station_point pb ON pb.station_id = b.id AND pb.geom IS NOT NULL
-           WHERE a.deleted_at IS NULL AND b.deleted_at IS NULL
-             AND a.kind = 'station' AND b.kind = 'station'
-             AND a.merge_into_id IS NULL AND b.merge_into_id IS NULL
-             AND ST_DWithin(pa.geom, pb.geom, 150)
-             AND position(b.id IN coalesce(a.editor_note, '')) = 0
+            FROM p a JOIN p b ON b.id > a.id AND b.name_ko <> a.name_ko
+             AND b.g && ST_Expand(a.g, 150 / 80000.0)   -- 150m 를 넉넉히 덮는 상자(도 단위)
+             AND ST_DWithin(a.geom, b.geom, 150)
+           WHERE position(b.id IN coalesce(a.editor_note, '')) = 0
              AND position(a.id IN coalesce(b.editor_note, '')) = 0`,
   },
   {
@@ -582,26 +583,32 @@ export function qualityRule(id: string): QualityRule {
   return r;
 }
 
-/** 규칙별 건수 */
-export async function qualitySummary(db: Queryable): Promise<{
+/**
+ * 규칙별 건수. `parallel` = 규칙 질의를 한꺼번에 보낸다 — 연결 풀일 때만 켠다(품질 검토 A-3: 차례로 돌리면 4초).
+ * 연결 하나(트랜잭션·시험)에서는 차례로 돈다.
+ */
+export async function qualitySummary(
+  db: Queryable,
+  opts: { parallel?: boolean } = {},
+): Promise<{
   rules: { id: string; title: string; count: number; note?: string; guide: QualityGuide | null }[];
   guide_common: readonly string[];
 }> {
-  const rules: { id: string; title: string; count: number; note?: string; guide: QualityGuide | null }[] = [];
-  for (const r of QUALITY_RULES) {
-    let count = 0;
-    if (r.sql) {
-      const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${r.sql}) q`);
-      count = rows[0]?.n ?? 0;
-    }
-    rules.push({
-      id: r.id,
-      title: r.title,
-      count,
-      ...(r.note ? { note: r.note } : {}),
-      guide: QUALITY_GUIDES[r.id] ?? null,
-    });
-  }
+  const countOf = async (r: QualityRule): Promise<number> => {
+    if (!r.sql) return 0;
+    const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${r.sql}) q`);
+    return rows[0]?.n ?? 0;
+  };
+  const counts: number[] = [];
+  if (opts.parallel) counts.push(...(await Promise.all(QUALITY_RULES.map(countOf))));
+  else for (const r of QUALITY_RULES) counts.push(await countOf(r));
+  const rules = QUALITY_RULES.map((r, i) => ({
+    id: r.id,
+    title: r.title,
+    count: counts[i]!,
+    ...(r.note ? { note: r.note } : {}),
+    guide: QUALITY_GUIDES[r.id] ?? null,
+  }));
   return { rules, guide_common: QUALITY_GUIDE_COMMON };
 }
 

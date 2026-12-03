@@ -1,11 +1,11 @@
 /** 변경 묶음 상세(FR-ADM-081~084): op 별 전/후, 미리 보기, 승인·반려 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { codeLabel } from '@k-raildex/contracts';
 import { Badge, Button, Card, CardHeader, Empty, Textarea } from '@k-raildex/ui';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { pretty } from '../lib/diff';
 import { statusTone, type ChangesetRow } from './Changesets';
 
@@ -52,7 +52,23 @@ export function ChangesetDetail() {
   });
   if (q.isLoading) return <Empty>불러오는 중…</Empty>;
   const c = q.data;
-  if (!c) return <Empty>없음</Empty>;
+  if (!c)
+    return (
+      <Empty>
+        {q.error instanceof ApiError && q.error.status === 404 ? (
+          <>
+            없는 변경 묶음입니다: <code>{id}</code>.
+          </>
+        ) : q.error instanceof Error ? (
+          q.error.message
+        ) : (
+          '없음'
+        )}{' '}
+        <Link to="/changesets" search={{}} className="underline">
+          변경 묶음 목록으로
+        </Link>
+      </Empty>
+    );
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">

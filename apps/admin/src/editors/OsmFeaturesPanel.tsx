@@ -4,6 +4,7 @@
  * 역 그룹 상세는 정거장 대응을 모은 것을 읽기로만 보인다(고치기는 정거장 [OSM] 탭).
  * OSM 좌표는 표시·검증만(C-5) — 자체 좌표에 쓰지 않는다.
  */
+import { Link } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Button } from '@k-raildex/ui';
@@ -265,6 +266,7 @@ export function OsmFeaturesPanel({
           ? ' 역 그룹은 정거장 대응을 모아 보여 줍니다 — 지정·제외는 정거장 [OSM] 탭에서 합니다(노선마다).'
           : ''}
       </p>
+      {readOnly ? <StopOsmLinks stationId={id} /> : null}
       <section className="flex flex-col gap-1">
         <div className="text-fg-muted">
           우리 좌표:{' '}
@@ -315,5 +317,33 @@ export function OsmFeaturesPanel({
         <p className="text-fg-muted">좌표가 없어 둘레 객체를 찾지 않습니다(지정만 가능).</p>
       )}
     </div>
+  );
+}
+
+/** 역 그룹 [OSM] 탭에서 정거장별 [OSM] 탭으로 바로 가는 링크(지정·제외는 정거장에서 — 품질 검토 U-6) */
+function StopOsmLinks({ stationId }: { stationId: string }) {
+  const list = useQuery({
+    queryKey: ['lookup', 'line_station', { station_id: stationId }],
+    queryFn: () =>
+      api<{ items: { id: string; label?: string; name_ko?: string }[] }>(
+        `/v1/admin/line-station${qs({ station_id: stationId, limit: 100, info: 'false' })}`,
+      ),
+  });
+  if (!list.data?.items.length) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="station-stop-osm-links">
+      <span className="text-fg-muted">정거장에서 지정·제외:</span>
+      {list.data.items.map((it) => (
+        <Link
+          key={it.id}
+          to="/data/$type/$id"
+          params={{ type: 'line-station', id: it.id }}
+          search={{ tab: 'osm' }}
+          className="text-primary hover:underline"
+        >
+          {it.id}
+        </Link>
+      ))}
+    </p>
   );
 }

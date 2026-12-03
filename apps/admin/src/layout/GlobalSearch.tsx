@@ -35,7 +35,17 @@ export function GlobalSearch({
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="검색">
-      <Input autoFocus placeholder="이름·별칭·id·역번호" value={q} onChange={(e) => setQ(e.target.value)} />
+      <Input
+        autoFocus
+        placeholder="이름·별칭·id·역번호 — Enter 로 첫 결과"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter = 첫 결과로(품질 검토 A-7). 한글 조합 중의 Enter 는 넘긴다
+          const first = data?.[0]?.items[0];
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing && first) onPick(data![0]!.type, first.id);
+        }}
+      />
       <div className="mt-3 flex flex-col gap-3">
         {data?.map((g) => (
           <div key={g.type}>

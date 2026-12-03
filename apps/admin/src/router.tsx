@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router';
+import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router';
 import { Shell } from './layout/Shell';
 import { Dashboard } from './pages/Dashboard';
 import { EntityList } from './pages/EntityList';
@@ -15,7 +15,19 @@ import { SchemaPage, type SchemaSearch } from './pages/SchemaPage';
 import { Trains, type TrainsSearch } from './pages/Trains';
 import { TrainDetail } from './pages/TrainDetail';
 
-const rootRoute = createRootRoute({ component: Shell });
+/** 없는 주소 — 틀(Shell) 안에서 안내한다(품질 검토 A-6) */
+function NotFound() {
+  return (
+    <div className="px-4 py-10 text-center text-sm text-fg-muted">
+      없는 화면입니다. 주소를 확인하거나 왼쪽 메뉴에서 골라 주세요.{' '}
+      <Link to="/" className="underline">
+        대시보드로
+      </Link>
+    </div>
+  );
+}
+
+const rootRoute = createRootRoute({ component: Shell, notFoundComponent: NotFound });
 
 const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Dashboard });
 

@@ -69,8 +69,8 @@ describe('작업 API', () => {
 });
 
 describe('전체 검증 API', () => {
-  it('없으면 404 → sync 결과 200 → last · 작업 모드 202', async () => {
-    expect((await req('GET', '/v1/admin/validate-all/last')).statusCode).toBe(404);
+  it('없으면 204 → sync 결과 200 → last · 작업 모드 202', async () => {
+    expect((await req('GET', '/v1/admin/validate-all/last')).statusCode).toBe(204);
     const r = await req('POST', '/v1/admin/validate-all?sync=true');
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ hard_count: 0, hard: [] });

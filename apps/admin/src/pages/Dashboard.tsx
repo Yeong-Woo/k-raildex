@@ -87,6 +87,9 @@ function QualityCard() {
   const q = useQualityRules();
   const rules = q.data?.rules ?? [];
   const open = rules.reduce((n, r) => n + r.count, 0);
+  // 걸린 것이 없는 규칙은 접어 둔다(39개가 다 나와 확인할 것이 묻혔다 — 품질 검토 U-8)
+  const hit = rules.filter((r) => r.count > 0);
+  const clear = rules.length - hit.length;
   return (
     <Card>
       <CardHeader
@@ -103,7 +106,7 @@ function QualityCard() {
         <Empty>{q.error ? '품질 정보를 불러오지 못했습니다' : '품질 API 가 아직 없습니다'}</Empty>
       ) : (
         <div className="grid grid-cols-1 gap-2 p-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="quality-summary">
-          {rules.map((r) => (
+          {hit.map((r) => (
             <Link
               key={r.id}
               to="/quality"
@@ -118,6 +121,16 @@ function QualityCard() {
               <Badge tone={r.count === 0 ? 'good' : 'warn'}>{r.count.toLocaleString()}</Badge>
             </Link>
           ))}
+          {clear > 0 ? (
+            <Link
+              to="/quality"
+              search={{}}
+              className="flex items-center gap-2 rounded-md border border-dashed border-border p-2 text-sm text-fg-muted hover:bg-muted"
+              data-testid="quality-clear"
+            >
+              걸린 것이 없는 규칙 {clear}개 <Badge tone="good">0</Badge>
+            </Link>
+          ) : null}
         </div>
       )}
     </Card>

@@ -10,6 +10,10 @@ import { Badge, Button, Card, Empty, Input, Select, Tabs, TabsContent, TabsList,
 import { api, qs } from '../lib/api';
 import { toSlug } from '../lib/entity-types';
 
+/** 행 수 표시 — 실제로 센 값은 그대로, 큰 표의 추정값은 "약" */
+const rowsText = (t: { rows: number | null; rows_exact?: boolean }) =>
+  t.rows == null ? '' : `${t.rows_exact === false ? '약 ' : ''}${t.rows.toLocaleString()}`;
+
 interface SchemaColumn {
   name: string;
   type: string;
@@ -23,6 +27,8 @@ interface SchemaTable {
   entity_type: string | null;
   label_ko: string | null;
   rows: number | null;
+  /** false = 큰 표의 추정값 */
+  rows_exact?: boolean;
   columns: SchemaColumn[];
 }
 interface SchemaRelation {
@@ -211,7 +217,7 @@ function ErdTab({
                       <span className="block truncate font-sans text-[11px] text-fg-muted">{t.label_ko}</span>
                     ) : null}
                   </span>
-                  {t.rows != null ? <span className="text-fg-muted">{t.rows.toLocaleString()}</span> : null}
+                  {t.rows != null ? <span className="text-fg-muted">{rowsText(t)}</span> : null}
                 </button>
               ))}
             </div>
@@ -357,7 +363,7 @@ function ErdCanvas({
             </text>
             {t.rows != null ? (
               <text x={CARD_W - 8} y={32} textAnchor="end" className="fill-current text-[10px] opacity-60">
-                {t.rows.toLocaleString()}행
+                {rowsText(t)}행
               </text>
             ) : null}
             {p.cols.map((c, i) => {
@@ -431,7 +437,7 @@ function TableDetail({
             개체 목록 열기
           </Link>
         ) : null}
-        {table.rows != null ? <span className="text-fg-muted">약 {table.rows.toLocaleString()}행</span> : null}
+        {table.rows != null ? <span className="text-fg-muted">{rowsText(table)}행</span> : null}
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <div>

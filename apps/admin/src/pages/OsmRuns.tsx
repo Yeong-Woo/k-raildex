@@ -4,7 +4,7 @@
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, Navigate, useNavigate, useSearch } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { Badge, Button, Card, Empty } from '@k-raildex/ui';
 import { Download, RefreshCw } from 'lucide-react';
@@ -16,7 +16,6 @@ import type { FeatureCollection } from '../map/useMap';
 
 const OsmChangeMap = lazy(() => import('../map/OsmChangeMap'));
 const OsmObjects = lazy(() => import('./OsmObjects').then((m) => ({ default: m.OsmObjects })));
-const OsmMappingCheck = lazy(() => import('../map/OsmMappingCheck').then((m) => ({ default: m.OsmMappingCheck })));
 
 type Tone = 'neutral' | 'good' | 'warn' | 'danger' | 'info';
 /** 바뀐 점 종류: 라벨 · 배지 색 */
@@ -223,19 +222,21 @@ export function OsmRuns() {
       <div className="flex gap-1 border-b border-border">
         {tab('runs', '실행·바뀐 점')}
         {tab('objects', 'OSM 객체')}
-        {tab('mapping', 'OSM 매핑 점검')}
+        {/* OSM 매핑 점검은 지도 편집 → 철도 노선 → OSM 대응과 같은 화면이라 그쪽으로 잇는다(품질 검토 U-1) */}
+        <Link
+          to="/map"
+          search={{ tab: 'edit', target: 'line', mode: 'osm' } as never}
+          className="-mb-px ml-auto border-b-2 border-transparent px-3 py-2 text-sm text-primary hover:underline"
+        >
+          철도 노선의 OSM 선로 배정(지도 편집) →
+        </Link>
       </div>
       {view === 'mapping' ? (
-        <div className="relative h-[calc(100vh-15rem)] min-h-[520px] overflow-hidden rounded-md border border-border">
-          <Suspense fallback={<Empty>지도 불러오는 중…</Empty>}>
-            <OsmMappingCheck
-              lineId={search.line ?? null}
-              onLineChange={(id) =>
-                void navigate({ search: { view: 'mapping', line: id ?? undefined }, replace: true })
-              }
-            />
-          </Suspense>
-        </div>
+        <Navigate
+          to="/map"
+          search={{ tab: 'edit', target: 'line', mode: 'osm', line: search.line ?? undefined } as never}
+          replace
+        />
       ) : view === 'objects' ? (
         <Suspense fallback={<Empty>불러오는 중…</Empty>}>
           <OsmObjects />

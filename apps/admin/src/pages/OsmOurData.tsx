@@ -156,7 +156,7 @@ export function OsmOurData({ cat }: { cat: Category }) {
                     <td className="px-3 py-1.5">
                       <Link
                         to="/data/$type/$id"
-                        params={{ type: t, id: it.id }}
+                        params={{ type: t.replace(/_/g, '-'), id: it.id }}
                         search={t === 'line' ? {} : { tab: 'osm' }}
                         className="font-medium hover:underline"
                       >

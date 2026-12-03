@@ -68,7 +68,7 @@ const ROW_TOOLS: Record<string, (it: QualityItem) => { label: string; href: stri
   'X-construction-no-geometry': (it) =>
     it.entity_type === 'plan'
       ? { label: '계획 선형', href: `/map?tool=geometry&plan=${encodeURIComponent(it.entity_id)}` }
-      : { label: 'OSM 매핑 점검', href: `/osm?view=mapping&line=${encodeURIComponent(it.entity_id)}` },
+      : { label: 'OSM 매핑 점검', href: `/map?tab=edit&target=line&mode=osm&line=${encodeURIComponent(it.entity_id)}` },
 };
 
 /**
@@ -223,7 +223,8 @@ export function Quality() {
   const offset = search.offset ?? 0;
   const items = useQuery({
     queryKey: ['quality', rule, offset],
-    enabled: !!rule,
+    // 목록에 없는 규칙이면 부르지 않는다(404 — 품질 검토 A-5)
+    enabled: !!rule && (rules.data?.rules.some((r) => r.id === rule) ?? false),
     queryFn: () =>
       apiOptional<{ items: QualityItem[]; total: number }>(
         `/v1/admin/quality/${encodeURIComponent(rule!)}${qs({ limit: LIMIT, offset })}`,
@@ -277,6 +278,10 @@ export function Quality() {
             ) : null}
             {!rule ? (
               <Empty>왼쪽에서 규칙을 고르면 해당 개체 목록이 나옵니다.</Empty>
+            ) : !current ? (
+              <Empty>
+                없는 규칙입니다: <code>{rule}</code>. 왼쪽 목록에서 골라 주세요.
+              </Empty>
             ) : items.isLoading ? (
               <Empty>불러오는 중…</Empty>
             ) : items.error ? (

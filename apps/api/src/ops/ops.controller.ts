@@ -225,9 +225,10 @@ export class OpsController {
 
   @Get('validate-all/last')
   @RequireScope('admin:read')
-  async lastValidate() {
+  async lastValidate(@Res({ passthrough: true }) reply: FastifyReply) {
     const r = await lastValidation(this.dbs.db);
-    if (!r) throw new ApiError(404, 'not_found', '아직 전체 검증 결과가 없음');
+    // 아직 돌린 적이 없으면 204(본문 없음) — 오류가 아니다(품질 검토 A-5: 404 는 브라우저 콘솔에 오류로 남았다)
+    if (!r) return void reply.status(204);
     return r;
   }
 

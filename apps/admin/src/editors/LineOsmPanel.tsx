@@ -143,8 +143,8 @@ export function LineOsmPanel({ lineId }: { lineId: string }) {
           {proposed.length ? ` · OSM 계획 선로 ${proposed.length}` : ''}
         </span>
         <Link
-          to="/osm"
-          search={{ view: 'mapping', line: lineId } as never}
+          to="/map"
+          search={{ tab: 'edit', target: 'line', mode: 'osm', line: lineId } as never}
           className="ml-auto text-xs text-primary hover:underline"
           data-testid="line-osm-mapping-link"
         >

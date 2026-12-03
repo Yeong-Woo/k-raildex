@@ -98,6 +98,18 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
     enabled: !isNew,
     queryFn: () => api<EntityResponse>(`${path}/${encodeURIComponent(id)}${qs({ include_deleted: true })}`),
   });
+  // 제목 칸이 id 인 개체(정거장·열차번호대)는 목록에 쓰는 이름을 제목으로("안산 (안산선 · 453)" — 품질 검토 A-9)
+  const idTitle = useQuery({
+    queryKey: ['lookup-label', type, id],
+    enabled: !isNew && meta.titleField === 'id',
+    queryFn: async () => {
+      const r = await api<{ items: { id: string; label: string; sublabel: string | null }[] }>(
+        `/v1/admin/lookup${qs({ type: toSlug(type), q: id, limit: 1 })}`,
+      );
+      const it = r.items.find((x) => x.id === id);
+      return it ? `${it.label}${it.sublabel ? ` (${it.sublabel})` : ''}` : null;
+    },
+  });
   const original = useMemo(
     () => (isNew ? emptyRecord(type) : q.data ? stripMeta(q.data.data) : null),
     [isNew, type, q.data],
@@ -200,10 +212,29 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
   };
 
   if (!isNew && q.isLoading) return <Empty>불러오는 중…</Empty>;
-  if (!isNew && q.error) return <Empty>{q.error instanceof Error ? q.error.message : '오류'}</Empty>;
+  if (!isNew && q.error)
+    return (
+      <Empty>
+        {q.error instanceof ApiError && q.error.status === 404 ? (
+          <>
+            없는 {meta.label}입니다: <code>{id}</code>. 삭제한 것이면 <Link to="/trash">휴지통</Link>에 있습니다.
+          </>
+        ) : q.error instanceof Error ? (
+          q.error.message
+        ) : (
+          '오류'
+        )}{' '}
+        <Link to="/data/$type" params={{ type: toSlug(type) }} search={{}} className="underline">
+          {meta.label} 목록으로
+        </Link>
+      </Empty>
+    );
   if (!draft || !original) return null;
 
-  const title = String(draft[meta.titleField] ?? '') || (isNew ? `새 ${meta.label}` : id);
+  const title =
+    (meta.titleField === 'id' ? idTitle.data : null) ||
+    String(draft[meta.titleField] ?? '') ||
+    (isNew ? `새 ${meta.label}` : id);
 
   return (
     <div className={`mx-auto flex flex-col gap-4 ${tab === 'stations' ? 'max-w-7xl' : 'max-w-5xl'}`}>
@@ -256,6 +287,17 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
               data-testid="line-geometry-edit"
             >
               선형 편집
+            </Link>
+          ) : null}
+          {/* 역 그룹도 상세에서 바로 지도 편집으로(철도 노선의 "선형 편집"과 같은 자리 — 품질 검토 U-5) */}
+          {type === 'station' && !isNew && !deleted ? (
+            <Link
+              to="/map"
+              search={{ tab: 'edit', station: id }}
+              className={buttonVariants({ variant: 'outline' })}
+              data-testid="station-map-edit"
+            >
+              지도 편집
             </Link>
           ) : null}
           {type === 'line' && !isNew && !deleted && q.data?.data.parent_line_id ? (
@@ -327,14 +369,13 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           ) : null}
           {!isNew && FOCUS_MAP_TYPES.includes(type) ? <TabsTrigger value="map">지도</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="attachments">첨부</TabsTrigger> : null}
-          {!isNew ? <TabsTrigger value="derived">파생 값</TabsTrigger> : null}
           {!isNew ? <TabsTrigger value="history">이력</TabsTrigger> : null}
           {!isNew ? (
             <TabsTrigger value="refs">
               참조됨 {q.data?.referenced_by.total ? `(${q.data.referenced_by.total})` : ''}
             </TabsTrigger>
           ) : null}
-          {!isNew ? <TabsTrigger value="raw">원본 보기</TabsTrigger> : null}
+          {!isNew ? <TabsTrigger value="raw">원본·파생 값</TabsTrigger> : null}
         </TabsList>
         <TabsContent value="info" className="pt-4">
           {errors._ ? <p className="mb-2 text-sm text-danger">{errors._}</p> : null}
@@ -408,12 +449,6 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
             <TabsContent value="attachments" className="pt-4">
               <AttachmentsTab entityId={id} />
             </TabsContent>
-            <TabsContent value="derived" className="pt-4">
-              <Card>
-                <CardHeader title="계산된 값(저장하지 않음 — DB 뷰)" />
-                <pre className="overflow-auto p-4 text-xs">{pretty(q.data.derived)}</pre>
-              </Card>
-            </TabsContent>
             <TabsContent value="history" className="pt-4">
               <History path={`${path}/${encodeURIComponent(id)}/history`} />
             </TabsContent>
@@ -464,7 +499,12 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
                 )}
               </Card>
             </TabsContent>
-            <TabsContent value="raw" className="pt-4">
+            {/* 원본 보기와 파생 값은 둘 다 JSON 이라 한 탭에 둔다(품질 검토, 2026-12-03) */}
+            <TabsContent value="raw" className="flex flex-col gap-4 pt-4">
+              <Card>
+                <CardHeader title="계산된 값(저장하지 않음 — DB 뷰)" />
+                <pre className="overflow-auto p-4 text-xs">{pretty(q.data.derived)}</pre>
+              </Card>
               <Card>
                 <CardHeader title="원본 보기(읽기 전용)" />
                 <pre className="overflow-auto p-4 text-xs">{pretty(q.data.data)}</pre>

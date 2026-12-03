@@ -125,12 +125,8 @@ export function Shell() {
           <NavLink to="/map" search={{ tab: 'edit' }}>
             <MapIcon className="size-4" /> 지도 편집
           </NavLink>
-          <NavLink to="/map" search={{ tool: 'geometry' }}>
-            <MapIcon className="size-4" /> 계획 선형
-          </NavLink>
-          <NavLink to="/map" search={{ tab: 'future' }}>
-            <MapIcon className="size-4" /> 미래 지도
-          </NavLink>
+          {/* 계획 선형(= 지도 편집 → 철도 노선 → 선형)·미래 지도(보기 전용)는 메뉴에서 뺐다(품질 검토 U-2·U-9, 2026-12-03).
+              계획 선형은 계획 상세·품질 화면의 링크로, 미래 지도는 지도 화면 위의 링크로 간다 */}
           <NavLink to="/map" search={{ tab: 'satellite' }}>
             <MapIcon className="size-4" /> 위성 비교
           </NavLink>

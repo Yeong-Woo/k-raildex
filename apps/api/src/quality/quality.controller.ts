@@ -13,14 +13,29 @@ export class QualityController {
   @Get()
   @RequireScope('admin:read')
   async summary() {
-    return qualitySummary(this.dbs.db);
+    return this.shared('summary', () => qualitySummary(this.dbs.db, { parallel: true }));
+  }
+
+  /**
+   * 같은 집계를 여러 화면이 한꺼번에 부른다(대시보드·품질·지도 편집의 고르기 목록 — 품질 검토 U-8).
+   * 계산 중인 요청이 있으면 그 결과를 함께 쓴다. 끝난 결과는 기억하지 않는다 — 품질은 변경 묶음 말고도
+   * 시간표·OSM 수집·파생 갱신으로 바뀌어, 묵은 값을 줄 수 있어서다.
+   */
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  private shared<T>(key: string, run: () => Promise<T>): Promise<T> {
+    const cur = this.inflight.get(key) as Promise<T> | undefined;
+    if (cur) return cur;
+    const p = run().finally(() => this.inflight.delete(key));
+    this.inflight.set(key, p);
+    return p;
   }
 
   /** 역·철도 노선 고르기 목록 + 개체별 걸린 규칙(지도 편집·철도 노선 편집) */
   @Get('entities/:type')
   @RequireScope('admin:read')
   async entities(@Param('type') type: string) {
-    return reviewList(this.dbs.db, z.enum(['station', 'line', 'plan', 'facility']).parse(type));
+    const t = z.enum(['station', 'line', 'plan', 'facility']).parse(type);
+    return this.shared(`entities:${t}`, () => reviewList(this.dbs.db, t));
   }
 
   @Get(':rule')

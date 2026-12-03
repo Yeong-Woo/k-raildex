@@ -398,7 +398,10 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   expect(at('정거장')).toBeLessThan(at('노선'));
   expect(at('시설')).toBeGreaterThan(at('노선'));
   expect(labels.map((x) => x.trim())).not.toContain('현재 노선 편집');
-  expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['지도 편집', '계획 선형']));
+  expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['지도 편집', '위성 비교']));
+  // 같은 화면인 메뉴는 뺐다(2026-12-03 품질 검토 U-2·U-9)
+  expect(labels.map((x) => x.trim())).not.toContain('계획 선형');
+  expect(labels.map((x) => x.trim())).not.toContain('미래 지도');
   const r = await page.request.post(`${api}/v1/admin/facility`, {
     data: {
       id: 'fac-e2e-depot',

@@ -41,8 +41,8 @@ export function OpsStatusBanner({ className }: { className?: string }) {
       {s.recent_failures.length ? (
         <ul className="flex flex-col gap-0.5 text-xs">
           {s.recent_failures.map((f) => (
-            <li key={f.id} className="truncate">
-              <code>{f.name}</code> <span className="text-fg-muted">{fmtTime(f.at)}</span> {f.error ?? ''}
+            <li key={f.id}>
+              <FailureLine name={f.name} at={fmtTime(f.at)} error={f.error} />
             </li>
           ))}
         </ul>
@@ -53,5 +53,24 @@ export function OpsStatusBanner({ className }: { className?: string }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** 실패 한 줄: 오류의 첫 줄만 보이고 나머지(스택 추적)는 펼친다(품질 검토 A-4) */
+function FailureLine({ name, at, error }: { name: string; at: string; error: string | null }) {
+  const [first = '', ...rest] = (error ?? '').split('\n');
+  const head = (
+    <>
+      <code>{name}</code> <span className="text-fg-muted">{at}</span> {first}
+    </>
+  );
+  if (!rest.some((l) => l.trim())) return <div className="truncate">{head}</div>;
+  return (
+    <details>
+      <summary className="cursor-pointer truncate">{head}</summary>
+      <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted p-2 text-[11px] whitespace-pre-wrap">
+        {rest.join('\n')}
+      </pre>
+    </details>
   );
 }

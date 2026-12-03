@@ -29,6 +29,6 @@ test('계획 단계·기대 일정을 넣으면 계산된 현재 단계·개통 
   await expect(page.getByTestId('computed-stage')).toHaveText('기본계획');
   await expect(page.getByTestId('computed-target')).toHaveText('2034년');
   // DB 뷰(파생 값)도 같은 결과
-  await page.getByRole('tab', { name: '파생 값' }).click();
+  await page.getByRole('tab', { name: '원본·파생 값' }).click();
   await expect(page.locator('pre').first()).toContainText('basic_plan');
 });

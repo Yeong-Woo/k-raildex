@@ -178,7 +178,7 @@ function EntityLink({
   return (
     <Link
       to="/data/$type/$id"
-      params={{ type: m.type, id: m.id }}
+      params={{ type: m.type.replace(/_/g, '-'), id: m.id }}
       search={m.type === 'station' || m.type === 'facility' ? { tab: 'osm' } : {}}
       className={className ?? 'font-medium hover:underline'}
       onClick={(e) => e.stopPropagation()}
