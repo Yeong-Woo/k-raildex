@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { Client, Pool, PoolClient } from 'pg';
 
+/** 기준선 파일과, 그 기준선이 담은 마지막 옛 마이그레이션 */
+const BASELINE = '0001_baseline.sql';
+const LAST_LEGACY = '0092_sources_optional.sql';
+
 export const SQL_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'sql');
 
 export interface MigrationFile {
@@ -34,6 +38,18 @@ export async function migrate(db: Queryable | Pool, opts: { log?: (msg: string) 
     name text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
   const { rows } = await db.query<{ name: string; sha256: string }>('SELECT name, sha256 FROM schema_migration');
   const applied = new Map(rows.map((r) => [r.name, r.sha256]));
+  // 기준선(2026-12-03): 옛 0001~0092 를 스키마 한 벌(0001_baseline.sql)로 합쳤다. 옛 파일로 0092 까지 적용한 DB 는
+  // 이미 그 스키마이므로 기준선을 다시 돌리지 않고 적용된 것으로 기록만 한다. 0092 전에서 멈춘 DB 는 옛 파일(git 이력)로 먼저 올린다.
+  const baseline = listMigrations().find((m) => m.name === BASELINE);
+  if (baseline && !applied.has(BASELINE) && applied.size > 0) {
+    if (!applied.has(LAST_LEGACY))
+      throw new Error(
+        `이 DB 는 옛 마이그레이션이 ${LAST_LEGACY} 까지 적용되지 않았음 — 기준선을 쓰려면 옛 파일(git 이력)로 0092 까지 먼저 적용할 것`,
+      );
+    await db.query('INSERT INTO schema_migration (name, sha256) VALUES ($1, $2)', [BASELINE, baseline.sha256]);
+    applied.set(BASELINE, baseline.sha256);
+    log(`기준선 ${BASELINE} 을 적용된 것으로 기록(옛 마이그레이션 ${applied.size - 1}개가 적용된 DB)`);
+  }
   const done: string[] = [];
   for (const m of listMigrations()) {
     const prev = applied.get(m.name);

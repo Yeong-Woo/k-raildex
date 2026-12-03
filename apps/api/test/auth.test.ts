@@ -183,7 +183,7 @@ describe('API 토큰', () => {
     expect(meta.statusCode).toBe(200);
     expect(meta.json().entities.station.active).toBe(6);
     expect(meta.json().data_version.version).toBeGreaterThan(0);
-    expect(meta.json().migrations.length).toBeGreaterThan(10);
+    expect(meta.json().migrations.length).toBeGreaterThan(0); // 기준선(0001_baseline.sql) 하나부터
 
     const expired = (
       await t.app.inject({
