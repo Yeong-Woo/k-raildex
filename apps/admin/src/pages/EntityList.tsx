@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { codeLabel, entityUiMeta, isCode, type EntityType } from '@k-raildex/contracts';
+import { codeLabel, ENTITY_PRESETS, entityUiMeta, isCode, type EntityType } from '@k-raildex/contracts';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
@@ -93,7 +93,22 @@ export function EntityList() {
       <div className="flex items-center gap-2">
         <h1 className="text-lg font-bold">{meta.label}</h1>
         <span className="text-sm text-fg-muted">{total.toLocaleString()}건</span>
-        <Link to="/data/$type/$id" params={{ type: slug, id: 'new' }} search={{}} className="ml-auto">
+        <span className="ml-auto" />
+        {(ENTITY_PRESETS[type] ?? []).map((p) => (
+          <Link
+            key={p.key}
+            to="/data/$type/$id"
+            params={{ type: slug, id: 'new' }}
+            search={{ preset: p.key }}
+            title={p.description}
+            data-testid={`preset-${p.key}`}
+          >
+            <Button variant="outline">
+              <Plus className="size-4" /> {p.label}
+            </Button>
+          </Link>
+        ))}
+        <Link to="/data/$type/$id" params={{ type: slug, id: 'new' }} search={{}}>
           <Button>
             <Plus className="size-4" /> 새로 만들기
           </Button>

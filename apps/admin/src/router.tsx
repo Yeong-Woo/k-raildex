@@ -57,8 +57,10 @@ const list = createRoute({
 const detail = createRoute({
   getParentRoute: () => rootRoute,
   path: '/data/$type/$id',
-  validateSearch: (s: Record<string, unknown>): { tab?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { tab?: string; preset?: string } => ({
     tab: typeof s.tab === 'string' ? s.tab : undefined,
+    // 새로 만들기 단축 입력(packages/contracts presets.ts)
+    preset: typeof s.preset === 'string' ? s.preset : undefined,
   }),
   component: EntityDetail,
 });

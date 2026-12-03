@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { entityContracts, entityUiMeta, type EntityType } from '@k-raildex/contracts';
+import { entityContracts, entityUiMeta, findPreset, type EntityType } from '@k-raildex/contracts';
 import {
   Badge,
   Button,
@@ -80,14 +80,15 @@ function errorMap(issues: { path: string; message: string }[]): Record<string, s
 
 export function EntityDetail() {
   const { type: slug, id } = useParams({ from: '/data/$type/$id' });
-  const { tab } = useSearch({ from: '/data/$type/$id' });
+  const { tab, preset } = useSearch({ from: '/data/$type/$id' });
   const type = fromSlug(slug);
   if (!type) return <Empty>알 수 없는 개체 종류: {slug}</Empty>;
-  return <Detail key={`${type}/${id}`} type={type} id={id} tab={tab ?? 'info'} />;
+  return <Detail key={`${type}/${id}/${preset ?? ''}`} type={type} id={id} tab={tab ?? 'info'} preset={preset} />;
 }
 
-function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }) {
+function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: string; preset?: string }) {
   const isNew = id === 'new';
+  const presetDef = isNew ? findPreset(type, preset) : undefined;
   const meta = entityUiMeta[type];
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -111,8 +112,8 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
     },
   });
   const original = useMemo(
-    () => (isNew ? emptyRecord(type) : q.data ? stripMeta(q.data.data) : null),
-    [isNew, type, q.data],
+    () => (isNew ? { ...emptyRecord(type), ...(presetDef?.values ?? {}) } : q.data ? stripMeta(q.data.data) : null),
+    [isNew, type, q.data, presetDef],
   );
   const [draft, setDraft] = useState<Obj | null>(original);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -338,6 +339,11 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           ) : null}
         </div>
       </div>
+      {presetDef ? (
+        <p className="rounded-md border border-primary/40 bg-primary/5 px-3 py-2 text-sm" data-testid="entity-preset">
+          <strong>{presetDef.label}</strong> — {presetDef.description}
+        </p>
+      ) : null}
       {!isNew && q.data ? (
         <p className="text-xs text-fg-muted">
           version {q.data.version} · 수정 {String(q.data.data.updated_at ?? '')} · 마지막 변경 묶음{' '}
