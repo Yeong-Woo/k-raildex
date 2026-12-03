@@ -2258,14 +2258,24 @@ table.matrix th.pat {
     border-radius: 2px;
     background: var(--kr-border-strong);
   }
+  /* 아래 패널(손잡이)이 지도 저작권 표시·축척을 가리지 않게 지도 아래쪽 컨트롤을 손잡이 위로 올린다(품질 검토 P-18b).
+     연도 막대는 그 위에 둔다 */
+  .fmap-main .maplibregl-ctrl-bottom-left,
+  .fmap-main .maplibregl-ctrl-bottom-right {
+    bottom: 54px;
+  }
+  .fmap.sheet-open .fmap-main .maplibregl-ctrl-bottom-left,
+  .fmap.sheet-open .fmap-main .maplibregl-ctrl-bottom-right {
+    bottom: 48dvh;
+  }
   .yearband {
-    bottom: calc(48dvh + 8px);
+    bottom: calc(48dvh + 34px);
     left: var(--kr-space-2);
     right: var(--kr-space-2);
     padding: 4px 6px;
   }
   .fmap:not(.sheet-open) .yearband {
-    bottom: 56px;
+    bottom: 88px;
   }
   .yearband .bars button {
     height: 46px;

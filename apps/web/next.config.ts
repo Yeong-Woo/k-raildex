@@ -19,11 +19,13 @@ const allowedDevOrigins = [
  * - HSTS: https 전용(Cloudflare 가 http → https 로 넘긴다). includeSubDomains 는 admin.k-raildex.com 도 https 라 문제없다.
  * - X-Frame-Options + frame-ancestors: 다른 사이트의 틀 안에 넣지 못하게.
  * - CSP 는 지도 타일·바탕 지도(VWorld·OSM)·원문 내려받기 등 바깥 주소가 많아 **Report-Only** 로 먼저 낸다.
- *   브라우저 콘솔에 위반이 없음을 확인한 뒤 `Content-Security-Policy` 로 바꾼다(todo-qa-261203 P-13).
+ *   2026-12-03 브라우저 점검: 남는 위반은 지도(MapLibre)가 쓰는 문자열 평가(eval) 하나다. 강제로 바꾸려면 `'unsafe-eval'` 을
+ *   허용해야 해 얻는 것이 작다 — 지도 쪽을 CSP 빌드로 바꾸기 전까지 Report-Only 로 둔다(todo-qa-261203 P-13).
  */
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // Cloudflare 가 넣는 웹 분석 스크립트(대시보드에서 켜져 있다 — 2026-12-03 브라우저 점검에서 확인)
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
