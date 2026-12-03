@@ -12,7 +12,8 @@
  */
 import type { Queryable } from './db';
 import { createApiPreset, updateApiPreset, upsertApiEndpoint, type ApiEndpointCreate } from './external-api';
-import { readSeedJson } from '@k-raildex/db';
+// 묶음(tsup)에 함께 들어가도록 파일을 읽지 않고 가져온다 — 실행 때 경로를 찾으면 묶인 api·worker 에서 못 찾는다
+import seedJson from '../../db/seed/api-catalog.json' with { type: 'json' };
 
 export interface CatalogSeedEntry {
   endpoint: ApiEndpointCreate;
@@ -22,7 +23,7 @@ export interface CatalogSeedEntry {
   presets?: readonly { name: string; params: Record<string, string> }[];
 }
 
-export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = readSeedJson<CatalogSeedEntry[]>('api-catalog');
+export const API_CATALOG_SEED: readonly CatalogSeedEntry[] = seedJson as unknown as CatalogSeedEntry[];
 
 /** 카탈로그 시드(id 기준 upsert). 출처·외부 시스템이 아직 DB 에 없으면 그 연결만 비운다 */
 export async function seedApiCatalog(

@@ -2,9 +2,6 @@
  * 참조 시드: 권역·시·도·외부 시스템 (docs/03-data-model.md 4-1·3-2절). 몇 번 실행해도 같은 결과(upsert).
  * 시·도 이름·슬러그·순서는 기존 시스템 packages/core/src/region.ts 를 승계한다. 코드 = 행정표준코드 앞 2자리.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { codes } from '@k-raildex/contracts';
 import type { Client, Pool, PoolClient } from 'pg';
 
@@ -157,11 +154,4 @@ export async function seedReference(db: Queryable): Promise<void> {
       [s.code, s.name, s.entity, s.multiEntity ?? false, s.role ?? null],
     );
   }
-}
-
-/** `packages/db/seed/<name>.json` 시드 자료를 읽는다(외부 API 카탈로그 등 — 코드가 아닌 자료) */
-export function readSeedJson<T>(name: string): T {
-  return JSON.parse(
-    readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'seed', `${name}.json`), 'utf8'),
-  ) as T;
 }

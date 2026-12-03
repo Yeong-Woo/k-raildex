@@ -8,11 +8,13 @@
     },
     "apps/api": {
       "entry": ["test/**/*.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "ignoreDependencies": ["@aws-sdk/client-s3"]
     },
     "apps/worker": {
       "entry": ["test/**/*.ts"],
-      "project": ["src/**/*.ts", "test/**/*.ts"]
+      "project": ["src/**/*.ts", "test/**/*.ts"],
+      "ignoreDependencies": ["@aws-sdk/client-s3", "sharp"]
     },
     "apps/admin": {
       "entry": ["e2e/**/*.ts"],
