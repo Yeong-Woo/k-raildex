@@ -95,7 +95,7 @@ print('개체', len(ops), dict(stats))
 for tb, col in (('plan_ref', 'source_id'), ('plan_stage_event', 'source_id'), ('line_geometry', 'source_id')):
     rows = psql(f"select x.{'plan_id' if tb != 'line_geometry' else 'line_id'}, x.{col} from {tb} x join source s on s.id = x.{col} where s.type in ('wiki','map_data')")
     print(f'  그대로 둠 — {tb}.{col}: {len(rows)}건', sorted({r[0] for r in rows})[:12])
-B = 150
+B = 100000   # 한 묶음으로 — 검증(V-H25)이 이웃 개체까지 보므로 나눠 넣으면 아직 안 옮긴 이웃에 걸린다
 for i in range(0, len(ops), B):
     submit(f'위키·OSM 출처 연결을 참고 자료(문서 링크)로 — {i // B + 1}/{(len(ops) + B - 1) // B}',
            '2026-12-03 사용자 결정: 위키·OSM 은 출처가 아니라 참고 자료. 출처 연결을 지우고 위키는 외부 코드 문서 링크로 옮긴다. 값은 바꾸지 않는다.',
