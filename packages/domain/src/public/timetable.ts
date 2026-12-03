@@ -488,12 +488,16 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
     srcMap.set(r.line_station_id, s);
   }
 
-  const sets = new Map<string, TtSet & { _svc: string; _dir: number; _day: number }>();
+  // 묶는 단위 = 운행 노선 → 방향 → 요일(2026-12-03 결정 SM-2). 직결 경계역에서는 같은 운행 노선의 열차가 자료에 따라 서로 다른
+  // 정거장(철도 노선)에 붙어 있어, 정거장으로 묶으면 한 방향이 둘로 갈렸다. 세트의 정거장·철도 노선은 열차가 가장 많이 붙은 것.
+  const sets = new Map<string, TtSet & { _svc: string; _dir: number; _day: number; _ls: Map<string, number> }>();
+  const lineOf = new Map<string, string | null>();
   for (const d of dep.rows) {
     const direction = isCode('direction', d.direction) ? d.direction : 'unknown';
     for (const day of dayTypesOf(d.days)) {
       const svc = d.service_id ?? 'none';
-      const id = `trips-${d.line_station_id}-${svc}-${direction}-${day}`;
+      const id = `trips-${svc}-${direction}-${day}`;
+      lineOf.set(d.line_station_id, d.line_id);
       let set = sets.get(id);
       if (!set) {
         const e = editions.get(d.edition_id);
@@ -515,9 +519,11 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
           _svc: d.service_name ?? '',
           _dir: dirIdx(direction),
           _day: codes.dayType.values.indexOf(day),
+          _ls: new Map(),
         };
         sets.set(id, set);
       }
+      set._ls.set(d.line_station_id, (set._ls.get(d.line_station_id) ?? 0) + 1);
       // 요일 묶음 일부만 다니면(평일 중 월·금 등) 메모
       const bits = d.days & DAY_TYPE_BITS[day];
       set.entries.push({
@@ -542,7 +548,10 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
         a._day - b._day ||
         a._dir - b._dir,
     )
-    .map(({ _svc: _a, _dir: _b, _day: _c, ...s }) => s);
+    .map(({ _svc: _a, _dir: _b, _day: _c, _ls, ...s }) => {
+      const top = [..._ls.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0];
+      return { ...s, line_station_id: top, line_id: lineOf.get(top) ?? s.line_id };
+    });
   return { tripLineStations, sources: [...srcMap.values()], sets: out };
 }
 

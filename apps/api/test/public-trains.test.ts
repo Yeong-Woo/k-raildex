@@ -368,7 +368,7 @@ describe('역 그룹 시간표: 현재 판 열차 운행에서 계산(ST-3)', ()
 
   it('전체 시간표: 열차번호·종착·운행유형·등급, 요일 일부만이면 메모', async () => {
     const tt = await ok('/v1/public/timetable/stn-fx-a', publicTimetableSchema);
-    const wk = tt.sets.find((s) => s.set_id === 'trips-ls-fx-one--fx-a-svc-fx-one-up-weekday')!;
+    const wk = tt.sets.find((s) => s.set_id === 'trips-svc-fx-one-up-weekday')!;
     expect(wk.entries).toEqual([
       {
         minute: 360,
