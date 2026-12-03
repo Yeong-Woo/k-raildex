@@ -513,6 +513,9 @@ describe('캐시·인증·원문(6.6)', () => {
     expect(info.json()).toMatchObject({ filename: '시험 고시.pdf', source_ids: ['src-fixture-notice'] });
     expect(info.body).not.toContain('storage_key');
     expect((await get(`/v1/public/documents/${privateDocId}`)).statusCode).toBe(404);
+    // 축소판은 그림만(P-11) — 그림이 아니거나 비공개면 404
+    expect((await get(`/v1/public/documents/${publicDocId}/thumb`)).statusCode).toBe(404);
+    expect((await get(`/v1/public/documents/${privateDocId}/thumb`)).statusCode).toBe(404);
     expect((await get('/v1/public/documents/not-a-uuid')).statusCode).toBe(404);
     // 공개 첨부가 가리키는 원문은 공개를 끌 수 없다(DB 트리거) — 공개 응답이 비공개 원문을 가리킬 수 없다
     await expect(updateDocument(t.fx.client, publicDocId, { publishable: false })).rejects.toThrow();

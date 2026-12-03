@@ -48,6 +48,10 @@ h3 {
   padding: var(--kr-space-2) var(--kr-space-3);
   border-radius: var(--kr-radius-md);
 }
+main:focus {
+  outline: none;
+}
+
 .skip:focus {
   transform: translateY(var(--kr-space-2));
 }

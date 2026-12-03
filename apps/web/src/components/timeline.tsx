@@ -6,13 +6,17 @@ import { codeLabel, compareFuzzy, type PublicEvent } from '@k-raildex/contracts'
 import { FuzzyDateText } from './badges';
 import { FilterRow, LinkTabs } from './tabs';
 import { idPath, paths } from '@/lib/urls';
+import { areaHasData, getAreas } from '@/lib/data';
 import { areaLabel } from '@/lib/filters';
 import { codes } from '@k-raildex/contracts';
 
 export const TIMELINE_AREAS = ['all', ...codes.area.values] as const;
 
 /** 권역 필터(기존 `?area=`, round-06 Q130 A). 대상 철도 노선·역·계획·운행 노선의 권역 또는 사건에 적은 권역 */
-export function TimelineAreaTabs({ area, href }: { area: string; href: (area: string) => string }) {
+export async function TimelineAreaTabs({ area, href }: { area: string; href: (area: string) => string }) {
+  // 자료가 하나도 없는 권역은 숨긴다(고른 권역은 남긴다 — P-18a)
+  const empty = new Set((await getAreas()).filter((a) => !areaHasData(a)).map((a) => a.code as string));
+  const shown = TIMELINE_AREAS.filter((a) => a === area || !empty.has(a));
   return (
     <div className="filters">
       <FilterRow label="권역">
@@ -21,7 +25,7 @@ export function TimelineAreaTabs({ area, href }: { area: string; href: (area: st
           label="권역"
           anchor="area"
           current={area}
-          items={TIMELINE_AREAS.map((a) => ({ value: a, label: areaLabel(a), href: href(a) }))}
+          items={shown.map((a) => ({ value: a, label: areaLabel(a), href: href(a) }))}
         />
       </FilterRow>
     </div>

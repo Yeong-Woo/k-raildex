@@ -52,6 +52,7 @@ import {
   type PublicMapAt,
 } from '@k-raildex/domain';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { imageThumbnail } from '@k-raildex/storage';
 import { z } from 'zod';
 import { RequireScope } from '../auth/principal';
 import { ApiError } from '../common/errors';
@@ -420,6 +421,34 @@ export class PublicController {
       .header('content-disposition', contentDisposition(disp === 'inline' ? 'inline' : 'attachment', d.filename))
       .send(stream);
   }
+
+  /**
+   * 공개 원문 가운데 그림의 축소판(WebP, 품질 검토 P-11). 공식 노선도 쪽이 원본(한 장 15MB)을 그대로 싣지 않게 한다.
+   * 그림이 아니거나 공개 대상이 아니면 404. 만든 축소판은 프로세스에 조금만 기억한다(원본 sha256 + 너비).
+   */
+  @Get('documents/:id/thumb')
+  async documentThumb(@Req() req: Req_, @Res() rep: Rep, @Param('id') id: string, @Query('w') w?: string) {
+    const width = z.coerce.number().int().min(160).max(1600).default(960).parse(w);
+    const d = await publicDocument(this.db, id);
+    if (!d || !d.mime.startsWith('image/')) throw new ApiError(404, 'not_found', '공개 그림이 없음');
+    const key = `${d.sha256}:${width}`;
+    const etag = `"${key}"`;
+    void rep
+      .header('etag', etag)
+      .header('cache-control', 'public, max-age=86400')
+      .header('x-license-class', d.license_class)
+      .header('x-content-type-options', 'nosniff');
+    const h = req.headers['if-none-match'];
+    if (typeof h === 'string' && h.split(',').some((x) => x.trim() === etag)) return rep.status(304).send();
+    let thumb = this.thumbs.get(key);
+    if (!thumb) {
+      thumb = await imageThumbnail(await this.store.getBuffer(d.storage_key), width);
+      if (this.thumbs.size >= 64) this.thumbs.delete(this.thumbs.keys().next().value!);
+      this.thumbs.set(key, thumb);
+    }
+    return rep.type('image/webp').header('content-length', String(thumb.length)).send(thumb);
+  }
+  private readonly thumbs = new Map<string, Buffer>();
 
   @Get('sources')
   async sources(@Req() req: Req_, @Res() rep: Rep, @Query() q: Q) {

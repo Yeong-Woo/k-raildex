@@ -38,9 +38,10 @@ export const OPENED_LABEL: Record<OpenedFilter, string> = {
   closed: '폐지',
   all: '전체',
 };
-export function openedOf(status: Code<'status'>): Exclude<OpenedFilter, 'all'> {
+export function openedOf(status: Code<'status'> | null): Exclude<OpenedFilter, 'all'> {
   if (status === 'operating' || status === 'suspended') return 'opened';
-  if (status === 'planned' || status === 'under_construction') return 'unopened';
+  // 상태를 모르는 역(정거장이 아직 없는 역 그룹)은 폐지로 세지 않는다 — /closed/ 와 수가 어긋났다(품질 검토 P-기타)
+  if (status === 'planned' || status === 'under_construction' || status === null) return 'unopened';
   return 'closed';
 }
 

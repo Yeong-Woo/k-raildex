@@ -4,7 +4,7 @@ import { codeLabel, isCode } from '@k-raildex/contracts';
 import { STAGE_GROUP, type StageGroup } from '@k-raildex/ui/tokens';
 import { StageBadge, TargetText } from '@/components/badges';
 import { JsonLd } from '@/components/json-ld';
-import { getHome } from '@/lib/data';
+import { areaHasData, getHome } from '@/lib/data';
 import { fmtMonthDay, fmtNum } from '@/lib/format';
 import { pageMeta, SITE_NAME, siteUrl } from '@/lib/site';
 import { entityPath, paths } from '@/lib/urls';
@@ -124,6 +124,10 @@ export default async function HomePage() {
               <span>출처</span>
             </div>
           </div>
+          <p className="muted" style={{ fontSize: 'var(--kr-text-xs)', marginTop: 'var(--kr-space-2)' }}>
+            세는 기준 — 철도 노선: 한 노선을 구간으로 나눠 실은 것은 하나로(폐지·미개통 포함) · 역: 신호장·기지 같은
+            시설을 뺀 역 그룹(폐지·미개통 포함). 목록 화면의 수는 고른 조건에 따라 달라집니다.
+          </p>
         </div>
       </section>
 
@@ -241,7 +245,7 @@ export default async function HomePage() {
                       </div>
                     </div>
                     <span className="when">
-                      <TargetText target={p.target_open} />
+                      <TargetText target={p.target_open} stage={p.stage} />
                     </span>
                   </li>
                 ))}
@@ -297,7 +301,7 @@ export default async function HomePage() {
           </div>
           <div className="lines-grid">
             {home.areas
-              .filter((a) => a.code !== 'national')
+              .filter((a) => a.code !== 'national' && areaHasData(a))
               .map((a) => (
                 <div key={a.code} className="panel">
                   <h3>

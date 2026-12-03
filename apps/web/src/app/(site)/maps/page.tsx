@@ -58,8 +58,9 @@ export default async function RouteMapsPage() {
                     {img ? (
                       <figure style={{ margin: 0 }}>
                         <a href={`${paths.document(img.id)}?disposition=inline`} target="_blank" rel="noopener">
+                          {/* 미리 보기는 축소판 — 원본(큰 것은 15MB)은 누르거나 "원문 받기"로(품질 검토 P-11) */}
                           <img
-                            src={`${paths.document(img.id)}?disposition=inline`}
+                            src={paths.documentThumb(img.id)}
                             alt={m.title_ko}
                             width={m.width ?? undefined}
                             height={m.height ?? undefined}

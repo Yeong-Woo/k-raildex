@@ -142,7 +142,17 @@ export async function StationList({
         </FilterRow>
       </div>
       <p className="muted num" style={{ fontSize: 'var(--kr-text-sm)' }}>
-        {fmtNum(shown.length)}개 역{q ? ` · "${q}"` : ''}
+        {/* 기본 권역(수도권, Q113)으로 좁혀진 상태임을 밝힌다 — 품질 검토 P-6 */}
+        {showAreaTabs && area !== 'all' ? `${areaLabel(area)} ` : ''}
+        {fmtNum(shown.length)}개 역
+        {showAreaTabs && area === defaultArea && area !== 'all' && sp.area === undefined ? (
+          <>
+            {' '}
+            (처음에는 {areaLabel(area)}만 보입니다 ·{' '}
+            <a href={link({ area: 'all' })}>전국 {fmtNum(inClass.length)}개 보기</a>)
+          </>
+        ) : null}
+        {q ? ` · "${q}"` : ''}
         {pages > 1 ? ` · ${Math.min(pageNo, pages)}/${pages}쪽(가나다순)` : ''} · 초성·별칭 검색은{' '}
         <a href={`/search/${q ? `?q=${encodeURIComponent(q)}` : ''}`}>통합 검색</a>
       </p>

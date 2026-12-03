@@ -95,7 +95,7 @@ export default async function ProgramPage({ params }: { params: Params }) {
                         <StageBadge stage={x.stage} />
                       </td>
                       <td data-label="개통 예정">
-                        <TargetText target={x.target_open} />
+                        <TargetText target={x.target_open} stage={x.stage} />
                       </td>
                     </tr>
                   );

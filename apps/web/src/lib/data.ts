@@ -72,6 +72,9 @@ const versionSchema = z.object({ data_version: z.number().int() }).strict();
 export const getVersion = cache(async () => (await apiGet('/version', versionSchema)).data_version);
 export const getHome = cache(() => apiGet('/home', publicHomeSchema));
 export const getAreas = cache(async () => (await apiGet('/areas', publicAreasSchema)).items);
+/** 철도 노선·역·운행 노선·계획이 하나도 없는 권역(지금은 제주권)은 목록·필터에서 숨긴다(품질 검토 P-18a) */
+export const areaHasData = (a: { lines: number; stations: number; services: number; plans: number }) =>
+  a.lines + a.stations + a.services + a.plans > 0;
 
 export const getLines = cache(() => apiGetAll<LineItem>('/lines', publicLineListSchema));
 export const getStations = cache(() => apiGetAll<StationItem>('/stations', publicStationListSchema));

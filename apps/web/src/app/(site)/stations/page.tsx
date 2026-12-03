@@ -28,6 +28,7 @@ export default async function StationsPage({ searchParams }: { searchParams: SP 
           {areas
             .filter((a) => a.code !== 'national')
             .flatMap((a) => a.regions)
+            .filter((r) => r.stations > 0)
             .map((r) => (
               <a key={r.code} className="chip" style={{ paddingLeft: '0.6em' }} href={paths.stationRegion(r.slug)}>
                 {r.short_ko} <span className="muted num">{r.stations}</span>

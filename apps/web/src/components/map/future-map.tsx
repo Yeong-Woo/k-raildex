@@ -340,6 +340,7 @@ export function FutureMap({
   /** 패널 목록에서 고름 → 그 범위로 이동 */
   const showOnMap = (h: MapHash) => {
     setFollow(true);
+    setPicks([]); // 앞서 누른 자리의 "이 자리에 N개" 목록을 닫는다(품질 검토 P-5)
     setHash(h);
   };
   const onPick = useCallback((list: Pick[]) => {

@@ -14,6 +14,31 @@ const allowedDevOrigins = [
   ),
 ];
 
+/**
+ * 보안 응답 머리말(품질 검토 P-13, 2026-12-03 — 코드에서 넣기로 결정).
+ * - HSTS: https 전용(Cloudflare 가 http → https 로 넘긴다). includeSubDomains 는 admin.k-raildex.com 도 https 라 문제없다.
+ * - X-Frame-Options + frame-ancestors: 다른 사이트의 틀 안에 넣지 못하게.
+ * - CSP 는 지도 타일·바탕 지도(VWorld·OSM)·원문 내려받기 등 바깥 주소가 많아 **Report-Only** 로 먼저 낸다.
+ *   브라우저 콘솔에 위반이 없음을 확인한 뒤 `Content-Security-Policy` 로 바꾼다(todo-qa-261203 P-13).
+ */
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https:",
+  "worker-src 'self' blob:",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ');
+const SECURITY_HEADERS = [
+  { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
+];
+
 /** HTML 응답 캐시(FR-WEB-003, Q52 A: 쓰기 반영 30초 이내). 정적 파일(/_next)·Route Handler(/api)는 제외 */
 export const HTML_CACHE_CONTROL = 'public, s-maxage=30, stale-while-revalidate=300';
 
@@ -51,6 +76,7 @@ const config: NextConfig = {
           { key: 'Cache-Control', value: HTML_CACHE_CONTROL },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          ...SECURITY_HEADERS,
         ],
       },
     ];

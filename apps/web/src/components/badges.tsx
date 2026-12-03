@@ -98,7 +98,19 @@ export function FuzzyDateText({
 }
 
 /** 개통 예정(기대 일정, Q94: 공식·보도 근거만) */
-export function TargetText({ target }: { target: PublicTarget | null | undefined }) {
+export function TargetText({
+  target,
+  stage,
+  opened,
+}: {
+  target: PublicTarget | null | undefined;
+  /** 계획의 현재 단계 — 이미 개통했으면 "목표 미정" 대신 개통일(모르면 "개통")을 보인다(품질 검토 P-17) */
+  stage?: string | null;
+  opened?: FuzzyDate | null;
+}) {
+  if (stage === 'opened') {
+    return opened ? <FuzzyDateText value={opened} /> : <span className="muted">개통</span>;
+  }
   if (!target) return <span className="muted">목표 미정</span>;
   const f = { value: target.value, precision: target.precision };
   return (

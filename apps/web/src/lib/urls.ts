@@ -42,6 +42,8 @@ export const paths = {
   mapAt: (at: number | 'future', hash?: string) => `/map/?at=${at}${hash ? `#${hash}` : ''}`,
   /** 공개 원문 다운로드(Route Handler 중계, FR-WEB-002) */
   document: (id: string) => `/api/documents/${enc(id)}/`,
+  /** 공개 그림의 축소판(WebP) */
+  documentThumb: (id: string, width = 960) => `/api/documents/${enc(id)}/thumb/?w=${width}`,
   timetableJson: (stationId: string) => `/api/timetable/${enc(stationId)}/`,
 };
 

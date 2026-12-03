@@ -213,7 +213,7 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
                             개통 <FuzzyDateText value={p.opened} />
                           </>
                         ) : (
-                          <TargetText target={p.target_open} />
+                          <TargetText target={p.target_open} stage={p.stage} />
                         )}
                       </td>
                       <td data-label="지역" style={{ fontSize: 'var(--kr-text-xs)' }}>

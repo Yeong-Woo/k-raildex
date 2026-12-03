@@ -1,4 +1,8 @@
+import type { Metadata } from 'next';
 import { paths } from '@/lib/urls';
+
+/** 없는 주소: 제목을 홈 제목으로 두지 않고 색인에서 뺀다(품질 검토 P-9) */
+export const metadata: Metadata = { title: '페이지를 찾을 수 없습니다', robots: { index: false, follow: true } };
 
 export default function NotFound() {
   return (

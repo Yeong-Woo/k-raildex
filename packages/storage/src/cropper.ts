@@ -14,3 +14,12 @@ export const sharpCropper: ImageCropper = async (png, bbox) => {
   const { data, info } = await img.extract({ left, top, width, height }).png().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 };
+
+/** 그림 축소판(품질 검토 P-11 — 공식 노선도 미리 보기): 가로 `width` 안에 맞춘 WebP. 원본보다 키우지 않는다 */
+export async function imageThumbnail(image: Buffer, width: number): Promise<Buffer> {
+  return sharp(image, { limitInputPixels: 400_000_000 })
+    .rotate()
+    .resize({ width, withoutEnlargement: true })
+    .webp({ quality: 80 })
+    .toBuffer();
+}

@@ -22,12 +22,14 @@ export const metadata: Metadata = pageMeta(
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 // 'freight' = 여객 미취급 노선(기존 `/lines/?class=freight#class-freight`, Q130 A). 법적 분류 묶음에서는 뺀다
-const CLASSES = ['all', ...codes.railClass.values, 'freight'] as const;
+// 'unknown' = 법적 분류를 확인하지 못한 여객 노선 — 어느 탭에서도 고를 수 없던 것(품질 검토 P-15)
+const CLASSES = ['all', ...codes.railClass.values, 'unknown', 'freight'] as const;
 type LineClass = (typeof CLASSES)[number];
 const classLabel = (c: LineClass) =>
-  c === 'all' ? '전체' : c === 'freight' ? '여객 미취급' : codeLabel('railClass', c);
+  c === 'all' ? '전체' : c === 'freight' ? '여객 미취급' : c === 'unknown' ? '분류 미확인' : codeLabel('railClass', c);
 const inClassOf = (l: { rail_class: string | null; passenger: boolean }, c: LineClass) =>
-  c === 'all' || (c === 'freight' ? !l.passenger : l.passenger && l.rail_class === c);
+  c === 'all' ||
+  (c === 'freight' ? !l.passenger : c === 'unknown' ? l.passenger && !l.rail_class : l.passenger && l.rail_class === c);
 const STATUSES = ['all', ...codes.status.values] as const;
 
 export default async function LinesPage({ searchParams }: { searchParams: SP }) {

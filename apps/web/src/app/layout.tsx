@@ -43,7 +43,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           본문으로 건너뛰기
         </a>
         <SiteHeader />
-        <main id="main">{children}</main>
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
         <SiteFooter dataVersion={version} />
       </body>
     </html>

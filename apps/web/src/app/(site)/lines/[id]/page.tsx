@@ -433,7 +433,7 @@ export default async function LinePage({ params }: { params: Params }) {
                           <StageBadge stage={p.stage} />
                         </td>
                         <td data-label="개통 예정" className="r">
-                          <TargetText target={p.target_open} />
+                          <TargetText target={p.target_open} stage={p.stage} />
                         </td>
                       </tr>
                     ))}

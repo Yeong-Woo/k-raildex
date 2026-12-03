@@ -595,7 +595,10 @@ export async function publicFeed(db: Queryable, limit: number) {
   return { items: await recentChanges(db, limit) };
 }
 
-/** 공개 사이트 경로와 마지막 갱신일(사이트맵). 고정 페이지 + 상세 페이지 + 시·도별 역 목록 */
+/**
+ * 공개 사이트 경로와 마지막 갱신일(사이트맵). 고정 페이지 + 상세 페이지 + 시·도별 역 목록 + 상위 계획 상세 + 연대별 연표.
+ * 열차 상세(`/trains/<운영기관>/<번호>/`)는 넣지 않는다 — 수만 쪽이고 시간표 개정마다 바뀐다(열차번호 쪽에서 찾는다).
+ */
 export async function publicSitemap(db: Queryable) {
   const { rows } = await db.query<{ path: string; lastmod: string | null }>(
     `SELECT path, lastmod::text FROM (
@@ -605,6 +608,10 @@ export async function publicSitemap(db: Queryable) {
        UNION ALL SELECT '/plans/' || id || '/', updated_at::date, 4, id FROM plan WHERE deleted_at IS NULL
        UNION ALL SELECT '/transfer-centers/' || id || '/', updated_at::date, 5, id FROM transfer_center WHERE deleted_at IS NULL
        UNION ALL SELECT '/stations/region/' || slug || '/', NULL, 6, slug FROM ref_region
+       UNION ALL SELECT '/plans/programs/' || id || '/', updated_at::date, 7, id FROM plan_program WHERE deleted_at IS NULL
+       UNION ALL SELECT '/timeline/' || d || 's/', NULL, 8, d::text
+                   FROM (SELECT DISTINCT (extract(year FROM fuzzy_from(e.date_value, e.date_precision))::int / 10) * 10 AS d
+                           FROM v_event_all e WHERE e.date_value IS NOT NULL) t WHERE d IS NOT NULL
      ) x ORDER BY g, id`,
   );
   const fixed = [
@@ -618,6 +625,7 @@ export async function publicSitemap(db: Queryable) {
     '/upcoming/',
     '/closed/',
     '/timeline/',
+    '/timeline/unknown/',
     '/trains/',
     '/train-classes/',
     '/transfer-centers/',

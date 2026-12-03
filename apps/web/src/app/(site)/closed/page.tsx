@@ -60,7 +60,9 @@ function Table({ rows, href, label }: { rows: Row[]; href: (id: string) => strin
 
 export default async function ClosedPage() {
   const [c, plans] = await Promise.all([getClosed(), getPlans()]);
-  const byClosed = (a: Row, b: Row) => compareFuzzy(b.closed, a.closed);
+  // 최근에 없어진 것부터, 날짜를 모르는 것은 맨 뒤(품질 검토 P-16)
+  const byClosed = (a: Row, b: Row) =>
+    a.closed && b.closed ? compareFuzzy(b.closed, a.closed) : a.closed ? -1 : b.closed ? 1 : 0;
   const abandoned = plans
     .filter((p) => p.stage === 'abandoned')
     .sort((a, b) => a.name_ko.localeCompare(b.name_ko, 'ko'));
