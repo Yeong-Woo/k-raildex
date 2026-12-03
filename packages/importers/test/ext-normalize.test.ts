@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { DATASETS, jibunAddress, num, point, roadAddress, splitName, stableJson, str } from '../src';
+
+describe('외부 기준 자료 정규화(설계 6절)', () => {
+  it('문자열·숫자', () => {
+    expect(str('  서울   역 ')).toBe('서울 역');
+    expect(str('')).toBeNull();
+    expect(str('-')).toBeNull();
+    expect(num('974,148')).toBe(974148);
+    expect(num('8.0')).toBe(8);
+    expect(num('없음')).toBeNull();
+  });
+  it('이름: 끝의 괄호는 부역명', () => {
+    expect(splitName('청량리(서울시립대입구)')).toEqual({ name: '청량리', sub: '서울시립대입구' });
+    expect(splitName('수색(보)')).toEqual({ name: '수색', sub: '보' });
+    expect(splitName('서울역')).toEqual({ name: '서울역', sub: null });
+  });
+  it('주소: 시·도 이름, 덧붙임 떼기', () => {
+    expect(roadAddress('서울특별시 용산구 청파로 378 (동자동) 공항철도 서울역')).toBe(
+      '서울특별시 용산구 청파로 378 (동자동)',
+    );
+    expect(roadAddress('서울시 중구 통일로 1')).toBe('서울특별시 중구 통일로 1');
+    expect(roadAddress('강원도 강릉시 용지로 176')).toBe('강원특별자치도 강릉시 용지로 176');
+    expect(jibunAddress('서울특별시 중구 남대문로5가 73-6 서울역(1호선)')).toBe('서울특별시 중구 남대문로5가 73-6');
+    expect(jibunAddress('부산광역시 동구 초량동 1187-21 철')).toBe('부산광역시 동구 초량동 1187-21');
+    expect(jibunAddress('서울특별시 중구 봉래동 2가 122-28')).toBe('서울특별시 중구 봉래동 2가 122-28');
+  });
+  it('좌표: 한국 범위 밖은 버린다', () => {
+    expect(point('37.5', '127.0')).toEqual({ lat: 37.5, lng: 127 });
+    expect(point(0, 0)).toBeNull();
+    expect(point(40.48, 127.6)).toBeNull();
+  });
+  it('해시용 JSON 은 키 순서와 무관', () => {
+    expect(stableJson({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(stableJson({ a: [{ c: 3, d: 2 }], b: 1 }));
+  });
+  it('운행거리 표는 기준역 행마다 (기준역, 역, km) 로 편다', () => {
+    const def = DATASETS['odcloud-korail-distance-gangneung']!;
+    if (def.kind !== 'distance') throw new Error('kind');
+    const out = def.distance([{ key: '강릉', row: { 기준역명: '강릉', 강릉: 0, 남강릉: '8.0', 대관령: '27.6' } }]);
+    expect(out.map((x) => [x.key, x.out.from_name, x.out.to_name, x.out.km, x.out.basis])).toEqual([
+      ['강릉', '강릉', '남강릉', 8, 'origin'],
+      ['강릉', '강릉', '대관령', 27.6, 'origin'],
+    ]);
+  });
+  it('역간거리 파일은 선 안에서 앞 역부터', () => {
+    const def = DATASETS['odcloud-kr-sinbundang-distance']!;
+    if (def.kind !== 'distance') throw new Error('kind');
+    const out = def.distance([
+      { key: 'a', row: { 철도운영기관명: 'X', 선명: '신분당', 역명: '신사', 역간거리: '0.0' } },
+      { key: 'b', row: { 철도운영기관명: 'X', 선명: '신분당', 역명: '논현', 역간거리: '0.7' } },
+    ]);
+    expect(out.map((x) => [x.out.from_name, x.out.to_name, x.out.km, x.out.ord])).toEqual([
+      [null, '신사', 0, 1],
+      ['신사', '논현', 0.7, 2],
+    ]);
+  });
+});

@@ -6,6 +6,7 @@
  *       [--propose-aliases]  — 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(반영 아님, ST-39)
  *       [--operators op-a,op-b]  — 기관별로 판이 나뉘는 자료에서 이 기관의 판만 넣는다
  *       [--min-completeness 0.9]  — 표준데이터 기관별 판 완전성 기준(자체 기준, ST-43)
+ *   pnpm -F @k-raildex/importers run ext-load --from-raw docs/raw-open-api/results/<날짜> [--datasets id,id] [--dry-run]  — 외부 기준 자료(ext 스키마)
  *   pnpm -F @k-raildex/importers run osm-rail [--from-raw <dir>(기본 LEGACY_ROOT/data/osm)] [--live [--endpoint <overpass>]] [--dry-run]
  * 실행 기록은 ingest.run(dry-run 은 기록하지 않음), 리포트(마크다운)는 표준 출력과 ingest.run.log.
  */
@@ -26,6 +27,9 @@ function parseArgs(argv: string[]): { task: string | undefined; options: Importe
     switch (a) {
       case '--from-raw':
         opt.fromRaw = val(i++);
+        break;
+      case '--datasets':
+        opt.onlyDatasets = val(i++).split(',');
         break;
       case '--dry-run':
         opt.dryRun = true;

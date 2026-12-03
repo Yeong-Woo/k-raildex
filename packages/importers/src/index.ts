@@ -21,3 +21,6 @@ export * from './train/aliases';
 export * from './train/completeness';
 export * from './osm/rail';
 export * from './tasks';
+export * from './ext/datasets';
+export * from './ext/normalize';
+export * from './ext/load';

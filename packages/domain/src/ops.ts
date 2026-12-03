@@ -484,4 +484,10 @@ export const IMPORTER_TASK_LIST: readonly { task: string; label: string; descrip
     label: 'OSM 철도 선형',
     description: 'OpenStreetMap 철도 선형·역 → osm 스키마(ODbL). worker 에 과제가 등록돼 있어야 실행된다',
   },
+  {
+    task: 'ext-load',
+    label: '외부 기준 자료',
+    description:
+      '분기마다 받은 공공데이터포털·TAGO·레일포털·서울 열린데이터 기준 자료(fromRaw = 받은 폴더) → ext 스키마(원본·정규화·대응). 도감 값은 바꾸지 않는다',
+  },
 ];

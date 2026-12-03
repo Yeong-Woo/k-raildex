@@ -3,6 +3,7 @@
  */
 import type { Queryable } from '@k-raildex/domain';
 import { z } from 'zod';
+import { EXT_TASK, runExtLoad } from './ext/load';
 import { OSM_TASK, runOsmRail } from './osm/rail';
 import type { ImportResult } from './core/run';
 import { runTrainTimetable, TRAIN_TASK } from './train/run';
@@ -38,16 +39,18 @@ export const ImporterOptionsSchema = z
     /** train-timetable: 표준데이터 기관별 판 완전성 기준 0~1(기본 0.9, ST-43) */
     minCompleteness: z.number().min(0).max(1).optional(),
     onlyOperators: z.array(z.string()).optional(),
+    /** ext-load: 이 데이터셋만 */
+    onlyDatasets: z.array(z.string()).optional(),
   })
   .strict();
 export type ImporterOptions = z.infer<typeof ImporterOptionsSchema>;
 
 export const ImporterJobSchema = z.object({
-  task: z.enum([OSM_TASK, TRAIN_TASK]),
+  task: z.enum([OSM_TASK, TRAIN_TASK, EXT_TASK]),
   options: ImporterOptionsSchema.default({}),
 });
 
-export const IMPORTER_TASKS = [OSM_TASK, TRAIN_TASK] as const;
+export const IMPORTER_TASKS = [OSM_TASK, TRAIN_TASK, EXT_TASK] as const;
 
 /** 과제 실행. db 는 단일 연결(트랜잭션을 연다) */
 export async function runImporter(
@@ -59,6 +62,9 @@ export async function runImporter(
   const job = ImporterJobSchema.parse({ task, options });
   const o = job.options;
   switch (job.task) {
+    case EXT_TASK:
+      if (!o.fromRaw) throw new Error('ext-load: --from-raw <docs/raw-open-api/results/날짜> 가 필요하다');
+      return runExtLoad(db, { fromRaw: o.fromRaw, only: o.onlyDatasets, dryRun: o.dryRun, trigger: o.trigger, log });
     case OSM_TASK:
       return runOsmRail(db, {
         fromRaw: o.fromRaw,
