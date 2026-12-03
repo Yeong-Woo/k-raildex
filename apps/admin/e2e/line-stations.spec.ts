@@ -46,6 +46,8 @@ test('역 상세 [노선별] 탭에 정거장 카드와 계산된 상태가 나�
 
 test('역 상세 [노선별] 탭: 카드에서 정거장 값을 바로 고친다(U-7·U-15)', async ({ page }) => {
   await page.goto('/data/station/stn-fx-a?tab=line-stations');
+  // 카드는 정거장마다 따로 불러온다 — 둘 다 뜬 뒤에 첫 카드를 잡는다(먼저 뜬 카드가 첫째가 아닐 수 있다)
+  await expect(page.getByTestId('line-station-card')).toHaveCount(2);
   const card = page.getByTestId('line-station-card').first();
   await card.getByTestId('ls-inline-edit').click();
   const editor = card.getByTestId('ls-inline-editor');
