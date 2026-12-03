@@ -19,6 +19,7 @@ import { apiOptional } from '../lib/api';
 import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 import { EditMap } from './EditMap';
 import { FacilityEditMap } from './FacilityEditMap';
+import { LineStationsEditor } from '../editors/LineStationsEditor';
 import { LineMapEditor } from './LineMapEditor';
 import { LineEditProvider, useLineEdit } from './lineEdit';
 import { OsmMappingCheck } from './OsmMappingCheck';
@@ -42,8 +43,8 @@ export interface MapPanelProps {
 /** 자기 지도를 만드는 화면(선형·OSM 매핑 점검)을 이 공용 지도에 끼울 때 넘기는 것 */
 export type MapEmbed = Pick<MapPanelProps, 'map' | 'overlay' | 'keepView'>;
 
-/** 노선 대상의 하위 탭: 정거장 · 선형 · OSM 대응 */
-export type LineMapMode = 'stops' | 'shape' | 'osm';
+/** 노선 대상의 하위 탭: 정거장(지도에서) · 정거장 표(칸 전부) · 선형 · OSM 대응 */
+export type LineMapMode = 'stops' | 'table' | 'shape' | 'osm';
 
 const LINE_LAYERS = currentLineLayers('current-lines');
 const PLAN_LINE_LAYERS = planOnlyLineLayers('plan-lines');
@@ -111,6 +112,16 @@ export function EditWorkspace({
       <DiscardGuard>
         {(ok) => <OsmMappingCheck embed={common} lineId={lineId} onLineChange={(id) => ok() && onLine(id)} />}
       </DiscardGuard>
+    );
+  else if (target === 'line' && lineMode === 'table' && lineId)
+    // 정거장 표(통합 편집 2단계): 노선 상세 [정거장 순서] 탭의 표 전부. 초안은 [정거장] 탭과 같은 것
+    panel = (
+      <div
+        className="w-[min(62vw,1000px)] shrink-0 overflow-auto border-r border-border bg-bg p-3"
+        data-testid="line-table-panel"
+      >
+        <LineStationsEditor lineId={lineId} />
+      </div>
     );
   else if (target === 'line') panel = <LineMapEditor {...common} lineId={lineId} onLineChange={onLine} />;
   else panel = <EditMap {...common} />;

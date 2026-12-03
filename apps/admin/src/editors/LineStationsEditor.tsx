@@ -1,5 +1,7 @@
 /**
- * 노선 정거장 순서 편집기(FR-ADM-050): 드래그 순서·행 추가/삭제·구간 일괄 상태·km 역행 경고. 저장 = 전체 교체(PUT).
+ * 노선 정거장 순서 편집기(FR-ADM-050): 드래그 순서·행 추가/삭제·구간 일괄 상태·km 역행 경고.
+ * 2026-12-03 통합 편집 2단계: 편집은 지도 편집 → 철도 노선 → [정거장 표]에서 한다(초안은 map/lineEdit, 저장은 지도 위 [저장] 하나).
+ * 노선 상세 [정거장 순서] 탭은 readOnly — 같은 표를 읽기 전용으로 보이고 지도 편집으로 가는 단추를 둔다.
  * 역 추가: 기존 역 그룹 고르기 또는 [새 역 그룹 만들어 넣기](2026-11-27). 행을 하나 고르면 그 뒤에, 아니면 끝에 넣는다.
  */
 import { useQuery } from '@tanstack/react-query';
@@ -29,10 +31,14 @@ import { FuzzyCell } from '../form/widgets/FuzzyCell';
 import { kmRegressions, rangeKeys, setStatusFor, type LsRow } from '../lib/line-stations';
 import { RefInput, useLabel } from '../form/widgets/RefInput';
 import { NewStationForLine } from './NewStationForLine';
+import { useLineEdit } from '../map/lineEdit';
 import { newLineStationRow, useLineStations } from './useLineStations';
 
-export function LineStationsEditor({ lineId }: { lineId: string }) {
-  const { query: q, original, rows, setRows, dirty, save, rowErrors, serverErrors } = useLineStations(lineId);
+export function LineStationsEditor({ lineId, readOnly = false }: { lineId: string; readOnly?: boolean }) {
+  // 통합 편집 문맥 안이면 초안을 거기 둔다(탭을 옮겨도 남고, 저장은 지도 위 단추)
+  const edit = useLineEdit();
+  const basket = !readOnly && edit?.lineId === lineId ? edit : null;
+  const { query: q, rows, setRows, dirty, save, reset, rowErrors, serverErrors } = useLineStations(lineId, basket);
   const operators = useQuery({
     queryKey: ['list', 'operator', 'all'],
     staleTime: 60_000,
@@ -112,139 +118,164 @@ export function LineStationsEditor({ lineId }: { lineId: string }) {
         title={`정거장 순서 · ${rows.length}개 역${dirty ? ' · 저장 안 됨' : ''}`}
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" disabled={!dirty} onClick={() => setRows(original)}>
-              <RotateCcw className="size-4" /> 되돌리기
-            </Button>
-            <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
-              {save.isPending ? '저장 중…' : '정거장 순서 저장'}
-            </Button>
+            {readOnly ? (
+              <Link
+                to="/map"
+                search={{ tab: 'edit', target: 'line', mode: 'table', line: lineId } as never}
+                className="rounded-md border border-border px-3 py-1 text-sm hover:bg-muted"
+                data-testid="ls-edit-in-map"
+              >
+                지도 편집에서 고치기 →
+              </Link>
+            ) : (
+              <>
+                <Button variant="ghost" size="sm" disabled={!dirty} onClick={reset}>
+                  <RotateCcw className="size-4" /> 되돌리기
+                </Button>
+                {basket ? (
+                  <span className="text-xs text-fg-muted">저장은 지도 위 [저장]</span>
+                ) : (
+                  <Button size="sm" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+                    {save.isPending ? '저장 중…' : '정거장 순서 저장'}
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         }
       />
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm">
-        <span className="text-fg-muted">선택 {selected.size}개</span>
-        <Select
-          className="h-8 w-36"
-          aria-label="일괄 상태"
-          value={bulkStatus}
-          onChange={(e) => setBulkStatus(e.target.value)}
+      {/* 읽기 전용: 칸·단추를 모두 잠근다(fieldset disabled) */}
+      <fieldset disabled={readOnly} className="contents" data-testid={readOnly ? 'ls-readonly' : undefined}>
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-sm',
+            readOnly && 'hidden',
+          )}
         >
-          {codes.status.values.map((s) => (
-            <option key={s} value={s}>
-              {codeLabel('status', s)}
-            </option>
-          ))}
-        </Select>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={selected.size === 0}
-          onClick={() => setRows((rs) => setStatusFor(rs, selected, bulkStatus))}
-        >
-          선택 범위 상태 바꾸기
-        </Button>
-        <Button variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
-          선택 해제
-        </Button>
-        {branches.size ? (
-          <label className="ml-auto flex items-center gap-1 text-xs text-fg-muted">
-            <input type="checkbox" checked={hideBranches} onChange={(e) => setHideBranches(e.target.checked)} />
-            지선 접기({branches.size})
-          </label>
+          <span className="text-fg-muted">선택 {selected.size}개</span>
+          <Select
+            className="h-8 w-36"
+            aria-label="일괄 상태"
+            value={bulkStatus}
+            onChange={(e) => setBulkStatus(e.target.value)}
+          >
+            {codes.status.values.map((s) => (
+              <option key={s} value={s}>
+                {codeLabel('status', s)}
+              </option>
+            ))}
+          </Select>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={selected.size === 0}
+            onClick={() => setRows((rs) => setStatusFor(rs, selected, bulkStatus))}
+          >
+            선택 범위 상태 바꾸기
+          </Button>
+          <Button variant="ghost" size="sm" disabled={selected.size === 0} onClick={() => setSelected(new Set())}>
+            선택 해제
+          </Button>
+          {branches.size ? (
+            <label className="ml-auto flex items-center gap-1 text-xs text-fg-muted">
+              <input type="checkbox" checked={hideBranches} onChange={(e) => setHideBranches(e.target.checked)} />
+              지선 접기({branches.size})
+            </label>
+          ) : null}
+          <span className={cn('text-xs text-fg-muted', branches.size ? '' : 'ml-auto')}>
+            Shift+클릭으로 범위 선택 · 손잡이를 끌어 순서 변경
+          </span>
+        </div>
+        {regress.size ? (
+          <p className="flex items-center gap-1 border-b border-border bg-warn/10 px-4 py-1.5 text-xs text-warn">
+            <AlertTriangle className="size-3.5" /> km 역행 {regress.size}곳 — 순서나 km 를 확인하세요(V-S04)
+          </p>
         ) : null}
-        <span className={cn('text-xs text-fg-muted', branches.size ? '' : 'ml-auto')}>
-          Shift+클릭으로 범위 선택 · 손잡이를 끌어 순서 변경
-        </span>
-      </div>
-      {regress.size ? (
-        <p className="flex items-center gap-1 border-b border-border bg-warn/10 px-4 py-1.5 text-xs text-warn">
-          <AlertTriangle className="size-3.5" /> km 역행 {regress.size}곳 — 순서나 km 를 확인하세요(V-S04)
-        </p>
-      ) : null}
-      {serverErrors.length ? (
-        <ul className="border-b border-border bg-danger/10 px-4 py-1.5 text-xs text-danger" role="alert">
-          {serverErrors.map((m, i) => (
-            <li key={i}>{m}</li>
-          ))}
-        </ul>
-      ) : null}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px] text-sm" data-testid="line-stations-table">
-            <thead className="text-left text-xs text-fg-muted">
-              <tr>
-                <th className="w-8 px-1 py-2" />
-                <th className="w-8 px-1 py-2">
-                  <input
-                    type="checkbox"
-                    aria-label="모두 선택"
-                    checked={rows.length > 0 && selected.size === rows.length}
-                    onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r._key)) : new Set())}
-                  />
-                </th>
-                <th className="w-8 px-1 py-2">#</th>
-                <th className="px-2 py-2">역</th>
-                <th className="w-20 px-1 py-2">지선</th>
-                <th className="w-20 px-1 py-2">km</th>
-                <th className="w-20 px-1 py-2">역번호</th>
-                <th className="w-10 px-1 py-2" title="순서 확정">
-                  확정
-                </th>
-                <th className="w-32 px-1 py-2">노선별 상태</th>
-                <th className="w-28 px-1 py-2">개통</th>
-                <th className="w-28 px-1 py-2">폐지</th>
-                <th className="w-28 px-1 py-2">노선별 이름</th>
-                <th className="w-36 px-1 py-2">운영기관</th>
-                <th className="w-24 px-1 py-2" />
-              </tr>
-            </thead>
-            <SortableContext items={visible.map((r) => r._key)} strategy={verticalListSortingStrategy}>
-              <tbody>
-                {visible.map((r) => {
-                  const i = rows.indexOf(r);
-                  return (
-                    <SortableRow
-                      key={r._key}
-                      row={r}
-                      index={i}
-                      last={i === rows.length - 1}
-                      selected={selected.has(r._key)}
-                      regress={regress.has(i)}
-                      error={rowErrors[i]}
-                      operators={operators.data?.items ?? []}
-                      junctions={junctions}
-                      onToggle={(shift) => toggle(r._key, shift)}
-                      onChange={(p) => update(r._key, p)}
-                      onMove={(d) => move(i, i + d)}
-                      onRemove={() => setRows((rs) => rs.filter((x) => x._key !== r._key))}
+        {serverErrors.length ? (
+          <ul className="border-b border-border bg-danger/10 px-4 py-1.5 text-xs text-danger" role="alert">
+            {serverErrors.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        ) : null}
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1100px] text-sm" data-testid="line-stations-table">
+              <thead className="text-left text-xs text-fg-muted">
+                <tr>
+                  <th className="w-8 px-1 py-2" />
+                  <th className="w-8 px-1 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label="모두 선택"
+                      checked={rows.length > 0 && selected.size === rows.length}
+                      onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((r) => r._key)) : new Set())}
                     />
-                  );
-                })}
-              </tbody>
-            </SortableContext>
-          </table>
+                  </th>
+                  <th className="w-8 px-1 py-2">#</th>
+                  <th className="px-2 py-2">역</th>
+                  <th className="w-20 px-1 py-2">지선</th>
+                  <th className="w-20 px-1 py-2">km</th>
+                  <th className="w-20 px-1 py-2">역번호</th>
+                  <th className="w-10 px-1 py-2" title="순서 확정">
+                    확정
+                  </th>
+                  <th className="w-32 px-1 py-2">노선별 상태</th>
+                  <th className="w-28 px-1 py-2">개통</th>
+                  <th className="w-28 px-1 py-2">폐지</th>
+                  <th className="w-28 px-1 py-2">노선별 이름</th>
+                  <th className="w-36 px-1 py-2">운영기관</th>
+                  <th className="w-24 px-1 py-2" />
+                </tr>
+              </thead>
+              <SortableContext items={visible.map((r) => r._key)} strategy={verticalListSortingStrategy}>
+                <tbody>
+                  {visible.map((r) => {
+                    const i = rows.indexOf(r);
+                    return (
+                      <SortableRow
+                        key={r._key}
+                        row={r}
+                        index={i}
+                        last={i === rows.length - 1}
+                        selected={selected.has(r._key)}
+                        regress={regress.has(i)}
+                        error={rowErrors[i]}
+                        operators={operators.data?.items ?? []}
+                        junctions={junctions}
+                        onToggle={(shift) => toggle(r._key, shift)}
+                        onChange={(p) => update(r._key, p)}
+                        onMove={(d) => move(i, i + d)}
+                        onRemove={() => setRows((rs) => rs.filter((x) => x._key !== r._key))}
+                      />
+                    );
+                  })}
+                </tbody>
+              </SortableContext>
+            </table>
+          </div>
+        </DndContext>
+        {rows.length === 0 ? (
+          <Empty>정거장이 없습니다. 아래에서 기존 역 그룹을 고르거나 새 역 그룹을 만들어 넣으세요.</Empty>
+        ) : null}
+        <div className={cn('flex flex-wrap items-center gap-2 border-t border-border px-4 py-3', readOnly && 'hidden')}>
+          <Plus className="size-4 text-fg-muted" />
+          <span className="shrink-0 text-sm text-fg-muted" data-testid="add-where">
+            역 추가({afterIndex >= 0 ? `${afterIndex + 1}번째 역 뒤에` : '끝에'})
+          </span>
+          <div className="w-80" data-testid="add-line-station">
+            <RefInput target="station" value={null} onChange={addStation} />
+          </div>
+          <NewStationForLine
+            lineId={lineId}
+            defaultStatus={
+              lineStatus === 'closed' || lineStatus === 'abandoned' ? lineStatus : (rows.at(-1)?.status ?? 'operating')
+            }
+            where={afterIndex >= 0 ? `${afterIndex + 1}번째 역 뒤` : '끝'}
+            onCreated={(sid, status) => insertRow(sid, status)}
+          />
         </div>
-      </DndContext>
-      {rows.length === 0 ? (
-        <Empty>정거장이 없습니다. 아래에서 기존 역 그룹을 고르거나 새 역 그룹을 만들어 넣으세요.</Empty>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
-        <Plus className="size-4 text-fg-muted" />
-        <span className="shrink-0 text-sm text-fg-muted" data-testid="add-where">
-          역 추가({afterIndex >= 0 ? `${afterIndex + 1}번째 역 뒤에` : '끝에'})
-        </span>
-        <div className="w-80" data-testid="add-line-station">
-          <RefInput target="station" value={null} onChange={addStation} />
-        </div>
-        <NewStationForLine
-          lineId={lineId}
-          defaultStatus={
-            lineStatus === 'closed' || lineStatus === 'abandoned' ? lineStatus : (rows.at(-1)?.status ?? 'operating')
-          }
-          where={afterIndex >= 0 ? `${afterIndex + 1}번째 역 뒤` : '끝'}
-          onCreated={(sid, status) => insertRow(sid, status)}
-        />
-      </div>
+      </fieldset>
     </Card>
   );
 }

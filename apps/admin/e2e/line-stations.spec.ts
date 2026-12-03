@@ -1,7 +1,11 @@
 import { expect, removeEntity, test, toast } from './fixtures';
 
+// 정거장 표 편집은 지도 편집 → 철도 노선 → [정거장 표](통합 편집 2단계, 2026-12-03). 저장은 지도 위 [저장] 하나
+const TABLE = (line: string) => `/map?tab=edit&target=line&mode=table&line=${line}`;
+
 test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ page }) => {
-  await page.goto('/data/line/line-fx-one?tab=stations');
+  await page.goto(TABLE('line-fx-one'));
+  await expect(page.getByTestId('edit-line-mode-table')).toHaveAttribute('aria-pressed', 'true');
   const names = page.getByTestId('ls-station-name');
   // 시험 1호선: 가·나·다(연장 정거장 라는 연장 구간 노선 line-fx-ext 에, LG-3)
   await expect(names).toHaveText(['가', '나', '다']);
@@ -29,8 +33,9 @@ test('노선 정거장 순서를 바꿔 저장하면 유지된다', async ({ pag
   await page.getByRole('button', { name: '선택 범위 상태 바꾸기' }).click();
   await expect(rows.nth(2).getByLabel('노선별 상태')).toHaveValue('under_construction');
 
-  await page.getByRole('button', { name: '정거장 순서 저장' }).click();
-  await expect(toast(page, '정거장 순서를 저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
 
   await page.reload();
   await expect(names).toHaveText(['나', '가', '다']);
@@ -62,7 +67,7 @@ test('역 상세 [노선별] 탭: 카드에서 정거장 값을 바로 고친다
 
 test('노선 정거장 순서: 새 역 그룹을 만들어 고른 행 뒤에 넣고 저장한다(폐선 노선 등)', async ({ page }) => {
   const api = process.env.E2E_API_URL;
-  await page.goto('/data/line/line-fx-two?tab=stations');
+  await page.goto(TABLE('line-fx-two'));
   const rows = page.getByTestId('ls-row');
   await expect(rows.first()).toBeVisible();
   const before = await page.getByTestId('ls-station-name').allInnerTexts();
@@ -77,8 +82,9 @@ test('노선 정거장 순서: 새 역 그룹을 만들어 고른 행 뒤에 넣
   await page.getByTestId('new-station-create').click();
   await expect(toast(page, '역 그룹 옛역 를 만들었습니다')).toBeVisible();
   await expect(page.getByTestId('ls-station-name')).toHaveText([before[0]!, '옛역', ...before.slice(1)]);
-  await page.getByRole('button', { name: '정거장 순서 저장' }).click();
-  await expect(toast(page, '정거장 순서를 저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
   const st = await (await page.request.get(`${api}/v1/admin/station/stn-e2e-old`)).json();
   expect(st.data.sources.length).toBeGreaterThan(0);
   const list = await (await page.request.get(`${api}/v1/admin/lines/line-fx-two/stations`)).json();
@@ -87,4 +93,16 @@ test('노선 정거장 순서: 새 역 그룹을 만들어 고른 행 뒤에 넣
   // 정리
   await removeEntity(page, 'line-station', mine.id);
   await removeEntity(page, 'station', 'stn-e2e-old');
+});
+
+test('노선 상세 [정거장 순서] 탭은 읽기 전용 — [지도 편집에서 고치기]로 정거장 표를 연다', async ({ page }) => {
+  await page.goto('/data/line/line-fx-two?tab=stations');
+  await expect(page.getByTestId('ls-readonly')).toBeVisible();
+  await expect(page.getByTestId('ls-row').first().getByLabel('km')).toBeDisabled();
+  await expect(page.getByRole('button', { name: '정거장 순서 저장' })).toHaveCount(0);
+  await page.getByTestId('ls-edit-in-map').click();
+  await expect(page).toHaveURL(/target=line/);
+  await expect(page).toHaveURL(/mode=table/);
+  await expect(page).toHaveURL(/line=line-fx-two/);
+  await expect(page.getByTestId('line-table-panel').getByTestId('ls-row').first().getByLabel('km')).toBeEnabled();
 });

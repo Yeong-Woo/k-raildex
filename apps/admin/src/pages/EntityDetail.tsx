@@ -392,7 +392,7 @@ function Detail({ type, id, tab }: { type: EntityType; id: string; tab: string }
           <>
             {type === 'line' ? (
               <TabsContent value="stations" className="pt-4">
-                <LineStationsEditor lineId={id} />
+                <LineStationsEditor lineId={id} readOnly />
               </TabsContent>
             ) : null}
             {type === 'station' ? (

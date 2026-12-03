@@ -425,7 +425,7 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   await removeEntity(page, 'facility', 'fac-e2e-depot');
 });
 
-test('정거장 순서: 탭을 열면 바로 편집 표(보기 없음), 역 그룹 [앞뒤 정거장] 탭(노선별)', async ({ page }) => {
+test('정거장 순서: 탭을 열면 바로 표(읽기 전용), 역 그룹 [앞뒤 정거장] 탭(노선별)', async ({ page }) => {
   await page.goto('/data/line/line-fx-one?tab=stations');
   await expect(page.getByTestId('ls-row').first()).toBeVisible();
   await expect(page.getByTestId('stops-mode-view')).toHaveCount(0);

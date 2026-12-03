@@ -18,7 +18,8 @@ type RouteTab = 'edit' | 'future' | 'satellite';
 /** 라우트 검증(router.tsx MapSearch.tab)에 없는 도구 탭 — `?tool=` 으로 둔다(검증되지 않은 검색 키는 그대로 남는다) */
 type ToolTab = 'geometry' | 'osm' | 'line';
 const TOOL_TABS: readonly ToolTab[] = ['geometry', 'osm', 'line'];
-type LineMode = 'stops' | 'shape' | 'osm';
+type LineMode = 'stops' | 'table' | 'shape' | 'osm';
+const isLineMode = (v: unknown): v is Exclude<LineMode, 'stops'> => v === 'table' || v === 'shape' || v === 'osm';
 /** 지도 편집의 대상(`?target=`, 없으면 역 그룹). 노선은 하위 탭(`?mode=` 정거장·선형·OSM 대응) — 모두 한 지도 위에서 */
 const TARGETS: readonly [PickKind, string][] = [
   ['station', '역 그룹'],
@@ -27,6 +28,7 @@ const TARGETS: readonly [PickKind, string][] = [
 ];
 const LINE_MODES: readonly [LineMode, string][] = [
   ['stops', '정거장'],
+  ['table', '정거장 표'],
   ['shape', '선형'],
   ['osm', 'OSM 대응'],
 ];
@@ -70,7 +72,7 @@ export function MapPage() {
         ? 'facility'
         : 'station';
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
-  const lineMode: LineMode = raw.mode === 'shape' || raw.mode === 'osm' ? raw.mode : 'stops';
+  const lineMode: LineMode = isLineMode(raw.mode) ? raw.mode : 'stops';
   // 옛 주소: 노선 지도 편집(?tool=line) → 지도 편집 노선 대상, 계획 없이 노선만 연 미래 노선 편집 → 노선 [선형]
   const legacyLineTool = tab === 'line';
   const legacyGeometryLine = tab === 'geometry' && !str(raw.plan) && !!str(raw.line);
@@ -101,7 +103,7 @@ export function MapPage() {
           {
             tab: 'edit',
             target: 'line',
-            mode: legacyGeometryLine ? 'shape' : raw.mode === 'shape' || raw.mode === 'osm' ? raw.mode : undefined,
+            mode: legacyGeometryLine ? 'shape' : isLineMode(raw.mode) ? raw.mode : undefined,
             line: str(raw.line) ?? undefined,
           } as never
         }
