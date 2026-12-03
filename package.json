@@ -25,7 +25,8 @@
     "db:reset": "pnpm -F @k-raildex/db run db:reset",
     "stack:up": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) $( grep -qE '^CF_ACCESS_AUD=.+' .env 2>/dev/null && echo --profile admin-ext ) up -d --build --wait",
     "stack:down": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) --profile admin-ext down",
-    "stack:logs": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) $( grep -qE '^CF_ACCESS_AUD=.+' .env 2>/dev/null && echo --profile admin-ext ) logs -f --tail=100"
+    "stack:logs": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) $( grep -qE '^CF_ACCESS_AUD=.+' .env 2>/dev/null && echo --profile admin-ext ) logs -f --tail=100",
+    "knip": "knip"
   },
   "simple-git-hooks": {
     "pre-commit": "pnpm exec lint-staged && sh scripts/gitleaks-staged.sh"
@@ -44,6 +45,7 @@
     "@types/node": "24.9.2",
     "eslint": "10.15.0",
     "globals": "17.14.0",
+    "knip": "6.50.0",
     "lint-staged": "^17.6.1",
     "prettier": "3.10.1",
     "simple-git-hooks": "^2.14.0",

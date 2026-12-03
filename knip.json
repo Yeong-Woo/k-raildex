@@ -1,0 +1,34 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.{js,mjs,sh}"],
+      "project": []
+    },
+    "apps/api": {
+      "entry": ["test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "apps/worker": {
+      "entry": ["test/**/*.ts"],
+      "project": ["src/**/*.ts", "test/**/*.ts"]
+    },
+    "apps/admin": {
+      "entry": ["e2e/**/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"]
+    },
+    "apps/web": {
+      "project": ["src/**/*.{ts,tsx}"]
+    },
+    "packages/contracts": {
+      "project": ["src/**/*.ts"],
+      "includeEntryExports": false
+    },
+    "packages/*": {
+      "entry": ["src/cli*.ts", "src/testing.ts", "test/**/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "test/**/*.ts"]
+    }
+  },
+  "ignoreDependencies": ["tailwindcss"]
+}

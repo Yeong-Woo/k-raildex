@@ -75,6 +75,7 @@ pnpm check              # 전체 타입 검사
 pnpm lint               # ESLint
 pnpm test               # Vitest(단위 + 통합)
 pnpm format             # Prettier
+pnpm knip               # 안 쓰는 내보내기·의존성 점검(2026-12-03 — 완료 기준에는 넣지 않는다, 가끔 돌려 본다)
 ```
 
 ## 8. 저장소 구조

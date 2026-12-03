@@ -43,11 +43,6 @@ export type MapEmbed = Pick<MapPanelProps, 'map' | 'overlay' | 'keepView'>;
 
 /** 노선 대상의 하위 탭: 정거장 · 선형 · OSM 대응 */
 export type LineMapMode = 'stops' | 'shape' | 'osm';
-export const LINE_MAP_MODES: readonly [LineMapMode, string][] = [
-  ['stops', '정거장'],
-  ['shape', '선형'],
-  ['osm', 'OSM 대응'],
-];
 
 const LINE_LAYERS = currentLineLayers('current-lines');
 const PLAN_LINE_LAYERS = planOnlyLineLayers('plan-lines');
