@@ -24,7 +24,8 @@ const allowedDevOrigins = [
  */
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  // Cloudflare 가 넣는 웹 분석 스크립트(대시보드에서 켜져 있다 — 2026-12-03 브라우저 점검에서 확인)
+  // Cloudflare Web Analytics 스크립트(Cloudflare 가 자동 삽입) — 쿠키·지문 없는 집계형이라 "추적 없음" 원칙의 예외로 둔다
+  // (2026-12-03 사용자 결정, docs/01-overview.md C-7). 측정값은 connect-src 의 https: 로 나간다
   "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
