@@ -23,7 +23,18 @@ export const ImporterOptionsSchema = z
     endpoint: z.url().optional(),
     /** train-timetable: 자료 형식·파일·출처(존재 확인)·범위·판 시작일·운영기관·보고서 경로. 기본 dry-run, apply 로만 반영 */
     format: z
-      .enum(['ktx', 'intercity', 'ops', 'seoul', 'incheon', 'daegu', 'busan', 'korail_diagram', 'korail_tour'])
+      .enum([
+        'ktx',
+        'intercity',
+        'ops',
+        'seoul',
+        'incheon',
+        'daegu',
+        'busan',
+        'korail_diagram',
+        'korail_tour',
+        'kric_station',
+      ])
       .optional(),
     file: z.string().min(1).optional(),
     sourceId: z.string().min(1).optional(),
@@ -87,7 +98,7 @@ export async function runImporter(
     case TRAIN_TASK:
       if (!o.format || !o.file || !o.sourceId)
         throw new Error(
-          'train-timetable: --format ktx|intercity|ops|seoul|incheon|daegu|busan|korail_diagram|korail_tour --file <경로> --source <src-id> 가 필요하다',
+          'train-timetable: --format ktx|intercity|ops|seoul|incheon|daegu|busan|korail_diagram|korail_tour|kric_station --file <경로> --source <src-id> 가 필요하다',
         );
       if (o.apply && o.dryRun) throw new Error('train-timetable: --apply 와 --dry-run 은 함께 쓸 수 없다');
       return runTrainTimetable(db, {

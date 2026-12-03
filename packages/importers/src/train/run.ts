@@ -12,6 +12,7 @@
  */
 import { parseKorailDiagramFiles } from './parse-korail-diagram';
 import { parseKorailTourFile } from './parse-korail-tour';
+import { parseKricStationFile } from './parse-kric';
 import { parseOperatorFiles, type OperatorFormat } from './parse-operator';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -55,12 +56,20 @@ export function datasetKeyOf(format: TrainFormat, scope: string): string {
   // 코레일 운행정보만 코레일 노선 묶음 코드, 그 밖(표준데이터·기관 파일)은 노선코드 대응표
   if (scope === 'korail_metro_diagram') return 'korail_metro_diagram';
   if (scope === 'korail_tourist') return 'korail_tourist_timetable';
+  if (scope === 'kric_station') return 'kric_station_timetable';
   return scope === 'korail_metro' ? 'korail_metro_ops' : 'kric_std_ops';
 }
 
 /** 운영기관 파일·API 원문 형식(parse-operator) — 수집기 안에서는 ops 형식으로 다룬다 */
-type FileFormat = OperatorFormat | 'korail_diagram' | 'korail_tour';
+type FileFormat = OperatorFormat | 'korail_diagram' | 'korail_tour' | 'kric_station';
 const OPERATOR_FORMATS: Record<FileFormat, FormatDefaults & { title: string }> = {
+  // 레일포털 역사별 운행시각표(2026-12-04): 판은 운행 노선 대응표의 운영기관별로 나뉜다(표준데이터와 같이) — 판 운영기관 기본값은 쓰이지 않는다
+  kric_station: {
+    scope: 'kric_station',
+    operator: KORAIL,
+    basis: 'data_as_of',
+    title: '레일포털 역사별 운행시각표',
+  },
   korail_tour: {
     scope: 'korail_tourist',
     operator: KORAIL,
@@ -186,15 +195,17 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         ? await parseKorailDiagramFiles(opts.file)
         : opts.format === 'korail_tour'
           ? await parseKorailTourFile(opts.file)
-          : isOperatorFormat(opts.format)
-            ? parseOperatorFiles(opts.format, opts.file)
-            : await parseTrainFile(fmt, opts.file, scope));
+          : opts.format === 'kric_station'
+            ? parseKricStationFile(opts.file)
+            : isOperatorFormat(opts.format)
+              ? parseOperatorFiles(opts.format, opts.file)
+              : await parseTrainFile(fmt, opts.file, scope));
     log(`조각 ${parsed.pieces.length}`);
     const bo: BuildOptions = {
       format: fmt,
       datasetKey,
       operatorId,
-      splitByOperator: fmt === 'ops' && scope === 'kric_std_ops',
+      splitByOperator: fmt === 'ops' && (scope === 'kric_std_ops' || scope === 'kric_station'),
       defaultClassName: 'KTX',
     };
     const built = buildTrips(parsed, net, bo);
@@ -215,7 +226,9 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         valid_basis: opts.validBasis ?? d.basis,
         data_as_of: dataAsOf,
         title: opFmt
-          ? `${opFmt.title} (기준일 ${dataAsOf ?? validFrom})`
+          ? scope === 'kric_station'
+            ? `${opFmt.title} — ${net.operators.get(b.operator_id) ?? b.operator_id} (기준일 ${dataAsOf ?? validFrom})`
+            : `${opFmt.title} (기준일 ${dataAsOf ?? validFrom})`
           : titleOf(fmt, scope, validFrom, dataAsOf, net.operators.get(b.operator_id) ?? b.operator_id),
         source_id: opts.sourceId,
         note: null,
@@ -357,7 +370,10 @@ export async function runTrainTimetable(db: Queryable, opts: TrainRunOptions): P
         editions: reports.map((r) => r.summary),
         write: writes,
         reports: files,
-        skipped_editions: skipped.map(({ ed }) => ({ id: ed.id, reason: completeness.get(ed.id)!.skip })),
+        skipped_editions: skipped.map(({ ed }) => ({
+          id: ed.id,
+          reason: completeness.get(ed.id)?.skip ?? '고르지 않은 운영기관(--operators)',
+        })),
         aliases: aliases
           ? {
               changeset_id: aliases.changeset_id,

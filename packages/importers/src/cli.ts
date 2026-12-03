@@ -1,6 +1,6 @@
 /**
  * 수집기 CLI. DATABASE_URL 환경 변수.
- *   pnpm -F @k-raildex/importers importer train-timetable --format ktx|intercity|ops|seoul|incheon|daegu|busan|korail_diagram|korail_tour --file <경로|디렉터리> --source <src-id>
+ *   pnpm -F @k-raildex/importers importer train-timetable --format ktx|intercity|ops|seoul|incheon|daegu|busan|korail_diagram|korail_tour|kric_station --file <경로|디렉터리> --source <src-id>
  *       [--scope korail_ktx|…|kric_std_ops] [--valid-from YYYY-MM-DD] [--valid-basis revision|data_as_of] [--operator op-…]
  *       [--report <.md 파일|디렉터리>] [--apply]   — 기본은 미리 보기(트랜잭션 안에서 넣고 보고서 뒤 되돌림)
  *       [--propose-aliases]  — 못 푼·접두 일치 원문 역명의 정거장 원문 이름 별칭 제안을 draft 로 제출(반영 아님, ST-39)

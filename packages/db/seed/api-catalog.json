@@ -1535,6 +1535,7 @@
       "key_env": "KRIC_KEY",
       "response_format": "json",
       "rows_path": "body",
+      "source_id": "src-kric-api-station-timetable",
       "note": "2026-12-02 호출 결과: resultCode 41(승인 대기 중) — 승인되면 응답 항목을 확인한다. 변수는 레일포털 샘플 URL 대로"
     },
     "presets": [
