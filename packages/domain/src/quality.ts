@@ -53,6 +53,19 @@ const checkedAtUnion = CURATED_TABLES.map(
 export const QUALITY_RULES: readonly QualityRule[] = [
   // V-S01(출처가 위키뿐)은 2026-11-29 사용자 지시로 없앰 — id 는 재사용하지 않는다(C-7)
   {
+    // 2026-12-03: 위키·OSM 은 출처가 아니다 → 출처 0개 허용(V-H01 폐지). 공식 출처가 없는 개체를 여기 모은다.
+    // 수기 정리(type manual)뿐인 것도 공식 출처가 없는 것으로 본다. 정거장은 큐레이션 대상이 아니라(노선 출처) 빠진다.
+    id: 'X-no-official-source',
+    title: '공식 출처 미확인(출처가 없거나 수기 정리뿐 — 공공데이터·고시에서 근거를 찾아 붙인다)',
+    sql: `SELECT e.type AS entity_type, e.id AS entity_id,
+                 CASE WHEN EXISTS (SELECT 1 FROM record_source r WHERE r.entity_id = e.id) THEN '수기 정리뿐' ELSE '출처 없음' END AS detail,
+                 e.type || e.id AS sort_key
+            FROM entity e JOIN entity_table et ON et.entity_type = e.type AND et.curated
+           WHERE e.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM record_source r JOIN source s ON s.id = r.source_id
+                              WHERE r.entity_id = e.id AND s.type NOT IN ('manual', 'wiki', 'map_data'))`,
+  },
+  {
     id: 'V-S02',
     title: '운영 중 여객역인데 좌표 없음 / 시·도 미상',
     sql: `SELECT 'station' AS entity_type, s.id AS entity_id,

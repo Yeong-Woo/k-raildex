@@ -1229,31 +1229,32 @@ FK 전부, CHECK(코드값·좌표 범위·퍼지 날짜·범위·자기 참조 
 
 ### 8-2. Hard (위반 = 적용 거부)
 
-| ID    | 규칙                                                                                                                   |
-| ----- | ---------------------------------------------------------------------------------------------------------------------- |
-| V-H01 | 큐레이션 개체는 `record_source`(field NULL) ≥ 1 (정거장은 노선 출처로 충족)                                            |
-| V-H02 | `merge_into_id` 대상은 자신이 `merge_into_id` 를 갖지 않음, 대상 역은 미개통 정거장만 가진 역이 아님(운영 중 역이어야) |
-| V-H03 | 환승센터 반영 내역의 상위 계획은 kind transfer_center                                                                  |
-| V-H04 | scope `line` 계획은 `plan_ref` ≥ 1 (station·facility 는 0 허용)                                                        |
-| V-H05 | 정차 패턴 역 ≥ 2, 정차역(정거장)의 노선은 그 운행 노선의 철도 노선이어야 함(예외 플래그 허용)                          |
-| V-H06 | `line.start/end_station_id` 는 그 노선의 정거장에 있어야 함                                                            |
-| V-H07 | `plan_geometry.via_station_ids` 역 존재·좌표 보유                                                                      |
-| V-H08 | (0072 에서 정거장 V-H23 으로 — 역 그룹 좌표 칸이 없어짐)                                                               |
-| V-H09 | `successor_id` 순환 금지                                                                                               |
-| V-H10 | 퍼지 날짜 `closed ≥ opened`                                                                                            |
-| V-H11 | operating 이면 `closed` 없음                                                                                           |
-| V-H12 | 삭제(소프트) 시 활성 행이 참조하면 거부하고 참조 목록 반환                                                             |
-| V-H13 | 정거장이 있는 역은 `own_status/own_opened/own_closed` 가 NULL                                                          |
-| V-H14 | `merge_into_id` 가 있는 역은 정거장이 모두 미개통(under_construction·planned)                                          |
-| V-H15 | 공개 첨부(`is_public`)의 문서는 `publishable`                                                                          |
-| V-H16 | `plan_milestone` basis official·press 는 출처 필수                                                                     |
-| V-H18 | `managed_by_id` 가 가리키는 역은 `korail_class = management`, 관리역 자신은 `managed_by_id` 없음(0031)                 |
-| V-H19 | `line_station.branch_from_id`(갈라지는 정거장)는 같은 노선의 다른 지선(또는 본선) 정거장(0042)                         |
-| V-H20 | `plan_line` 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장, 개량·선로 공용 구간은 시작·끝을 함께(0052)              |
-| V-H21 | 착공 전 노선(`status` 비움)은 신설·연장 계획 연결이 하나 이상(LG-2, 상태를 계획에서 계산)                              |
-| V-H22 | 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모)(LG-1)                                                    |
-| V-H23 | 정거장 좌표 빌리기(`coord_same_as_id`)는 같은 역 그룹의 다른 정거장, 그 정거장은 자기 좌표가 있고 빌리지 않음(0072)    |
-| V-H24 | 역 그룹 대표 정거장(`rep_line_station_id`)은 그 역 그룹의 정거장(0072)                                                 |
+| ID    | 규칙                                                                                                                                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| V-H01 | ~~큐레이션 개체는 `record_source`(field NULL) ≥ 1~~ — **폐지(0092, 2026-12-03)**: 출처 0개 허용. 공식 출처가 없는 개체는 품질 규칙 `X-no-official-source` 와 공개 사이트 "공식 출처 미확인" |
+| V-H25 | 위키·지도 데이터(OSM) 종류의 출처는 레코드 출처·이름의 출처로 붙일 수 없다(참고 자료 — 위키는 외부 코드 문서 링크, OSM 은 OSM 대응)                                                         |
+| V-H02 | `merge_into_id` 대상은 자신이 `merge_into_id` 를 갖지 않음, 대상 역은 미개통 정거장만 가진 역이 아님(운영 중 역이어야)                                                                      |
+| V-H03 | 환승센터 반영 내역의 상위 계획은 kind transfer_center                                                                                                                                       |
+| V-H04 | scope `line` 계획은 `plan_ref` ≥ 1 (station·facility 는 0 허용)                                                                                                                             |
+| V-H05 | 정차 패턴 역 ≥ 2, 정차역(정거장)의 노선은 그 운행 노선의 철도 노선이어야 함(예외 플래그 허용)                                                                                               |
+| V-H06 | `line.start/end_station_id` 는 그 노선의 정거장에 있어야 함                                                                                                                                 |
+| V-H07 | `plan_geometry.via_station_ids` 역 존재·좌표 보유                                                                                                                                           |
+| V-H08 | (0072 에서 정거장 V-H23 으로 — 역 그룹 좌표 칸이 없어짐)                                                                                                                                    |
+| V-H09 | `successor_id` 순환 금지                                                                                                                                                                    |
+| V-H10 | 퍼지 날짜 `closed ≥ opened`                                                                                                                                                                 |
+| V-H11 | operating 이면 `closed` 없음                                                                                                                                                                |
+| V-H12 | 삭제(소프트) 시 활성 행이 참조하면 거부하고 참조 목록 반환                                                                                                                                  |
+| V-H13 | 정거장이 있는 역은 `own_status/own_opened/own_closed` 가 NULL                                                                                                                               |
+| V-H14 | `merge_into_id` 가 있는 역은 정거장이 모두 미개통(under_construction·planned)                                                                                                               |
+| V-H15 | 공개 첨부(`is_public`)의 문서는 `publishable`                                                                                                                                               |
+| V-H16 | `plan_milestone` basis official·press 는 출처 필수                                                                                                                                          |
+| V-H18 | `managed_by_id` 가 가리키는 역은 `korail_class = management`, 관리역 자신은 `managed_by_id` 없음(0031)                                                                                      |
+| V-H19 | `line_station.branch_from_id`(갈라지는 정거장)는 같은 노선의 다른 지선(또는 본선) 정거장(0042)                                                                                              |
+| V-H20 | `plan_line` 구간(시작·끝 정거장)은 그 노선의 서로 다른 정거장, 개량·선로 공용 구간은 시작·끝을 함께(0052)                                                                                   |
+| V-H21 | 착공 전 노선(`status` 비움)은 신설·연장 계획 연결이 하나 이상(LG-2, 상태를 계획에서 계산)                                                                                                   |
+| V-H22 | 대표가 아닌 안이 있는 계획은 대표 연결에 근거(출처 또는 메모)(LG-1)                                                                                                                         |
+| V-H23 | 정거장 좌표 빌리기(`coord_same_as_id`)는 같은 역 그룹의 다른 정거장, 그 정거장은 자기 좌표가 있고 빌리지 않음(0072)                                                                         |
+| V-H24 | 역 그룹 대표 정거장(`rep_line_station_id`)은 그 역 그룹의 정거장(0072)                                                                                                                      |
 
 ### 8-3. Soft (경고, 품질 대시보드)
 

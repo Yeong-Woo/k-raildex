@@ -3,7 +3,8 @@
 QA 가 짚은 것: 9호선 급행에 마곡나루·석촌·올림픽공원이 없음, 1호선 급행 4종의 정차역이 옛 것(특급은 폐지), 경의·중앙선 급행의
 정차·통과가 뒤바뀜, 수인·분당선 오이도~인천 급행 없음. KTX·일반열차(R-6·R-9)와 같은 방식으로 맞춘다.
 - 대상: 현재 판(v_trip_current)에 급행(run_type express) 열차가 있는 광역전철·도시철도 운행 노선(인자로 좁힐 수 있다).
-- 급행 열차를 기점·종점 쌍(방향 무시)으로 묶고, 쌍마다 정차역의 합집합을 달리는 순서대로 늘어놓는다. 이름 "기점–종점 급행".
+- 급행 열차를 기점·종점 쌍(방향 무시)으로 묶고, 쌍 안에서 **정차역 구성이 같은 열차끼리** 패턴 하나(2026-12-03 결정 — 합집합을 쓰지 않는다).
+  이름 "기점–종점 급행", 구성이 여럿이면 정차 수를 붙인다("문산–용문 급행(38곳)").
   방향은 하행 열차의 순서(하행이 없으면 상행을 뒤집음).
 - 그 운행 노선의 급행·특급(type express·limited) 패턴만 갈아 끼운다. 완행(local) 패턴은 그대로 둔다.
 - 정차역 순서를 한 줄로 늘어놓을 수 없는 쌍이 있으면 그 운행 노선은 건드리지 않고 보고한다.
@@ -85,23 +86,36 @@ for svc in TARGETS:
         else:
             ref = (down or up)[0]
             seqs = down + up + [s if stn(s)[0] == stn(ref)[0] else s[::-1] for s in other]
-        order = merge([stn(s) for s in seqs])
+        # 2026-12-03 결정: 쌍 안에서 정차역 구성이 같은 열차끼리 패턴을 나눈다(합집합은 어느 열차와도 다른 모양이 됐다)
+        variants = collections.defaultdict(list)
+        for s in seqs:
+            variants[frozenset(stn(s))].append(s)
         a, b = LS[seqs[0][0]][1], LS[seqs[0][-1]][1]
-        if order is None:
-            bad.append(f'{svc} {a}–{b} 급행 {len(g)}편 (한 줄로 늘어놓을 수 없음)')
-            continue
-        use = collections.Counter(x for s in seqs for x in s)   # 역 그룹의 대표 정거장 = 이 열차들이 가장 많이 서는 것
-        rep = {}
-        for x, n in use.items():
-            if LS[x][0] not in rep or n > use[rep[LS[x][0]]]:
-                rep[LS[x][0]] = x
-        stops = [rep[x] for x in order]
-        sizes = sorted({len(stn(s)) for s in seqs})
-        pats.append({'code': f'{order[0][4:]}--{order[-1][4:]}-express', 'name_ko': f'{LS[stops[0]][1]}–{LS[stops[-1]][1]} 급행',
-                     'name_en': None, 'type': 'express',
-                     'note': f'2026-12-03 열차 시간표에서 계산(이 구간 급행 열차 {len(g)}편의 정차역 합집합'
-                             + (f', 열차마다 {sizes[0]}~{sizes[-1]}곳' if len(sizes) > 1 else '') + ')',
-                     'stops': stops, '_n': len(g)})
+        made = []
+        for _vk, vs in sorted(variants.items(), key=lambda kv: (-len(kv[1]), -len(kv[0]))):
+            order = merge([stn(s) for s in vs])
+            if order is None:
+                bad.append(f'{svc} {a}–{b} 급행 {len(vs)}편 (한 줄로 늘어놓을 수 없음)')
+                continue
+            use = collections.Counter(x for s in vs for x in s)   # 역 그룹의 대표 정거장 = 이 열차들이 가장 많이 서는 것
+            rep = {}
+            for x, n in use.items():
+                if LS[x][0] not in rep or n > use[rep[LS[x][0]]]:
+                    rep[LS[x][0]] = x
+            made.append(([rep[x] for x in order], len(vs)))
+        sizes = collections.Counter(len(st) for st, _ in made)
+        seen_size = collections.Counter()
+        for stops, n in made:
+            code = f'{LS[stops[0]][0][4:]}--{LS[stops[-1]][0][4:]}-express'
+            name = f'{LS[stops[0]][1]}–{LS[stops[-1]][1]} 급행'
+            if len(made) > 1:   # 구성이 여럿이면 정차 수로 구분(같은 수가 또 있으면 차례 번호)
+                seen_size[len(stops)] += 1
+                k = f'-{seen_size[len(stops)]}' if sizes[len(stops)] > 1 else ''
+                code += f'-{len(stops)}{k}'
+                name += f'({len(stops)}곳{"·" + str(seen_size[len(stops)]) if k else ""})'
+            pats.append({'code': code, 'name_ko': name, 'name_en': None, 'type': 'express',
+                         'note': f'2026-12-03 열차 시간표에서 계산(이 구간에서 정차역이 같은 급행 열차 {n}편)',
+                         'stops': stops, '_n': n})
     if bad:
         skipped += bad
         print(f'{svc}: 건드리지 않음(만들지 못한 묶음 {len(bad)})')
@@ -131,6 +145,6 @@ for svc in TARGETS:
 for x in skipped:
     print('만들지 않음:', x)
 submit('광역전철·도시철도 급행 정차 패턴을 열차 시간표에서 다시 만듦',
-       '2026-12-03 품질 검증 D-4·W-5(사용자 결정 11): 현재 판의 급행 열차를 기점·종점 쌍으로 묶어 정차역의 합집합을 달리는 순서로. '
+       '2026-12-03 품질 검증 D-4·W-5(사용자 결정): 현재 판의 급행 열차를 기점·종점 쌍 + 정차역 구성별로. '
        '완행 패턴은 그대로. 근거 = 현재 판(코레일 광역전철 2026-08-22~09-01 개정, 서울교통공사 2026-09-14)의 열차 운행.',
        ops, '--apply' in sys.argv)

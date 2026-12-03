@@ -185,9 +185,9 @@ describe('여러 건 입력: 파싱·제출', () => {
     });
     expect(r.rows[1]!.errors.map((e) => e.field)).toContain('id');
     expect(r.rows[2]!.errors[0]!.message).toMatch(/이미 쓰인 id/);
-    // 출처 없으면 필수 오류
+    // 출처는 비워도 된다(2026-12-03 — 공식 출처 미확인으로 남는다)
     const r2 = await parseBulk(db, 'station', 'id\tname_ko\tchecked_at\nstn-bulk-y\t와이\t2026-11-21');
-    expect(r2.rows[0]!.errors).toEqual([{ field: 'source_id', message: '필수 값이 없음' }]);
+    expect(r2.rows[0]!.errors).toEqual([]);
   });
 
   it('기대 일정 모드: 계획마다 update op 하나, 기존 목록 뒤에 붙인다', async () => {

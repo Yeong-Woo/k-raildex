@@ -257,11 +257,13 @@ beforeAll(async () => {
 afterAll(async () => close());
 
 describe('트리거', () => {
-  it('큐레이션 개체는 출처 없이 커밋할 수 없다(V-H01)', async () => {
+  it('큐레이션 개체는 출처 없이도 커밋된다(V-H01 폐지 — 0092, 품질 점검으로)', async () => {
     await db.query('BEGIN');
     await db.query(`INSERT INTO entity (id, type) VALUES ('stn-nosrc', 'station')`);
     await db.query(`INSERT INTO station (id, name_ko, checked_at) VALUES ('stn-nosrc', '출처없음', '${D}')`);
-    await expect(db.query('COMMIT')).rejects.toThrow(/V-H01/);
+    await db.query('COMMIT');
+    await db.query(`DELETE FROM station WHERE id = 'stn-nosrc'`);
+    await db.query(`DELETE FROM entity WHERE id = 'stn-nosrc'`);
   });
 
   it('개체 유형이 다르면 거부', async () => {

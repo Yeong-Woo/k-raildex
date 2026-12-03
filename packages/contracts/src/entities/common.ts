@@ -175,10 +175,14 @@ export const nameRefFields = {
   external_refs: z.array(externalRefSchema).default([]),
 };
 
-/** 큐레이션 개체 하위 목록: 출처 ≥ 1 (FR-DM-005) + 별칭·외부 코드 */
+/**
+ * 큐레이션 개체 하위 목록: 출처 + 별칭·외부 코드.
+ * 출처는 비어도 된다(2026-12-03 — 위키·OSM 은 출처가 아니라 참고 자료. 공식 출처를 아직 확인하지 못한 개체는 출처 0개,
+ * 공개 사이트에 "공식 출처 미확인"으로 보인다). 예전의 "출처 ≥ 1"(FR-DM-005·V-H01)은 폐지.
+ */
 export const curatedFields = {
   ...recFields,
-  sources: z.array(sourceLinkSchema).min(1, { message: '출처가 하나 이상 필요함(FR-DM-005)' }),
+  sources: z.array(sourceLinkSchema).default([]),
   ...nameRefFields,
 };
 

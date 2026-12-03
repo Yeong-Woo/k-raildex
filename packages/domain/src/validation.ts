@@ -1,7 +1,7 @@
 /**
  * 도메인 검증 — Hard 규칙(docs/03-data-model.md 8-2절) 중 DB 제약·트리거로 표현하지 않은 것.
  * 적용기가 쓰기 직후(같은 트랜잭션) 영향받은 개체 id 범위로 실행한다. 위반이 있으면 적용기는 롤백한다.
- * (V-H01 출처·V-H03·V-H07·V-H15·V-H16 은 DB 트리거·CHECK 가 강제한다)
+ * (V-H03·V-H07·V-H15·V-H16 은 DB 트리거·CHECK 가 강제한다. V-H01 "출처 ≥ 1"은 2026-12-03 폐지 — 0092)
  */
 import type { Queryable } from './db';
 import type { Violation } from './errors';
@@ -14,6 +14,16 @@ interface HardRule {
 }
 
 export const HARD_RULES: HardRule[] = [
+  {
+    // 2026-12-03 사용자 결정: 위키·OSM 은 출처가 아니라 참고 자료 — 레코드 출처·이름의 출처로 붙이지 않는다
+    // (위키는 외부 코드 kowiki·librewiki·namuwiki 문서 링크, OSM 은 개체의 OSM 대응)
+    id: 'V-H25',
+    message: '위키·지도 데이터(OSM)는 출처로 붙일 수 없음(참고 자료 — 문서 링크·OSM 대응으로)',
+    sql: `SELECT x.entity_id, x.source_id AS detail
+            FROM (SELECT entity_id, source_id FROM record_source WHERE entity_id = ANY($1)
+                  UNION SELECT entity_id, source_id FROM entity_name WHERE entity_id = ANY($1) AND source_id IS NOT NULL) x
+            JOIN source s ON s.id = x.source_id AND s.type IN ('wiki', 'map_data')`,
+  },
   {
     id: 'V-H02',
     message: '병합 대상 역(merge_into_id)이 다시 다른 역으로 병합 예정(연쇄 금지)',

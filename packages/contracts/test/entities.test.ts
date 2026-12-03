@@ -61,13 +61,16 @@ describe('registry', () => {
 });
 
 describe('common', () => {
-  it('requires at least one source (FR-DM-005)', () => {
+  it('sources may be empty (V-H01 abolished 2026-12-03 — wiki/OSM are references, not sources)', () => {
+    expect(
+      failPaths(StationCreateSchema, { id: 'stn-seoul', name_ko: '서울', checked_at: '2026-11-01', sources: [] }),
+    ).toEqual([]);
+    expect(failPaths(StationCreateSchema, { id: 'stn-seoul', name_ko: '서울', checked_at: '2026-11-01' })).toEqual([]);
     expectFail(
       StationCreateSchema,
-      { id: 'stn-seoul', name_ko: '서울', checked_at: '2026-11-01', sources: [] },
-      'sources',
+      { id: 'stn-seoul', name_ko: '서울', checked_at: '2026-11-01', sources: [{}] },
+      'sources.0.source_id',
     );
-    expectFail(StationCreateSchema, { id: 'stn-seoul', name_ko: '서울', checked_at: '2026-11-01' }, 'sources');
   });
 
   it('source itself needs no sources', () => {
@@ -174,7 +177,7 @@ describe('station', () => {
     expect(StationUpdateSchema.parse({ name_en: 'Seoul Station' })).toEqual({ name_en: 'Seoul Station' });
     expect(StationUpdateSchema.parse({})).toEqual({});
     expectFail(StationUpdateSchema, { id: 'stn-seoul' }, '');
-    expectFail(StationUpdateSchema, { sources: [] }, 'sources');
+    expect(StationUpdateSchema.parse({ sources: [] })).toEqual({ sources: [] });
   });
 
   it('read requires meta', () => {

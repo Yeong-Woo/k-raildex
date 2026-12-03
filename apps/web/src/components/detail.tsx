@@ -201,11 +201,17 @@ export function SourcesSection({
   path: string;
   extraNotes?: string[];
 }) {
+  // 공식 출처 = 수기 정리가 아닌 출처. 위키·OSM 은 출처가 아니라 참고 자료라 여기 오지 않는다(2026-12-03)
+  const official = groups.some((g) => g.type !== 'manual');
   return (
     <Section id="sources" title="출처" sub={`${groups.length}건`} more={<ReportLink title={title} path={path} />}>
-      {groups.length === 0 ? (
-        <p className="note">연결된 출처가 없습니다(미확인).</p>
-      ) : (
+      {!official ? (
+        <p className="note" data-testid="no-official-source">
+          <b>공식 출처 미확인</b> — 이 항목의 값은 고시·운영기관 자료 같은 공식 출처로 아직 확인하지 못했습니다. 틀린
+          곳이 있으면 알려 주세요.
+        </p>
+      ) : null}
+      {groups.length === 0 ? null : (
         <ol className="sources surface">
           {groups.map((g) => (
             <li key={g.source_id} id={`src-${g.n}`}>

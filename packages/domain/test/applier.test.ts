@@ -186,34 +186,34 @@ describe('수정', () => {
     expect((await readEntity(db, 'station', 'stn-fx-b'))?.name_en).toBe('Na');
   });
 
-  it('dryRun(미리 보기)도 커밋 때의 지연 제약(V-H01 레코드 출처)을 검사한다', async () => {
-    // 2026-12-01: 필드 출처만 있는 새 노선이 미리 보기는 통과하고 승인 때 V-H01 로 실패했다
-    await expectDomainError(
+  it('레코드 출처가 없어도 만들 수 있다(V-H01 폐지 — 0092), 위키·OSM 은 출처로 붙일 수 없다(V-H25)', async () => {
+    // 2026-12-03: 위키·OSM 은 참고 자료 — 공식 출처를 확인하지 못한 개체는 출처 없이 둔다(품질 규칙 X-no-official-source)
+    const make = (id: string, sources: { source_id: string; field?: string }[]) =>
       applyChangeset(
         db,
         {
-          title: 'dry-vh01',
+          title: 'no-source',
           origin: 'admin_edit',
           author_id: author,
           ops: [
             {
               op: 'create',
               entity_type: 'facility',
-              data: {
-                id: 'fac-fx-fieldsrc',
-                name_ko: '필드출처만',
-                checked_at: '2026-12-01',
-                sources: [{ source_id: 'src-fixture-notice', field: 'name_ko' }],
-              },
+              data: { id, name_ko: '출처 없음', checked_at: '2026-12-03', sources },
             },
           ],
         },
         { dryRun: true },
-      ),
-      'validation',
-      'V-H01',
+      );
+    await make('fac-fx-nosrc', []);
+    await make('fac-fx-fieldsrc', [{ source_id: 'src-fixture-notice', field: 'name_ko' }]);
+    expect(await readEntity(db, 'facility', 'fac-fx-nosrc')).toBeNull();
+    await db.query(
+      `INSERT INTO entity (id, type) VALUES ('src-fx-wiki', 'source');
+       INSERT INTO source (id, title, publisher, type, license, license_class, retrieved_at, checked_at)
+       VALUES ('src-fx-wiki', '시험 위키', '위키', 'wiki', 'CC BY-SA', 'unknown', '2026-12-03', '2026-12-03')`,
     );
-    expect(await readEntity(db, 'facility', 'fac-fx-fieldsrc')).toBeNull();
+    await expectDomainError(make('fac-fx-wikisrc', [{ source_id: 'src-fx-wiki' }]), 'validation', 'V-H25');
   });
 });
 
@@ -386,7 +386,7 @@ describe('ID 변경·역 병합', () => {
       await apply([{ op: 'delete', entity_type: 'line_station', id }]);
   });
 
-  it('시설(차량기지, 0035): 기능·운영기관·담당 철도 노선·붙은 선로, 출처 필수, 기능 코드값만', async () => {
+  it('시설(차량기지, 0035): 기능·운영기관·담당 철도 노선·붙은 선로, 기능 코드값만', async () => {
     const SRCS = [{ source_id: 'src-fixture-notice' }];
     await apply([
       {
@@ -420,16 +420,6 @@ describe('ID 변경·역 병합', () => {
     });
     await expectDomainError(
       apply([{ op: 'update', entity_type: 'facility', id: 'fac-fx-depot', data: { functions: ['parking'] } }]),
-      'validation',
-    );
-    await expectDomainError(
-      apply([
-        {
-          op: 'create',
-          entity_type: 'facility',
-          data: { id: 'fac-fx-nosrc', name_ko: '출처없음', checked_at: '2026-11-27', sources: [] },
-        },
-      ]),
       'validation',
     );
     await apply([{ op: 'delete', entity_type: 'facility', id: 'fac-fx-depot' }]);
