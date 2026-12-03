@@ -91,6 +91,20 @@ export function point(lat: unknown, lng: unknown): { lat: number; lng: number } 
   return { lat: a, lng: o };
 }
 
+/** 소수 자릿수(끝의 0 은 채움으로 보고 뺀다): "35.28000000" → 2, "37.55473000" → 5 */
+export function decimals(v: unknown): number {
+  const s = str(v);
+  if (s === null) return 0;
+  const frac = s.split('.')[1] ?? '';
+  return frac.replace(/0+$/, '').length;
+}
+
+/** 좌표 — 위도·경도 모두 소수 minDecimals 자리 이상일 때만(정밀도가 낮은 자료를 거른다) */
+export function precisePoint(lat: unknown, lng: unknown, minDecimals: number): { lat: number; lng: number } | null {
+  if (decimals(lat) < minDecimals || decimals(lng) < minDecimals) return null;
+  return point(lat, lng);
+}
+
 /** 키 순서를 고정한 JSON(해시용) */
 export function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`;

@@ -4,7 +4,7 @@
  * 입력 = tools/api-snapshot 이 받은 `<제공처>/<API id>.json` 의 rows(행마다 `_params`·`_stin_nm` 같은 부가 칸은 payload 에서 뺀다).
  * 시간표는 넣지 않는다(지금 범위 밖 — 9절).
  */
-import { jibunAddress, num, point, roadAddress, splitName, str } from './normalize';
+import { jibunAddress, num, point, precisePoint, roadAddress, splitName, str } from './normalize';
 
 export type Row = Record<string, unknown>;
 /** 레코드 키를 붙인 행(같은 키에는 적재 도구가 #2 를 붙인 뒤) */
@@ -366,17 +366,18 @@ export const DATASETS: Record<string, DatasetDef> = {
     key: oplKey,
     station: locationFile,
   },
+  // 좌표 정밀도가 역마다 다르다(202곳 중 46곳은 소수 2자리 — 1km 단위). 소수 5자리 이상만 좌표로 쓴다(2026-12-03 사용자 결정, 판 2)
   'odcloud-korail-station-location': {
     provider: 'data_go_kr',
     kind: 'station',
     priority: 20,
-    version: 1,
+    version: 2,
     match: 'name',
     key: (r) => s(r, '역명') ?? '',
     station: (r) => {
       const n = splitName(r['역명']);
       return n.name
-        ? { name_ko: n.name, name_sub: n.sub, geom: point(r['위도'], r['경도']), region: s(r, '지역본부') }
+        ? { name_ko: n.name, name_sub: n.sub, geom: precisePoint(r['위도'], r['경도'], 5), region: s(r, '지역본부') }
         : null;
     },
   },

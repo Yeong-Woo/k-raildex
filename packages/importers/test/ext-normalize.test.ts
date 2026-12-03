@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { DATASETS, jibunAddress, num, point, roadAddress, splitName, stableJson, str } from '../src';
+import {
+  DATASETS,
+  decimals,
+  jibunAddress,
+  num,
+  point,
+  precisePoint,
+  roadAddress,
+  splitName,
+  stableJson,
+  str,
+} from '../src';
 
 describe('외부 기준 자료 정규화(설계 6절)', () => {
   it('문자열·숫자', () => {
@@ -39,6 +50,14 @@ describe('외부 기준 자료 정규화(설계 6절)', () => {
     expect(point('37.5', '127.0')).toEqual({ lat: 37.5, lng: 127 });
     expect(point(0, 0)).toBeNull();
     expect(point(40.48, 127.6)).toBeNull();
+  });
+  it('좌표 정밀도: 소수 5자리 이상만(끝의 0 은 채움)', () => {
+    expect(decimals('35.28000000')).toBe(2);
+    expect(decimals('37.55473000')).toBe(5);
+    expect(precisePoint('35.28000000', '127.3000000', 5)).toBeNull();
+    expect(precisePoint('37.55473000', '126.9708120', 5)).toEqual({ lat: 37.55473, lng: 126.970812 });
+    // 한쪽만 정밀해도 버린다
+    expect(precisePoint('37.55473000', '126.9700000', 5)).toBeNull();
   });
   it('해시용 JSON 은 키 순서와 무관', () => {
     expect(stableJson({ b: 1, a: [{ d: 2, c: 3 }] })).toBe(stableJson({ a: [{ c: 3, d: 2 }], b: 1 }));
