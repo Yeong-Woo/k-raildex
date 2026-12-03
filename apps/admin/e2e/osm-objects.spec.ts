@@ -300,7 +300,7 @@ test('OSM 객체 [우리 데이터]: 정거장·시설·노선을 OSM 연결 상
   const row = box.getByTestId('osm-our-row').filter({ hasText: 'ls-fx-one--fx-a' });
   await expect(row).toContainText('연결됨');
   await row.getByRole('link').click();
-  await expect(page).toHaveURL(/\/data\/line_station\/ls-fx-one--fx-a\?tab=osm/);
+  await expect(page).toHaveURL(/\/data\/line-station\/ls-fx-one--fx-a\?tab=osm/);
   // 노선 분류 = 노선 선형 상태
   await page.goto('/osm?view=objects&cat=line&side=ours');
   await expect(page.getByTestId('osm-our-data')).toContainText('노선');

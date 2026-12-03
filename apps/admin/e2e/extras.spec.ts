@@ -395,8 +395,8 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   const labels = await page.locator('nav a').allInnerTexts();
   const at = (t: string) => labels.findIndex((x) => x.trim() === t);
   expect(at('역 그룹')).toBeLessThan(at('정거장'));
-  expect(at('정거장')).toBeLessThan(at('노선'));
-  expect(at('시설')).toBeGreaterThan(at('노선'));
+  expect(at('정거장')).toBeLessThan(at('철도 노선'));
+  expect(at('시설')).toBeGreaterThan(at('철도 노선'));
   expect(labels.map((x) => x.trim())).not.toContain('현재 노선 편집');
   expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['지도 편집', '위성 비교']));
   // 같은 화면인 메뉴는 뺐다(2026-12-03 품질 검토 U-2·U-9)

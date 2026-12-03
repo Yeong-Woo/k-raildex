@@ -326,9 +326,10 @@ test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더�
   expect(ways.features).toHaveLength(3);
   expect(ways.attribution).toContain('OpenStreetMap');
 
-  await page.goto('/osm?view=mapping');
-  await expect(page.getByTestId('odbl-attribution')).toContainText('OpenStreetMap contributors, ODbL');
-  await pickRef(page, page.locator('aside').last(), '시험 1', /시험 1호선/);
+  // OSM 매핑 점검 = 지도 편집 → 철도 노선 → OSM 대응(2026-12-03 한 곳으로). 옛 주소는 그쪽으로 넘어간다
+  await page.goto('/osm?view=mapping&line=line-fx-one');
+  await expect(page).toHaveURL(/\/map\?tab=edit&target=line&mode=osm&line=line-fx-one/);
+  await expect(page.getByTestId('odbl-attribution').first()).toContainText('OpenStreetMap contributors, ODbL');
   await expect(page.getByTestId('osm-assigned-count')).toHaveText('0');
   // 노선 역 범위로 맞춘 뒤(줌 ≥ 10) 범위 안 way 가 모두 미배정
   await expect(page.getByTestId('osm-view-count')).toContainText('범위 안 way 3');
@@ -336,7 +337,7 @@ test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더�
   await waitMapReady(page, 'osm-view');
 
   // way 7002 가운데를 클릭
-  await clickLngLat(page, 'osm-map', [127.075, 37.465]);
+  await clickLngLat(page, 'line-map', [127.075, 37.465]);
   const panel = page.getByTestId('osm-way-panel');
   await expect(panel).toContainText('way 7002');
   await expect(panel.getByTestId('osm-way-assigned')).toHaveText('미배정');
