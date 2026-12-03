@@ -343,12 +343,17 @@ async function checkBaseConflicts(db: Queryable, base: number, ops: Op[]): Promi
   );
 }
 
+/**
+ * 반려: 검수 대기(draft) 묶음을 사유와 함께 닫는다. 실패(failed)한 묶음도 닫을 수 있다 — 고쳐서 다시 제출해 반영한 뒤
+ * "실패" 목록에 남은 것을 정리하는 용도(품질 검토 A-11). 실패 묶음은 반영된 것이 없으므로 상태와 메모만 바뀐다(오류 기록은 그대로).
+ */
 export async function rejectDraft(db: Queryable, changesetId: string, comment: string): Promise<void> {
   const { rowCount } = await db.query(
-    `UPDATE changeset SET status = 'rejected', reviewed_at = now(), review_comment = $2 WHERE id = $1 AND status = 'draft'`,
+    `UPDATE changeset SET status = 'rejected', reviewed_at = now(), review_comment = $2
+      WHERE id = $1 AND status IN ('draft', 'failed')`,
     [changesetId, comment],
   );
-  if (!rowCount) throw new DomainError('invalid_state', `검수 대기 변경 묶음 ${changesetId} 가 없음`);
+  if (!rowCount) throw new DomainError('invalid_state', `검수 대기·실패 변경 묶음 ${changesetId} 가 없음`);
 }
 
 // ---------------------------------------------------------------------------

@@ -41,7 +41,7 @@ export function ChangesetDetail() {
     onSuccess: async (r, action) => {
       if (action === 'preview') setPreview(r);
       else {
-        toast.success(action === 'approve' ? '승인(반영)했습니다' : '반려했습니다');
+        toast.success(action === 'approve' ? '승인(반영)했습니다' : '반려로 넘겼습니다');
         await refresh();
       }
     },
@@ -99,6 +99,21 @@ export function ChangesetDetail() {
           {preview ? (
             <pre className="max-h-80 overflow-auto rounded bg-muted p-2 text-xs">{pretty(preview)}</pre>
           ) : null}
+        </Card>
+      ) : null}
+      {c.status === 'failed' ? (
+        // 실패한 묶음 정리(품질 검토 A-11): 고쳐서 다시 제출·반영했으면 메모를 달아 반려로 넘긴다. 반영된 것은 없다
+        <Card className="flex flex-col gap-2 p-3" data-testid="failed-close">
+          <Textarea
+            placeholder="정리 메모(필수) — 예: 다시 제출해 반영됨: cs-…"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+          />
+          <div>
+            <Button variant="secondary" disabled={!comment.trim()} onClick={() => act.mutate('reject')}>
+              정리(반려로 넘김)
+            </Button>
+          </div>
         </Card>
       ) : null}
       {c.ops.map((op) => (

@@ -83,6 +83,15 @@ describe('변경 묶음', () => {
     const ap = await req('POST', `/v1/admin/changesets/${id}/approve`);
     expect(ap.statusCode).toBe(404);
     expect((await req('GET', `/v1/admin/changesets/${id}`)).json().status).toBe('failed');
+    // 실패한 묶음은 메모를 달아 반려로 넘겨 정리할 수 있다(A-11). 오류 기록은 남는다
+    expect((await req('POST', `/v1/admin/changesets/${id}/reject`, { comment: '다시 제출해 반영됨' })).statusCode).toBe(
+      200,
+    );
+    const closed = (await req('GET', `/v1/admin/changesets/${id}`)).json();
+    expect(closed).toMatchObject({ status: 'rejected', review_comment: '다시 제출해 반영됨' });
+    expect(closed.error).toBeTruthy();
+    // 이미 닫힌 묶음은 다시 못 닫는다
+    expect((await req('POST', `/v1/admin/changesets/${id}/reject`, { comment: 'x' })).statusCode).toBe(409);
   });
 
   it('형식 오류: op 모양 400, 계약 위반 422', async () => {
