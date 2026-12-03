@@ -9,7 +9,7 @@
 | `docs/01~10-*.md`                | 확정 설계(개요·구조·**데이터 모델**·API·관리 앱·공개 사이트·이관·수집·비기능·로드맵) |
 | `docs/11-implementation-plan.md` | 작업 패키지(WP) 단위 구현 계획과 완료 기준                                           |
 | `docs/decisions.md`              | 확정 결정 표(Q1~). 결정과 어긋나는 구현을 하지 않는다                                |
-| `docs/03-data-model.md`          | DB 스키마의 기준. Drizzle 스키마·zod 계약·SQL 은 이 문서와 일치해야 한다             |
+| `docs/03-data-model.md`          | DB 스키마의 기준. zod 계약·SQL 은 이 문서와 일치해야 한다                            |
 | `docs/review/`                   | 결정 질문 라운드(README.md 규칙)                                                     |
 | `docs/legacy/`                   | 기존 시스템 문서 사본(읽기 전용 참고)                                                |
 
@@ -41,7 +41,7 @@
 - **모든 쓰기는 도메인 적용기**(`packages/domain` 의 변경 묶음 적용기)를 거친다 — API·worker·이관 도구 모두. 검증을 우회하는 쓰기 경로를 만들지 않는다.
   - 예외(Q98 A): 열차 단위 시간표(`timetable_edition`·`train_trip`·`train_trip_stop`)·이관 `id_redirect`·`osm` 스키마는 "기계적 데이터 쓰기 경로" — 수집기 writer 가 SQL 한 트랜잭션으로 쓰고 수집 실행 `ingest.run` 으로 기록한다(03 문서 4-17절).
 - 파생 값(권역·역 상태·현재 단계·개통 목표·자동 연표·시점별 지도)은 DB 뷰로 계산하고 저장하지 않는다. 같은 규칙을 TS 로도 구현하면 교차 시험으로 일치를 보장한다.
-- 개체 규격의 단일 정의는 `packages/contracts`(zod). 스키마를 바꾸면 contracts·Drizzle 스키마·SQL·03 문서를 함께 바꾼다.
+- 개체 규격의 단일 정의는 `packages/contracts`(zod). 스키마를 바꾸면 contracts·SQL·03 문서를 함께 바꾼다(Drizzle 정의는 2026-12-03 에 없앰 — DB 접근은 `pg` 로 SQL 직접).
 - 소프트 삭제(`deleted_at`) — 모든 조회·뷰는 삭제된 행과 삭제된 부모의 하위 행을 제외한다.
 - TypeScript strict, ESM. 코드 식별자는 영어, 문서·주석·UI 문구는 한국어.
 - 새 철도 용어를 쓰면 용어 사전(이관 전에는 `docs/legacy/TERMINOLOGY.md`)의 표기를 따른다.
@@ -81,8 +81,8 @@ pnpm format             # Prettier
 
 ```
 apps/       web(공개 사이트, Next.js) · admin(관리 앱, Vite React) · api(NestJS) · worker(pg-boss)
-packages/   contracts(zod·코드값) · db(Drizzle·SQL·시드·픽스처) · domain(적용기·검증·계산)
-            api-client · ui · map · importers · migrate-legacy · mcp · storage(S3 문서 저장소·쪽 이미지 자르기, api·worker 공용)
+packages/   contracts(zod·코드값) · db(SQL 마이그레이션·시드·픽스처) · domain(적용기·검증·계산)
+            api-client · ui · map · importers · mcp · storage(S3 문서 저장소·쪽 이미지 자르기, api·worker 공용)
 docker/     compose 파일
 docs/       설계·계획·결정·리뷰·legacy
 ```

@@ -8,8 +8,16 @@
  * - 빈 칸 = 시각 없음. `00:00:00` 은 이 자료에서는 실제 자정 시각(자정 넘김 규칙으로 편다).
  */
 import ExcelJS from 'exceljs';
-import { toDate } from '../timetable/kric-xlsx';
-import { cellText, cellTime, warn, type ParsedFile, type RawPiece, type RawStop, type TripRunType } from './model';
+import {
+  cellDate,
+  cellText,
+  cellTime,
+  warn,
+  type ParsedFile,
+  type RawPiece,
+  type RawStop,
+  type TripRunType,
+} from './model';
 
 const RUN_TYPES: Record<string, TripRunType> = { 일반: 'local', 급행: 'express', 직통: 'through' };
 
@@ -54,7 +62,7 @@ export class OpsRowParser {
     if (!no || !lineNo) return;
     this.rows++;
     const day = cellText(o['요일구분']);
-    const asOf = o['데이터기준일자'] != null ? toDate(o['데이터기준일자']) : '';
+    const asOf = o['데이터기준일자'] != null ? cellDate(o['데이터기준일자']) : '';
     if (asOf > this.dataAsOf) this.dataAsOf = asOf;
     const key = `${no}|${day}|${lineNo}`;
     let T = this.trips.get(key);

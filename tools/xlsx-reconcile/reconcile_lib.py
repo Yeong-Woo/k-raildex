@@ -128,13 +128,17 @@ def refs_of(rec: dict) -> list[dict]:
     return [{k: r.get(k) for k in REF_KEYS if k in r} for r in rec.get('external_refs', [])]
 
 
-def submit(title: str, rationale: str, ops: list[dict], apply: bool) -> str | None:
-    """변경 묶음을 만들고 승인한다(도메인 적용기 — 검증 통과해야 반영). apply=False 면 개수만 출력."""
+def submit(title: str, rationale: str, ops: list[dict], apply: bool, approve: bool = True) -> str | None:
+    """변경 묶음을 만들고 승인한다(도메인 적용기 — 검증 통과해야 반영). apply=False 면 개수만 출력.
+    approve=False 면 묶음만 만들어 검수 대기로 둔다(언론 근거뿐인 값 등 — 사용자가 관리 앱에서 승인)."""
     print(f'{title}: op {len(ops)}')
     if not apply or not ops:
         return None
     cs = api('POST', 'changesets', {'title': title, 'rationale': rationale, 'ops': ops})
     cid = (cs.get('data') or cs)['id']
+    if not approve:
+        print('  ', cid, '검수 대기(승인하지 않음)')
+        return cid
     r = api('POST', f'changesets/{cid}/approve', {})
     r = r.get('data') or r
     print('  ', cid, r.get('status'), len(r.get('results', [])))

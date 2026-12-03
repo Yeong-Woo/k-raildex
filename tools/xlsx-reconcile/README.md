@@ -41,7 +41,7 @@ sh tools/xlsx-reconcile/db_extract.sh <작업>                     # db_ls.tsv �
 
 ## 5. 라운드 스크립트
 
-라운드마다 `examples/<자료>_<날짜>.py` 를 하나 만든다(이번 예: `examples/korail_2026_12_01.py`). 들어갈 것: 출처 정의, 시트 → 행 dict, `pick` 대응, 보고(`report.md`), 반영 묶음. 스키마가 부족하면 문서(03)를 먼저 고치고 마이그레이션·contracts·Drizzle·시드를 함께 바꾼다(CLAUDE.md 4절).
+라운드마다 `examples/<자료>_<날짜>.py` 를 하나 만든다(이번 예: `examples/korail_2026_12_01.py`). 들어갈 것: 출처 정의, 시트 → 행 dict, `pick` 대응, 보고(`report.md`), 반영 묶음. 스키마가 부족하면 문서(03)를 먼저 고치고 마이그레이션·contracts·시드를 함께 바꾼다(CLAUDE.md 4절).
 
 ## 6. 기록
 

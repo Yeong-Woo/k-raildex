@@ -107,6 +107,16 @@ export function cellTime(v: unknown): CellTime {
 }
 
 /** 셀 → 글자(줄바꿈·연속 공백 정리) */
+/** 날짜 칸(데이터기준일자): Date / 엑셀 일련번호(46173) / "2026-05-31" → YYYY-MM-DD. 못 읽으면 글자 그대로 */
+export function cellDate(v: unknown): string {
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'number' && v > 20000)
+    return new Date(Date.UTC(1899, 11, 30) + v * 86400000).toISOString().slice(0, 10);
+  const t = cellText(v);
+  const m = /^(\d{4})[-.](\d{2})[-.](\d{2})/.exec(t);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : t;
+}
+
 export function cellText(v: unknown): string {
   if (v === null || v === undefined) return '';
   if (v instanceof Date) return v.toISOString();

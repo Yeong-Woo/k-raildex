@@ -6,7 +6,6 @@ export * from './core/snapshot';
 export * from './core/config';
 export * from './core/issues';
 export * from './timetable/names';
-export * from './timetable/kric-xlsx';
 export * from './train/model';
 export * from './train/network';
 export * from './train/parse-matrix';

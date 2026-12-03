@@ -2,7 +2,7 @@
   "name": "@k-raildex/db",
   "version": "0.0.0",
   "private": true,
-  "description": "Drizzle 스키마·SQL 마이그레이션·시드·픽스처",
+  "description": "SQL 마이그레이션·시드·픽스처",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@k-raildex/contracts": "workspace:*",
-    "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },
   "devDependencies": {

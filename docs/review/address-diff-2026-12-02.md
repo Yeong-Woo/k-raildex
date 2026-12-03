@@ -289,7 +289,7 @@
   - ls-gyeongbu--iwon address_jibun: 도감 "충청북도 옥천군 이원면 강청리 23" / 자료 "충북 옥천군 이원면 강청리 23"
   - ls-gyeongbu--jeonui address_jibun: 도감 "세종특별자치시 전의면 읍내리 269-17" / 자료 "충남 연기군 전의면 읍내리269-1"
   - ls-chungbuk--jochiwon address_jibun: 도감 "세종특별자치시 조치원읍 원리 141-62" / 자료 "충남 연기군 조치원읍 원리 141"
-  - ls-gyeongbu--jitan address_road: 도감 "충청북도 옥천군 이원면 지탄1길 28" / 자료 "충북 옥천군 이원면  지탄1길 28"
+  - ls-gyeongbu--jitan address_road: 도감 "충청북도 옥천군 이원면 지탄1길 28" / 자료 "충북 옥천군 이원면 지탄1길 28"
   - ls-gyeongbu--jitan address_jibun: 도감 "충청북도 옥천군 이원면 지탄리 807" / 자료 "충북 옥천군 이원면 지탄리 28"
   - ls-gyeongbu--cheongdo address_road: 도감 "경상북도 청도군 청도읍 청화로 214" / 자료 "경북 청도군 청도읍 청화로 214"
   - ls-gyeongbu--cheongdo address_jibun: 도감 "경상북도 청도군 청도읍 고수리 969-65" / 자료 "경북 청도군 청도읍 청화로 209-1"
@@ -335,7 +335,7 @@
   - ls-ilsan--samsong address_road: 도감 "경기도 고양시 덕양구 삼송로 194" / 자료 "경기도 고양시 덕양구 삼송로 194 삼송역"
   - ls-ilsan--wondang address_road: 도감 "경기도 고양시 덕양구 덕양대로 1429(성사1동 4100-7)" / 자료 "경기도 고양시 덕양구 고양대로 1429 원당역"
   - ls-ilsan--jeongbalsan address_road: 도감 "경기도 고양시 일산동구 마두 1동 1123(일산동구 중앙로 1270)" / 자료 "경기도 고양시 일산동구 중앙로 1270"
-  - ls-ilsan--juyeop address_road: 도감 "경기도 고양시 일산서구 중앙로 1432(주엽동 166-7)" / 자료 "경기도 고양시 일산서구 중앙로 1432 (주엽동  주엽역) 주엽역"
+  - ls-ilsan--juyeop address_road: 도감 "경기도 고양시 일산서구 중앙로 1432(주엽동 166-7)" / 자료 "경기도 고양시 일산서구 중앙로 1432 (주엽동 주엽역) 주엽역"
   - ls-ilsan--juyeop address_jibun: 도감 "경기도 고양시 일산서구 주엽동 166-7" / 자료 "경기도 고양시 일산 서구"
   - ls-ilsan--hwajeong-gyeonggi address_road: 도감 "경기도 고양시 덕양구 화정로 60 화정역" / 자료 "경기도 고양시 덕양구 화정로 60"
   - ls-chungbuk--bongyang address_road: 도감 "충청북도 제천시 봉양면 주포로 8길 58" / 자료 "충청북도 제천시 봉양읍 주포로8길 58"
@@ -655,7 +655,7 @@
   - ls-ansan--jungang-gyeonggi address_jibun: 도감 "경기도 안산시 단원구 고잔동 167-378" / 자료 "경기도 안산시 단원구 고잔동 167-378 중앙역"
   - ls-gyeongwon--cheongnyangni address_road: 도감 "서울특별시 동대문구 왕산로 지하205(전농동)" / 자료 "서울특별시 동대문구 왕산로 214"
   - ls-gyeongwon--cheongnyangni address_jibun: 도감 "서울특별시 동대문구 전농동 620-69" / 자료 "서울특별시 동대문구 전농동 588-1"
-  - ls-bundang--cheongmyeong address_road: 도감 "경기도 수원시 영통구 봉영로 지하 1670" / 자료 "수원시 영통구 봉영로  1670"
+  - ls-bundang--cheongmyeong address_road: 도감 "경기도 수원시 영통구 봉영로 지하 1670" / 자료 "수원시 영통구 봉영로 1670"
   - ls-bundang--taepyeong address_road: 도감 "경기도 성남시 수정구 성남대로 지하 1229번지" / 자료 "경기도 성남시 수정구 성남대로 1229"
   - ls-bundang--hanti address_road: 도감 "서울시 강남구 선릉로 지하 228" / 자료 "서울특별시 강남구 선릉로 228 지하1층"
   - ls-suin--hogupo address_road: 도감 "인천시 남동구 호구포로 205" / 자료 "인천광역시 남동구 호구포로 205"
@@ -843,7 +843,7 @@
   - ls-busan-3--daejeo address_road: 도감 "부산광역시 강서구 낙동북로 294" / 자료 "부산광역시 강서구 낙동북로 295"
   - ls-busan-3--daejeo address_jibun: 도감 "부산광역시 강서구 대저1동 1536-2" / 자료 "부산광역시 강서구 대저1동 1500-2"
 - 이름이 겹쳐 건너뛴 행 0건
-- 도감에서 못 찾은 역명 0건: 
+- 도감에서 못 찾은 역명 0건:
 
 ## 국가철도공단_대구교통공사_주소데이터_20260907.CSV
 
@@ -935,5 +935,4 @@
   - ls-daegu-3--hakjeong address_road: 도감 "북구 팔거천동로 310(학정동)" / 자료 "대구광역시 북구 팔거천동로 310(학정동)"
   - ls-daegu-3--hwanggeum address_road: 도감 "수성구 동대구로 100(두산동)" / 자료 "대구광역시 수성구 동대구로 100"
 - 이름이 겹쳐 건너뛴 행 0건
-- 도감에서 못 찾은 역명 0건: 
-
+- 도감에서 못 찾은 역명 0건:

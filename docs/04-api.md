@@ -280,7 +280,7 @@ NFR-OPS-002(상세 p95 < 100ms, 목록 < 200ms, 지도(캐시) < 50ms)는 메모
 
 ### 5-5. 기존 사이트 대조
 
-`pnpm -F @k-raildex/api public:compare` — 공개 읽기 모델(철도 노선·정거장·역·계획·연표 전부)을 기존 빌드 산출물(`future-rail-db/data/build/*.json`)과 핵심 필드(이름·정거장 순서·역번호·상태·개통·폐지·권역·단계·개통 예정·반영 상위 계획·건수)로 비교해 `docs/legacy/public-compare-<날짜>.md` 를 쓴다(DB 는 읽기 전용 연결, `DATABASE_URL`·`LEGACY_BUILD_DIR`).
+(2026-12-03 삭제 — 07 문서 머리말) `pnpm -F @k-raildex/api public:compare` — 공개 읽기 모델(철도 노선·정거장·역·계획·연표 전부)을 기존 빌드 산출물(`future-rail-db/data/build/*.json`)과 핵심 필드(이름·정거장 순서·역번호·상태·개통·폐지·권역·단계·개통 예정·반영 상위 계획·건수)로 비교해 `docs/legacy/public-compare-<날짜>.md` 를 쓴다(DB 는 읽기 전용 연결, `DATABASE_URL`·`LEGACY_BUILD_DIR`).
 
 ## 6. 에이전트 API (후순위, 08 문서)
 

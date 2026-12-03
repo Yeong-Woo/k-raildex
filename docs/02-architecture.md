@@ -56,7 +56,7 @@ flowchart LR
 | UI          | Tailwind CSS v4 + shadcn/ui(Radix) 공용 디자인 시스템 `packages/ui`                                                                                                   | 두 앱 일관성, 접근성 기본 제공           | Q8 A      |
 | 지도        | MapLibre GL JS + 배경 고르기(OSM 교통 지도(Thunderforest)·OSM 표준·VWorld 일반·위성, 기본 OSM 교통 지도 — 2026-11-24). 관리 앱 위성 비교만 Google Maps JavaScript API | 기존 결정 D16 승계, 구글은 관리 앱 전용  | Q13·Q68   |
 | BE          | NestJS 11+ (Fastify 어댑터)                                                                                                                                           | 사용자 지정                              | —         |
-| DB 접근     | **Drizzle ORM**(스키마 TS 정의·마이그레이션 `drizzle-kit`) + 필요한 곳 raw SQL                                                                                        | SQL 친화, PostGIS 커스텀 타입, 타입 추론 | Q9 A      |
+| DB 접근     | 수기 SQL 마이그레이션(`packages/db/sql`) + `pg` 로 SQL 직접(Drizzle 은 2026-12-03 에 없앰)                                                                            | SQL 친화, PostGIS 커스텀 타입, 타입 추론 | Q9 A      |
 | 계약(검증)  | **zod** 스키마를 `packages/contracts` 에 두고 BE(nestjs-zod)·FE(폼 검증) 공용, OpenAPI 생성                                                                           | 단일 정의                                | Q10·Q11 A |
 | API 형식    | REST + OpenAPI 3.1, 생성 TS 클라이언트                                                                                                                                | 에이전트(MCP) 도구 노출에도 유리         | Q10 A     |
 | DB          | PostgreSQL 17 + PostGIS 3.5 + pg_trgm (+ unaccent 불필요)                                                                                                             | 기존 승계                                | —         |
@@ -76,13 +76,12 @@ k-raildex/
 │  └─ worker/         작업 처리기 (pg-boss consumer, 수집기, 에이전트 러너)
 ├─ packages/
 │  ├─ contracts/      zod 스키마·DTO·enum 코드·라벨 (FE/BE 공용) ← 개체 규격의 단일 정의
-│  ├─ db/             Drizzle 스키마·마이그레이션·뷰 SQL·시드(참조 테이블)
+│  ├─ db/             SQL 마이그레이션·뷰·시드(참조 테이블)
 │  ├─ domain/         도메인 로직(검증 규칙, 파생 계산, 변경 묶음 적용기, 퍼지 날짜, 한글 초성) — api·worker 공용
 │  ├─ api-client/     OpenAPI 생성 클라이언트 (web·admin·mcp 공용)
 │  ├─ ui/             디자인 시스템 (Tailwind 토큰, shadcn 컴포넌트, 배지·퍼지 날짜 표시 등 도메인 UI)
 │  ├─ map/            MapLibre 공용(스타일, 레이어 정의, VWorld 설정)
 │  ├─ importers/      공공데이터 수집·정규화(TAGO, 레일포털, 관보, 연표 …) — 08 문서
-│  ├─ migrate-legacy/ 기존 시스템 → 새 DB 이관 도구 (07 문서, 1회성이지만 반복 실행 가능)
 │  ├─ storage/        S3 호환 문서 저장소·쪽 이미지 자르기(sharp) — api·worker 공용(2026-11-29 두 앱의 복사본을 합침)
 │  └─ mcp/            (후순위) 에이전트용 MCP 서버
 ├─ docs/

@@ -1,4 +1,4 @@
-/** 수집기 설정(ingest.config) 읽기·쓰기. 기존 보정 파일(tago-route-services.yaml 등)은 이관 때 여기로 옮겨진다 */
+/** 수집기 설정(ingest.config) 읽기·쓰기. 지금은 쓰는 수집기가 없다(옛 시간표 수집기 제거 뒤) — 08 문서 3-1-1절 */
 import type { Queryable } from '@k-raildex/domain';
 
 export async function getConfig<T>(db: Queryable, task: string, key: string): Promise<T | null> {
@@ -8,10 +8,7 @@ export async function getConfig<T>(db: Queryable, task: string, key: string): Pr
 
 export async function requireConfig<T>(db: Queryable, task: string, key: string): Promise<T> {
   const v = await getConfig<T>(db, task, key);
-  if (v === null)
-    throw new Error(
-      `수집기 설정 없음: ingest.config (${task}, ${key}) — 이관 도구(pnpm -F @k-raildex/migrate-legacy migrate:config)로 넣는다`,
-    );
+  if (v === null) throw new Error(`수집기 설정 없음: ingest.config (${task}, ${key})`);
   return v;
 }
 
