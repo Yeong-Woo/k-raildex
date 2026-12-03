@@ -4,7 +4,7 @@
  * 행마다 version 을 함께 보내 다른 곳에서 먼저 고친 행은 409 로 막힌다.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { api, ApiError, errorText } from '../lib/api';
 import { toPutItems, type LsRow } from '../lib/line-stations';
@@ -34,7 +34,11 @@ export function newLineStationRow(stationId: string, status = 'operating'): LsRo
   };
 }
 
-export function useLineStations(lineId: string | null) {
+/** ext = 통합 편집의 초안 모음(map/lineEdit) — 주면 초안을 거기 두고(탭을 옮겨도 남는다) 저장도 그쪽 단추가 한다 */
+export function useLineStations(
+  lineId: string | null,
+  ext?: { rows: LsRow[] | null; setRows: (rows: LsRow[] | null) => void } | null,
+) {
   const qc = useQueryClient();
   const path = lineId ? `/v1/admin/lines/${encodeURIComponent(lineId)}/stations` : '';
   const q = useQuery({
@@ -47,11 +51,21 @@ export function useLineStations(lineId: string | null) {
     () => (q.data?.items ?? []).map((it) => ({ ...it, _key: it.id }) as LsRow),
     [q.data],
   );
-  const [rows, setRows] = useState<LsRow[]>(original);
+  const [ownRows, setOwnRows] = useState<LsRow[]>(original);
+  const rows = ext ? (ext.rows ?? original) : ownRows;
+  // 값 또는 (지금 행) => 새 행 — 연달아 불러도 앞의 결과 위에 쌓이게 ref 로 최신 행을 든다
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const setRows = (next: LsRow[] | ((rs: LsRow[]) => LsRow[])) => {
+    const v = typeof next === 'function' ? next(rowsRef.current) : next;
+    rowsRef.current = v;
+    if (ext) ext.setRows(v);
+    else setOwnRows(v);
+  };
   const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   useEffect(() => {
-    setRows(original);
+    setOwnRows(original);
     setRowErrors({});
     setServerErrors([]);
   }, [original]);
@@ -101,6 +115,6 @@ export function useLineStations(lineId: string | null) {
     save,
     rowErrors,
     serverErrors,
-    reset: () => setRows(original),
+    reset: () => (ext ? ext.setRows(null) : setOwnRows(original)),
   };
 }

@@ -8,16 +8,16 @@
  * OSM 좌표는 비교만 — 표식을 OSM 위치에 붙이는 기능은 두지 않는다(C-5). 노선 표시 선형(v_line_shape)을 겹쳐 볼 수 있다.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Marker, type Map as MlMap } from 'maplibre-gl';
 import type { LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Input, Label, Select } from '@k-raildex/ui';
 import { RotateCcw, Undo2 } from 'lucide-react';
-import { toast } from 'sonner';
-import { api, apiOptional, errorText, qs, type EntityResponse } from '../lib/api';
+import { api, apiOptional, qs } from '../lib/api';
 import type { LsRow } from '../lib/line-stations';
 import { RefInput } from '../form/widgets/RefInput';
 import { haversineKm, round6, type Coord } from './geo';
+import type { CoordMeta } from './lineEdit';
 import { EMPTY_FC, useGeoJsonLayer, type FeatureCollection } from './useMap';
 
 const SHAPE_WARN_M = 300;
@@ -61,7 +61,8 @@ export function StopCoordFix({
   color,
   moved,
   setMoved,
-  onSaved,
+  meta,
+  setMeta,
 }: {
   map: MlMap | null;
   lineId: string;
@@ -69,14 +70,11 @@ export function StopCoordFix({
   color: string;
   moved: Map<string, Coord>;
   setMoved: (m: Map<string, Coord>) => void;
-  /** 저장한 좌표(파생 갱신 전에도 이 화면에 바로 그린다) */
-  onSaved: (coords: Map<string, Coord>) => void;
+  /** 좌표 출처(옮긴 좌표 전체에 한 번) — 저장은 통합 편집의 [저장] 하나(lineEdit) */
+  meta: CoordMeta;
+  setMeta: (m: CoordMeta) => void;
 }) {
-  const qc = useQueryClient();
   const [showShape, setShowShape] = useState(true);
-  const [coordSource, setCoordSource] = useState<'' | 'official' | 'manual'>('');
-  const [sourceId, setSourceId] = useState<string | null>(null);
-  const [note, setNote] = useState('');
 
   // 노선 표시 선형(v_line_shape) — 겹쳐 보기·선형까지 거리
   const shape = useQuery({
@@ -195,47 +193,12 @@ export function StopCoordFix({
     (c) => (c.toShape ?? 0) > SHAPE_WARN_M || (c.prev?.km ?? 0) > GAP_WARN_KM || (c.next?.km ?? 0) > GAP_WARN_KM,
   ).length;
 
-  const save = useMutation({
-    mutationFn: async () => {
-      // 정거장 version(다른 곳에서 먼저 고쳤으면 409)
-      const items = await Promise.all(
-        movedIds.map(async (id) => {
-          const st = await api<EntityResponse>(`/v1/admin/line_station/${encodeURIComponent(id)}`);
-          const c = moved.get(id)!;
-          return { id, geom: { lat: c[1], lng: c[0] }, version: st.version };
-        }),
-      );
-      return api<{ changeset_id: string | null; count: number }>('/v1/admin/line-stations/coords', {
-        method: 'POST',
-        json: { items, coord_source: coordSource, source_id: sourceId, note: note.trim() || null },
-      });
-    },
-    onSuccess: async (r) => {
-      toast.success(
-        `정거장 좌표 ${r.count}곳을 저장했습니다(${r.changeset_id ?? ''}) — 지도 점은 파생 갱신 뒤 바뀝니다`,
-      );
-      onSaved(new Map(moved));
-      setMoved(new Map());
-      await Promise.all(
-        [
-          ['entity', 'station'],
-          ['entity', 'line_station'],
-          ['line-stations'],
-          ['map'],
-          ['quality'],
-          ['osm-features'],
-        ].map((k) => qc.invalidateQueries({ queryKey: k })),
-      );
-    },
-    onError: (e) => toast.error(errorText(e)),
-  });
-
   const noCoord = rows.filter((r) => !ownCoord(r)).length;
   return (
     <div className="flex flex-col gap-2 border-b border-border px-3 py-2 text-xs" data-testid="lm-fix-panel">
       <p className="text-[11px] text-fg-muted">
         번호 표식을 끌어 역 그룹 좌표를 옮깁니다(저장된 좌표 기준 — 근사 좌표 역 그룹도 자기 좌표에). 노랑 = 옮김, 회색
-        점 = 옛 위치. 모아 두었다가 한 번에 저장합니다.
+        점 = 옛 위치. 옮긴 좌표는 지도 위 [저장]으로 다른 변경과 함께 저장합니다.
         {noCoord ? ` 좌표 없는 역 그룹 ${noCoord}곳은 목록의 [좌표 없음 · 찍기]로.` : ''}
       </p>
       <label className="flex items-center gap-1.5">
@@ -300,8 +263,8 @@ export function StopCoordFix({
               <Label htmlFor="lm-fix-source-kind">좌표 출처</Label>
               <Select
                 id="lm-fix-source-kind"
-                value={coordSource}
-                onChange={(e) => setCoordSource(e.target.value as '' | 'official' | 'manual')}
+                value={meta.coord_source}
+                onChange={(e) => setMeta({ ...meta, coord_source: e.target.value as CoordMeta['coord_source'] })}
               >
                 <option value="">고르세요</option>
                 <option value="official">기관 공개 좌표</option>
@@ -310,24 +273,15 @@ export function StopCoordFix({
             </div>
             <div>
               <Label>근거 출처(선택)</Label>
-              <RefInput target="source" value={sourceId} onChange={setSourceId} />
+              <RefInput target="source" value={meta.source_id} onChange={(v) => setMeta({ ...meta, source_id: v })} />
             </div>
           </div>
           <Input
             aria-label="출처 메모"
             placeholder="출처 메모(선택, 예: 노선도 대조)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
+            value={meta.note}
+            onChange={(e) => setMeta({ ...meta, note: e.target.value })}
           />
-          <Button
-            size="sm"
-            data-testid="lm-fix-save"
-            disabled={!coordSource || save.isPending}
-            title={!coordSource ? '좌표 출처를 고르세요' : undefined}
-            onClick={() => save.mutate()}
-          >
-            {save.isPending ? '저장 중…' : `좌표 ${checks.length}곳 저장(한 변경 묶음)`}
-          </Button>
           <p className="text-[11px] text-fg-muted">
             저장하면 근사 좌표 표시·좌표 빌려 오기는 지웁니다. OSM 위치는 비교만 하고 옮겨 적지 않습니다(ODbL).
           </p>

@@ -13,12 +13,16 @@ import {
   lineStopTable,
   mergeLinePreview,
   planAddLineOps,
+  readEntity,
+  requireEntity,
   stopCoordOps,
   stopNeighbors,
   TRACE_ROOT_TYPES,
+  type Op,
 } from '@k-raildex/domain';
 import { z } from 'zod';
 import { CurrentPrincipal, RequireScope, type Principal } from '../auth/principal';
+import { ApiError } from '../common/errors';
 import { boolParam, entityTypeParam, limitParam, offsetParam, writeOptionsSchema } from '../common/http';
 import { EntityService } from './entity.service';
 
@@ -29,6 +33,8 @@ const mergeSchema = z
   .object({ into_id: idSchema('station'), reason: z.string().optional(), source_id: idSchema('source').optional() })
   .strict();
 const lineStationsPutSchema = z.object({ items: z.array(z.record(z.string(), z.unknown())) }).strict();
+/** 통합 편집에서 고칠 수 있는 노선 값(선형·표시 선형 출처·OSM 대응) — 다른 칸은 노선 상세 폼에서 */
+const LINE_EDIT_KEYS = ['geometries', 'geometry_source', 'geometry_source_note', 'osm_map'] as const;
 const stopCoordsSchema = z
   .object({
     items: z
@@ -46,6 +52,28 @@ const stopCoordsSchema = z
     coord_source: z.enum(['official', 'manual']),
     source_id: idSchema('source').nullish(),
     note: z.string().nullish(),
+  })
+  .strict();
+const lineEditSchema = z
+  .object({
+    stations: lineStationsPutSchema.optional(),
+    coords: stopCoordsSchema.optional(),
+    line: z
+      .object({
+        version: z.number().int().positive().optional(),
+        data: z
+          .record(z.string(), z.unknown())
+          .refine(
+            (d) =>
+              Object.keys(d).length > 0 &&
+              Object.keys(d).every((k) => (LINE_EDIT_KEYS as readonly string[]).includes(k)),
+            {
+              message: `노선 값은 ${LINE_EDIT_KEYS.join('·')} 만`,
+            },
+          ),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 const mergeLineSchema = z
@@ -320,6 +348,56 @@ export class AdminExtraController {
   async stopNeighbors(@Param('id') id: string) {
     const items = await stopNeighbors(this.svc.db, id);
     return { station_id: id, items, total: items.length };
+  }
+
+  /**
+   * 철도 노선 통합 편집(docs/design/line-edit-unification.md 1단계): 정거장 목록·정거장 좌표·노선 값(선형·OSM 대응)을
+   * 변경 묶음 하나로 적용한다. dry_run = 미리 보기(검증 결과·바뀌는 개체).
+   */
+  @Post('lines/:id/edit')
+  @HttpCode(200)
+  @RequireScope('admin:write')
+  async editLine(@Param('id') id: string, @Body() body: unknown, @Query() query: Q, @CurrentPrincipal() p: Principal) {
+    const input = lineEditSchema.parse(body ?? {});
+    const opts = writeOptionsSchema.parse(query);
+    const ops: Op[] = input.stations ? await this.svc.planLineStationOps(id, input.stations.items) : [];
+    if (input.coords) {
+      const fresh = new Set(ops.filter((o) => o.op === 'delete').map((o) => o.id));
+      for (const c of await stopCoordOps(this.svc.db, input.coords)) {
+        if (c.op !== 'update') continue;
+        if (fresh.has(c.id)) throw new ApiError(422, 'validation', `${c.id}: 목록에서 뺀 정거장의 좌표는 고칠 수 없음`);
+        // 같은 정거장을 목록에서도 고쳤으면 한 op 로 합친다(한 묶음에서 같은 개체를 두 번 고치면 version 이 어긋난다)
+        const same = ops.find((o) => o.op === 'update' && o.entity_type === 'line_station' && o.id === c.id);
+        if (same && same.op === 'update')
+          same.data = { ...(same.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) };
+        else ops.push(c);
+      }
+    }
+    if (input.line) {
+      await requireEntity(this.svc.db, 'line', id);
+      ops.push({
+        op: 'update',
+        entity_type: 'line',
+        id,
+        data: input.line.data,
+        ...(input.line.version != null ? { expected_version: input.line.version } : {}),
+      });
+    }
+    if (!ops.length) return { line_id: id, changeset_id: null, data_version: null, dry_run: opts.dry_run, ops: [] };
+    const line = (await readEntity(this.svc.db, 'line', id)) as { name_ko?: string } | null;
+    const r = await this.svc.apply(p, ops, opts, `${line?.name_ko ?? id} 편집`);
+    return {
+      line_id: id,
+      changeset_id: r.changeset_id,
+      data_version: r.data_version,
+      dry_run: opts.dry_run,
+      ops: r.results.map((x, i) => ({
+        op: x.op,
+        entity_type: ops[i]?.entity_type ?? null,
+        entity_id: x.entity_id,
+        changed: x.changed,
+      })),
+    };
   }
 
   @Put('lines/:id/stations')

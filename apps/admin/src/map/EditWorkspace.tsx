@@ -20,6 +20,7 @@ import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 import { EditMap } from './EditMap';
 import { FacilityEditMap } from './FacilityEditMap';
 import { LineMapEditor } from './LineMapEditor';
+import { LineEditProvider, useLineEdit } from './lineEdit';
 import { OsmMappingCheck } from './OsmMappingCheck';
 import { PlanGeometryEditor } from './PlanGeometryEditor';
 import { OsmFeatureToggle, useOsmFeatureLayer, useOsmFeatureToggle } from './OsmFeatureLayer';
@@ -89,19 +90,28 @@ export function EditWorkspace({
   if (target === 'facility') panel = <FacilityEditMap {...common} facilityId={facilityId} onSelect={onFacility} />;
   else if (target === 'line' && lineMode === 'shape')
     panel = (
-      <PlanGeometryEditor
-        embed={common}
-        planId={null}
-        lineId={lineId}
-        lineOnly
-        onChange={(p) => {
-          if (p.plan) onPlan(p.plan, p.line ?? lineId);
-          else if ('line' in p) onLine(p.line ?? null);
-        }}
-      />
+      <DiscardGuard>
+        {(ok) => (
+          <PlanGeometryEditor
+            embed={common}
+            planId={null}
+            lineId={lineId}
+            lineOnly
+            onChange={(p) => {
+              if (!ok()) return;
+              if (p.plan) onPlan(p.plan, p.line ?? lineId);
+              else if ('line' in p) onLine(p.line ?? null);
+            }}
+          />
+        )}
+      </DiscardGuard>
     );
   else if (target === 'line' && lineMode === 'osm')
-    panel = <OsmMappingCheck embed={common} lineId={lineId} onLineChange={onLine} />;
+    panel = (
+      <DiscardGuard>
+        {(ok) => <OsmMappingCheck embed={common} lineId={lineId} onLineChange={(id) => ok() && onLine(id)} />}
+      </DiscardGuard>
+    );
   else if (target === 'line') panel = <LineMapEditor {...common} lineId={lineId} onLineChange={onLine} />;
   else panel = <EditMap {...common} />;
 
@@ -109,7 +119,8 @@ export function EditWorkspace({
     <div className="absolute inset-0 flex">
       {/* 공용 레이어가 목록보다 먼저 들어가야(효과 순서) 목록 강조를 그 아래에 끼울 수 있다 */}
       <BaseLayers map={map} />
-      {panel}
+      {/* 철도 노선: 세 탭의 초안을 한곳에 모으고 저장 단추 하나(lineEdit) — 띄움 막대는 지도 영역 위에 뜬다 */}
+      <LineEditProvider lineId={lineId}>{panel}</LineEditProvider>
       <div className="relative min-w-0 flex-1">
         <div className="absolute inset-0">
           <div ref={container} className="h-full w-full" data-testid={MAP_TESTID[target]} />
@@ -119,6 +130,12 @@ export function EditWorkspace({
       </div>
     </div>
   );
+}
+
+/** 다른 노선으로 옮기기 전에 저장하지 않은 초안을 버릴지 묻는다 */
+function DiscardGuard({ children }: { children: (ok: () => boolean) => ReactNode }) {
+  const edit = useLineEdit();
+  return <>{children(() => edit?.confirmDiscard() ?? true)}</>;
 }
 
 /** 어느 대상이든 같은 지도 레이어 */

@@ -7,7 +7,7 @@
  * 좌표 없는 정거장(2026-11-29 사용자 지시): 행의 [좌표 찍기] → 지도 클릭(표식 끌어 다듬기) → [좌표 저장] =
  * 그 정거장 좌표(0072 — PATCH line_station, coord_source manual, 빌리기 풀림).
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,7 +16,6 @@ import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CONSTRUCTION_LINE, isConstructionExpression, NO_COLOR_LINE, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Empty, Input, Label } from '@k-raildex/ui';
 import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, MapPin, Move, RotateCcw, Trash2, X } from 'lucide-react';
-import { toast } from 'sonner';
 import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
 import { kmRegressions, type LsRow } from '../lib/line-stations';
 import { useLabel } from '../form/widgets/RefInput';
@@ -28,6 +27,7 @@ import { useFeaturePopup } from './FeaturePopup';
 import { BASE, OVERLAY_BEFORE, useMapPick } from './pick';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 import { StopCoordFix } from './StopCoordFix';
+import { useLineEdit } from './lineEdit';
 
 /** 노선색이 없을 때(선·순서 표식·점선) — 지도와 같은 검정에 가까운 색 */
 const DEFAULT_COLOR = NO_COLOR_LINE;
@@ -87,14 +87,14 @@ export function LineMapEditor({
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const markers = useRef<Marker[]>([]);
-  const qc = useQueryClient();
   /** 좌표 찍기: 대상 역 그룹, 찍은(끌어 다듬는) 좌표, 이번 화면에서 저장한 좌표(지도 역 점은 파생 갱신 뒤 반영) */
   const [placingId, setPlacingId] = useState<string | null>(null);
   const [pendingCoord, setPendingCoord] = useState<Coord | null>(null);
-  const [placed, setPlaced] = useState<Map<string, Coord>>(() => new Map());
   /** 좌표 고치기(2026-11-30): 켜면 정거장 역 그룹 표식을 끌어 옮긴다. moved = 저장 전 옮긴 좌표 */
   const [fixing, setFixing] = useState(false);
-  const [moved, setMoved] = useState<Map<string, Coord>>(() => new Map());
+  // 초안(정거장 표·옮긴 좌표)은 통합 편집의 초안 모음에 둔다 — 저장은 지도 위 [저장] 하나(lineEdit)
+  const edit = useLineEdit()!;
+  const { moved, setMoved, placed } = edit;
   const busy = adding || !!placingId || fixing;
   // 역 그룹 추가·좌표 찍기 중에는 OSM 객체 팝업도 끈다
   useMapBusy(map, busy);
@@ -119,29 +119,17 @@ export function LineMapEditor({
   });
   const review = useReviewList('line');
   const lineReview = lineId ? review.data?.items.find((it) => it.id === lineId) : undefined;
-  const ls = useLineStations(lineId);
+  const ls = useLineStations(lineId, edit);
   const { rows, setRows } = ls;
   const fitWanted = useRef(!keepView);
   const [listOpen, setListOpen] = useState(false);
   /** 고른 노선 해제(노선 목록으로). 저장 안 한 정거장 순서가 있으면 묻는다 */
   const clearLine = () => {
-    if (ls.dirty && !window.confirm('저장하지 않은 정거장 순서 변경이 있습니다. 버리고 노선 선택을 해제할까요?'))
-      return;
-    if (
-      moved.size &&
-      !window.confirm(`저장하지 않은 좌표 변경 ${moved.size}곳이 있습니다. 버리고 노선 선택을 해제할까요?`)
-    )
-      return;
+    if (!edit.confirmDiscard()) return;
     onLineChange(null);
   };
+  // 좌표 고치기를 꺼도 옮긴 좌표는 초안에 남는다(저장·되돌리기는 초안 모음에서)
   const toggleFixing = () => {
-    if (
-      fixing &&
-      moved.size &&
-      !window.confirm(`저장하지 않은 좌표 변경 ${moved.size}곳을 버리고 좌표 고치기를 끌까요?`)
-    )
-      return;
-    setMoved(new Map());
     setAdding(false);
     setFixing((v) => !v);
   };
@@ -153,7 +141,6 @@ export function LineMapEditor({
     setPlacingId(null);
     setPendingCoord(null);
     setFixing(false);
-    setMoved(new Map());
   }, [lineId]);
 
   /** 역 id → 지도 좌표·이름(mv_map_station) */
@@ -283,32 +270,13 @@ export function LineMapEditor({
     setPlacingId(null);
     setPendingCoord(null);
   };
-  // 0072: 좌표는 이 노선 정거장에 저장(id = 정거장 id — 저장 전 새 행은 정거장 순서를 먼저 저장해야 한다)
-  const savePlace = useMutation({
-    mutationFn: async ({ id, coord }: { id: string; coord: Coord }) => {
-      const st = await api<EntityResponse>(`/v1/admin/line_station/${encodeURIComponent(id)}`);
-      return api(`/v1/admin/line_station/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        ifMatch: st.version,
-        json: {
-          geom: { lat: coord[1], lng: coord[0] },
-          coord_source: 'manual',
-          coord_basis: null,
-          coord_same_as_id: null,
-        },
-      });
-    },
-    onSuccess: async (_r, { id, coord }) => {
-      setPlaced((m) => new Map(m).set(id, coord));
-      cancelPlacing();
-      toast.success('좌표를 저장했습니다(수기 확인)');
-      await qc.invalidateQueries({ queryKey: ['entity', 'line_station', id] });
-      await qc.invalidateQueries({ queryKey: ['entity', 'station'] });
-      await qc.invalidateQueries({ queryKey: ['map'] });
-      await qc.invalidateQueries({ queryKey: ['quality'] });
-    },
-    onError: (e) => toast.error(errorText(e)),
-  });
+  // 0072: 좌표는 이 노선 정거장에(id = 정거장 id — 저장 전 새 행은 먼저 저장해야 id 가 생긴다).
+  // 찍은 좌표는 초안 모음의 옮긴 좌표에 담는다(출처를 아직 고르지 않았으면 수기 확인)
+  const placeCoord = (id: string, coord: Coord) => {
+    setMoved(new Map(moved).set(id, coord));
+    if (!edit.coordMeta.coord_source) edit.setCoordMeta({ ...edit.coordMeta, coord_source: 'manual' });
+    cancelPlacing();
+  };
 
   // 지도에서 역 추가: 역 점 클릭 → 넣을 자리 계산
   const rowsRef = useRef(rows);
@@ -489,9 +457,6 @@ export function LineMapEditor({
                   <Button variant="ghost" size="sm" disabled={!ls.dirty} onClick={ls.reset}>
                     <RotateCcw className="size-3.5" /> 되돌리기
                   </Button>
-                  <Button size="sm" disabled={!ls.dirty || ls.save.isPending} onClick={() => ls.save.mutate()}>
-                    {ls.save.isPending ? '저장 중…' : '정거장 순서 저장'}
-                  </Button>
                 </div>
               </div>
               <div className="flex flex-col gap-1 border-b border-border px-3 py-2">
@@ -541,13 +506,8 @@ export function LineMapEditor({
                   color={color}
                   moved={moved}
                   setMoved={setMoved}
-                  onSaved={(coords) =>
-                    setPlaced((m) => {
-                      const next = new Map(m);
-                      for (const [id, c] of coords) next.set(id, c);
-                      return next;
-                    })
-                  }
+                  meta={edit.coordMeta}
+                  setMeta={edit.setCoordMeta}
                 />
               ) : null}
               {regress.size ? (
@@ -689,12 +649,12 @@ export function LineMapEditor({
                               </span>
                               <Button
                                 size="sm"
-                                disabled={savePlace.isPending || !r.id}
+                                disabled={!r.id}
                                 title={r.id ? undefined : '새 행 — 정거장 순서를 먼저 저장하세요'}
                                 data-testid="lm-place-save"
-                                onClick={() => r.id && savePlace.mutate({ id: r.id, coord: pendingCoord })}
+                                onClick={() => r.id && placeCoord(r.id, pendingCoord)}
                               >
-                                {savePlace.isPending ? '저장 중…' : '좌표 저장'}
+                                좌표 담기
                               </Button>
                             </>
                           ) : (

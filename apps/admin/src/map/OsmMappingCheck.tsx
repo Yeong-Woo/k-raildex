@@ -8,6 +8,7 @@
  * 왼쪽 목록과 지도 위 안내만 그린다(way 선은 공용 역 그룹 점 아래에 넣는다).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLineEdit } from './lineEdit';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -229,20 +230,24 @@ export function OsmMappingCheck({
     };
   }, [map]);
 
-  const current: LineOsmMap = entity.data?.data.osm_map ?? {
-    relation_ids: [],
-    way_names: [],
-    bbox: null,
-    priority: 0,
-    include_construction: true,
-    share_with: [],
-    way_ids: [],
-    connect_terminals: false,
-    note: null,
-    exclude_way_ids: [],
-    auto: true,
-  };
-  const save = useMutation({
+  // 지도 편집 → 철도 노선(embed)에서는 저장하지 않고 통합 편집의 초안 모음에 담는다(lineEdit)
+  const basket = useLineEdit();
+  const pendingMap = basket?.line.osm_map as LineOsmMap | undefined;
+  const current: LineOsmMap = pendingMap ??
+    entity.data?.data.osm_map ?? {
+      relation_ids: [],
+      way_names: [],
+      bbox: null,
+      priority: 0,
+      include_construction: true,
+      share_with: [],
+      way_ids: [],
+      connect_terminals: false,
+      note: null,
+      exclude_way_ids: [],
+      auto: true,
+    };
+  const saveNow = useMutation({
     mutationFn: (next: LineOsmMap) =>
       api(`/v1/admin/line/${encodeURIComponent(lineId!)}`, {
         method: 'PATCH',
@@ -274,6 +279,10 @@ export function OsmMappingCheck({
 
   const pp = pickedFeature?.properties as unknown as WayProps | undefined;
   const pickedRelations = pp ? parseIds(pp.relation_ids) : [];
+  const save = {
+    isPending: saveNow.isPending,
+    mutate: (next: LineOsmMap) => (basket ? basket.patchLine({ osm_map: next }) : saveNow.mutate(next)),
+  };
   const editable = !!lineId && !!entity.data && !save.isPending;
 
   const aside = (
@@ -316,7 +325,14 @@ export function OsmMappingCheck({
       ) : null}
       {lineId && entity.data ? (
         <Card className="flex flex-col gap-1 p-3 text-xs" data-testid="osm-map-editor">
-          <div className="font-semibold text-fg-muted">osm_map</div>
+          <div className="font-semibold text-fg-muted">
+            osm_map
+            {pendingMap ? (
+              <span className="ml-1 font-normal text-warn" data-testid="osm-map-pending">
+                저장 전 — 배정 결과는 지도 위 [저장] 뒤에 바뀝니다
+              </span>
+            ) : null}
+          </div>
           <div>
             relation:{' '}
             {current.relation_ids.length ? (

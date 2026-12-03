@@ -345,7 +345,14 @@ test('OSM 매핑 점검: way 를 클릭해 relation 을 노선 osm_map 에 더�
   await expect(rel).toContainText(String(RELATION));
   await expect(rel).toContainText('시험 1호선 노선');
   await rel.getByRole('button', { name: 'osm_map 에 추가' }).click();
-  await expect(toast(page, 'OSM 배정을 저장했습니다')).toBeVisible();
+  // 통합 편집(2026-12-03): 고친 것은 초안에 담기고 지도 위 [저장] 하나로 저장한다(변경 묶음 하나)
+  await expect(page.getByTestId('osm-map-pending')).toBeVisible();
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-preview').click();
+  await expect(page.getByTestId('line-edit-preview-result')).toContainText('검증 통과');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-bar')).toHaveCount(0);
 
   await expect(page.getByTestId('osm-map-relations')).toContainText(String(RELATION));
   await expect(rel.getByRole('button', { name: '이미 있음' })).toBeDisabled();
@@ -438,8 +445,12 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
   await expect(page.getByTestId('lm-dirty')).toBeVisible();
   await expect(page.getByTestId('lm-marker')).toHaveCount(before.length + 1);
 
-  await page.getByRole('button', { name: '정거장 순서 저장' }).click();
-  await expect(toast(page, '정거장 순서를 저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-preview').click();
+  await expect(page.getByTestId('line-edit-preview-result')).toContainText('검증 통과');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-bar')).toHaveCount(0);
   await expect(page.getByTestId('lm-dirty')).toHaveCount(0);
 
   await page.reload();
@@ -669,10 +680,15 @@ test('역·시설·철도 노선 편집 [노선]: 고른 노선의 좌표 없는
   await clickLngLat(page, 'line-map', [127.08, 37.46]);
   await expect(page.getByTestId('lm-place-marker')).toBeVisible();
   await row.getByTestId('lm-place-save').click();
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: '좌표를 저장했습니다' }).first()).toBeVisible();
-  await expect(row.getByTestId('lm-place')).toHaveCount(0);
-  // 정거장 순서는 저장할 것이 없다(좌표는 정거장에 바로 저장)
+  // 찍은 좌표는 초안에 담긴다(출처 = 수기 확인) — 지도 위 [저장]으로 저장
   await expect(page.getByTestId('lm-dirty')).toHaveCount(0);
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-preview').click();
+  await expect(page.getByTestId('line-edit-preview-result')).toContainText('검증 통과');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-bar')).toHaveCount(0);
+  await expect(row.getByTestId('lm-place')).toHaveCount(0);
 
   const stopId = (await items()).find((x) => x.station_id === 'stn-e2e-noxy')!.id as string;
   const ls = await (await page.request.get(`${api}/v1/admin/line_station/${stopId}`)).json();
@@ -736,6 +752,14 @@ test('지도 편집 [노선] → [정거장] 좌표 고치기: 정거장 표식�
   await waitMapReady(page, 'current-stations');
   await page.getByTestId('lm-fix-toggle').click();
   await expect(page.getByTestId('lm-fix-panel')).toBeVisible();
+  // 표식이 지도 가장자리의 띄움 상자(OSM 객체 켜고 끄기) 밑에 오면 끌 수 없다 — 옮길 정거장을 가운데로
+  await page.evaluate(
+    (c) =>
+      (window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord }): void } }).__kraildexMap.jumpTo({
+        center: c,
+      }),
+    [before.point.lng, before.point.lat] as Coord,
+  );
   const mk = page.locator('[data-testid="lm-fix-marker"][data-stop="ls-fx-two--fx-e"]');
   await expect(mk).toBeVisible();
   const box = (await mk.boundingBox())!;
@@ -749,10 +773,14 @@ test('지도 편집 [노선] → [정거장] 좌표 고치기: 정거장 표식�
   await expect(page.getByTestId('lm-moved')).toHaveCount(1);
   await expect(page.getByTestId('lm-fix-ghost')).toHaveCount(1);
   // 좌표 출처를 고르기 전에는 저장할 수 없다
-  await expect(page.getByTestId('lm-fix-save')).toBeDisabled();
+  await expect(page.getByTestId('line-edit-save')).toBeDisabled();
   await page.getByLabel('좌표 출처').selectOption('manual');
-  await page.getByTestId('lm-fix-save').click();
-  await expect(toast(page, '정거장 좌표 1곳을 저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+  await page.getByTestId('line-edit-preview').click();
+  await expect(page.getByTestId('line-edit-preview-result')).toContainText('검증 통과');
+  await page.getByTestId('line-edit-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('line-edit-bar')).toHaveCount(0);
   await expect(page.getByTestId('lm-fix-row')).toHaveCount(0);
   const after = (await (await page.request.get(`${api}/v1/admin/line_station/ls-fx-two--fx-e`)).json()).data as {
     geom: { lat: number; lng: number };
@@ -772,4 +800,86 @@ test('상세 [지도] 탭: OSM 선로가 없는 노선도 표시 선형(자체 �
   const aside = page.getByTestId('entity-focus-list');
   await expect(aside).toContainText('시험 2호선 대체 신선');
   await expect(aside.locator('li', { hasText: '시험 2호선 대체 신선' }).getByText('지도 없음')).toHaveCount(0);
+});
+
+test('철도 노선 통합 편집: 선형 탭과 정거장 탭에서 고친 것이 탭을 옮겨도 남고, 저장 한 번에 변경 묶음 하나가 된다', async ({
+  page,
+}) => {
+  const api = process.env.E2E_API_URL;
+  const LINE = 'line-fx-replace';
+  const lineOf = async () =>
+    (await (await page.request.get(`${api}/v1/admin/line/${LINE}`)).json()) as {
+      version: number;
+      data: { geometry_source: string | null; geometry_source_note: string | null };
+    };
+  const stationsOf = async () =>
+    (
+      (await (await page.request.get(`${api}/v1/admin/lines/${LINE}/stations`)).json()) as {
+        items: { station_id: string }[];
+      }
+    ).items;
+  expect(await stationsOf()).toHaveLength(0);
+  expect((await lineOf()).data.geometry_source).toBeNull();
+  try {
+    // [선형] 표시 선형 출처를 고른다 — 저장하지 않고 초안에 담긴다
+    await page.goto(`/map?tab=edit&target=line&mode=shape&line=${LINE}`);
+    const src = page.getByTestId('line-geometry-source');
+    await src.getByLabel('표시 선형 출처', { exact: true }).selectOption('traced');
+    await src.getByLabel('선형 출처 지정 근거').fill('E2E: 도면 추출 선형으로 표시');
+    await src.getByRole('button', { name: '출처 담기' }).click();
+    await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+    expect((await lineOf()).data.geometry_source).toBeNull();
+
+    // [정거장] 탭으로 옮겨 지도에서 역 그룹을 넣는다 — 앞 탭의 초안은 그대로
+    await page.getByTestId('edit-line-mode-stops').click();
+    await expect(page.getByTestId('lm-line-summary')).toContainText('대체 신선');
+    await waitMapReady(page, 'current-stations');
+    await page.evaluate(() =>
+      (
+        window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord; zoom: number }): void } }
+      ).__kraildexMap.jumpTo({ center: [127.05, 37.475], zoom: 11 }),
+    );
+    await waitMapReady(page, 'current-stations');
+    await page.getByRole('button', { name: '지도에서 역 추가' }).click();
+    await clickLngLat(page, 'line-map', [127.0, 37.5]);
+    await expect(page.getByTestId('lm-station-name')).toHaveText(['가']);
+    await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 2');
+    // 탭을 다녀와도 초안이 남는다
+    await page.getByTestId('edit-line-mode-osm').click();
+    await expect(page.getByTestId('osm-line-summary')).toBeVisible();
+    await page.getByTestId('edit-line-mode-stops').click();
+    await expect(page.getByTestId('lm-station-name')).toHaveText(['가']);
+    await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 2');
+    expect(await stationsOf()).toHaveLength(0);
+
+    await page.getByTestId('line-edit-preview').click();
+    await expect(page.getByTestId('line-edit-preview-result')).toContainText('새로 1 · 고침 1');
+    await page.getByTestId('line-edit-save').click();
+    await expect(toast(page, '저장했습니다')).toBeVisible();
+    await expect(page.getByTestId('line-edit-bar')).toHaveCount(0);
+
+    expect((await stationsOf()).map((x) => x.station_id)).toEqual(['stn-fx-a']);
+    expect((await lineOf()).data).toMatchObject({
+      geometry_source: 'traced',
+      geometry_source_note: 'E2E: 도면 추출 선형으로 표시',
+    });
+    // 변경 묶음 하나(정거장 만들기 + 노선 고침)
+    const last = (
+      (await (await page.request.get(`${api}/v1/admin/changesets?limit=1`)).json()) as {
+        items: { title: string; op_count: number }[];
+      }
+    ).items[0]!;
+    expect(last.title).toContain('편집');
+    expect(last.op_count).toBe(2);
+  } finally {
+    // 픽스처를 되돌린다
+    const r1 = await page.request.put(`${api}/v1/admin/lines/${LINE}/stations`, { data: { items: [] } });
+    expect(r1.ok(), await r1.text()).toBe(true);
+    const cur = await lineOf();
+    const r2 = await page.request.patch(`${api}/v1/admin/line/${LINE}`, {
+      headers: { 'If-Match': String(cur.version) },
+      data: { geometry_source: null, geometry_source_note: null },
+    });
+    expect(r2.ok(), await r2.text()).toBe(true);
+  }
 });

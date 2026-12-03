@@ -34,6 +34,7 @@ import {
   useMapLibre,
   type FeatureCollection,
 } from './useMap';
+import { useLineEdit } from './lineEdit';
 import { useFeaturePopup } from './FeaturePopup';
 import { PlanSectionPanel } from './PlanSectionPanel';
 import type { MapEmbed } from './EditWorkspace';
@@ -262,6 +263,10 @@ export function PlanGeometryEditor({
   const [paste, setPaste] = useState('');
   const markers = useRef<Marker[]>([]);
   const [sectionEditing, setSectionEditing] = useState(false);
+  // 지도 편집 → 철도 노선에서는 저장하지 않고 통합 편집의 초안 모음에 담는다(lineEdit — 저장은 지도 위 [저장] 하나)
+  const lineEdit = useLineEdit();
+  const basket = lineOnly ? lineEdit : null;
+  const pendingGeoms = basket?.line.geometries as OwnGeometry[] | undefined;
 
   const stations = useQuery({
     queryKey: ['map', 'current-stations'],
@@ -526,7 +531,14 @@ export function PlanGeometryEditor({
     onError: (e) => toast.error(errorText(e)),
   });
 
-  const base = (lineEntity.data?.data.geometries ?? []).map(contractGeometry);
+  const base = (pendingGeoms ?? lineEntity.data?.data.geometries ?? []).map(contractGeometry);
+  /** 선형 목록을 바꾼다 — 통합 편집이면 초안에 담고, 아니면 바로 저장 */
+  const commit = (next: OwnGeometry[]) => {
+    if (!basket) return save.mutate(next);
+    basket.patchLine({ geometries: next });
+    set(null, []);
+    setDrawing(false);
+  };
   const problems: string[] = [];
   if (draft) {
     if (!draft.source_id) problems.push('출처를 고르세요');
@@ -552,11 +564,11 @@ export function PlanGeometryEditor({
       source_id: draft.source_id!,
       note: draft.note.trim() || null,
     };
-    save.mutate(draft.index == null ? [...base, item] : base.map((g, i) => (i === draft.index ? item : g)));
+    commit(draft.index == null ? [...base, item] : base.map((g, i) => (i === draft.index ? item : g)));
   };
   const remove = (i: number) => {
     if (!window.confirm(`${i + 1}번 선형을 지울까요?`)) return;
-    save.mutate(base.filter((_, j) => j !== i));
+    commit(base.filter((_, j) => j !== i));
   };
 
   const applyPaste = () => {
@@ -577,6 +589,15 @@ export function PlanGeometryEditor({
   const refs = planId ? (planGeo.data?.refs.filter((r) => r.length_km != null) ?? []) : [];
   const planShape = planGeo.data?.shape?.properties;
   const lineInfo = geo.data?.line;
+  // 표시 선형 출처: 초안에 담긴 값이 있으면 그것
+  const srcNow = (
+    basket && 'geometry_source' in basket.line ? basket.line.geometry_source : (lineInfo?.geometry_source ?? null)
+  ) as GeometrySource | null;
+  const srcNoteNow = (
+    basket && 'geometry_source' in basket.line
+      ? basket.line.geometry_source_note
+      : (lineInfo?.geometry_source_note ?? null)
+  ) as string | null;
   const attribution = lines.data?.attribution ?? geo.data?.attribution ?? planGeo.data?.attribution;
 
   const aside = (
@@ -823,20 +844,58 @@ export function PlanGeometryEditor({
               </div>
             ) : null}
             <GeometrySourceControl
-              key={`${activeLineId}-${lineInfo?.geometry_source ?? ''}-${lineInfo?.geometry_source_note ?? ''}`}
+              key={`${activeLineId}-${String(srcNow ?? '')}-${String(srcNoteNow ?? '')}`}
               lineId={activeLineId}
               version={lineEntity.data?.version}
-              current={lineInfo?.geometry_source ?? null}
-              currentNote={lineInfo?.geometry_source_note ?? null}
+              current={srcNow}
+              currentNote={srcNoteNow}
+              onPick={basket ? (patch) => basket.patchLine(patch) : undefined}
+              pending={!!basket && 'geometry_source' in basket.line}
               candidates={geo.data.candidates}
               disabled={draft != null}
               onSaved={invalidate}
             />
           </Card>
           <section>
-            <h2 className="mb-1 text-xs font-semibold text-fg-muted">노선 자체 선형 {base.length}개</h2>
+            <h2 className="mb-1 text-xs font-semibold text-fg-muted">
+              노선 자체 선형 {base.length}개
+              {pendingGeoms ? (
+                <span className="ml-1 font-normal text-warn" data-testid="line-geometry-pending">
+                  저장 전 — 지도 위 [저장]을 누르면 반영되고 지도에 그려집니다(다시 고치려면 저장한 뒤에)
+                </span>
+              ) : null}
+            </h2>
             <ul className="flex flex-col gap-1" data-testid="line-geometries">
-              {existing.map((f) => {
+              {pendingGeoms
+                ? base.map((g, i) => (
+                    <li
+                      key={i}
+                      className="flex items-center gap-2 rounded border border-dashed border-border px-2 py-1"
+                      data-testid="line-geometry-row"
+                    >
+                      <span
+                        className="inline-block size-2.5 rounded-full"
+                        style={{ background: KIND_COLORS[g.kind] }}
+                      />
+                      <span>
+                        {i + 1}. {codeLabel('planGeometryKind', g.kind)}
+                      </span>
+                      <span className="text-xs text-fg-muted">
+                        {g.via_station_ids ? ` 경유역 ${g.via_station_ids.length}` : ''}
+                        {g.accuracy_m != null ? ` · ±${String(g.accuracy_m)}m` : ''}
+                      </span>
+                      <button
+                        type="button"
+                        className="ml-auto text-fg-muted hover:text-danger"
+                        aria-label={`${i + 1}번 선형 삭제`}
+                        onClick={() => remove(i)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </li>
+                  ))
+                : null}
+              {(pendingGeoms ? [] : existing).map((f) => {
                 const p = f.properties!;
                 const i = Number(p.index);
                 return (
@@ -1135,7 +1194,7 @@ export function PlanGeometryEditor({
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={!!problems.length || save.isPending} onClick={submit}>
-              {save.isPending ? '저장 중…' : '선형 저장'}
+              {save.isPending ? '저장 중…' : basket ? '선형 담기' : '선형 저장'}
             </Button>
             <Button size="sm" variant="outline" disabled={!past.length} onClick={undo}>
               <Undo2 className="size-3.5" /> 되돌리기
@@ -1228,6 +1287,8 @@ function GeometrySourceControl({
   candidates,
   disabled,
   onSaved,
+  onPick,
+  pending,
 }: {
   lineId: string;
   version: number | undefined;
@@ -1236,6 +1297,9 @@ function GeometrySourceControl({
   candidates: { source: string; km: number }[];
   disabled: boolean;
   onSaved: () => Promise<void>;
+  /** 통합 편집: 저장하지 않고 초안에 담는다 */
+  onPick?: (patch: { geometry_source: string | null; geometry_source_note: string | null }) => void;
+  pending?: boolean;
 }) {
   const [sel, setSel] = useState<string>(current ?? '');
   const [note, setNote] = useState(currentNote ?? '');
@@ -1313,9 +1377,17 @@ function GeometrySourceControl({
           <Button
             size="sm"
             disabled={disabled || needNote || save.isPending || version == null}
-            onClick={() => save.mutate()}
+            onClick={() =>
+              onPick
+                ? onPick(
+                    sel
+                      ? { geometry_source: sel, geometry_source_note: note.trim() }
+                      : { geometry_source: null, geometry_source_note: null },
+                  )
+                : save.mutate()
+            }
           >
-            {save.isPending ? '저장 중…' : '출처 저장'}
+            {save.isPending ? '저장 중…' : onPick ? (pending ? '출처 담김(저장 전)' : '출처 담기') : '출처 저장'}
           </Button>
           <Button
             size="sm"
