@@ -4,6 +4,7 @@
  * 둘레(context — 지나는 철도 노선, 노선의 역 그룹·지선·시설 등)는 노선색으로 그린다. 강조 목록: GET /v1/admin/map/focus/:type/:id.
  * 그리기만 한다(OSM 선형·좌표를 저장하지 않음, C-5).
  */
+import { useBaseMapData } from './baseMapData';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
@@ -11,7 +12,7 @@ import { Popup, type MapLayerMouseEvent, type Map as MlMap } from 'maplibre-gl';
 import type { EntityType } from '@k-raildex/contracts';
 import { CONSTRUCTION_LINE, isConstructionExpression, NO_COLOR_LINE, type LayerSpec } from '@k-raildex/map';
 import { Badge, Card, Empty } from '@k-raildex/ui';
-import { api, apiOptional } from '../lib/api';
+import { api } from '../lib/api';
 import { toSlug } from '../lib/entity-types';
 import { boundsOf, useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
 
@@ -193,16 +194,10 @@ export function EntityFocusMap({ type, id }: { type: EntityType; id: string }) {
     queryFn: () => api<MapFocus>(`/v1/admin/map/focus/${encodeURIComponent(type)}/${encodeURIComponent(id)}`),
   });
   // 다른 지도 화면과 같은 캐시 키
-  const osmLines = useQuery({
-    queryKey: ['map', 'current-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
-  });
+  const osmLines = useBaseMapData('current-lines');
   // OSM 완공·공사 선로가 없는 노선의 표시 선형(v_line_shape — 자체 선형·OSM 계획 선로, 2026-11-30: 포승~평택 철도처럼
   // OSM 계획 선로만 있는 노선이 "지도 없음"이던 것). 공사 중처럼 점선으로 그린다
-  const planLines = useQuery({
-    queryKey: ['map', 'plan-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/plan-lines'),
-  });
+  const planLines = useBaseMapData('plan-lines');
   const lines = useMemo(() => {
     if (osmLines.data === undefined || planLines.data === undefined) return { data: undefined };
     const plan = (planLines.data?.features ?? []).map((x) => ({
@@ -219,14 +214,8 @@ export function EntityFocusMap({ type, id }: { type: EntityType; id: string }) {
           : osmLines.data,
     };
   }, [osmLines.data, planLines.data]);
-  const stations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),
-  });
-  const tracks = useQuery({
-    queryKey: ['map', 'facility-tracks'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/facility-tracks'),
-  });
+  const stations = useBaseMapData('current-stations');
+  const tracks = useBaseMapData('facility-tracks');
   const facPoints = useMemo<FeatureCollection | null>(
     () => (focus.data ? { type: 'FeatureCollection', features: focus.data.features } : null),
     [focus.data],

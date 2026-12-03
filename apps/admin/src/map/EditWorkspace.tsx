@@ -5,9 +5,9 @@
  * 목록은 고른 것의 표시(표식·고른 노선 강조·순서 번호·선형 초안·OSM way)만 더한다. 대상·탭을 바꿔도 지도는 다시 만들지 않는다.
  * OSM 역·시설 객체(참고, ODbL)도 여기서 그린다(OsmFeatureLayer — 켜고 끌 수 있음, 표시만).
  */
+import { useBaseMapData } from './baseMapData';
 import { useRef, useState, type ReactNode } from 'react';
 import type { Map as MlMap } from 'maplibre-gl';
-import { useQuery } from '@tanstack/react-query';
 import {
   currentLineLayers,
   currentStationLayers,
@@ -15,8 +15,7 @@ import {
   facilityTrackLayers,
   planOnlyLineLayers,
 } from '@k-raildex/map';
-import { apiOptional } from '../lib/api';
-import { useGeoJsonLayer, useMapLibre, type FeatureCollection } from './useMap';
+import { useGeoJsonLayer, useMapLibre } from './useMap';
 import { EditMap } from './EditMap';
 import { FacilityEditMap } from './FacilityEditMap';
 import { LineStationsEditor } from '../editors/LineStationsEditor';
@@ -26,8 +25,6 @@ import { OsmMappingCheck } from './OsmMappingCheck';
 import { PlanGeometryEditor } from './PlanGeometryEditor';
 import { OsmFeatureToggle, useOsmFeatureLayer, useOsmFeatureToggle } from './OsmFeatureLayer';
 import type { PickKind } from './pick';
-
-const fetchFc = (path: string) => () => apiOptional<FeatureCollection>(path);
 
 /** 편집 목록이 받는 공용 지도 */
 export interface MapPanelProps {
@@ -151,15 +148,12 @@ function DiscardGuard({ children }: { children: (ok: () => boolean) => ReactNode
 
 /** 어느 대상이든 같은 지도 레이어 */
 function BaseLayers({ map }: { map: MlMap | null }) {
-  const lines = useQuery({ queryKey: ['map', 'current-lines'], queryFn: fetchFc('/v1/admin/map/current-lines') });
+  const lines = useBaseMapData('current-lines');
   // OSM 선형이 없는 노선의 계획 선형(동탄도시철도 등) — 노선 선과 같은 층, 노선 고르기 대상
-  const planLines = useQuery({ queryKey: ['map', 'plan-lines'], queryFn: fetchFc('/v1/admin/map/plan-lines') });
-  const tracks = useQuery({ queryKey: ['map', 'facility-tracks'], queryFn: fetchFc('/v1/admin/map/facility-tracks') });
-  const stations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: fetchFc('/v1/admin/map/current-stations'),
-  });
-  const depots = useQuery({ queryKey: ['map', 'depots'], queryFn: fetchFc('/v1/admin/map/depots') });
+  const planLines = useBaseMapData('plan-lines');
+  const tracks = useBaseMapData('facility-tracks');
+  const stations = useBaseMapData('current-stations');
+  const depots = useBaseMapData('depots');
   // 순서: 노선 선 → 계획 선형(OSM 없음) → 시설 선로 → 역 그룹 점 → 시설 점(목록 강조는 시설 선로 아래)
   useGeoJsonLayer(map, 'current-lines', lines.data, LINE_LAYERS);
   useGeoJsonLayer(map, 'plan-lines', planLines.data, PLAN_LINE_LAYERS);

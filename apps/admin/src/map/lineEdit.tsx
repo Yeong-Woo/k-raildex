@@ -4,17 +4,17 @@
  * POST /v1/admin/lines/:id/edit 로 **변경 묶음 하나**를 만든다(dry_run = 미리 보기). 탭을 옮겨도 초안은 남는다.
  * 노선을 바꾸면 초안을 비운다(바꾸기 전에 묻는다 — confirmDiscard).
  */
+import { useBaseMapData } from './baseMapData';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@k-raildex/ui';
 import { X } from 'lucide-react';
-import { api, ApiError, apiOptional, errorText, type EntityResponse } from '../lib/api';
+import { api, ApiError, errorText, type EntityResponse } from '../lib/api';
 import { changedFields } from '../lib/diff';
 import { FormEngine } from '../form/FormEngine';
 import { toPutItems, type LsRow } from '../lib/line-stations';
 import { mergeViaWithStops, type Coord } from './geo';
-import type { FeatureCollection } from './useMap';
 
 /** 좌표 출처(옮긴 좌표 전체에 한 번) */
 export interface CoordMeta {
@@ -165,10 +165,7 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
   const count = (stationsDirty ? 1 : 0) + moved.size + stopValues.size + lineKeys.length;
 
   // 개략 선형 맞춤: 닫히지 않은 정거장을 순서대로 지나게 경유 목록을 고친다(곡선으로 저장한 것·좌표 없는 정거장은 건드리지 않는다)
-  const mapStations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),
-  });
+  const mapStations = useBaseMapData('current-stations');
   const shapeSync = useMemo(() => {
     const none = { geometries: null as OwnGeom[] | null, stops: 0, curved: 0 };
     if (!stationsDirty || !rows) return none;

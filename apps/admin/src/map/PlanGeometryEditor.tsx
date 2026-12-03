@@ -11,6 +11,7 @@
  * 지도 편집의 [노선] → [선형] 탭(2026-11-30)은 `embed` 로 공용 지도(EditWorkspace)에 끼운다 — 자기 지도를 만들지 않고
  * 왼쪽 목록과 지도 위 안내만 그린다. 노선 선·역 그룹 점은 공용 지도의 것(같은 레이어 id)을 쓴다.
  */
+import { useBaseMapData } from './baseMapData';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -21,7 +22,7 @@ import { codeLabel, codes, isCode, type Code, type LineCreate, type PlanLine } f
 import { currentLineLayers, currentStationLayers, GEOMETRY_QUALITY_LABELS, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Input, Label, Select, Textarea } from '@k-raildex/ui';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Undo2, X } from 'lucide-react';
-import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
+import { api, errorText, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
 import { curveThrough, lengthKm, mergeViaWithStops, parseLineGeoJson, round6, type Coord } from './geo';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
@@ -268,14 +269,8 @@ export function PlanGeometryEditor({
   const basket = lineOnly ? lineEdit : null;
   const pendingGeoms = basket?.line.geometries as OwnGeometry[] | undefined;
 
-  const stations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),
-  });
-  const lines = useQuery({
-    queryKey: ['map', 'current-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
-  });
+  const stations = useBaseMapData('current-stations');
+  const lines = useBaseMapData('current-lines');
   // 계획(맥락): 기존 노선 구간 편집용 계획 레코드 + 계획 표시 선형·철도 노선 목록
   const planEntity = useQuery({
     queryKey: ['entity', 'plan', planId],

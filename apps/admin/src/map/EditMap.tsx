@@ -5,6 +5,7 @@
  * 역 고르기 목록(ReviewPicker: 노선명 병기, 검수 태그·필터, 좌표 없음 필터). OSM 선형은 그리기만 한다(저장 안 함).
  * 고른 역 그룹에 대응한 OSM 객체는 빨강 "OSM" 표식과 거리로 보여 준다(참고 — OSM 좌표를 저장하지 않음, C-5).
  */
+import { useBaseMapData } from './baseMapData';
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
@@ -15,10 +16,10 @@ import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CLOSED_LINE, CONSTRUCTION_LINE, PLAN_ONLY_LINE, STATUS_COLORS, STOP_KIND_STROKE } from '@k-raildex/map';
 import { Button, Card } from '@k-raildex/ui';
 import { Copy, Crosshair, ExternalLink, MapPin, X } from 'lucide-react';
-import { api, apiOptional, errorText, qs, type EntityResponse } from '../lib/api';
+import { api, errorText, qs, type EntityResponse } from '../lib/api';
 import { RefInput } from '../form/widgets/RefInput';
 import { round6 as round } from './geo';
-import { useLayerClick, useMapBusy, useMapClickOnce, type FeatureCollection } from './useMap';
+import { useLayerClick, useMapBusy, useMapClickOnce } from './useMap';
 import { OsmMatchRows, useOsmMatchMarkers } from './OsmFeatureLayer';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
@@ -69,14 +70,8 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   const marker = useRef<Marker | null>(null);
   const flyWanted = useRef(!keepView);
 
-  const stations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),
-  });
-  const lines = useQuery({
-    queryKey: ['map', 'current-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
-  });
+  const stations = useBaseMapData('current-stations');
+  const lines = useBaseMapData('current-lines');
   const review = useReviewList('station');
   const selectedItem = stationId ? review.data?.items.find((it) => it.id === stationId) : undefined;
   const station = useQuery({

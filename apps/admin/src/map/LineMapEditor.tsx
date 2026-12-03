@@ -7,6 +7,7 @@
  * 좌표 없는 정거장(2026-11-29 사용자 지시): 행의 [좌표 찍기] → 지도 클릭(표식 끌어 다듬기) → [좌표 저장] =
  * 그 정거장 좌표(0072 — PATCH line_station, coord_source manual, 빌리기 풀림).
  */
+import { useBaseMapData } from './baseMapData';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CONSTRUCTION_LINE, isConstructionExpression, NO_COLOR_LINE, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Empty, Input, Label } from '@k-raildex/ui';
 import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, MapPin, Move, RotateCcw, Trash2, X } from 'lucide-react';
-import { api, apiOptional, errorText, type EntityResponse } from '../lib/api';
+import { api, errorText, type EntityResponse } from '../lib/api';
 import { kmRegressions, type LsRow } from '../lib/line-stations';
 import { useLabel } from '../form/widgets/RefInput';
 import { newLineStationRow, useLineStations } from '../editors/useLineStations';
@@ -99,19 +100,10 @@ export function LineMapEditor({
   // 역 그룹 추가·좌표 찍기 중에는 OSM 객체 팝업도 끈다
   useMapBusy(map, busy);
 
-  const stations = useQuery({
-    queryKey: ['map', 'current-stations'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-stations'),
-  });
-  const lines = useQuery({
-    queryKey: ['map', 'current-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/current-lines'),
-  });
+  const stations = useBaseMapData('current-stations');
+  const lines = useBaseMapData('current-lines');
   // OSM 선형이 없는 노선(동탄도시철도 등)은 계획 선형으로 강조·범위 맞춤
-  const planLines = useQuery({
-    queryKey: ['map', 'plan-lines'],
-    queryFn: () => apiOptional<FeatureCollection>('/v1/admin/map/plan-lines'),
-  });
+  const planLines = useBaseMapData('plan-lines');
   const entity = useQuery({
     queryKey: ['entity', 'line', lineId],
     enabled: !!lineId,
