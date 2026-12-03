@@ -218,8 +218,10 @@ def write_readme(day, skipped=None):
              '`tools/api-snapshot/` 의 도구가 관리 API 를 거쳐 받은 것(`snapshot.py` = 목록 전체, `kric_by_station.py` = 레일포털 역 단위).',
              '파일 = `<제공처>/<API id>.json` — `rows` 가 응답의 행 전체. 여러 번 부른 것은 행마다 `_params`(부른 매개변수). 인증키는 들어 있지 않다.', '',
              '| 제공처 | API id | 이름 | 행 | 호출 | 받은 때 | 비고 |', '| --- | --- | --- | ---: | ---: | --- | --- |']
-    for f in sorted(glob.glob(os.path.join(out_dir, '*', '*.json'))):
-        d = json.load(open(f, encoding='utf-8'))
+    import gzip
+    files = sorted(glob.glob(os.path.join(out_dir, '*', '*.json')) + glob.glob(os.path.join(out_dir, '*', '*.json.gz')))
+    for f in files:
+        d = json.load(gzip.open(f, 'rt', encoding='utf-8') if f.endswith('.gz') else open(f, encoding='utf-8'))
         calls = d.get('calls_done') if 'calls_done' in d else len(d.get('calls') or [])
         note = []
         if 'calls_total' in d:

@@ -38,7 +38,13 @@ def main():
     day = sys.argv[sys.argv.index('--date') + 1] if '--date' in sys.argv else dt.date.today().isoformat()
     only = set(sys.argv[sys.argv.index('--only') + 1].split(',')) if '--only' in sys.argv else None
     limit = int(sys.argv[sys.argv.index('--limit') + 1]) if '--limit' in sys.argv else None
-    codes = read_codes()
+    # 코드표에는 같은 역이 두 번 적힌 행이 있다(운영기관·선·역 코드가 같은 행) — 한 번만 부른다
+    seen, codes = set(), []
+    for c in read_codes():
+        k = (c['RAIL_OPR_ISTT_CD'], c['LN_CD'], c['STIN_CD'])
+        if k not in seen:
+            seen.add(k)
+            codes.append(c)
     out = os.path.join(ROOT, day, 'kric')
     os.makedirs(out, exist_ok=True)
     summary = []
