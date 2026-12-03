@@ -371,7 +371,10 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                               {t.day_note ? <span className="name-sub">{t.day_note}</span> : null}
                             </div>
                             <div className="num" style={{ fontSize: 'var(--kr-text-sm)' }}>
-                              첫차 {fmtMinute(t.first_minute)} · 막차 {fmtMinute(t.last_minute)} · <b>{t.count}회</b>
+                              첫차 {fmtMinute(t.first_minute)} · 막차 {fmtMinute(t.last_minute)} ·{' '}
+                              {t.count > 0 ? <b>{t.count}회</b> : null}
+                              {t.count > 0 && t.limited_count > 0 ? ' + ' : ''}
+                              {t.limited_count > 0 ? `요일 한정 ${t.limited_count}회` : ''}
                             </div>
                             <Bars by={t.by_hour} color={lineColor(t.line_id) ?? 'var(--kr-accent)'} />
                           </div>

@@ -9,6 +9,17 @@ services:
       POSTGRES_DB: raildex
       POSTGRES_USER: raildex
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-raildex-dev}
+    # 질의 통계와 메모리 설정(품질 검토 F-5, 2026-12-03) — 16GB 서버를 다른 서비스와 같이 쓰는 기준. SSD 라 random_page_cost 1.1.
+    # 바꾸면 db 컨테이너가 다시 뜬다(공개 사이트가 잠깐 끊김) — 스택을 올릴 때 함께 적용된다.
+    command: >
+      postgres
+      -c shared_preload_libraries=pg_stat_statements
+      -c shared_buffers=1GB
+      -c effective_cache_size=4GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c random_page_cost=1.1
+    shm_size: 256mb
     ports:
       - '127.0.0.1:${DB_PORT:-5440}:5432'
     volumes:

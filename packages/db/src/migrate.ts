@@ -53,5 +53,7 @@ export async function migrate(db: Queryable | Pool, opts: { log?: (msg: string) 
     }
     done.push(m.name);
   }
+  // 새로 적용한 것이 있으면 계획 통계를 다시 낸다(표·구체화 뷰 — 품질 검토 F-3)
+  if (done.length > 0) await db.query('ANALYZE');
   return done;
 }

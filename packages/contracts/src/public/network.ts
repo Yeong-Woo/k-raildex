@@ -217,7 +217,10 @@ export const publicTimetableSummarySchema = z
     source_id: z.string().nullable(),
     first_minute: z.number().int().nullable(),
     last_minute: z.number().int().nullable(),
+    /** 그 요일 묶음 내내 다니는 열차 수(첫차·막차·by_hour 도 이 열차 기준 — 없으면 전체 기준) */
     count: z.number().int(),
+    /** 묶음의 일부 요일만 다니는 열차 수("금만" 등) — count 에 들지 않는다 */
+    limited_count: z.number().int(),
     by_hour: z.array(z.number().int()),
   })
   .strict();
@@ -343,7 +346,7 @@ export const publicTimetableSchema = z
     station: z.object({ id: z.string(), name_ko: z.string() }).strict(),
     sets: z.array(
       publicTimetableSummarySchema
-        .omit({ by_hour: true, first_minute: true, last_minute: true, count: true })
+        .omit({ by_hour: true, first_minute: true, last_minute: true, count: true, limited_count: true })
         .extend({
           entries: z.array(
             z

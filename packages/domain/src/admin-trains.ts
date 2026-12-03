@@ -31,6 +31,14 @@ import { submitDraft } from './applier';
 import type { Queryable } from './db';
 import { DomainError } from './errors';
 import { readEntity } from './repo';
+import {
+  PATH_CHANGES_JSON,
+  REF_JSON,
+  STATION_DEPARTURE_FROM,
+  STATION_DEPARTURE_SEC,
+  STATION_DEPARTURE_WHERE,
+  TRIP_NUMBER_RANGES_SQL,
+} from './train-sql';
 
 type Row = Record<string, unknown>;
 type Ref = { id: string; name_ko: string };
@@ -44,8 +52,7 @@ export const RELATION_RECORDED_SQL = (c: string) =>
      AND ((r.train_no = ${c}.train_no AND r.related_train_no = ${c}.other_train_no)
        OR (r.train_no = ${c}.other_train_no AND r.related_train_no = ${c}.train_no)))`;
 
-const REF = (a: string) =>
-  `CASE WHEN ${a}.id IS NULL THEN NULL ELSE json_build_object('id', ${a}.id, 'name_ko', ${a}.name_ko) END`;
+const REF = REF_JSON;
 const NATURAL_ORDER = (col: string) =>
   `substring(${col} FROM '^[^0-9]*'), nullif(substring(${col} FROM '[0-9]+'), '')::numeric NULLS LAST, ${col}`;
 
@@ -332,19 +339,11 @@ export async function adminTrainDetail(
       `SELECT p.trip_id::text AS trip_id, p.path_key,
               coalesce((SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko) ORDER BY u.n)
                           FROM unnest(p.line_ids) WITH ORDINALITY AS u(id, n) JOIN line l ON l.id = u.id), '[]'::json) AS lines,
-              coalesce((SELECT json_agg(json_build_object('from', json_build_object('id', f.id, 'name_ko', f.name_ko),
-                                                          'to', json_build_object('id', t.id, 'name_ko', t.name_ko)) ORDER BY u.n)
-                          FROM unnest(p.change_from_station_ids, p.change_to_station_ids) WITH ORDINALITY AS u(fid, tid, n)
-                          JOIN station f ON f.id = u.fid JOIN station t ON t.id = u.tid), '[]'::json) AS changes
+              ${PATH_CHANGES_JSON} AS changes
          FROM mv_trip_path p WHERE p.trip_id = ANY ($1::bigint[])`,
       [ids],
     ),
-    db.query<Row & { trip_id: string }>(
-      `SELECT x.trip_id::text AS trip_id, r.id, r.code_prefix, r.range_from, r.range_to, r."group", r.route_text
-         FROM v_trip_number_range x JOIN train_number_range r ON r.id = x.range_id
-        WHERE x.trip_id = ANY ($1::bigint[]) ORDER BY r.range_from, r.id`,
-      [ids],
-    ),
+    db.query<Row & { trip_id: string }>(TRIP_NUMBER_RANGES_SQL('$1'), [ids]),
   ]);
   const rawNames = [...new Set(stops.rows.filter((s) => !s.line_station_id).map((s) => s.raw_name))];
   const pending = rawNames.length
@@ -579,15 +578,9 @@ export async function adminStationTimetable(
       edition_id: string;
     }>(
       `SELECT s.line_station_id, ${REF('sv')} AS service, v.service_direction AS direction, v.days, v.train_no, v.operator_id,
-              v.run_type, ${REF('c')} AS train_class, ${REF('sd')} AS dest, coalesce(s.dep_sec, s.arr_sec) AS sec, v.edition_id
-         FROM train_trip_stop s
-         JOIN line_station ls ON ls.id = s.line_station_id AND ls.deleted_at IS NULL
-         JOIN v_train_trip v ON v.trip_id = s.trip_id
-         LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
-         LEFT JOIN station sd ON sd.id = v.dest_station_id AND sd.deleted_at IS NULL
-         LEFT JOIN train_class c ON c.id = v.train_class_id AND c.deleted_at IS NULL
-        WHERE ls.station_id = $1 AND s.stops AND v.edition_id = ANY ($2::text[])
-          AND EXISTS (SELECT 1 FROM train_trip_stop x WHERE x.trip_id = s.trip_id AND x.stops AND x.seq > s.seq)
+              v.run_type, ${REF('c')} AS train_class, ${REF('sd')} AS dest, ${STATION_DEPARTURE_SEC} AS sec, v.edition_id
+         ${STATION_DEPARTURE_FROM()}
+        WHERE ${STATION_DEPARTURE_WHERE('$1')} AND v.edition_id = ANY ($2::text[])
         ORDER BY sec, v.train_no`,
       [stationId, editionIds],
     ),

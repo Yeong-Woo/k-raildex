@@ -27,6 +27,14 @@ import {
 } from '@k-raildex/contracts';
 import type { Queryable } from '../db';
 import { fz, sourcesById } from './common';
+import {
+  PATH_CHANGES_JSON,
+  REF_JSON,
+  STATION_DEPARTURE_FROM,
+  STATION_DEPARTURE_SEC,
+  STATION_DEPARTURE_WHERE,
+  TRIP_NUMBER_RANGES_SQL,
+} from '../train-sql';
 
 type Row = Record<string, unknown>;
 
@@ -36,8 +44,7 @@ const EDITION_JSON = `json_build_object('id', e.id, 'title', e.title, 'scope', e
   'valid_from', e.valid_from::text, 'valid_to', e.valid_to::text, 'valid_basis', e.valid_basis,
   'data_as_of', e.data_as_of::text, 'source_id', e.source_id)`;
 
-const REF = (alias: string) =>
-  `CASE WHEN ${alias}.id IS NULL THEN NULL ELSE json_build_object('id', ${alias}.id, 'name_ko', ${alias}.name_ko) END`;
+const REF = REF_JSON;
 
 /** 노선 id 배열 → [{id, name_ko, color}] (배열 순서) */
 const LINES_JSON = (
@@ -324,19 +331,11 @@ export async function publicTrain(db: Queryable, operator: string, trainNo: stri
           `SELECT p.trip_id::text AS trip_id, p.path_key,
                   ${LINES_JSON('p.line_ids')} AS lines,
                   -- 노선이 바뀌는 자리(앞 노선 마지막 정차 ~ 뒤 노선 첫 정차, 0078)
-                  coalesce((SELECT json_agg(json_build_object('from', json_build_object('id', f.id, 'name_ko', f.name_ko),
-                                                              'to', json_build_object('id', t.id, 'name_ko', t.name_ko)) ORDER BY u.n)
-                              FROM unnest(p.change_from_station_ids, p.change_to_station_ids) WITH ORDINALITY AS u(fid, tid, n)
-                              JOIN station f ON f.id = u.fid JOIN station t ON t.id = u.tid), '[]'::json) AS changes
+                  ${PATH_CHANGES_JSON} AS changes
              FROM mv_trip_path p WHERE p.trip_id = ANY ($1::bigint[])`,
           [ids],
         ),
-        db.query<Row & { trip_id: string }>(
-          `SELECT x.trip_id::text AS trip_id, r.id, r.code_prefix, r.range_from, r.range_to, r."group", r.route_text
-             FROM v_trip_number_range x JOIN train_number_range r ON r.id = x.range_id
-            WHERE x.trip_id = ANY ($1::bigint[]) ORDER BY r.range_from, r.id`,
-          [ids],
-        ),
+        db.query<Row & { trip_id: string }>(TRIP_NUMBER_RANGES_SQL('$1'), [ids]),
       ])
     : [{ rows: [] }, { rows: [] }, { rows: [] }];
 
@@ -464,16 +463,9 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
     }>(
       `SELECT s.line_station_id, ls.line_id, v.service_id, sv.name_ko AS service_name, v.service_direction AS direction, v.days,
               v.train_no, v.operator_id, v.run_type, c.id AS train_class_id, c.name_ko AS train_class_name,
-              sd.id AS dest_station_id, sd.name_ko AS dest_name, coalesce(s.dep_sec, s.arr_sec) AS sec, v.edition_id
-         FROM train_trip_stop s
-         JOIN line_station ls ON ls.id = s.line_station_id AND ls.deleted_at IS NULL
-         JOIN v_train_trip v ON v.trip_id = s.trip_id
-         JOIN v_trip_current ce ON ce.trip_id = v.trip_id
-         LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
-         LEFT JOIN station sd ON sd.id = v.dest_station_id AND sd.deleted_at IS NULL
-         LEFT JOIN train_class c ON c.id = v.train_class_id AND c.deleted_at IS NULL
-        WHERE ls.station_id = $1 AND s.stops
-          AND EXISTS (SELECT 1 FROM train_trip_stop x WHERE x.trip_id = s.trip_id AND x.stops AND x.seq > s.seq)
+              sd.id AS dest_station_id, sd.name_ko AS dest_name, ${STATION_DEPARTURE_SEC} AS sec, v.edition_id
+         ${STATION_DEPARTURE_FROM('JOIN v_trip_current ce ON ce.trip_id = v.trip_id')}
+        WHERE ${STATION_DEPARTURE_WHERE('$1')}
         ORDER BY sec, v.train_no`,
       [stationId],
     ),
@@ -554,9 +546,15 @@ export async function stationTripTimetable(db: Queryable, stationId: string): Pr
   return { tripLineStations, sources: [...srcMap.values()], sets: out };
 }
 
-/** 시간표 세트(항목 포함) → 요약(첫차·막차·편수·시간대별) */
+/**
+ * 시간표 세트(항목 포함) → 요약(첫차·막차·편수·시간대별).
+ * 요일 묶음의 일부 요일만 다니는 열차("금만" 등 — 항목의 note)는 따로 센다(`limited_count`, 품질 검토 P-3).
+ * `count` 는 그 요일 묶음 내내 다니는 열차 수. 첫차·막차·시간대별도 그 열차 기준이고, 그런 열차가 없으면 전체로 낸다.
+ */
 export function summarizeSet(s: TtSet) {
-  const mins = s.entries.map((e) => e.minute);
+  const daily = s.entries.filter((e) => e.note === null);
+  const base = daily.length ? daily : s.entries;
+  const mins = base.map((e) => e.minute);
   const byHour = Array.from({ length: 24 }, () => 0);
   for (const m of mins) byHour[Math.floor(m / 60) % 24]! += 1;
   const { entries: _e, ...rest } = s;
@@ -564,7 +562,8 @@ export function summarizeSet(s: TtSet) {
     ...rest,
     first_minute: mins.length ? Math.min(...mins) : null,
     last_minute: mins.length ? Math.max(...mins) : null,
-    count: mins.length,
+    count: daily.length,
+    limited_count: s.entries.length - daily.length,
     by_hour: byHour,
   };
 }
