@@ -269,9 +269,6 @@ importers:
 
   apps/api:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: 3.1173.0
-        version: 3.1173.0
       '@fastify/multipart':
         specifier: 10.1.9
         version: 10.1.9
@@ -397,9 +394,6 @@ importers:
 
   apps/worker:
     dependencies:
-      '@aws-sdk/client-s3':
-        specifier: 3.1173.0
-        version: 3.1173.0
       '@k-raildex/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -418,9 +412,6 @@ importers:
       pg-boss:
         specifier: 12.38.2
         version: 12.38.2(@opentelemetry/api@1.10.0)
-      sharp:
-        specifier: 0.35.5
-        version: 0.35.5(@types/node@24.9.2)
     devDependencies:
       '@types/pg':
         specifier: 8.23.1
@@ -455,9 +446,6 @@ importers:
       '@types/pg':
         specifier: 8.23.1
         version: 8.23.1
-      testcontainers:
-        specifier: 12.2.2
-        version: 12.2.2(bare-buffer@3.7.3)
       tsx:
         specifier: 4.23.15
         version: 4.23.15

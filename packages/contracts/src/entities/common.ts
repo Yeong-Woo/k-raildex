@@ -323,4 +323,3 @@ export const ownGeometrySchema = z
       issue(ctx, ['via_station_ids'], 'schematic 선형은 경유역이 2개 이상 필요함');
     if (g.kind !== 'schematic' && g.geom == null) issue(ctx, ['geom'], `${g.kind} 선형은 geom 이 필요함`);
   });
-export type OwnGeometry = z.infer<typeof ownGeometrySchema>;

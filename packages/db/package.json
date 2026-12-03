@@ -20,7 +20,6 @@
   "devDependencies": {
     "@testcontainers/postgresql": "12.2.2",
     "@types/pg": "8.23.1",
-    "testcontainers": "12.2.2",
     "tsx": "4.23.15"
   }
 }

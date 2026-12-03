@@ -8,6 +8,7 @@ import { useBaseMapData } from './baseMapData';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { LineCreate } from '@k-raildex/contracts';
 import { Button } from '@k-raildex/ui';
 import { X } from 'lucide-react';
 import { api, ApiError, errorText, type EntityResponse } from '../lib/api';
@@ -87,15 +88,7 @@ interface EditResponse {
 }
 
 /** 노선 자체 선형(계약 칸만 — 읽은 값을 그대로 다시 보낸다) */
-interface OwnGeom {
-  kind: string;
-  via_station_ids: string[] | null;
-  geom: unknown;
-  accuracy_m: number | null;
-  method_note: string | null;
-  source_id: string;
-  note: string | null;
-}
+type OwnGeom = LineCreate['geometries'][number];
 const contractGeom = (g: OwnGeom): OwnGeom => ({
   kind: g.kind,
   via_station_ids: g.via_station_ids ?? null,
