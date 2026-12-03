@@ -1,0 +1,492 @@
+entity_type	entity_id	name_ko	wiki	url	verified
+line	line-bundang	분당선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+line	line-bundang	분당선	librewiki	https://librewiki.net/wiki/%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+line	line-bundang	분당선	namuwiki	https://namu.wiki/w/%EB%B6%84%EB%8B%B9%EC%84%A0	no
+line	line-busan-1	부산 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+line	line-busan-1	부산 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+line	line-busan-1	부산 도시철도 1호선	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+line	line-daegu-3	대구 도시철도 3호선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+line	line-daegu-3	대구 도시철도 3호선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+line	line-daegu-3	대구 도시철도 3호선	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B5%AC%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%203%ED%98%B8%EC%84%A0	no
+line	line-donghae	동해선	kowiki	https://ko.wikipedia.org/wiki/%EB%8F%99%ED%95%B4%EC%84%A0	yes
+line	line-donghae	동해선	librewiki	https://librewiki.net/wiki/%EB%8F%99%ED%95%B4%EC%84%A0	yes
+line	line-donghae	동해선	namuwiki	https://namu.wiki/w/%EB%8F%99%ED%95%B4%EC%84%A0	no
+line	line-gtx-a	GTX-A	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84_A%EB%85%B8%EC%84%A0	yes
+line	line-gtx-a	GTX-A	librewiki	https://librewiki.net/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84_A%EC%84%A0	yes
+line	line-gtx-a	GTX-A	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84%20A%EB%85%B8%EC%84%A0	no
+line	line-gyeongbu	경부선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EB%B6%80%EC%84%A0	yes
+line	line-gyeongbu	경부선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EB%B6%80%EC%84%A0	yes
+line	line-gyeongbu	경부선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EB%B6%80%EC%84%A0	no
+line	line-gyeongbu-hsr	경부고속선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-gyeongbu-hsr	경부고속선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-gyeongbu-hsr	경부고속선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%84%A0	no
+line	line-gyeonggang	경강선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EA%B0%95%EC%84%A0	yes
+line	line-gyeonggang	경강선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EA%B0%95%EC%84%A0	yes
+line	line-gyeonggang	경강선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EA%B0%95%EC%84%A0	no
+line	line-gyoeoe	교외선	kowiki	https://ko.wikipedia.org/wiki/%EA%B5%90%EC%99%B8%EC%84%A0	yes
+line	line-gyoeoe	교외선	librewiki	https://librewiki.net/wiki/%EA%B5%90%EC%99%B8%EC%84%A0	yes
+line	line-gyoeoe	교외선	namuwiki	https://namu.wiki/w/%EA%B5%90%EC%99%B8%EC%84%A0	no
+line	line-honam-hsr	호남고속선	kowiki	https://ko.wikipedia.org/wiki/%ED%98%B8%EB%82%A8%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-honam-hsr	호남고속선	librewiki	https://librewiki.net/wiki/%ED%98%B8%EB%82%A8%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-honam-hsr	호남고속선	namuwiki	https://namu.wiki/w/%ED%98%B8%EB%82%A8%EA%B3%A0%EC%86%8D%EC%84%A0	no
+line	line-incheon-2	인천 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+line	line-incheon-2	인천 도시철도 2호선	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+line	line-incheon-2	인천 도시철도 2호선	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%202%ED%98%B8%EC%84%A0	no
+line	line-incheon-airport-maglev	인천공항 자기부상철도	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD_%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	yes
+line	line-incheon-airport-maglev	인천공항 자기부상철도	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD_%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	yes
+line	line-incheon-airport-maglev	인천공항 자기부상철도	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD%20%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	no
+line	line-jeongseon	정선선	kowiki	https://ko.wikipedia.org/wiki/%EC%A0%95%EC%84%A0%EC%84%A0	yes
+line	line-jeongseon	정선선	librewiki	https://librewiki.net/wiki/%EC%A0%95%EC%84%A0%EC%84%A0	yes
+line	line-jeongseon	정선선	namuwiki	https://namu.wiki/w/%EC%A0%95%EC%84%A0%EC%84%A0	no
+line	line-jungang	중앙선	kowiki	https://ko.wikipedia.org/wiki/%EC%A4%91%EC%95%99%EC%84%A0	yes
+line	line-jungang	중앙선	librewiki	https://librewiki.net/wiki/%EC%A4%91%EC%95%99%EC%84%A0	yes
+line	line-jungang	중앙선	namuwiki	https://namu.wiki/w/%EC%A4%91%EC%95%99%EC%84%A0	no
+line	line-jungbunaeryuk	중부내륙선	kowiki	https://ko.wikipedia.org/wiki/%EC%A4%91%EB%B6%80%EB%82%B4%EB%A5%99%EC%84%A0	yes
+line	line-jungbunaeryuk	중부내륙선	librewiki	https://librewiki.net/wiki/%EC%A4%91%EB%B6%80%EB%82%B4%EB%A5%99%EC%84%A0	yes
+line	line-jungbunaeryuk	중부내륙선	namuwiki	https://namu.wiki/w/%EC%A4%91%EB%B6%80%EB%82%B4%EB%A5%99%EC%84%A0	no
+line	line-seoul-2	서울 지하철 2호선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_2%ED%98%B8%EC%84%A0	yes
+line	line-seoul-2	서울 지하철 2호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_2%ED%98%B8%EC%84%A0	yes
+line	line-seoul-2	서울 지하철 2호선	namuwiki	https://namu.wiki/w/%EC%84%9C%EC%9A%B8%20%EC%A7%80%ED%95%98%EC%B2%A0%202%ED%98%B8%EC%84%A0	no
+line	line-suin	수인선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EC%9D%B8%EC%84%A0	yes
+line	line-suin	수인선	librewiki	https://librewiki.net/wiki/%EC%88%98%EC%9D%B8%EC%84%A0	yes
+line	line-suin	수인선	namuwiki	https://namu.wiki/w/%EC%88%98%EC%9D%B8%EC%84%A0	no
+line	line-suin-narrow	수인선 (협궤)	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EC%9D%B8%EC%84%A0	yes
+line	line-suin-narrow	수인선 (협궤)	librewiki	https://librewiki.net/wiki/%EC%88%98%EC%9D%B8%EC%84%A0	yes
+line	line-suin-narrow	수인선 (협궤)	namuwiki	https://namu.wiki/w/%EC%88%98%EC%9D%B8%EC%84%A0	no
+line	line-suseo-pyeongtaek-hsr	수서평택고속선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EC%84%9C%ED%8F%89%ED%83%9D%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-suseo-pyeongtaek-hsr	수서평택고속선	librewiki	https://librewiki.net/wiki/%EC%88%98%EC%84%9C%ED%8F%89%ED%83%9D%EA%B3%A0%EC%86%8D%EC%84%A0	yes
+line	line-suseo-pyeongtaek-hsr	수서평택고속선	namuwiki	https://namu.wiki/w/%EC%88%98%EC%84%9C%ED%8F%89%ED%83%9D%EA%B3%A0%EC%86%8D%EC%84%A0	no
+line	line-ui-sinseol	우이신설선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EA%B2%BD%EC%A0%84%EC%B2%A0_%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	yes
+line	line-ui-sinseol	우이신설선	librewiki	https://librewiki.net/wiki/%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	yes
+line	line-ui-sinseol	우이신설선	namuwiki	https://namu.wiki/w/%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	no
+service	svc-ktx-donghae	KTX 동해선(서울~포항)	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-donghae	KTX 동해선(서울~포항)	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-donghae	KTX 동해선(서울~포항)	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-ktx-donghae-bujeon	KTX 동해선(부전-강릉)	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-donghae-bujeon	KTX 동해선(부전-강릉)	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-donghae-bujeon	KTX 동해선(부전-강릉)	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-ktx-gangneung	KTX 강릉선	kowiki	https://ko.wikipedia.org/wiki/%EA%B0%95%EB%A6%89%EC%84%A0_KTX	yes
+service	svc-ktx-gangneung	KTX 강릉선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-gangneung	KTX 강릉선	namuwiki	https://namu.wiki/w/%EA%B0%95%EB%A6%89%EC%84%A0%20KTX	no
+service	svc-ktx-gyeongbu	KTX 경부선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-gyeongbu	KTX 경부선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-gyeongbu	KTX 경부선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EB%B6%80%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	no
+service	svc-ktx-gyeongjeon	KTX 경전선	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-gyeongjeon	KTX 경전선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-gyeongjeon	KTX 경전선	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-ktx-honam	KTX 호남선	kowiki	https://ko.wikipedia.org/wiki/%ED%98%B8%EB%82%A8%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-honam	KTX 호남선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-honam	KTX 호남선	namuwiki	https://namu.wiki/w/%ED%98%B8%EB%82%A8%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	no
+service	svc-ktx-jeolla	KTX 전라선	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-jeolla	KTX 전라선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-jeolla	KTX 전라선	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-ktx-jungang	KTX 중앙선	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-jungang	KTX 중앙선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-jungang	KTX 중앙선	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-ktx-jungbunaeryuk	KTX 중부내륙선	kowiki	https://ko.wikipedia.org/wiki/%ED%95%9C%EA%B5%AD%EA%B3%A0%EC%86%8D%EC%B2%A0%EB%8F%84	yes
+service	svc-ktx-jungbunaeryuk	KTX 중부내륙선	librewiki	https://librewiki.net/wiki/KTX	yes
+service	svc-ktx-jungbunaeryuk	KTX 중부내륙선	namuwiki	https://namu.wiki/w/KTX	no
+service	svc-chungbuk	충북선	kowiki	https://ko.wikipedia.org/wiki/%EC%B6%A9%EB%B6%81%EC%84%A0	yes
+service	svc-chungbuk	충북선	librewiki	https://librewiki.net/wiki/%EC%B6%A9%EB%B6%81%EC%84%A0	yes
+service	svc-chungbuk	충북선	namuwiki	https://namu.wiki/w/%EC%B6%A9%EB%B6%81%EC%84%A0	no
+service	svc-daegu	대구선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B5%AC%EC%84%A0	yes
+service	svc-daegu	대구선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B5%AC%EC%84%A0	yes
+service	svc-daegu	대구선	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B5%AC%EC%84%A0	no
+service	svc-donghae	동해선	kowiki	https://ko.wikipedia.org/wiki/%EB%8F%99%ED%95%B4%EC%84%A0	yes
+service	svc-donghae	동해선	librewiki	https://librewiki.net/wiki/%EB%8F%99%ED%95%B4%EC%84%A0	yes
+service	svc-donghae	동해선	namuwiki	https://namu.wiki/w/%EB%8F%99%ED%95%B4%EC%84%A0	no
+service	svc-gyeongbu	경부선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EB%B6%80%EC%84%A0	yes
+service	svc-gyeongbu	경부선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EB%B6%80%EC%84%A0	yes
+service	svc-gyeongbu	경부선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EB%B6%80%EC%84%A0	no
+service	svc-gyeongbuk	경북선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EB%B6%81%EC%84%A0	yes
+service	svc-gyeongbuk	경북선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EB%B6%81%EC%84%A0	yes
+service	svc-gyeongbuk	경북선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EB%B6%81%EC%84%A0	no
+service	svc-gyeongchun	경춘선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EC%B6%98%EC%84%A0	yes
+service	svc-gyeongchun	경춘선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EC%B6%98%EC%84%A0	yes
+service	svc-gyeongchun	경춘선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EC%B6%98%EC%84%A0	no
+service	svc-gyeongjeon	경전선	kowiki	https://ko.wikipedia.org/wiki/%EA%B2%BD%EC%A0%84%EC%84%A0	yes
+service	svc-gyeongjeon	경전선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EC%A0%84%EC%84%A0	yes
+service	svc-gyeongjeon	경전선	namuwiki	https://namu.wiki/w/%EA%B2%BD%EC%A0%84%EC%84%A0	no
+service	svc-gyoeoe	교외선	kowiki	https://ko.wikipedia.org/wiki/%EA%B5%90%EC%99%B8%EC%84%A0	yes
+service	svc-gyoeoe	교외선	librewiki	https://librewiki.net/wiki/%EA%B5%90%EC%99%B8%EC%84%A0	yes
+service	svc-gyoeoe	교외선	namuwiki	https://namu.wiki/w/%EA%B5%90%EC%99%B8%EC%84%A0	no
+service	svc-honam	호남선	kowiki	https://ko.wikipedia.org/wiki/%ED%98%B8%EB%82%A8%EC%84%A0	yes
+service	svc-honam	호남선	librewiki	https://librewiki.net/wiki/%ED%98%B8%EB%82%A8%EC%84%A0	yes
+service	svc-honam	호남선	namuwiki	https://namu.wiki/w/%ED%98%B8%EB%82%A8%EC%84%A0	no
+service	svc-janghang	장항선	kowiki	https://ko.wikipedia.org/wiki/%EC%9E%A5%ED%95%AD%EC%84%A0	yes
+service	svc-janghang	장항선	librewiki	https://librewiki.net/wiki/%EC%9E%A5%ED%95%AD%EC%84%A0	yes
+service	svc-janghang	장항선	namuwiki	https://namu.wiki/w/%EC%9E%A5%ED%95%AD%EC%84%A0	no
+service	svc-jeolla	전라선	kowiki	https://ko.wikipedia.org/wiki/%EC%A0%84%EB%9D%BC%EC%84%A0	yes
+service	svc-jeolla	전라선	librewiki	https://librewiki.net/wiki/%EC%A0%84%EB%9D%BC%EC%84%A0	yes
+service	svc-jeolla	전라선	namuwiki	https://namu.wiki/w/%EC%A0%84%EB%9D%BC%EC%84%A0	no
+service	svc-jungang	중앙선	kowiki	https://ko.wikipedia.org/wiki/%EC%A4%91%EC%95%99%EC%84%A0	yes
+service	svc-jungang	중앙선	librewiki	https://librewiki.net/wiki/%EC%A4%91%EC%95%99%EC%84%A0	yes
+service	svc-jungang	중앙선	namuwiki	https://namu.wiki/w/%EC%A4%91%EC%95%99%EC%84%A0	no
+service	svc-mokpo-boseong	목포보성선	kowiki	https://ko.wikipedia.org/wiki/%EB%AA%A9%ED%8F%AC%EB%B3%B4%EC%84%B1%EC%84%A0	yes
+service	svc-mokpo-boseong	목포보성선	librewiki	https://librewiki.net/wiki/%EB%AA%A9%ED%8F%AC%EB%B3%B4%EC%84%B1%EC%84%A0	yes
+service	svc-mokpo-boseong	목포보성선	namuwiki	https://namu.wiki/w/%EB%AA%A9%ED%8F%AC%EB%B3%B4%EC%84%B1%EC%84%A0	no
+service	svc-seohae	서해선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%ED%95%B4%EC%84%A0	yes
+service	svc-seohae	서해선	librewiki	https://librewiki.net/wiki/%EC%84%9C%ED%95%B4%EC%84%A0	yes
+service	svc-seohae	서해선	namuwiki	https://namu.wiki/w/%EC%84%9C%ED%95%B4%EC%84%A0	no
+service	svc-taebaek	태백선	kowiki	https://ko.wikipedia.org/wiki/%ED%83%9C%EB%B0%B1%EC%84%A0	yes
+service	svc-taebaek	태백선	librewiki	https://librewiki.net/wiki/%ED%83%9C%EB%B0%B1%EC%84%A0	yes
+service	svc-taebaek	태백선	namuwiki	https://namu.wiki/w/%ED%83%9C%EB%B0%B1%EC%84%A0	no
+service	svc-yeongdong	영동선	kowiki	https://ko.wikipedia.org/wiki/%EC%98%81%EB%8F%99%EC%84%A0	yes
+service	svc-yeongdong	영동선	librewiki	https://librewiki.net/wiki/%EC%98%81%EB%8F%99%EC%84%A0	yes
+service	svc-yeongdong	영동선	namuwiki	https://namu.wiki/w/%EC%98%81%EB%8F%99%EC%84%A0	no
+service	svc-busan-1	부산 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-busan-1	부산 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-busan-1	부산 도시철도 1호선	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+service	svc-busan-2	부산 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-busan-2	부산 도시철도 2호선	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-busan-2	부산 도시철도 2호선	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%202%ED%98%B8%EC%84%A0	no
+service	svc-busan-3	부산 도시철도 3호선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+service	svc-busan-3	부산 도시철도 3호선	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+service	svc-busan-3	부산 도시철도 3호선	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%203%ED%98%B8%EC%84%A0	no
+service	svc-busan-4	부산 도시철도 4호선	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_4%ED%98%B8%EC%84%A0	yes
+service	svc-busan-4	부산 도시철도 4호선	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_4%ED%98%B8%EC%84%A0	yes
+service	svc-busan-4	부산 도시철도 4호선	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%204%ED%98%B8%EC%84%A0	no
+service	svc-busan-busangimhae	부산김해경전철	kowiki	https://ko.wikipedia.org/wiki/%EB%B6%80%EC%82%B0-%EA%B9%80%ED%95%B4_%EA%B2%BD%EC%A0%84%EC%B2%A0	yes
+service	svc-busan-busangimhae	부산김해경전철	librewiki	https://librewiki.net/wiki/%EB%B6%80%EC%82%B0%EA%B9%80%ED%95%B4%EA%B2%BD%EC%A0%84%EC%B2%A0	yes
+service	svc-busan-busangimhae	부산김해경전철	namuwiki	https://namu.wiki/w/%EB%B6%80%EC%82%B0%EA%B9%80%ED%95%B4%EA%B2%BD%EC%A0%84%EC%B2%A0	no
+service	svc-daegu-1	대구 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-1	대구 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-1	대구 도시철도 1호선	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B5%AC%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+service	svc-daegu-2	대구 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-2	대구 도시철도 2호선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-2	대구 도시철도 2호선	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B5%AC%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%202%ED%98%B8%EC%84%A0	no
+service	svc-daegu-3	대구 도시철도 3호선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-3	대구 도시철도 3호선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B5%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_3%ED%98%B8%EC%84%A0	yes
+service	svc-daegu-3	대구 도시철도 3호선	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B5%AC%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%203%ED%98%B8%EC%84%A0	no
+service	svc-daejeon-1	대전 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EC%A0%84_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-daejeon-1	대전 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EB%8C%80%EC%A0%84_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-daejeon-1	대전 도시철도 1호선	namuwiki	https://namu.wiki/w/%EB%8C%80%EC%A0%84%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+service	svc-gwangju-1	광주 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EA%B4%91%EC%A3%BC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-gwangju-1	광주 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EA%B4%91%EC%A3%BC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-gwangju-1	광주 도시철도 1호선	namuwiki	https://namu.wiki/w/%EA%B4%91%EC%A3%BC%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-2	수도권 전철 2호선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_2%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-2	수도권 전철 2호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_2%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-2	수도권 전철 2호선	namuwiki	https://namu.wiki/w/%EC%84%9C%EC%9A%B8%20%EC%A7%80%ED%95%98%EC%B2%A0%202%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-5	수도권 전철 5호선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_5%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-5	수도권 전철 5호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_5%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-5	수도권 전철 5호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%205%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-6	수도권 전철 6호선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_6%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-6	수도권 전철 6호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_6%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-6	수도권 전철 6호선	namuwiki	https://namu.wiki/w/%EC%84%9C%EC%9A%B8%20%EC%A7%80%ED%95%98%EC%B2%A0%206%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-7	수도권 전철 7호선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_7%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-7	수도권 전철 7호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_7%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-7	수도권 전철 7호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%207%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-8	수도권 전철 8호선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_8%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-8	수도권 전철 8호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_8%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-8	수도권 전철 8호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%208%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-9	수도권 전철 9호선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_9%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-9	수도권 전철 9호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_9%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-9	수도권 전철 9호선	namuwiki	https://namu.wiki/w/%EC%84%9C%EC%9A%B8%20%EC%A7%80%ED%95%98%EC%B2%A0%209%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-ebeorain	용인 에버라인	kowiki	https://ko.wikipedia.org/wiki/%EC%9A%A9%EC%9D%B8_%EA%B2%BD%EC%A0%84%EC%B2%A0	yes
+service	svc-sudogwon-ebeorain	용인 에버라인	librewiki	https://librewiki.net/wiki/%EC%9A%A9%EC%9D%B8%EC%97%90%EB%B2%84%EB%9D%BC%EC%9D%B8	yes
+service	svc-sudogwon-ebeorain	용인 에버라인	namuwiki	https://namu.wiki/w/%EC%9A%A9%EC%9D%B8%20%EC%97%90%EB%B2%84%EB%9D%BC%EC%9D%B8	no
+service	svc-sudogwon-gimpogoldeurain	김포 골드라인	kowiki	https://ko.wikipedia.org/wiki/%EA%B9%80%ED%8F%AC_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84	yes
+service	svc-sudogwon-gimpogoldeurain	김포 골드라인	librewiki	https://librewiki.net/wiki/%EA%B9%80%ED%8F%AC%EA%B3%A8%EB%93%9C%EB%9D%BC%EC%9D%B8	yes
+service	svc-sudogwon-gimpogoldeurain	김포 골드라인	namuwiki	https://namu.wiki/w/%EA%B9%80%ED%8F%AC%20%EA%B3%A8%EB%93%9C%EB%9D%BC%EC%9D%B8	no
+service	svc-sudogwon-incheon-1	인천 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-incheon-1	인천 도시철도 1호선	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_1%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-incheon-1	인천 도시철도 1호선	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%201%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-incheon-2	인천 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-incheon-2	인천 도시철도 2호선	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C_%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84_2%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-incheon-2	인천 도시철도 2호선	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%20%EB%8F%84%EC%8B%9C%EC%B2%A0%EB%8F%84%202%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-jagibusang	인천공항 자기부상철도	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD_%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	yes
+service	svc-sudogwon-jagibusang	인천공항 자기부상철도	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD_%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	yes
+service	svc-sudogwon-jagibusang	인천공항 자기부상철도	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%EA%B3%B5%ED%95%AD%20%EC%9E%90%EA%B8%B0%EB%B6%80%EC%83%81%EC%B2%A0%EB%8F%84	no
+service	svc-sudogwon-sillim	신림선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EA%B2%BD%EC%A0%84%EC%B2%A0_%EC%8B%A0%EB%A6%BC%EC%84%A0	yes
+service	svc-sudogwon-sillim	신림선	librewiki	https://librewiki.net/wiki/%EC%8B%A0%EB%A6%BC%EC%84%A0	yes
+service	svc-sudogwon-sillim	신림선	namuwiki	https://namu.wiki/w/%EC%8B%A0%EB%A6%BC%EC%84%A0	no
+service	svc-sudogwon-uijeongbu	의정부 경전철	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%98%EC%A0%95%EB%B6%80_%EA%B2%BD%EC%A0%84%EC%B2%A0	yes
+service	svc-sudogwon-uijeongbu	의정부 경전철	librewiki	https://librewiki.net/wiki/%EC%9D%98%EC%A0%95%EB%B6%80%EA%B2%BD%EC%A0%84%EC%B2%A0	yes
+service	svc-sudogwon-uijeongbu	의정부 경전철	namuwiki	https://namu.wiki/w/%EC%9D%98%EC%A0%95%EB%B6%80%20%EA%B2%BD%EC%A0%84%EC%B2%A0	no
+service	svc-sudogwon-uisinseol	우이신설선	kowiki	https://ko.wikipedia.org/wiki/%EC%84%9C%EC%9A%B8_%EA%B2%BD%EC%A0%84%EC%B2%A0_%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	yes
+service	svc-sudogwon-uisinseol	우이신설선	librewiki	https://librewiki.net/wiki/%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	yes
+service	svc-sudogwon-uisinseol	우이신설선	namuwiki	https://namu.wiki/w/%EC%9A%B0%EC%9D%B4%EC%8B%A0%EC%84%A4%EC%84%A0	no
+service	svc-tourist	관광열차	kowiki	https://ko.wikipedia.org/wiki/%EA%B4%80%EA%B4%91%EC%97%B4%EC%B0%A8	yes
+service	svc-tourist	관광열차	namuwiki	https://namu.wiki/w/%EA%B4%80%EA%B4%91%EC%97%B4%EC%B0%A8	no
+service	svc-busan-donghae	동해선 광역전철	kowiki	https://ko.wikipedia.org/wiki/%EB%8F%99%ED%95%B4%EC%84%A0_%EA%B4%91%EC%97%AD%EC%A0%84%EC%B2%A0	yes
+service	svc-busan-donghae	동해선 광역전철	librewiki	https://librewiki.net/wiki/%EB%8F%99%ED%95%B4%EC%84%A0	yes
+service	svc-busan-donghae	동해선 광역전철	namuwiki	https://namu.wiki/w/%EB%8F%99%ED%95%B4%EC%84%A0%20%EA%B4%91%EC%97%AD%EC%A0%84%EC%B2%A0	no
+service	svc-daegu-daegyeong	대경선 광역전철	kowiki	https://ko.wikipedia.org/wiki/%EB%8C%80%EA%B2%BD%EC%84%A0	yes
+service	svc-daegu-daegyeong	대경선 광역전철	librewiki	https://librewiki.net/wiki/%EB%8C%80%EA%B2%BD%EC%84%A0	yes
+service	svc-daegu-daegyeong	대경선 광역전철	namuwiki	https://namu.wiki/w/%EB%8C%80%EA%B2%BD%EC%84%A0	no
+service	svc-sudogwon-1	수도권 전철 1호선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_1%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-1	수도권 전철 1호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_1%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-1	수도권 전철 1호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%201%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-3	수도권 전철 3호선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_3%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-3	수도권 전철 3호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_3%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-3	수도권 전철 3호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%203%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-4	수도권 전철 4호선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_4%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-4	수도권 전철 4호선	librewiki	https://librewiki.net/wiki/%EC%84%9C%EC%9A%B8_%EC%A7%80%ED%95%98%EC%B2%A0_4%ED%98%B8%EC%84%A0	yes
+service	svc-sudogwon-4	수도권 전철 4호선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%204%ED%98%B8%EC%84%A0	no
+service	svc-sudogwon-gonghang	인천국제공항철도(A'REX)	kowiki	https://ko.wikipedia.org/wiki/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%EC%B2%A0%EB%8F%84	yes
+service	svc-sudogwon-gonghang	인천국제공항철도(A'REX)	librewiki	https://librewiki.net/wiki/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%EC%84%A0	yes
+service	svc-sudogwon-gonghang	인천국제공항철도(A'REX)	namuwiki	https://namu.wiki/w/%EC%9D%B8%EC%B2%9C%EA%B5%AD%EC%A0%9C%EA%B3%B5%ED%95%AD%EC%B2%A0%EB%8F%84	no
+service	svc-sudogwon-gtx-a	수도권 광역급행철도 A선(GTX-A)	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84_A%EB%85%B8%EC%84%A0	yes
+service	svc-sudogwon-gtx-a	수도권 광역급행철도 A선(GTX-A)	librewiki	https://librewiki.net/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84_A%EC%84%A0	yes
+service	svc-sudogwon-gtx-a	수도권 광역급행철도 A선(GTX-A)	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EA%B4%91%EC%97%AD%EA%B8%89%ED%96%89%EC%B2%A0%EB%8F%84%20A%EB%85%B8%EC%84%A0	no
+service	svc-sudogwon-gyeongchun	수도권 전철 경춘선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_%EA%B2%BD%EC%B6%98%EC%84%A0	yes
+service	svc-sudogwon-gyeongchun	수도권 전철 경춘선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EC%B6%98%EC%84%A0	yes
+service	svc-sudogwon-gyeongchun	수도권 전철 경춘선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%20%EA%B2%BD%EC%B6%98%EC%84%A0	no
+service	svc-sudogwon-gyeonggang	수도권 전철 경강선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_%EA%B2%BD%EA%B0%95%EC%84%A0	yes
+service	svc-sudogwon-gyeonggang	수도권 전철 경강선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EA%B0%95%EC%84%A0	yes
+service	svc-sudogwon-gyeonggang	수도권 전철 경강선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%20%EA%B2%BD%EA%B0%95%EC%84%A0	no
+service	svc-sudogwon-gyeonguijungang	수도권 전철 경의·중앙선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_%EA%B2%BD%EC%9D%98%C2%B7%EC%A4%91%EC%95%99%EC%84%A0	yes
+service	svc-sudogwon-gyeonguijungang	수도권 전철 경의·중앙선	librewiki	https://librewiki.net/wiki/%EA%B2%BD%EC%9D%98%C2%B7%EC%A4%91%EC%95%99%EC%84%A0	yes
+service	svc-sudogwon-gyeonguijungang	수도권 전철 경의·중앙선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%20%EA%B2%BD%EC%9D%98%C2%B7%EC%A4%91%EC%95%99%EC%84%A0	no
+service	svc-sudogwon-seohae	수도권 전철 서해선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_%EC%84%9C%ED%95%B4%EC%84%A0	yes
+service	svc-sudogwon-seohae	수도권 전철 서해선	librewiki	https://librewiki.net/wiki/%EC%84%9C%ED%95%B4%EC%84%A0	yes
+service	svc-sudogwon-seohae	수도권 전철 서해선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%20%EC%84%9C%ED%95%B4%EC%84%A0	no
+service	svc-sudogwon-sinbundang	수도권 전철 신분당선	kowiki	https://ko.wikipedia.org/wiki/%EC%8B%A0%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+service	svc-sudogwon-sinbundang	수도권 전철 신분당선	librewiki	https://librewiki.net/wiki/%EC%8B%A0%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+service	svc-sudogwon-sinbundang	수도권 전철 신분당선	namuwiki	https://namu.wiki/w/%EC%8B%A0%EB%B6%84%EB%8B%B9%EC%84%A0	no
+service	svc-sudogwon-suinbundang	수도권 전철 수인·분당선	kowiki	https://ko.wikipedia.org/wiki/%EC%88%98%EB%8F%84%EA%B6%8C_%EC%A0%84%EC%B2%A0_%EC%88%98%EC%9D%B8%C2%B7%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+service	svc-sudogwon-suinbundang	수도권 전철 수인·분당선	librewiki	https://librewiki.net/wiki/%EC%88%98%EC%9D%B8%C2%B7%EB%B6%84%EB%8B%B9%EC%84%A0	yes
+service	svc-sudogwon-suinbundang	수도권 전철 수인·분당선	namuwiki	https://namu.wiki/w/%EC%88%98%EB%8F%84%EA%B6%8C%20%EC%A0%84%EC%B2%A0%20%EC%88%98%EC%9D%B8%C2%B7%EB%B6%84%EB%8B%B9%EC%84%A0	no
+station	stn-bujeon	부전	kowiki	https://ko.wikipedia.org/wiki/부전역	yes
+station	stn-bujeon	부전	kowiki	https://ko.wikipedia.org/wiki/부전역_(한국철도공사)	yes
+station	stn-bujeon	부전	kowiki	https://ko.wikipedia.org/wiki/부전역_(도시철도)	yes
+station	stn-bujeon	부전	librewiki	https://librewiki.net/wiki/부전역	yes
+station	stn-bujeon	부전	namuwiki	https://namu.wiki/w/부전역	no
+station	stn-busan	부산	kowiki	https://ko.wikipedia.org/wiki/부산역	yes
+station	stn-busan	부산	kowiki	https://ko.wikipedia.org/wiki/부산역_(도시철도)	yes
+station	stn-busan	부산	librewiki	https://librewiki.net/wiki/부산역	yes
+station	stn-busan	부산	namuwiki	https://namu.wiki/w/부산역	no
+station	stn-cheongnyangni	청량리	kowiki	https://ko.wikipedia.org/wiki/청량리역	yes
+station	stn-cheongnyangni	청량리	librewiki	https://librewiki.net/wiki/청량리역	yes
+station	stn-cheongnyangni	청량리	namuwiki	https://namu.wiki/w/청량리역	no
+station	stn-choji	초지	kowiki	https://ko.wikipedia.org/wiki/초지역	yes
+station	stn-choji	초지	librewiki	https://librewiki.net/wiki/초지역	yes
+station	stn-choji	초지	namuwiki	https://namu.wiki/w/초지역	no
+station	stn-chuncheon	춘천	kowiki	https://ko.wikipedia.org/wiki/춘천역	yes
+station	stn-chuncheon	춘천	librewiki	https://librewiki.net/wiki/춘천역	yes
+station	stn-chuncheon	춘천	namuwiki	https://namu.wiki/w/춘천역	no
+station	stn-daejeon	대전	kowiki	https://ko.wikipedia.org/wiki/대전역	yes
+station	stn-daejeon	대전	kowiki	https://ko.wikipedia.org/wiki/대전역_(도시철도)	yes
+station	stn-daejeon	대전	librewiki	https://librewiki.net/wiki/대전역	yes
+station	stn-daejeon	대전	namuwiki	https://namu.wiki/w/대전역	no
+station	stn-daejeon-jochajang	대전(대전조차장)	kowiki	https://ko.wikipedia.org/wiki/대전조차장역	yes
+station	stn-daejeon-jochajang	대전(대전조차장)	librewiki	https://librewiki.net/wiki/대전조차장역	yes
+station	stn-daejeon-jochajang	대전(대전조차장)	namuwiki	https://namu.wiki/w/대전조차장역	no
+station	stn-dongdaegu	동대구	kowiki	https://ko.wikipedia.org/wiki/동대구역	yes
+station	stn-dongdaegu	동대구	librewiki	https://librewiki.net/wiki/동대구역	yes
+station	stn-dongdaegu	동대구	namuwiki	https://namu.wiki/w/동대구역	no
+station	stn-gangneung	강릉	kowiki	https://ko.wikipedia.org/wiki/강릉역	yes
+station	stn-gangneung	강릉	librewiki	https://librewiki.net/wiki/강릉역	yes
+station	stn-gangneung	강릉	namuwiki	https://namu.wiki/w/강릉역	no
+station	stn-gimpo-int-l-airport	김포공항	kowiki	https://ko.wikipedia.org/wiki/김포공항역	yes
+station	stn-gimpo-int-l-airport	김포공항	librewiki	https://librewiki.net/wiki/김포공항역	yes
+station	stn-gimpo-int-l-airport	김포공항	namuwiki	https://namu.wiki/w/김포공항역	no
+station	stn-gwangjusongjeong	광주송정	kowiki	https://ko.wikipedia.org/wiki/광주송정역	yes
+station	stn-gwangjusongjeong	광주송정	kowiki	https://ko.wikipedia.org/wiki/광주송정역_(도시철도)	yes
+station	stn-gwangjusongjeong	광주송정	librewiki	https://librewiki.net/wiki/광주송정역	yes
+station	stn-gwangjusongjeong	광주송정	namuwiki	https://namu.wiki/w/광주송정역	no
+station	stn-iksan	익산	kowiki	https://ko.wikipedia.org/wiki/익산역	yes
+station	stn-iksan	익산	librewiki	https://librewiki.net/wiki/익산역	yes
+station	stn-iksan	익산	namuwiki	https://namu.wiki/w/익산역	no
+station	stn-incheon	인천	kowiki	https://ko.wikipedia.org/wiki/인천역	yes
+station	stn-incheon	인천	librewiki	https://librewiki.net/wiki/인천역	yes
+station	stn-incheon	인천	namuwiki	https://namu.wiki/w/인천역	no
+station	stn-osong	오송	kowiki	https://ko.wikipedia.org/wiki/오송역	yes
+station	stn-osong	오송	librewiki	https://librewiki.net/wiki/오송역	yes
+station	stn-osong	오송	namuwiki	https://namu.wiki/w/오송역	no
+station	stn-pangyo	판교	kowiki	https://ko.wikipedia.org/wiki/판교역_(성남)	yes
+station	stn-pangyo	판교	kowiki	https://ko.wikipedia.org/wiki/판교역	yes
+station	stn-pangyo	판교	librewiki	https://librewiki.net/wiki/판교역	yes
+station	stn-pangyo	판교	namuwiki	https://namu.wiki/w/판교역	no
+station	stn-pangyo-chungnam	판교	kowiki	https://ko.wikipedia.org/wiki/판교역_(서천)	yes
+station	stn-pangyo-chungnam	판교	librewiki	https://librewiki.net/wiki/판교역_(서천)	yes
+station	stn-pangyo-chungnam	판교	namuwiki	https://namu.wiki/w/판교역(장항선)	no
+station	stn-seomyeon	서면	kowiki	https://ko.wikipedia.org/wiki/서면역	yes
+station	stn-seomyeon	서면	librewiki	https://librewiki.net/wiki/서면역	yes
+station	stn-seomyeon	서면	namuwiki	https://namu.wiki/w/서면역	no
+station	stn-seomyeon-donghae	서면	kowiki	https://ko.wikipedia.org/wiki/서면역_(동해남부선)	yes
+station	stn-seoul	서울	kowiki	https://ko.wikipedia.org/wiki/서울역	yes
+station	stn-seoul	서울	librewiki	https://librewiki.net/wiki/서울역	yes
+station	stn-seoul	서울	namuwiki	https://namu.wiki/w/서울역	no
+station	stn-sosa	소사	kowiki	https://ko.wikipedia.org/wiki/소사역	yes
+station	stn-sosa	소사	librewiki	https://librewiki.net/wiki/소사역	yes
+station	stn-sosa	소사	namuwiki	https://namu.wiki/w/소사역	no
+station	stn-suseo	수서	kowiki	https://ko.wikipedia.org/wiki/수서역	yes
+station	stn-suseo	수서	librewiki	https://librewiki.net/wiki/수서역	yes
+station	stn-suseo	수서	namuwiki	https://namu.wiki/w/수서역	no
+station	stn-taehwagang	태화강	kowiki	https://ko.wikipedia.org/wiki/태화강역	yes
+station	stn-taehwagang	태화강	librewiki	https://librewiki.net/wiki/태화강역	yes
+station	stn-taehwagang	태화강	namuwiki	https://namu.wiki/w/태화강역	no
+station	stn-wangsimni	왕십리	kowiki	https://ko.wikipedia.org/wiki/왕십리역	yes
+station	stn-wangsimni	왕십리	librewiki	https://librewiki.net/wiki/왕십리역	yes
+station	stn-wangsimni	왕십리	namuwiki	https://namu.wiki/w/왕십리역	no
+plan	plan-busan-sasang-hadan	부산 도시철도 사상~하단선	kowiki	https://ko.wikipedia.org/wiki/부산_도시철도_5호선	yes
+plan	plan-busan-sasang-hadan	부산 도시철도 사상~하단선	namuwiki	https://namu.wiki/w/부산%20도시철도%205호선	no
+plan	plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho	춘천~속초 철도	kowiki	https://ko.wikipedia.org/wiki/춘천속초선	yes
+plan	plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho	춘천~속초 철도	librewiki	https://librewiki.net/wiki/춘천속초선	yes
+plan	plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho	춘천~속초 철도	namuwiki	https://namu.wiki/w/춘천속초선	no
+plan	plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho	춘천~속초 철도	namuwiki	https://namu.wiki/w/속초역	no
+plan	plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu	대장홍대선	kowiki	https://ko.wikipedia.org/wiki/대장-홍대선	yes
+plan	plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu	대장홍대선	namuwiki	https://namu.wiki/w/대장홍대선	no
+plan	plan-daejeon-metro-2	대전 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/대전_도시철도_2호선	yes
+plan	plan-daejeon-metro-2	대전 도시철도 2호선	librewiki	https://librewiki.net/wiki/대전_도시철도_2호선	yes
+plan	plan-daejeon-metro-2	대전 도시철도 2호선	namuwiki	https://namu.wiki/w/대전%20도시철도%202호선	no
+plan	plan-daejeon-metro-2	대전 도시철도 2호선	namuwiki	https://namu.wiki/w/대전%20도시철도%202호선/역사	no
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	kowiki	https://ko.wikipedia.org/wiki/동해북부선	yes
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	kowiki	https://ko.wikipedia.org/wiki/동해선	yes
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	librewiki	https://librewiki.net/wiki/동해북부선	yes
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	librewiki	https://librewiki.net/wiki/동해선	yes
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	namuwiki	https://namu.wiki/w/동해선	no
+plan	plan-donghaeseon-gangreung-jejin-gangreung-jeojin	동해선 강릉~제진	namuwiki	https://namu.wiki/w/제진역	no
+plan	plan-gtx-a-unjeong-samseong	수도권광역급행철도 A노선(운정~삼성)	kowiki	https://ko.wikipedia.org/wiki/수도권_광역급행철도_A노선	yes
+plan	plan-gtx-a-unjeong-samseong	수도권광역급행철도 A노선(운정~삼성)	librewiki	https://librewiki.net/wiki/수도권_광역급행철도_A선	yes
+plan	plan-gtx-a-unjeong-samseong	수도권광역급행철도 A노선(운정~삼성)	namuwiki	https://namu.wiki/w/수도권%20광역급행철도%20A선	no
+plan	plan-gtx-b	수도권광역급행철도 B노선	kowiki	https://ko.wikipedia.org/wiki/수도권_광역급행철도_B노선	yes
+plan	plan-gtx-b	수도권광역급행철도 B노선	librewiki	https://librewiki.net/wiki/수도권_광역급행철도_B선	yes
+plan	plan-gtx-b	수도권광역급행철도 B노선	namuwiki	https://namu.wiki/w/수도권%20광역급행철도%20B선	no
+plan	plan-gtx-c	수도권광역급행철도 C노선	kowiki	https://ko.wikipedia.org/wiki/수도권_광역급행철도_C노선	yes
+plan	plan-gtx-c	수도권광역급행철도 C노선	librewiki	https://librewiki.net/wiki/수도권_광역급행철도_C선	yes
+plan	plan-gtx-c	수도권광역급행철도 C노선	namuwiki	https://namu.wiki/w/수도권%20광역급행철도%20C선	no
+plan	plan-gwangju-metro-2	광주 도시철도 2호선	kowiki	https://ko.wikipedia.org/wiki/광주_도시철도_2호선	yes
+plan	plan-gwangju-metro-2	광주 도시철도 2호선	librewiki	https://librewiki.net/wiki/광주_도시철도_2호선	yes
+plan	plan-gwangju-metro-2	광주 도시철도 2호선	namuwiki	https://namu.wiki/w/광주%20도시철도%202호선	no
+plan	plan-gwangju-metro-2	광주 도시철도 2호선	namuwiki	https://namu.wiki/w/광주%20도시철도%202호선/역사	no
+plan	plan-honam-hsr-gomagwon-imseongri	호남고속철도 2단계	kowiki	https://ko.wikipedia.org/wiki/호남고속선	yes
+plan	plan-honam-hsr-gomagwon-imseongri	호남고속철도 2단계	kowiki	https://ko.wikipedia.org/wiki/호남고속철도	yes
+plan	plan-honam-hsr-gomagwon-imseongri	호남고속철도 2단계	librewiki	https://librewiki.net/wiki/호남고속선	yes
+plan	plan-honam-hsr-gomagwon-imseongri	호남고속철도 2단계	namuwiki	https://namu.wiki/w/호남고속선	no
+plan	plan-honam-hsr-gomagwon-imseongri	호남고속철도 2단계	namuwiki	https://namu.wiki/w/무안공항역	no
+plan	plan-indeogwon-dongtan-line	인덕원동탄선	kowiki	https://ko.wikipedia.org/wiki/동탄인덕원선	yes
+plan	plan-indeogwon-dongtan-line	인덕원동탄선	librewiki	https://librewiki.net/wiki/동탄인덕원선	yes
+plan	plan-indeogwon-dongtan-line	인덕원동탄선	namuwiki	https://namu.wiki/w/동탄인덕원선	no
+plan	plan-pyeongtaek-osong-2nd-double-track	평택~오송 2복선화	kowiki	https://ko.wikipedia.org/wiki/경부고속선	yes
+plan	plan-pyeongtaek-osong-2nd-double-track	평택~오송 2복선화	librewiki	https://librewiki.net/wiki/경부고속선	yes
+plan	plan-pyeongtaek-osong-2nd-double-track	평택~오송 2복선화	namuwiki	https://namu.wiki/w/경부고속선	no
+plan	plan-seoul-dongbuk-line	동북선	kowiki	https://ko.wikipedia.org/wiki/서울_경전철_동북선	yes
+plan	plan-seoul-dongbuk-line	동북선	librewiki	https://librewiki.net/wiki/동북선	yes
+plan	plan-seoul-dongbuk-line	동북선	namuwiki	https://namu.wiki/w/동북선	no
+plan	plan-seoul-wirye-line	위례선	kowiki	https://ko.wikipedia.org/wiki/서울_경전철_위례선	yes
+plan	plan-seoul-wirye-line	위례선	librewiki	https://librewiki.net/wiki/위례선	yes
+plan	plan-seoul-wirye-line	위례선	namuwiki	https://namu.wiki/w/위례선	no
+plan	plan-seoul-wirye-line	위례선	namuwiki	https://namu.wiki/w/위례별역	no
+plan	plan-seoul-wirye-sinsa-line	위례신사선	kowiki	https://ko.wikipedia.org/wiki/서울_경전철_위례신사선	yes
+plan	plan-seoul-wirye-sinsa-line	위례신사선	librewiki	https://librewiki.net/wiki/위례신사선	yes
+plan	plan-seoul-wirye-sinsa-line	위례신사선	namuwiki	https://namu.wiki/w/위례신사선	no
+plan	plan-sinansan-line	신안산선	kowiki	https://ko.wikipedia.org/wiki/수도권_전철_신안산선	yes
+plan	plan-sinansan-line	신안산선	librewiki	https://librewiki.net/wiki/신안산선	yes
+plan	plan-sinansan-line	신안산선	namuwiki	https://namu.wiki/w/신안산선	no
+plan	plan-southern-inland-line	남부내륙선	kowiki	https://ko.wikipedia.org/wiki/남부내륙선	yes
+plan	plan-southern-inland-line	남부내륙선	librewiki	https://librewiki.net/wiki/남부내륙선	yes
+plan	plan-southern-inland-line	남부내륙선	namuwiki	https://namu.wiki/w/남부내륙선	no
+plan	plan-ulsan-metro-1	울산 도시철도 1호선	kowiki	https://ko.wikipedia.org/wiki/울산_도시철도_1호선	yes
+plan	plan-ulsan-metro-1	울산 도시철도 1호선	namuwiki	https://namu.wiki/w/울산%20도시철도%201호선	no
+plan	plan-wolgot-pangyo-line	월곶판교선	kowiki	https://ko.wikipedia.org/wiki/월곶-판교선	yes
+plan	plan-wolgot-pangyo-line	월곶판교선	namuwiki	https://namu.wiki/w/월곶판교선	no
+plan	plan-yangsan-line	도시철도 양산선	kowiki	https://ko.wikipedia.org/wiki/양산_도시철도	yes
+plan	plan-yangsan-line	도시철도 양산선	namuwiki	https://namu.wiki/w/양산%20도시철도	no
+train_class	tc-bidulgi	비둘기호	kowiki	https://ko.wikipedia.org/wiki/비둘기호	yes
+train_class	tc-bidulgi	비둘기호	librewiki	https://librewiki.net/wiki/비둘기호	yes
+train_class	tc-bidulgi	비둘기호	namuwiki	https://namu.wiki/w/비둘기호	no
+train_class	tc-gwangwang	관광호	kowiki	https://ko.wikipedia.org/wiki/새마을호	yes
+train_class	tc-gwangwang	관광호	namuwiki	https://namu.wiki/w/관광호	no
+train_class	tc-itx-cheongchun	ITX-청춘	kowiki	https://ko.wikipedia.org/wiki/ITX-청춘	yes
+train_class	tc-itx-cheongchun	ITX-청춘	librewiki	https://librewiki.net/wiki/ITX-청춘	yes
+train_class	tc-itx-cheongchun	ITX-청춘	namuwiki	https://namu.wiki/w/ITX-청춘	no
+train_class	tc-itx-maum	ITX-마음	kowiki	https://ko.wikipedia.org/wiki/ITX-마음	yes
+train_class	tc-itx-maum	ITX-마음	librewiki	https://librewiki.net/wiki/ITX-마음	yes
+train_class	tc-itx-maum	ITX-마음	namuwiki	https://namu.wiki/w/ITX-마음	no
+train_class	tc-itx-saemaeul	ITX-새마을	kowiki	https://ko.wikipedia.org/wiki/ITX-새마을	yes
+train_class	tc-itx-saemaeul	ITX-새마을	librewiki	https://librewiki.net/wiki/ITX-새마을	yes
+train_class	tc-itx-saemaeul	ITX-새마을	namuwiki	https://namu.wiki/w/ITX-새마을	no
+train_class	tc-ktx	KTX	kowiki	https://ko.wikipedia.org/wiki/한국고속철도	yes
+train_class	tc-ktx	KTX	librewiki	https://librewiki.net/wiki/KTX	yes
+train_class	tc-ktx	KTX	namuwiki	https://namu.wiki/w/KTX	no
+train_class	tc-ktx-eum	KTX-이음	kowiki	https://ko.wikipedia.org/wiki/KTX-이음	yes
+train_class	tc-ktx-eum	KTX-이음	librewiki	https://librewiki.net/wiki/KTX-이음	yes
+train_class	tc-ktx-eum	KTX-이음	namuwiki	https://namu.wiki/w/KTX-이음	no
+train_class	tc-metro	전동열차	kowiki	https://ko.wikipedia.org/wiki/전기_동력분산식_열차	yes
+train_class	tc-metro	전동열차	kowiki	https://ko.wikipedia.org/wiki/수도권_전철	yes
+train_class	tc-metro	전동열차	namuwiki	https://namu.wiki/w/전동열차	no
+train_class	tc-mugunghwa	무궁화호	kowiki	https://ko.wikipedia.org/wiki/무궁화호	yes
+train_class	tc-mugunghwa	무궁화호	librewiki	https://librewiki.net/wiki/무궁화호	yes
+train_class	tc-mugunghwa	무궁화호	namuwiki	https://namu.wiki/w/무궁화호	no
+train_class	tc-nuriro	누리로	kowiki	https://ko.wikipedia.org/wiki/누리로	yes
+train_class	tc-nuriro	누리로	librewiki	https://librewiki.net/wiki/누리로	yes
+train_class	tc-nuriro	누리로	namuwiki	https://namu.wiki/w/누리로	no
+train_class	tc-saemaeul	새마을호	kowiki	https://ko.wikipedia.org/wiki/새마을호	yes
+train_class	tc-saemaeul	새마을호	librewiki	https://librewiki.net/wiki/새마을호	yes
+train_class	tc-saemaeul	새마을호	namuwiki	https://namu.wiki/w/새마을호	no
+train_class	tc-srt	SRT	kowiki	https://ko.wikipedia.org/wiki/SRT_(철도)	yes
+train_class	tc-srt	SRT	librewiki	https://librewiki.net/wiki/SRT	yes
+train_class	tc-srt	SRT	namuwiki	https://namu.wiki/w/SRT	no
+train_class	tc-tonggeun	통근열차	kowiki	https://ko.wikipedia.org/wiki/통근열차_(대한민국)	yes
+train_class	tc-tonggeun	통근열차	librewiki	https://librewiki.net/wiki/통근열차	yes
+train_class	tc-tonggeun	통근열차	namuwiki	https://namu.wiki/w/통근열차	no
+train_class	tc-tongil	통일호	kowiki	https://ko.wikipedia.org/wiki/통일호	yes
+train_class	tc-tongil	통일호	librewiki	https://librewiki.net/wiki/통일호	yes
+train_class	tc-tongil	통일호	namuwiki	https://namu.wiki/w/통일호	no
+train_class	tc-udeung	우등	kowiki	https://ko.wikipedia.org/wiki/무궁화호	yes
+train_class	tc-udeung	우등	librewiki	https://librewiki.net/wiki/우등열차	yes
+train_class	tc-udeung	우등	namuwiki	https://namu.wiki/w/우등열차	no
+operator	op-airport-railroad	공항철도주식회사	kowiki	https://ko.wikipedia.org/wiki/공항철도_(기업)	yes
+operator	op-airport-railroad	공항철도주식회사	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-airport-railroad	공항철도주식회사	namuwiki	https://namu.wiki/w/공항철도(기업)	no
+operator	op-busan-gimhae-lrt	부산-김해경전철㈜	kowiki	https://ko.wikipedia.org/wiki/부산-김해경전철_(기업)	yes
+operator	op-busan-gimhae-lrt	부산-김해경전철㈜	librewiki	https://librewiki.net/wiki/부산김해경전철	yes
+operator	op-busan-gimhae-lrt	부산-김해경전철㈜	namuwiki	https://namu.wiki/w/부산김해경전철	no
+operator	op-busan-transit	부산교통공사	kowiki	https://ko.wikipedia.org/wiki/부산교통공사	yes
+operator	op-busan-transit	부산교통공사	librewiki	https://librewiki.net/wiki/부산교통공사	yes
+operator	op-busan-transit	부산교통공사	namuwiki	https://namu.wiki/w/부산교통공사	no
+operator	op-daegu-transit	대구교통공사	kowiki	https://ko.wikipedia.org/wiki/대구교통공사	yes
+operator	op-daegu-transit	대구교통공사	librewiki	https://librewiki.net/wiki/대구교통공사	yes
+operator	op-daegu-transit	대구교통공사	namuwiki	https://namu.wiki/w/대구교통공사	no
+operator	op-daejeon-transit	대전교통공사	kowiki	https://ko.wikipedia.org/wiki/대전교통공사	yes
+operator	op-daejeon-transit	대전교통공사	librewiki	https://librewiki.net/wiki/대전교통공사	yes
+operator	op-daejeon-transit	대전교통공사	namuwiki	https://namu.wiki/w/대전교통공사	no
+operator	op-gimpo-goldline	김포골드라인에스알에스㈜	kowiki	https://ko.wikipedia.org/wiki/김포골드라인운영	yes
+operator	op-gimpo-goldline	김포골드라인에스알에스㈜	kowiki	https://ko.wikipedia.org/wiki/김포_도시철도	yes
+operator	op-gimpo-goldline	김포골드라인에스알에스㈜	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-gimpo-goldline	김포골드라인에스알에스㈜	namuwiki	https://namu.wiki/w/김포골드라인SRS	no
+operator	op-gtx-a-operation	지티엑스에이운영	kowiki	https://ko.wikipedia.org/wiki/지티엑스에이운영	yes
+operator	op-gtx-a-operation	지티엑스에이운영	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-gtx-a-operation	지티엑스에이운영	namuwiki	https://namu.wiki/w/지티엑스에이운영	no
+operator	op-gwangju-transit	광주교통공사	kowiki	https://ko.wikipedia.org/wiki/광주교통공사	yes
+operator	op-gwangju-transit	광주교통공사	librewiki	https://librewiki.net/wiki/광주교통공사	yes
+operator	op-gwangju-transit	광주교통공사	namuwiki	https://namu.wiki/w/광주교통공사	no
+operator	op-incheon-airport	인천국제공항공사	kowiki	https://ko.wikipedia.org/wiki/인천국제공항공사	yes
+operator	op-incheon-airport	인천국제공항공사	namuwiki	https://namu.wiki/w/인천국제공항공사	no
+operator	op-incheon-transit	인천교통공사	kowiki	https://ko.wikipedia.org/wiki/인천교통공사	yes
+operator	op-incheon-transit	인천교통공사	librewiki	https://librewiki.net/wiki/인천교통공사	yes
+operator	op-incheon-transit	인천교통공사	namuwiki	https://namu.wiki/w/인천교통공사	no
+operator	op-korail	한국철도공사	kowiki	https://ko.wikipedia.org/wiki/한국철도공사	yes
+operator	op-korail	한국철도공사	librewiki	https://librewiki.net/wiki/한국철도공사	yes
+operator	op-korail	한국철도공사	namuwiki	https://namu.wiki/w/한국철도공사	no
+operator	op-namyangju-urban	남양주도시공사	kowiki	https://ko.wikipedia.org/wiki/남양주도시공사	yes
+operator	op-namyangju-urban	남양주도시공사	namuwiki	https://namu.wiki/w/남양주도시공사	no
+operator	op-neotrans	네오트랜스(주)	kowiki	https://ko.wikipedia.org/wiki/네오트랜스	yes
+operator	op-neotrans	네오트랜스(주)	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-neotrans	네오트랜스(주)	namuwiki	https://namu.wiki/w/네오트랜스	no
+operator	op-seoul-metro	서울교통공사	kowiki	https://ko.wikipedia.org/wiki/서울교통공사	yes
+operator	op-seoul-metro	서울교통공사	librewiki	https://librewiki.net/wiki/서울교통공사	yes
+operator	op-seoul-metro	서울교통공사	namuwiki	https://namu.wiki/w/서울교통공사	no
+operator	op-seoul-metro9	서울시메트로9호선㈜	kowiki	https://ko.wikipedia.org/wiki/서울시메트로9호선	yes
+operator	op-seoul-metro9	서울시메트로9호선㈜	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-seoul-metro9	서울시메트로9호선㈜	namuwiki	https://namu.wiki/w/서울시메트로9호선	no
+operator	op-sillim	남서울경전철 주식회사	kowiki	https://ko.wikipedia.org/wiki/남서울경전철	yes
+operator	op-sillim	남서울경전철 주식회사	kowiki	https://ko.wikipedia.org/wiki/서울_경전철_신림선	yes
+operator	op-sillim	남서울경전철 주식회사	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-sillim	남서울경전철 주식회사	namuwiki	https://namu.wiki/w/남서울경전철	no
+operator	op-sr	주식회사 SR	kowiki	https://ko.wikipedia.org/wiki/에스알	yes
+operator	op-sr	주식회사 SR	kowiki	https://ko.wikipedia.org/wiki/SRT_(철도)	yes
+operator	op-sr	주식회사 SR	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-sr	주식회사 SR	namuwiki	https://namu.wiki/w/SR(기업)	no
+operator	op-ui-sinseol	우이신설경전철운영㈜	kowiki	https://ko.wikipedia.org/wiki/우이신설경전철운영	yes
+operator	op-ui-sinseol	우이신설경전철운영㈜	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-ui-sinseol	우이신설경전철운영㈜	namuwiki	https://namu.wiki/w/우이신설경전철운영	no
+operator	op-u-line	의정부경량전철㈜	kowiki	https://ko.wikipedia.org/wiki/의정부경량전철	yes
+operator	op-u-line	의정부경량전철㈜	kowiki	https://ko.wikipedia.org/wiki/의정부경전철_(기업)	yes
+operator	op-u-line	의정부경량전철㈜	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-u-line	의정부경량전철㈜	namuwiki	https://namu.wiki/w/의정부경량전철	no
+operator	op-yongin-lrt	용인경전철	kowiki	https://ko.wikipedia.org/wiki/용인경량전철	yes
+operator	op-yongin-lrt	용인경전철	librewiki	https://librewiki.net/wiki/대한민국의_철도_회사_목록	yes
+operator	op-yongin-lrt	용인경전철	namuwiki	https://namu.wiki/w/용인경량전철	no
