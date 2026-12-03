@@ -18,6 +18,9 @@ import time
 import urllib.error
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(__file__))
+from kric_codes import read_codes  # noqa: E402
+
 API = os.environ.get('ADMIN_API', 'http://127.0.0.1:5101') + '/v1/admin/external'
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'docs', 'raw-open-api', 'results')
 PROVIDERS = ('data_go_kr', 'tago', 'kric', 'seoul_open')
@@ -83,13 +86,10 @@ def ymd(d):
 
 # 매개변수를 정해 줘야 하는 목록형: id → (ep, 앞서 받은 결과) → [(이름표, 매개변수)]
 def sweep_kric_station_info(done):
-    seen, out = set(), []
-    for r in done.get('kric-subway-route-info', []):
-        key = (r.get('railOprIsttCd'), r.get('lnCd'))
-        if all(key) and key not in seen:
-            seen.add(key)
-            out.append((f'{key[0]}-{key[1]}', {'railOprIsttCd': key[0], 'lnCd': key[1]}))
-    return out
+    """레일포털 역 정보: 코드표(KRIC_운영기관_역사_코드정보)의 (운영기관, 선) 쌍마다 — 코드표가 없으면 노선 정보에서 본 쌍"""
+    pairs = sorted({(r['RAIL_OPR_ISTT_CD'], r['LN_CD']) for r in KRIC_CODES}) or sorted(
+        {(r.get('railOprIsttCd'), r.get('lnCd')) for r in done.get('kric-subway-route-info', []) if r.get('railOprIsttCd') and r.get('lnCd')})
+    return [(f'{o}-{ln}', {'railOprIsttCd': o, 'lnCd': ln}) for o, ln in pairs]
 
 
 def latest_day_with_data(eid, make, start, back):
@@ -116,15 +116,18 @@ def sweep_day(eid, make, start, back):
     return f
 
 
-# 레일포털 노선 정보는 권역과 선 코드를 함께 줘야 한다(선 코드 없이는 "데이터 없음"). 선 코드 목록을 주는 API 가 없어
-# 알려진 코드 후보를 권역마다 넣어 보고 자료가 있는 것만 남긴다(없는 조합은 README 의 호출 수에만 잡힌다)
+# 레일포털 노선 정보는 권역과 선 코드를 함께 줘야 한다(선 코드 없이는 "데이터 없음"). 선 코드는 코드표
+# (docs/raw-open-api/KRIC_운영기관_역사_코드정보_*.xlsx)에서 얻고, 어느 권역인지는 코드표에 없어 권역마다 넣어 본다(자료가 있는 것만 남긴다)
 KRIC_AREAS = ('01', '02', '03', '04', '05')
-KRIC_LINE_CANDIDATES = (['1', '2', '3', '4', '5', '6', '7', '8', '9'] +
-                        ['A1', 'B1', 'D1', 'E1', 'G1', 'G2', 'I1', 'I2', 'K1', 'K2', 'K4', 'K5', 'KK', 'KP', 'SU', 'S1', 'SL',
-                         'U1', 'UI', 'UL', 'W1', 'WS', 'M1', 'GJ', 'BK', 'BG', 'L1', 'L2', 'L3', 'L4', 'D2', 'DL', 'X1', 'GA'])
+try:
+    KRIC_CODES = read_codes()
+except SystemExit:
+    KRIC_CODES = []
+KRIC_LINE_CODES = sorted({r['LN_CD'] for r in KRIC_CODES}) or ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'A1', 'B1', 'D1', 'E1', 'G1', 'I1', 'I2',
+                                                              'K1', 'K2', 'K4', 'K5', 'L1', 'M1', 'U1', 'UI', 'WS']
 
 SWEEP = {
-    'kric-subway-route-info': lambda done: [(f'{a}-{ln}', {'mreaWideCd': a, 'lnCd': ln}) for a in KRIC_AREAS for ln in KRIC_LINE_CANDIDATES],
+    'kric-subway-route-info': lambda done: [(f'{a}-{ln}', {'mreaWideCd': a, 'lnCd': ln}) for a in KRIC_AREAS for ln in KRIC_LINE_CODES],
     # 레일포털 역 정보: 노선 정보에서 나온 (운영기관, 선) 쌍마다
     'kric-station-info': sweep_kric_station_info,
     'seoul-open-subway-station': lambda done: [('all', {'service': 'SearchSTNBySubwayLineInfo'})],
@@ -196,15 +199,46 @@ def main():
         print(f"{ep['provider']:11} {ep['id']:45} {'건수' if plan else '행'} {total if plan else len(rows):>7}  호출 {len(runs):>3}  {'; '.join(errors)[:90]}", flush=True)
     if plan:
         return
-    lines = [f'# 외부 API 호출 결과 — {day}', '',
-             '`tools/api-snapshot/snapshot.py` 가 관리 API 를 거쳐 받은 것. 목록 전체를 받을 수 있는 API 만(역·열차마다 불러야 하는 것은 받지 않는다).',
-             '파일 = `<제공처>/<API id>.json` — `rows` 가 응답의 행 전체, `calls` 가 부른 매개변수와 행 수. 인증키는 들어 있지 않다.', '',
-             '| 제공처 | API id | 이름 | 행 | 호출 | 비고 |', '| --- | --- | --- | ---: | ---: | --- |']
-    for ep, n, calls, note in sorted(report, key=lambda x: (x[0]['provider'], x[0]['id'])):
-        lines.append(f"| {ep['provider']} | `{ep['id']}` | {ep['name_ko']} | {'' if n is None else n} | {'' if calls is None else calls} | {note or ''} |")
-    with open(os.path.join(out_dir, 'README.md'), 'w', encoding='utf-8') as f:
-        f.write('\n'.join(lines) + '\n')
+    skipped = [(ep['provider'], ep['id'], ep['name_ko'], note) for ep, n, calls, note in report if n is None]
+    write_readme(day, skipped if not only else None)
     print('저장:', os.path.normpath(out_dir))
 
 
-main()
+def write_readme(day, skipped=None):
+    """받은 날 폴더의 JSON 을 훑어 README 를 다시 쓴다"""
+    import glob
+    out_dir = os.path.join(ROOT, day)
+    path = os.path.join(out_dir, 'README.md')
+    keep = ''
+    if skipped is None and os.path.exists(path):   # 받지 않은 API 표는 앞서 쓴 것을 남긴다
+        old = open(path, encoding='utf-8').read()
+        i = old.find('## 받지 않은 API')
+        keep = old[i:].rstrip() + '\n' if i >= 0 else ''
+    lines = [f'# 외부 API 호출 결과 — {day}', '',
+             '`tools/api-snapshot/` 의 도구가 관리 API 를 거쳐 받은 것(`snapshot.py` = 목록 전체, `kric_by_station.py` = 레일포털 역 단위).',
+             '파일 = `<제공처>/<API id>.json` — `rows` 가 응답의 행 전체. 여러 번 부른 것은 행마다 `_params`(부른 매개변수). 인증키는 들어 있지 않다.', '',
+             '| 제공처 | API id | 이름 | 행 | 호출 | 받은 때 | 비고 |', '| --- | --- | --- | ---: | ---: | --- | --- |']
+    for f in sorted(glob.glob(os.path.join(out_dir, '*', '*.json'))):
+        d = json.load(open(f, encoding='utf-8'))
+        calls = d.get('calls_done') if 'calls_done' in d else len(d.get('calls') or [])
+        note = []
+        if 'calls_total' in d:
+            note.append(f"역 단위 — 호출 {d['calls_done']}/{d['calls_total']}, 자료 없음 {d['calls_no_data']}" + ('' if d.get('complete') else ' (**덜 받음**)'))
+            if d.get('errors'):
+                note.append(f"오류 {len(d['errors'])}")
+        else:
+            errs = [c for c in d.get('calls') or [] if c.get('error')]
+            if errs:
+                note.append(f'오류 {len(errs)}')
+        lines.append(f"| {d['provider']} | `{d['endpoint_id']}` | {d['name_ko']} | {d['row_count']} | {calls} | {d['fetched_at'][:16]} | {'; '.join(note)} |")
+    lines.append('')
+    if skipped:
+        lines += ['## 받지 않은 API', '', '| 제공처 | API id | 이름 | 사유 |', '| --- | --- | --- | --- |']
+        lines += [f'| {p} | `{i}` | {n} | {why} |' for p, i, n, why in sorted(skipped)]
+        lines.append('')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write('\n'.join(lines) + keep)
+
+
+if __name__ == '__main__':
+    main()
