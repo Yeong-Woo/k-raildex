@@ -1,5 +1,5 @@
 /**
- * 시설 facility (docs/03-data-model.md 4-19절, id fac-, 0035 — 2026-11-27 사용자 지시).
+ * 시설 facility (docs/spec/03-data-model.md 4-19절, id fac-, 0035 — 2026-11-27 사용자 지시).
  * 역 그룹과 별개인 철도 시설(차량기지·시험 선로). 노선과의 관계는 facility_line(role serves·connects). 신호장·신호소·조차장은 정거장(0044).
  */
 import { z } from 'zod';

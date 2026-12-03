@@ -1,5 +1,5 @@
 /**
- * 원문 문서(docs/04-api.md 4-3절, docs/03-data-model.md 4-3절). 문서 행은 파일 메타데이터라 변경 묶음 대신
+ * 원문 문서(docs/spec/04-api.md 4-3절, docs/spec/03-data-model.md 4-3절). 문서 행은 파일 메타데이터라 변경 묶음 대신
  * 도메인 documents.ts 의 트랜잭션 SQL 로 쓴다(작성자 = 요청 주체). 공개 규칙 위반(DB CHECK·트리거)은 422.
  * 쪽 이미지·텍스트 추출은 작업 큐(worker), 그림 잘라 내기는 동기(sharp).
  */

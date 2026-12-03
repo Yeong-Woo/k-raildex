@@ -1,5 +1,5 @@
 /**
- * 역 그룹 station (docs/03-data-model.md 4-5절). 논리 계층 — 환승 그룹, 공개 역 페이지 단위.
+ * 역 그룹 station (docs/spec/03-data-model.md 4-5절). 논리 계층 — 환승 그룹, 공개 역 페이지 단위.
  * 좌표·주소·OSM 대응은 정거장(line_station)에 있다(0072, 4-6-1절). 역 그룹 대표점은 뷰 v_station_point.
  * DB CHECK: merge_into_id 는 자기 자신 아님.
  */

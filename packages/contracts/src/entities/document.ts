@@ -1,5 +1,5 @@
 /**
- * 원문 문서 document (docs/03-data-model.md 4-3절). 개체(entity)가 아니다 — id 는 uuid(DB 생성), 버전 없음.
+ * 원문 문서 document (docs/spec/03-data-model.md 4-3절). 개체(entity)가 아니다 — id 는 uuid(DB 생성), 버전 없음.
  * DB CHECK: publishable 은 공개 가능 라이선스만, 파생 문서(text_extract·page_image·figure_crop)는 원본 필요.
  */
 import { z } from 'zod';

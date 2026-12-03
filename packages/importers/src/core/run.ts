@@ -1,5 +1,5 @@
 /**
- * 수집 실행 기록(ingest.run, docs/08-ingestion-closed-loop.md 3-3절). 시간표 같은 기계적 데이터는 도메인 적용기를 거치지 않고
+ * 수집 실행 기록(ingest.run, docs/spec/08-ingestion-closed-loop.md 3-3절). 시간표 같은 기계적 데이터는 도메인 적용기를 거치지 않고
  * 수집 실행 단위로 기록한다(Q98 A). 실행 기록은 쓰기 트랜잭션 밖에서 남겨 실패해도 failed 로 보존된다.
  */
 import type { Queryable } from '@k-raildex/domain';

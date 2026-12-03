@@ -1,4 +1,4 @@
-/** 설정 › API 토큰: 목록·발급(범위 선택, 평문은 한 번만 표시 + 복사)·폐기 (docs/04-api.md 3절) */
+/** 설정 › API 토큰: 목록·발급(범위 선택, 평문은 한 번만 표시 + 복사)·폐기 (docs/spec/04-api.md 3절) */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';

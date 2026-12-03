@@ -1,5 +1,5 @@
 /**
- * 식별자 규칙 (docs/03-data-model.md 2-1절). DB 트리거(entity_type_guard)와 같은 접두사 규칙.
+ * 식별자 규칙 (docs/spec/03-data-model.md 2-1절). DB 트리거(entity_type_guard)와 같은 접두사 규칙.
  */
 import { z } from 'zod';
 import type { Code } from './codes';

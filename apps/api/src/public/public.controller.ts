@@ -1,5 +1,5 @@
 /**
- * 공개 읽기 API(docs/04-api.md 5절, WP 6.4~6.6) — 공개 사이트 SSR 서버 전용(C-11: 인터넷에 노출하지 않는다).
+ * 공개 읽기 API(docs/spec/04-api.md 5절, WP 6.4~6.6) — 공개 사이트 SSR 서버 전용(C-11: 인터넷에 노출하지 않는다).
  * 인증: API 토큰 범위 `public:read`(관리자·개발 우회는 모든 범위). 읽기 모델은 packages/domain/src/public.
  * 모든 응답에 X-Data-Version·ETag·Cache-Control, If-None-Match 가 맞으면 304(public-cache.ts).
  */

@@ -1,4 +1,4 @@
-/** 공개 API — 계획 사업·상위 계획·환승센터(docs/04-api.md 5절) */
+/** 공개 API — 계획 사업·상위 계획·환승센터(docs/spec/04-api.md 5절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import {

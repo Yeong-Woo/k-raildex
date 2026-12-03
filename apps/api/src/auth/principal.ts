@@ -1,4 +1,4 @@
-/** 요청 주체(docs/04-api.md 3절) */
+/** 요청 주체(docs/spec/04-api.md 3절) */
 import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
 import type { Code } from '@k-raildex/contracts';
 

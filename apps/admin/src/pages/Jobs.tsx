@@ -1,5 +1,5 @@
 /**
- * 작업(docs/05-admin-app.md 2절 "작업"): pg-boss 작업 + 수집기·에이전트 실행 기록(ingest.run) 목록, 상태 필터,
+ * 작업(docs/spec/05-admin-app.md 2절 "작업"): pg-boss 작업 + 수집기·에이전트 실행 기록(ingest.run) 목록, 상태 필터,
  * 끝나지 않은 작업이 있으면 3초마다 새로 고침, 상세 서랍(데이터·결과·오류·시간), 허용된 작업 실행 양식.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

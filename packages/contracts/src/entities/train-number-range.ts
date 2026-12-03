@@ -1,4 +1,4 @@
-/** 열차번호대 train_number_range (docs/03-data-model.md 4-13절) */
+/** 열차번호대 train_number_range (docs/spec/03-data-model.md 4-13절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

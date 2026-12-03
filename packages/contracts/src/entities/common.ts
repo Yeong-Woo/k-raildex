@@ -1,5 +1,5 @@
 /**
- * 개체 계약 공통 부품 (docs/03-data-model.md 2·3절).
+ * 개체 계약 공통 부품 (docs/spec/03-data-model.md 2·3절).
  *
  * 규약
  * - JSON 필드 이름 = DB 열 이름(snake_case).

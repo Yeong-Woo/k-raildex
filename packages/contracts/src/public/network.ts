@@ -1,4 +1,4 @@
-/** 공개 API — 철도 노선·역·운행 노선·시간표(docs/04-api.md 5절, docs/06-public-web.md 2절) */
+/** 공개 API — 철도 노선·역·운행 노선·시간표(docs/spec/04-api.md 5절, docs/spec/06-public-web.md 2절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import {

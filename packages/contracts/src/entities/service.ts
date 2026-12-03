@@ -1,4 +1,4 @@
-/** 운행 노선 service (docs/03-data-model.md 4-9절) + service_line·stop_pattern·stop_pattern_stop */
+/** 운행 노선 service (docs/spec/03-data-model.md 4-9절) + service_line·stop_pattern·stop_pattern_stop */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

@@ -1,4 +1,4 @@
-/** 환승센터 transfer_center (docs/03-data-model.md 4-15절, id xc-) */
+/** 환승센터 transfer_center (docs/spec/03-data-model.md 4-15절, id xc-) */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';
 import { codes } from '../codes';

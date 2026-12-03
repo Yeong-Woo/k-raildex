@@ -1,5 +1,5 @@
 /**
- * 첨부(docs/04-api.md 4-1절, docs/05-admin-app.md FR-ADM-061). 쓰기마다 변경 묶음 하나(도메인 attachments.ts).
+ * 첨부(docs/spec/04-api.md 4-1절, docs/spec/05-admin-app.md FR-ADM-061). 쓰기마다 변경 묶음 하나(도메인 attachments.ts).
  */
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';
 import { createAttachment, deleteAttachment, listAttachments, updateAttachment } from '@k-raildex/domain';

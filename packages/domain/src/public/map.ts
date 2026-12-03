@@ -1,5 +1,5 @@
 /**
- * 공개 지도 GeoJSON(docs/04-api.md 5절, docs/03-data-model.md 6-1절, docs/06-public-web.md 3절).
+ * 공개 지도 GeoJSON(docs/spec/04-api.md 5절, docs/spec/03-data-model.md 6-1절, docs/spec/06-public-web.md 3절).
  * - at 없음 = 현재 지도(mv_map_station·mv_map_line, 근사 좌표는 노선 선형에 스냅해 표시 — 저장 안 함 C-6)
  * - at = 연도 | future = 시점별 지도(map_at_* — 관리 앱과 같은 도메인 함수 map.ts 를 쓴다)
  * OSM 유래 선형·좌표가 섞이면 attribution(ODbL)을 붙인다.
@@ -218,7 +218,7 @@ export async function publicMapTimeline(db: Queryable, stageMin: Code<'planStage
   };
 }
 
-/** 운행 노선 선형(mv_service_geometry, docs/03-data-model.md 6-2절). 없는 운행 노선이면 null */
+/** 운행 노선 선형(mv_service_geometry, docs/spec/03-data-model.md 6-2절). 없는 운행 노선이면 null */
 export async function publicMapService(db: Queryable, id: string) {
   const svc = await db.query<{ id: string }>(`SELECT id FROM service WHERE id = $1 AND deleted_at IS NULL`, [id]);
   if (!svc.rows[0]) return null;

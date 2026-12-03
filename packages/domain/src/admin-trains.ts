@@ -1,5 +1,5 @@
 /**
- * 관리 읽기 모델 — 열차 탭(ST-37)·역 그룹 시간표 탭(ST-38), docs/05-admin-app.md 6-2절·docs/04-api.md 4-5절.
+ * 관리 읽기 모델 — 열차 탭(ST-37)·역 그룹 시간표 탭(ST-38), docs/spec/05-admin-app.md 6-2절·docs/spec/04-api.md 4-5절.
  * - 열차 = 운영기관 + 열차번호 키(ST-14). 운행·정차는 기계적 데이터라 읽기만 한다(Q98 A).
  * - 문제 표시는 품질 규칙 X-trip-*(quality.ts)과 같은 조건: 미해석 정차 · 운행 노선 미배정 · 열차번호대 없음(v_trip_number_range) ·
  *   중련 후보(v_trip_coupling_candidate — 열차 관계로 이미 기록한 쌍은 뺀다).

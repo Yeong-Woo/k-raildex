@@ -1,4 +1,4 @@
-/** 열차 등급 train_class (docs/03-data-model.md 4-8절) */
+/** 열차 등급 train_class (docs/spec/03-data-model.md 4-8절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

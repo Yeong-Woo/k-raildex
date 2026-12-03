@@ -1,5 +1,5 @@
 /**
- * 개체 CRUD 공통 컨트롤러 `/v1/admin/:type`(docs/04-api.md 4절). :type 은 kebab-case 개체 종류(station, line-station …).
+ * 개체 CRUD 공통 컨트롤러 `/v1/admin/:type`(docs/spec/04-api.md 4절). :type 은 kebab-case 개체 종류(station, line-station …).
  * 고정 경로(/trash, /lookup, /changesets …)는 Fastify 라우터가 매개변수 경로보다 먼저 고른다.
  */
 import {

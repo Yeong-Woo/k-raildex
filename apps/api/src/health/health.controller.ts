@@ -1,4 +1,4 @@
-/** HealthModule(docs/04-api.md 2절): /health(인증 없음), /v1/meta */
+/** HealthModule(docs/spec/04-api.md 2절): /health(인증 없음), /v1/meta */
 import { Controller, Get, Inject } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { Public, RequireScope } from '../auth/principal';

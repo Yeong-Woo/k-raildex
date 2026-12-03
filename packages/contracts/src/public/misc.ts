@@ -1,4 +1,4 @@
-/** 공개 API — 홈·권역·개통 예정·폐선·연표·번호 체계·검색·출처·노선도·용어·피드·사이트맵·지도 연도(docs/04-api.md 5절) */
+/** 공개 API — 홈·권역·개통 예정·폐선·연표·번호 체계·검색·출처·노선도·용어·피드·사이트맵·지도 연도(docs/spec/04-api.md 5절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import {

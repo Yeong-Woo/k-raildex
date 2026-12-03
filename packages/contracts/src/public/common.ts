@@ -1,5 +1,5 @@
 /**
- * 공개 API 응답 공통 부품(docs/04-api.md 5절). 공개 응답은 내부 필드(editor_note·extra·작성자·변경 묶음 id)를 싣지 않는다 —
+ * 공개 API 응답 공통 부품(docs/spec/04-api.md 5절). 공개 응답은 내부 필드(editor_note·extra·작성자·변경 묶음 id)를 싣지 않는다 —
  * 모든 응답 스키마는 strict 라 시험에서 내부 필드가 새어 나오면 실패한다.
  */
 import { z } from 'zod';

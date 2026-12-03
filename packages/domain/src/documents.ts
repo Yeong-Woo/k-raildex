@@ -1,5 +1,5 @@
 /**
- * 원문 문서(document) — 파일 메타데이터(개체 아님, docs/03-data-model.md 4-3절).
+ * 원문 문서(document) — 파일 메타데이터(개체 아님, docs/spec/03-data-model.md 4-3절).
  * 문서 행은 변경 묶음을 거치지 않고 트랜잭션 안의 직접 SQL 로 쓴다(작성자 = created_by). 사실(개체) 변경이 아니라
  * 파일 보관이기 때문이다. 공개 규칙(publishable·라이선스)은 DB CHECK·트리거가 강제하고, 위반은 DomainError validation(422).
  *

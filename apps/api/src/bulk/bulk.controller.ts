@@ -1,5 +1,5 @@
 /**
- * 여러 건 입력(docs/04-api.md 4-2절, FR-ADM-085): 붙여 넣은 표(TSV)·CSV → 열 대응 추정·값 해석 → draft 변경 묶음(origin bulk_import).
+ * 여러 건 입력(docs/spec/04-api.md 4-2절, FR-ADM-085): 붙여 넣은 표(TSV)·CSV → 열 대응 추정·값 해석 → draft 변경 묶음(origin bulk_import).
  * 반영은 변경 묶음 승인(POST /v1/admin/changesets/:id/approve)으로 한다.
  */
 import { Body, Controller, Get, HttpCode, Inject, Post } from '@nestjs/common';

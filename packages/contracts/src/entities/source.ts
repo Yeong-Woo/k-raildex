@@ -1,4 +1,4 @@
-/** 출처 source (docs/03-data-model.md 4-2절) — 하위 계층(어떤 자료인지). 상위 계층은 출처 계열 source_group(0051).
+/** 출처 source (docs/spec/03-data-model.md 4-2절) — 하위 계층(어떤 자료인지). 상위 계층은 출처 계열 source_group(0051).
  * source 자신은 출처 연결(record_source)을 요구하지 않는다 */
 import { z } from 'zod';
 import { codes } from '../codes';

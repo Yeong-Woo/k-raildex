@@ -1,4 +1,4 @@
-/** `POST /v1/admin/jobs` 본문 — 관리 앱에서 직접 보낼 수 있는 작업과 페이로드(docs/04-api.md 4-3절) */
+/** `POST /v1/admin/jobs` 본문 — 관리 앱에서 직접 보낼 수 있는 작업과 페이로드(docs/spec/04-api.md 4-3절) */
 import { IMPORTER_TASK_LIST, JOB, type JobName } from '@k-raildex/domain';
 import { z } from 'zod';
 

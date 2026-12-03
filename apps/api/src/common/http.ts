@@ -20,7 +20,7 @@ export const boolParam = z
 export const limitParam = z.coerce.number().int().min(1).max(500).default(50);
 export const offsetParam = z.coerce.number().int().min(0).default(0);
 
-/** 공통 쓰기 옵션(docs/04-api.md 4절): rationale, changeset_title, dry_run */
+/** 공통 쓰기 옵션(docs/spec/04-api.md 4절): rationale, changeset_title, dry_run */
 export const writeOptionsSchema = z.object({
   rationale: z.string().optional(),
   changeset_title: z.string().min(1).optional(),

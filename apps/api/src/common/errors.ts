@@ -1,5 +1,5 @@
 /**
- * 오류 응답(docs/04-api.md FR-API-006): { error: { code, message, details?: [{ path, rule, message }] } }.
+ * 오류 응답(docs/spec/04-api.md FR-API-006): { error: { code, message, details?: [{ path, rule, message }] } }.
  * DomainError → 404/409/422, zod → 400, ApiError → 지정 상태.
  */
 import { Catch, HttpException, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';

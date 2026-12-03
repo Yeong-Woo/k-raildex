@@ -1,5 +1,5 @@
 /**
- * 되돌리기(docs/04-api.md 4·4-2절): 적용된 변경 묶음(또는 그 안의 op 하나)의 역 op 를 만들어 새 변경 묶음(origin revert,
+ * 되돌리기(docs/spec/04-api.md 4·4-2절): 적용된 변경 묶음(또는 그 안의 op 하나)의 역 op 를 만들어 새 변경 묶음(origin revert,
  * reverts_changeset_id)으로 적용한다. change_op 의 before/after 스냅샷을 쓴다.
  *
  * | 원래 op       | 역 op                                                                 |

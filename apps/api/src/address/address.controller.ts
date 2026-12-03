@@ -1,5 +1,5 @@
 /**
- * 주소 변환(docs/04-api.md 4-3절): 도로명주소 ↔ 지번주소(행정안전부 도로명주소 API, 없으면 VWorld), 주소 → 좌표·좌표 → 주소(VWorld).
+ * 주소 변환(docs/spec/04-api.md 4-3절): 도로명주소 ↔ 지번주소(행정안전부 도로명주소 API, 없으면 VWorld), 주소 → 좌표·좌표 → 주소(VWorld).
  * 결과는 개체를 바꾸지 않는다 — 관리 앱이 폼에 채우고 사람이 저장한다(C-8).
  */
 import { Controller, Get, Inject, Query } from '@nestjs/common';

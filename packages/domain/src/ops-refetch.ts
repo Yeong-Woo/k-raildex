@@ -1,5 +1,5 @@
 /**
- * 원본 재다운로드(docs/04-api.md 4-3절 `POST /v1/admin/documents/:id/refetch`, Q76).
+ * 원본 재다운로드(docs/spec/04-api.md 4-3절 `POST /v1/admin/documents/:id/refetch`, Q76).
  * 문서의 origin_url 을 다시 받아 sha256 을 비교한다. 같으면 retrieved_at 만 갱신, 다르면 **새 문서 행**(kind original)을 만들고
  * 옛 행은 그대로 둔다(meta.previous_document_id 로 이전 판을 가리킨다, 출처 연결은 복사). 공개 여부(publishable)는 새 판에서 다시 정한다.
  *

@@ -3,7 +3,7 @@
 > **마이그레이션 번호**: 2026-12-03 에 0001~0092 를 기준선 `0001_baseline.sql` 로 합쳤다. 본문의 "(0072)"·"0085" 같은 번호는 합치기 전 파일 번호(git 이력)이고, 새 변경은 `0002_…` 부터다.
 >
 > 이 문서가 구현의 기준이다. SQL 마이그레이션(`packages/db/sql`)과 zod 계약(`packages/contracts`)은 이 문서와 일치해야 하며, 바꿀 때는 이 문서를 먼저 고친다.
-> round-01·02 결정 반영(2026-11-20, [decisions.md](decisions.md)). 아직 열린 질문은 `(→ R-Qn)` 로 표시한다(review/round-03.md).
+> round-01·02 결정 반영(2026-11-20, [decisions.md](../decisions.md)). 아직 열린 질문은 `(→ R-Qn)` 로 표시한다(review/round-03.md).
 
 ## 1. 설계 원칙
 

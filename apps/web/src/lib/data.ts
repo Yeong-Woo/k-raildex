@@ -1,4 +1,4 @@
-/** 화면별 데이터 읽기(서버 전용). 경로·규격은 docs/04-api.md 5절, packages/contracts/src/public */
+/** 화면별 데이터 읽기(서버 전용). 경로·규격은 docs/spec/04-api.md 5절, packages/contracts/src/public */
 import 'server-only';
 import { cache } from 'react';
 import { z } from 'zod';

@@ -1,4 +1,4 @@
-// 공공데이터 수집기(M8) — docs/08-ingestion-closed-loop.md 3-1절
+// 공공데이터 수집기(M8) — docs/spec/08-ingestion-closed-loop.md 3-1절
 export * from './core/run';
 export * from './core/keys';
 export * from './core/http';

@@ -1,6 +1,6 @@
 /**
  * 열차 단위 시간표 수집기(train-timetable)의 공통 모델·시각·운행일 해석.
- * docs/design/service-timetable-redesign.md ST-3·ST-4·ST-17·ST-18·ST-35, docs/03-data-model.md 4-17-1절.
+ * docs/design/service-timetable-redesign.md ST-3·ST-4·ST-17·ST-18·ST-35, docs/spec/03-data-model.md 4-17-1절.
  * - 시각: 0시 기준 초(자정 넘으면 86400+). 한 운행 안에서 시각이 줄면 자정을 넘은 것으로 보고 +86400.
  * - 운행일: train_trip.days 비트 월 1 · 화 2 · 수 4 · 목 8 · 금 16 · 토 32 · 일 64 · 공휴일 128(0077).
  */

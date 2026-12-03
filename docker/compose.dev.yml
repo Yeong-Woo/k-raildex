@@ -1,4 +1,4 @@
-# 로컬 개발 인프라 (docs/02-architecture.md 5절). 127.0.0.1 에만 묶는다.
+# 로컬 개발 인프라 (docs/spec/02-architecture.md 5절). 127.0.0.1 에만 묶는다.
 # 문서 저장소는 S3 호환 SeaweedFS(MinIO 공식 이미지를 받을 수 없어 대체, docs/decisions.md 구현 판단).
 name: k-raildex-dev
 
@@ -174,7 +174,7 @@ services:
       api-admin: { condition: service_healthy }
     restart: unless-stopped
 
-  # 공개 사이트(Next.js SSR, docs/06-public-web.md). 브라우저 → web → api(공개 API, 컨테이너 안 주소)
+  # 공개 사이트(Next.js SSR, docs/spec/06-public-web.md). 브라우저 → web → api(공개 API, 컨테이너 안 주소)
   # 컨테이너 안 포트 5000 = Cloudflare 터널 공개 호스트 이름(k-raildex.com → http://web:5000, 대시보드 설정)과 맞춘 값
   web:
     profiles: [app]

@@ -1,5 +1,5 @@
 /**
- * 외부 API 탐색기(docs/04-api.md 4-2-1절, FR-ADM-100~106). 등록된 엔드포인트만 호출하고, 키는 서버가 환경 변수에서 붙인 뒤
+ * 외부 API 탐색기(docs/spec/04-api.md 4-2-1절, FR-ADM-100~106). 등록된 엔드포인트만 호출하고, 키는 서버가 환경 변수에서 붙인 뒤
  * 저장·응답에서 가린다. 결과는 DB 개체를 바꾸지 않는다(스냅샷 문서로만 남김).
  */
 import { Body, Controller, Delete, Get, Headers, HttpCode, Inject, Param, Patch, Post, Query } from '@nestjs/common';

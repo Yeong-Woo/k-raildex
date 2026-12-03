@@ -1,5 +1,5 @@
 /**
- * 첨부 entity_attachment(docs/03-data-model.md 3-4절, Q77 A) — 모든 개체 공통.
+ * 첨부 entity_attachment(docs/spec/03-data-model.md 3-4절, Q77 A) — 모든 개체 공통.
  * 쓰기마다 변경 묶음(origin admin_edit, 되돌리기는 revert) 하나를 남긴다: change_op 1개(op 'update', 부모 개체 종류·id,
  * before/after = 그 개체의 첨부 목록 스냅샷 `{ attachments: [...] }`), data_version + NOTIFY data_changed.
  * 부모 개체 행(version)은 바꾸지 않는다. 낙관적 잠금은 첨부 행의 version(If-Match).

@@ -1,6 +1,6 @@
 /**
  * train-timetable 수집기: 코레일 KTX·일반열차 시간표 · 운행정보(코레일·표준데이터) · 서울교통공사 시각표 → 시간표 판·열차 운행·정차
- * (docs/design/service-timetable-redesign.md ST-3~ST-36, docs/03-data-model.md 4-17-1절).
+ * (docs/design/service-timetable-redesign.md ST-3~ST-36, docs/spec/03-data-model.md 4-17-1절).
  * - 기본은 미리 보기(dry-run, ST-34): 한 트랜잭션에서 넣고 refresh_trip_path() 뒤 뷰를 읽어 보고서를 만든 다음 ROLLBACK.
  *   실행 기록(ingest.run)도 남기지 않는다.
  * - --apply: ingest.run 을 열고 같은 트랜잭션을 COMMIT(운행정보 반영 보류 중에는 쓰지 않는다 — 사용자 허락 뒤).

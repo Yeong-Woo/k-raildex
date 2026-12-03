@@ -1,5 +1,5 @@
 /**
- * 작업 큐(pg-boss) 이름·페이로드 — api(보내기)와 worker(처리)가 함께 쓴다(docs/04-api.md 4-3절, docs/02-architecture.md).
+ * 작업 큐(pg-boss) 이름·페이로드 — api(보내기)와 worker(처리)가 함께 쓴다(docs/spec/04-api.md 4-3절, docs/spec/02-architecture.md).
  * pg-boss 큐 이름에는 ':' 를 쓸 수 없어 문서의 `doc:text-extract` 는 큐 이름 `doc.text-extract` 다.
  */
 
@@ -69,5 +69,5 @@ export interface JobQueue {
   send<N extends JobName>(name: N, data: JobPayloads[N], opts?: { singletonKey?: string }): Promise<string | null>;
 }
 
-/** 외부 API 응답 본문 보관 기간(docs/04-api.md 4-2-1절) */
+/** 외부 API 응답 본문 보관 기간(docs/spec/04-api.md 4-2-1절) */
 export const API_CALL_BODY_RETENTION_DAYS = 7;

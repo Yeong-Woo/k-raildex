@@ -1,5 +1,5 @@
 /**
- * osm-rail 수집기(docs/08 3-1, docs/03-data-model.md 4-19): OSM 철도 선형(ODbL)을 `osm` 스키마에 통째로 교체한다.
+ * osm-rail 수집기(docs/08 3-1, docs/spec/03-data-model.md 4-19): OSM 철도 선형(ODbL)을 `osm` 스키마에 통째로 교체한다.
  * - 입력: 기존 저장소 추출 파일(`--from-raw <dir>`, 기본 LEGACY_ROOT/data/osm — fetch-osm-rail.ts 형식)
  *   rail-ways.geojson(way LineString) · rail-construction-kr.geojson(전국 공사 중 way, rail-ways 에 없는 것만 더함) ·
  *   rail-routes.json(relation 태그 + member way id) · manifest.json(쿼리 원문·추출 시각)

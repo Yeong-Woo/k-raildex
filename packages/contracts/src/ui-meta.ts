@@ -1,5 +1,5 @@
 /**
- * 관리 앱 폼 메타데이터 (WP 2.4, docs/05-admin-app.md FR-ADM-021).
+ * 관리 앱 폼 메타데이터 (WP 2.4, docs/spec/05-admin-app.md FR-ADM-021).
  * 계약의 모든 필드에 라벨·위젯·그룹을 준다. 빠진 필드가 있으면 시험(ui-meta.test.ts)이 실패한다.
  */
 import type { CodeDomain } from './codes';

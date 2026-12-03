@@ -1,4 +1,4 @@
-/** 환경 변수(zod 검증). docs/04-api.md 3절, .env.example */
+/** 환경 변수(zod 검증). docs/spec/04-api.md 3절, .env.example */
 import { z } from 'zod';
 
 const flag = z

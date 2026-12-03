@@ -1,4 +1,4 @@
-/** 상위 계획 plan_program (docs/03-data-model.md 4-10절) + 고시·요점·수치 */
+/** 상위 계획 plan_program (docs/spec/03-data-model.md 4-10절) + 고시·요점·수치 */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';
 import { codes } from '../codes';

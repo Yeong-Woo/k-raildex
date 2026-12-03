@@ -1,5 +1,5 @@
 /**
- * 코드값 단일 정의 (docs/03-data-model.md 5절).
+ * 코드값 단일 정의 (docs/spec/03-data-model.md 5절).
  * DB 의 CHECK 제약은 이 목록과 같아야 한다 — packages/db 의 시험(codes-sync)이 pg_constraint 와 대조한다.
  * 값을 추가·삭제하면 SQL 마이그레이션의 CHECK 도 함께 바꾼다.
  */

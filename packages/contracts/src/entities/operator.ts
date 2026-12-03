@@ -1,4 +1,4 @@
-/** 운영기관 operator (docs/03-data-model.md 4-4절) */
+/** 운영기관 operator (docs/spec/03-data-model.md 4-4절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

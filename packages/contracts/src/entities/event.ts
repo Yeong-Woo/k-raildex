@@ -1,4 +1,4 @@
-/** 연표 이벤트 event (docs/03-data-model.md 4-12절) + event_target·event_area */
+/** 연표 이벤트 event (docs/spec/03-data-model.md 4-12절) + event_target·event_area */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';
 import { codes } from '../codes';

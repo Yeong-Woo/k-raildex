@@ -1,5 +1,5 @@
 /**
- * 개체 CRUD 공통 처리(docs/04-api.md 4절). 모든 쓰기는 도메인 적용기(applyChangeset)를 요청 전용 연결에서 부른다.
+ * 개체 CRUD 공통 처리(docs/spec/04-api.md 4절). 모든 쓰기는 도메인 적용기(applyChangeset)를 요청 전용 연결에서 부른다.
  */
 import { Inject, Injectable } from '@nestjs/common';
 import { lineStationId, type EntityType } from '@k-raildex/contracts';
@@ -257,7 +257,7 @@ export class EntityService {
   }
 
   // -------------------------------------------------------------------------
-  // 정거장 목록(docs/04-api.md 4-1절)
+  // 정거장 목록(docs/spec/04-api.md 4-1절)
   // -------------------------------------------------------------------------
 
   async lineStations(lineId: string): Promise<AnyObject[]> {

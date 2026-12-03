@@ -1,4 +1,4 @@
-# 관리 앱: Vite 정적 빌드 + nginx(/v1·/health 는 api 컨테이너로) (docs/02-architecture.md 5절)
+# 관리 앱: Vite 정적 빌드 + nginx(/v1·/health 는 api 컨테이너로) (docs/spec/02-architecture.md 5절)
 FROM node:24-bookworm-slim AS build
 ENV SKIP_SIMPLE_GIT_HOOKS=1 CI=1
 RUN corepack enable && corepack prepare pnpm@12.10.1 --activate

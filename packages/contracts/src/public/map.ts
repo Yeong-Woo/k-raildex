@@ -1,4 +1,4 @@
-/** 공개 API — 지도 GeoJSON(docs/04-api.md 5절, docs/03-data-model.md 6-1절). OSM 선형을 쓰면 attribution(ODbL) */
+/** 공개 API — 지도 GeoJSON(docs/spec/04-api.md 5절, docs/spec/03-data-model.md 6-1절). OSM 선형을 쓰면 attribution(ODbL) */
 import { z } from 'zod';
 import { codes } from '../codes';
 

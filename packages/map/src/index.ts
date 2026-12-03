@@ -2,7 +2,7 @@
  * MapLibre 공용 스타일·레이어(M5) — 관리 앱·공개 사이트가 같은 규칙으로 그리도록 순수 객체만 둔다.
  * maplibre-gl 에 의존하지 않는다(레이어 명세는 일반 객체, 앱에서 maplibre 형식으로 넘긴다).
  *
- * 규칙(docs/03-data-model.md 6-1절, docs/06-public-web.md FR-WEB-023·024, decisions 2026-11-20):
+ * 규칙(docs/spec/03-data-model.md 6-1절, docs/spec/06-public-web.md FR-WEB-023·024, decisions 2026-11-20):
  * - 선 모양 = 단계: 착공 이상 실선 / 기본계획~실시설계 굵은 점선 / 그 전 가는 점선(API 의 line_style)
  * - 색 = API 의 color(연장이면 기존 노선색, 공식색) → NULL 이면 단계 대표색(화면이 선택)
  * - 선형 품질 schematic 은 "개략" — 가는 점선 + 범례 표시

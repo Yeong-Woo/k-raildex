@@ -1,5 +1,5 @@
 /**
- * 참조 시드: 권역·시·도·외부 시스템 (docs/03-data-model.md 4-1·3-2절). 몇 번 실행해도 같은 결과(upsert).
+ * 참조 시드: 권역·시·도·외부 시스템 (docs/spec/03-data-model.md 4-1·3-2절). 몇 번 실행해도 같은 결과(upsert).
  * 시·도 이름·슬러그·순서는 기존 시스템 packages/core/src/region.ts 를 승계한다. 코드 = 행정표준코드 앞 2자리.
  */
 import { codes } from '@k-raildex/contracts';

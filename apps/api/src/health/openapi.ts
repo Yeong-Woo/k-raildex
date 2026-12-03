@@ -1,5 +1,5 @@
 /**
- * OpenAPI 3.1 문서(docs/04-api.md FR-API-002). 개체 계약(zod, packages/contracts)을 z.toJSONSchema 로 옮겨
+ * OpenAPI 3.1 문서(docs/spec/04-api.md FR-API-002). 개체 계약(zod, packages/contracts)을 z.toJSONSchema 로 옮겨
  * components.schemas 에 <Type>Create·<Type>Update·<Type>Read 를 두고, 관리 API 경로를 적는다.
  * 표현할 수 없는 검사(superRefine 등)는 빠진다 — 최종 검증은 서버(zod·도메인 적용기)가 한다.
  */
@@ -340,7 +340,7 @@ export function buildOpenApi(): Json {
       responses: { ...ok(), ...errors },
     };
   }
-  // 공개 API(docs/04-api.md 5절) — 응답 계약은 contracts/src/public(zod strict). 범위 public:read
+  // 공개 API(docs/spec/04-api.md 5절) — 응답 계약은 contracts/src/public(zod strict). 범위 public:read
   const pub: [string, string, keyof typeof contracts | null, string[]][] = [
     ['/v1/public/version', '현재 데이터 판', null, []],
     ['/v1/public/home', '홈: 통계·권역별 집계·개통 예정·최근 변경', 'publicHomeSchema', []],
@@ -506,7 +506,7 @@ export function buildOpenApi(): Json {
     info: {
       title: 'K-Raildex API',
       version: '0.1.0',
-      description: '관리 API·공개 읽기 API(docs/04-api.md). 127.0.0.1 전용.',
+      description: '관리 API·공개 읽기 API(docs/spec/04-api.md). 127.0.0.1 전용.',
     },
     servers: [{ url: 'http://127.0.0.1:5100' }],
     security: [{ cfAccess: [] }, { bearer: [] }],

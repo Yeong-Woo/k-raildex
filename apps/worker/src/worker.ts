@@ -1,6 +1,6 @@
 /**
  * worker 조립: pg-boss 큐·처리기 등록, data_changed LISTEN → 디바운스(2초) → refresh-derived 작업.
- * (docs/04-api.md 7절 8단계, docs/02-architecture.md)
+ * (docs/spec/04-api.md 7절 8단계, docs/spec/02-architecture.md)
  */
 import { JOB, JOB_QUEUES, JOB_SCHEDULES, type JobName, type JobPayloads, type ObjectStore } from '@k-raildex/domain';
 import pg from 'pg';

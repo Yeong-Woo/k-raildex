@@ -2,7 +2,7 @@
   "name": "@k-raildex/web",
   "version": "0.0.0",
   "private": true,
-  "description": "공개 사이트 Next.js App Router SSR(M7, docs/06-public-web.md)",
+  "description": "공개 사이트 Next.js App Router SSR(M7, docs/spec/06-public-web.md)",
   "type": "module",
   "scripts": {
     "check": "tsc -p tsconfig.json",

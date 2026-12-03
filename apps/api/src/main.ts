@@ -1,4 +1,4 @@
-/** API 진입점. 127.0.0.1 에만 바인딩(docs/04-api.md FR-API-004) */
+/** API 진입점. 127.0.0.1 에만 바인딩(docs/spec/04-api.md FR-API-004) */
 import pg from 'pg';
 import { createApp } from './app';
 import { loadConfig } from './config';

@@ -1,5 +1,5 @@
 /**
- * 기존 사이트 URL 전수 크롤(WP 7.6, docs/11-implementation-plan.md M7 완료 기준 "기존 URL 전수 크롤 200/301").
+ * 기존 사이트 URL 전수 크롤(WP 7.6, docs/spec/11-implementation-plan.md M7 완료 기준 "기존 URL 전수 크롤 200/301").
  *
  * 1) 기존 사이트(--legacy, 기본 http://127.0.0.1:5000)의 sitemap.xml + 모든 페이지의 내부 링크(쿼리·앵커 포함)
  *    + 기존 라우트 정의(future-rail-db apps/web/src/app/**)에서 사이트맵·링크에 안 나오는 경로·쿼리 변형을 모은다.
@@ -397,7 +397,7 @@ async function main() {
   lines.push(`# 기존 URL 전수 크롤 (${o.date})`);
   lines.push('');
   lines.push(
-    `> \`apps/web/scripts/crawl-legacy.mts\` 가 만든 보고서(WP 7.6). 기존 사이트 \`${o.legacy}\` → 새 사이트 \`${o.target}\`. 리디렉션은 따라가지 않고 상태를 적은 뒤 3xx 는 Location 을 한 번 더 요청했다. 목표: 모든 페이지 URL → 200, 또는 301 → 200(docs/11-implementation-plan.md M7).`,
+    `> \`apps/web/scripts/crawl-legacy.mts\` 가 만든 보고서(WP 7.6). 기존 사이트 \`${o.legacy}\` → 새 사이트 \`${o.target}\`. 리디렉션은 따라가지 않고 상태를 적은 뒤 3xx 는 Location 을 한 번 더 요청했다. 목표: 모든 페이지 URL → 200, 또는 301 → 200(docs/spec/11-implementation-plan.md M7).`,
   );
   lines.push('');
   lines.push('## 1. 합계');

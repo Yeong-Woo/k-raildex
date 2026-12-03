@@ -1,5 +1,5 @@
 /**
- * 변경 묶음 적용기 — 모든 쓰기의 단일 경로(CLAUDE.md 4절, docs/04-api.md 7절).
+ * 변경 묶음 적용기 — 모든 쓰기의 단일 경로(CLAUDE.md 4절, docs/spec/04-api.md 7절).
  * 한 트랜잭션: 변경 묶음 기록 → op 실행(전/후 스냅샷) → Hard 검증 → change_op·data_version → COMMIT(지연 제약 V-H01).
  */
 import { randomBytes } from 'node:crypto';

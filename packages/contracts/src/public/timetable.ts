@@ -1,5 +1,5 @@
 /**
- * 공개 API — 열차 단위 시간표(0075·0076, docs/03-data-model.md 4-17-1절, docs/design/service-timetable-redesign.md ST-1~ST-36):
+ * 공개 API — 열차 단위 시간표(0075·0076, docs/spec/03-data-model.md 4-17-1절, docs/design/service-timetable-redesign.md ST-1~ST-36):
  * 시간표 판·운행구간(운행 노선 상세)·열차(운영기관 + 열차번호)·역 시간표의 출처 종류.
  * 시각은 초로 저장하고(ST-17) 응답은 "HH:MM:SS"(열차 정차)·"HH:MM"(운행구간 첫차·막차)·분(화면용)으로 준다.
  */

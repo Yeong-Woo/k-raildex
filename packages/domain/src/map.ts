@@ -1,5 +1,5 @@
 /**
- * 지도 GeoJSON(docs/03-data-model.md 6-1절, docs/06-public-web.md 3절). 관리 앱 미리 보기와 공개 API 가 같이 쓴다.
+ * 지도 GeoJSON(docs/spec/03-data-model.md 6-1절, docs/spec/06-public-web.md 3절). 관리 앱 미리 보기와 공개 API 가 같이 쓴다.
  * - 시점별(미래) 지도: map_at_lines·map_at_stations(y, stage_min, include_undated). y = NULL 이면 "모든 예정 반영"(at=future)
  * - 현재 지도: mv_map_station·mv_map_line(물리화 뷰, worker 가 refresh_derived 로 갱신)
  * OSM 에서 온 선형(odbl)은 ODbL 표기 대상이다.

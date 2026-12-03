@@ -1,5 +1,5 @@
 /**
- * 운영 API(docs/04-api.md 4-3절): 작업 목록·상세·요청, 운영 상태(대시보드 배너), 전체 검증, 원본 재다운로드, 설정(에이전트 예산).
+ * 운영 API(docs/spec/04-api.md 4-3절): 작업 목록·상세·요청, 운영 상태(대시보드 배너), 전체 검증, 원본 재다운로드, 설정(에이전트 예산).
  * 처리 로직은 도메인 ops.ts·ops-refetch.ts. app_setting·document 행은 개체가 아니라 변경 묶음을 남기지 않는다.
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query, Res } from '@nestjs/common';

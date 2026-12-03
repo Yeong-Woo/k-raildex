@@ -1,4 +1,4 @@
-/** 공개 노선도 route_map (docs/03-data-model.md 4-16절). DB CHECK: mode embed 면 document_id 필수 */
+/** 공개 노선도 route_map (docs/spec/03-data-model.md 4-16절). DB CHECK: mode embed 면 document_id 필수 */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

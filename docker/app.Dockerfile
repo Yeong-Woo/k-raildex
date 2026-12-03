@@ -1,4 +1,4 @@
-# api·worker·도구(마이그레이션·수집기) 공용 이미지 (docs/02-architecture.md 5절)
+# api·worker·도구(마이그레이션·수집기) 공용 이미지 (docs/spec/02-architecture.md 5절)
 # 서버 1대 운영 규모라 작업 공간 전체를 설치한 이미지 하나를 서비스마다 다른 명령으로 쓴다.
 FROM node:24-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH SKIP_SIMPLE_GIT_HOOKS=1 CI=1

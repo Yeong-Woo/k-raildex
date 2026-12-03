@@ -1,5 +1,5 @@
 /**
- * 인증(docs/04-api.md 3절, decisions Q80):
+ * 인증(docs/spec/04-api.md 3절, decisions Q80):
  * - `Authorization: Bearer <토큰>` → api_token(sha256 해시) 조회. 폐기·만료·비활성 사용자는 401. 범위는 토큰의 scopes
  * - 그 밖 → Cloudflare Access JWT(`Cf-Access-Jwt-Assertion`) 검증: 팀 도메인 공개키·audience·issuer, email = ADMIN_EMAIL.
  *   AUTH_DEV_BYPASS=1(운영 아님)이면 Access 검증 없이 관리자로 본다. 관리자는 모든 범위

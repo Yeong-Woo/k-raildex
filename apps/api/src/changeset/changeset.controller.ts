@@ -1,5 +1,5 @@
 /**
- * 변경 묶음(docs/04-api.md 4-2절): 목록·상세·draft 제출·미리 보기·승인(일부 op_seqs, base_data_version 충돌 409)·반려·되돌리기.
+ * 변경 묶음(docs/spec/04-api.md 4-2절): 목록·상세·draft 제출·미리 보기·승인(일부 op_seqs, base_data_version 충돌 409)·반려·되돌리기.
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
 import { codes, type EntityType } from '@k-raildex/contracts';

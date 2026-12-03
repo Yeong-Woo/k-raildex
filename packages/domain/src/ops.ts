@@ -1,5 +1,5 @@
 /**
- * 운영 기능(docs/04-api.md 4-3절): 작업(pg-boss job + 수집기·에이전트 실행 기록 ingest.run) 조회, 운영 상태(대시보드 배너),
+ * 운영 기능(docs/spec/04-api.md 4-3절): 작업(pg-boss job + 수집기·에이전트 실행 기록 ingest.run) 조회, 운영 상태(대시보드 배너),
  * 전체 검증(validate-all), 설정(app_setting — 에이전트 월 예산).
  *
  * - pg-boss 12 는 스키마 `pgboss` 의 `job` 테이블(큐 이름으로 LIST 분할)에 작업을 두고, 끝난 작업도 보관 기간 동안 남긴다.

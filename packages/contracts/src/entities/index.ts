@@ -1,5 +1,5 @@
 /**
- * 개체 계약(zod) — docs/03-data-model.md 4절. 개체마다 Create·Update·Read 계약을 둔다.
+ * 개체 계약(zod) — docs/spec/03-data-model.md 4절. 개체마다 Create·Update·Read 계약을 둔다.
  */
 import type { EntityType } from '../ids';
 import type { ContractSet } from './common';

@@ -1,4 +1,4 @@
-/** 설정(docs/05-admin-app.md 2절 "설정"): API 토큰 · 에이전트 예산 · 참조 테이블(읽기 전용) · 전체 검증 */
+/** 설정(docs/spec/05-admin-app.md 2절 "설정"): API 토큰 · 에이전트 예산 · 참조 테이블(읽기 전용) · 전체 검증 */
 import { useState } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@k-raildex/ui';
 import { BudgetPanel } from '../ops/BudgetPanel';

@@ -1,5 +1,5 @@
 /**
- * 공개 읽기 모델 공통(docs/04-api.md 5절). 공개 응답 규칙:
+ * 공개 읽기 모델 공통(docs/spec/04-api.md 5절). 공개 응답 규칙:
  * - 소프트 삭제된 행·삭제된 부모의 하위 행 제외(뷰가 이미 제외하는 것은 뷰로)
  * - 내부 필드(editor_note·extra·작성자·변경 묶음 id·감시 키워드)와 내부 별칭(internal·source_raw)은 싣지 않는다
  * - 첨부는 is_public 이고 원문이 publishable 인 것만, 원문 다운로드는 publishable·공개 가능 라이선스만(Q75 A)

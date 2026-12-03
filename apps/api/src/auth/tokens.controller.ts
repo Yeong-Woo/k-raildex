@@ -1,5 +1,5 @@
 /**
- * 서비스 토큰(docs/04-api.md 4-3절 `GET/POST /v1/admin/tokens`). 평문 토큰은 만들 때 한 번만 돌려주고 sha256 만 저장한다.
+ * 서비스 토큰(docs/spec/04-api.md 4-3절 `GET/POST /v1/admin/tokens`). 평문 토큰은 만들 때 한 번만 돌려주고 sha256 만 저장한다.
  * api_token 은 개체가 아니라 인증 설정이라 도메인 적용기를 거치지 않는다.
  */
 import { randomBytes } from 'node:crypto';

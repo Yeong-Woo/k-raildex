@@ -1,4 +1,4 @@
-/** 품질(Soft 규칙) 집계·목록(docs/04-api.md 4-3절, docs/03-data-model.md 8-3절) */
+/** 품질(Soft 규칙) 집계·목록(docs/spec/04-api.md 4-3절, docs/spec/03-data-model.md 8-3절) */
 import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
 import { qualityItems, qualitySummary, reviewList } from '@k-raildex/domain';
 import { z } from 'zod';

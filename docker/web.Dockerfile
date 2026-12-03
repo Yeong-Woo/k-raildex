@@ -1,4 +1,4 @@
-# 공개 사이트: Next.js standalone 출력(docs/06-public-web.md 6절, docs/02-architecture.md 5절)
+# 공개 사이트: Next.js standalone 출력(docs/spec/06-public-web.md 6절, docs/spec/02-architecture.md 5절)
 # 데이터는 실행 때 공개 API(PUBLIC_API_URL)에서 받으므로 빌드에는 API·DB 가 필요 없다(모든 페이지가 요청 때 렌더).
 FROM node:24-bookworm-slim AS build
 ENV SKIP_SIMPLE_GIT_HOOKS=1 CI=1 NEXT_TELEMETRY_DISABLED=1

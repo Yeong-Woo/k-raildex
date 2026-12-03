@@ -1,5 +1,5 @@
 /**
- * 공개 읽기 모델 — 계획 사업·상위 계획·환승센터(docs/04-api.md 5절).
+ * 공개 읽기 모델 — 계획 사업·상위 계획·환승센터(docs/spec/04-api.md 5절).
  * 현재 단계·개통 목표·권역은 뷰(v_plan_stage·v_plan_target_open·v_plan_area). 감시 키워드(plan_watch_keyword)는 내부용이라 싣지 않는다.
  */
 import type { PublicPlanDetail, PublicPlanListItem, PublicTransferCenterDetail } from '@k-raildex/contracts';

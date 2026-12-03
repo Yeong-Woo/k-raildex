@@ -1,5 +1,5 @@
 /**
- * 관리 API — 열차 탭(ST-37)·역 그룹 시간표 탭(ST-38) 응답 계약(docs/04-api.md 4-5절, docs/05-admin-app.md 6-2절).
+ * 관리 API — 열차 탭(ST-37)·역 그룹 시간표 탭(ST-38) 응답 계약(docs/spec/04-api.md 4-5절, docs/spec/05-admin-app.md 6-2절).
  * 열차 운행·정차는 기계적 데이터(읽기 전용, Q98 A). 열차 = 운영기관 + 열차번호 키(ST-14) — 관리 응답에는 원문(days_raw·
  * origin_raw·source_ref)과 문제 표시를 싣는다. 시각은 0시 기준 초로 저장하고(ST-17) 응답은 "HH:MM:SS"·"HH:MM"·분으로 준다.
  */

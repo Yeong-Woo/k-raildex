@@ -1,4 +1,4 @@
-/** 도메인 오류 — API 가 HTTP 상태로 옮긴다(docs/04-api.md FR-API-006) */
+/** 도메인 오류 — API 가 HTTP 상태로 옮긴다(docs/spec/04-api.md FR-API-006) */
 export interface Violation {
   /** 규칙 id(V-H05 등) 또는 'schema'(zod), 'db'(제약) */
   rule: string;

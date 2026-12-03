@@ -348,7 +348,7 @@ export function fixtureOps(): Op[] {
 }
 
 /**
- * LG 재설계(0063, docs/03-data-model.md 4-7-1절) 픽스처 — fixtureOps() 뒤에 적용한다. 기존 시험의 건수를 바꾸지 않게 따로 둔다.
+ * LG 재설계(0063, docs/spec/03-data-model.md 4-7-1절) 픽스처 — fixtureOps() 뒤에 적용한다. 기존 시험의 건수를 바꾸지 않게 따로 둔다.
  * - plan-fx-alt: 노선 두 안(line-fx-alt-a 대표 A안 · line-fx-alt-b B안), 둘 다 착공 전(상태 비움)이고 역 그룹 stn-fx-a 를 함께 쓴다
  *   (정거장은 노선마다). 신설 역 그룹 stn-fx-new 는 A안에만
  * - plan-fx-seg: 시험 1호선 연장 구간 노선(line-fx-one-seg, 합칠 노선 = line-fx-one), 착공 전

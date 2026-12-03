@@ -1,4 +1,4 @@
-/** 용어 glossary_term (docs/03-data-model.md 4-18절). 본문 필드는 마크다운 */
+/** 용어 glossary_term (docs/spec/03-data-model.md 4-18절). 본문 필드는 마크다운 */
 import { z } from 'zod';
 import { idSchema } from '../ids';
 import { curatedFields, defineContract, optText, recReadFields } from './common';

@@ -1,5 +1,5 @@
 /**
- * 외부 API 탐색기(FR-ADM-100~106, docs/04-api.md 4-2-1절, docs/03-data-model.md 4-19-1절).
+ * 외부 API 탐색기(FR-ADM-100~106, docs/spec/04-api.md 4-2-1절, docs/spec/03-data-model.md 4-19-1절).
  *
  * - 카탈로그 ingest.api_endpoint 는 개체가 아닌 설정 테이블이라 변경 묶음 없이 직접 SQL 로 쓴다(META 열은 채운다).
  * - 등록된 엔드포인트만 호출한다(자유 URL 금지). 호출 허용 호스트 = base_url 의 호스트(포트 포함). 다른 호스트로 가는 리다이렉트는 막는다.

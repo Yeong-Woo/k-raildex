@@ -1,4 +1,4 @@
-/** 노선 line (docs/03-data-model.md 4-7절) + line_region·line_operator·line_osm_map */
+/** 노선 line (docs/spec/03-data-model.md 4-7절) + line_region·line_operator·line_osm_map */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

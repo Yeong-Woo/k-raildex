@@ -1,5 +1,5 @@
 /**
- * 역 그룹·정거장 표시 이름(docs/03-data-model.md 2-4절, 0069).
+ * 역 그룹·정거장 표시 이름(docs/spec/03-data-model.md 2-4절, 0069).
  * 저장 이름에는 정거장 접미사를 넣지 않고, 화면에는 저장 이름 + 접미사를 보인다.
  * SQL 뷰 v_station_display·v_line_station_display 와 같은 규칙 — packages/domain 교차 시험이 맞춘다.
  */

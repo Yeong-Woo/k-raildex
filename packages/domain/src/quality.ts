@@ -1,5 +1,5 @@
 /**
- * 품질(Soft 규칙, docs/03-data-model.md 8-3절) — 경고·품질 대시보드용. 적용을 막지 않는다.
+ * 품질(Soft 규칙, docs/spec/03-data-model.md 8-3절) — 경고·품질 대시보드용. 적용을 막지 않는다.
  * 규칙마다 SQL 하나가 (entity_type, entity_id, detail) 행을 낸다. 라벨은 entityLabels 로 붙인다.
  * 이관 검수 목록(X-*)도 같은 틀로 둔다.
  */
@@ -254,7 +254,7 @@ export const QUALITY_RULES: readonly QualityRule[] = [
             FROM source s JOIN source_group g ON g.id = s.group_id AND g.deleted_at IS NULL
            WHERE s.deleted_at IS NULL AND g.kind = 'local_government' AND s.region_code IS NULL`,
   },
-  // ---- 이관 검수 목록(docs/07-migration.md)
+  // ---- 이관 검수 목록(docs/spec/07-migration.md)
   {
     id: 'X-milestone-auto',
     title: '이관 기대 일정 출처 자동 선택(검수 필요)',

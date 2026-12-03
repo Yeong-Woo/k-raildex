@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 /**
- * 공개 사이트(docs/06-public-web.md). 데이터는 요청 때 서버가 공개 API(/v1/public/*)에서 받는다 — 데이터가 바뀌어도 다시 빌드하지 않는다(FR-WEB-001).
+ * 공개 사이트(docs/spec/06-public-web.md). 데이터는 요청 때 서버가 공개 API(/v1/public/*)에서 받는다 — 데이터가 바뀌어도 다시 빌드하지 않는다(FR-WEB-001).
  * - 끝 '/' 를 유지한다(FR-WEB-004, 기존 URL).
  * - HTML 캐시 헤더(FR-WEB-003): 엣지(Cloudflare) 30초 + stale-while-revalidate. 데이터 fetch 캐시는 src/lib/api.ts(30초·태그).
  * - 모노레포: 워크스페이스 패키지(TS 원본)를 그대로 변환한다. standalone 출력은 docker/web.Dockerfile 이 쓴다.
@@ -25,7 +25,7 @@ const allowedDevOrigins = [
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
   // Cloudflare Web Analytics 스크립트(Cloudflare 가 자동 삽입) — 쿠키·지문 없는 집계형이라 "추적 없음" 원칙의 예외로 둔다
-  // (2026-12-03 사용자 결정, docs/01-overview.md C-7). 측정값은 connect-src 의 https: 로 나간다
+  // (2026-12-03 사용자 결정, docs/spec/01-overview.md C-7). 측정값은 connect-src 의 https: 로 나간다
   "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",

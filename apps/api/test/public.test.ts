@@ -1,4 +1,4 @@
-/** 공개 읽기 API(WP 6.4~6.6, docs/04-api.md 5절): 응답 계약(zod strict)·공개 범위·캐시(ETag/304)·리다이렉트·원문 다운로드 */
+/** 공개 읽기 API(WP 6.4~6.6, docs/spec/04-api.md 5절): 응답 계약(zod strict)·공개 범위·캐시(ETag/304)·리다이렉트·원문 다운로드 */
 import {
   publicFeedSchema,
   publicHomeSchema,

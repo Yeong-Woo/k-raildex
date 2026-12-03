@@ -1,4 +1,4 @@
-/** 차량번호대 rolling_stock_range (docs/03-data-model.md 4-14절) */
+/** 차량번호대 rolling_stock_range (docs/spec/03-data-model.md 4-14절) */
 import { z } from 'zod';
 import { codes } from '../codes';
 import { idSchema } from '../ids';

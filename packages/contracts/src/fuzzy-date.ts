@@ -1,5 +1,5 @@
 /**
- * 퍼지 날짜 (docs/03-data-model.md 2-3절). DB 함수 fuzzy_valid/from/to 와 같은 규칙.
+ * 퍼지 날짜 (docs/spec/03-data-model.md 2-3절). DB 함수 fuzzy_valid/from/to 와 같은 규칙.
  * - day: YYYY-MM-DD / month: YYYY-MM / half: YYYY-H1|H2 / year: YYYY / unknown: value 없음
  * - 값과 정밀도가 모두 없으면 "해당 없음"(null 로 표현)
  */

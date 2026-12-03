@@ -1,5 +1,5 @@
 /**
- * 트리거·파생 뷰·시점별 지도 시험 (docs/03-data-model.md 6·8·9절).
+ * 트리거·파생 뷰·시점별 지도 시험 (docs/spec/03-data-model.md 6·8·9절).
  * 작은 망을 SQL 로 직접 넣는다(도메인 적용기 시험은 packages/domain 에서).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

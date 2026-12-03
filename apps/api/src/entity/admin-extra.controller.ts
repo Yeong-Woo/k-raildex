@@ -1,5 +1,5 @@
 /**
- * 하위 자원·보조 경로(docs/04-api.md 4·4-1·4-3절): 휴지통, 참조, ID 변경, 역 병합, 정거장 목록, 참조 선택기, 코드값.
+ * 하위 자원·보조 경로(docs/spec/04-api.md 4·4-1·4-3절): 휴지통, 참조, ID 변경, 역 병합, 정거장 목록, 참조 선택기, 코드값.
  */
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { codes, idSchema } from '@k-raildex/contracts';

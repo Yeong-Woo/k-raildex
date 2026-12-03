@@ -1,5 +1,5 @@
 /**
- * 개체 목록·검색·참조 선택기(docs/04-api.md 4절 `GET /v1/admin/{type}`, `/lookup`).
+ * 개체 목록·검색·참조 선택기(docs/spec/04-api.md 4절 `GET /v1/admin/{type}`, `/lookup`).
  * 목록 항목은 가벼운 요약(id·이름·상태·검수·갱신 시각)이고 전체 Read 는 readEntity 로 따로 읽는다.
  * 정렬·필터 열은 DB 열 정보(schemaInfo)로 고른 스칼라 열만 허용한다(SQL 주입 방지).
  */
