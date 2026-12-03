@@ -290,6 +290,9 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
     db.query<Row & { line_station_id: string }>(
       `SELECT v.line_station_id, v.line_id, l.name_ko AS line_name_ko, l.color AS line_color, v.rail_class, v.seq, v.branch,
               v.km::float8 AS km, v.station_code, v.name_ko, d.display_name, v.name_en, v.status, ${fz('v.opened')} AS opened, ${fz('v.closed')} AS closed,
+              -- 역번호의 다른 표기(0090, SC-1): 이 정거장에 서는 다른 운행 노선의 번호·운영기관 표기
+              coalesce((SELECT json_agg(json_build_object('code', x.code, 'label', x.label) ORDER BY x.system, x.code)
+                          FROM external_ref x WHERE x.entity_id = v.line_station_id AND x.system IN ('stn_no_service', 'stn_no_operator')), '[]'::json) AS other_station_codes,
               -- 0072: 이 노선 정거장의 위치·주소(빌린 좌표면 borrowed)
               CASE WHEN lp.geom IS NULL THEN NULL ELSE json_build_object('lat', round(ST_Y(lp.geom::geometry)::numeric, 6)::float8,
                                                                           'lng', round(ST_X(lp.geom::geometry)::numeric, 6)::float8) END AS coord,

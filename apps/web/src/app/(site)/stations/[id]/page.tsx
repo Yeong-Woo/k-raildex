@@ -187,6 +187,12 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                       <span className="code" title="역번호">
                         {l.station_code ?? '—'}
                       </span>
+                      {l.other_station_codes.map((o) => (
+                        <span key={o.code} className="code muted" title={o.label ? `${o.label} 역번호` : '다른 표기'}>
+                          {o.label ? `${o.label} ` : ''}
+                          {o.code}
+                        </span>
+                      ))}
                     </div>
                     <div className="nb">
                       <span className="prev">

@@ -175,6 +175,8 @@ export const publicStationLineSectionSchema = z
     branch: z.string().nullable(),
     km: z.number().nullable(),
     station_code: z.string().nullable(),
+    /** 역번호의 다른 표기(SC-1): 이 정거장에 서는 다른 운행 노선의 번호(label = 운행 노선)·운영기관 표기 */
+    other_station_codes: z.array(z.object({ code: z.string(), label: z.string().nullable() })).default([]),
     name_ko: z.string(),
     /** 표시 이름 = 저장 이름 + 정거장 접미사(역·조차장·신호장·신호소, 0069) */
     display_name: z.string(),
