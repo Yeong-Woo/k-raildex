@@ -3,6 +3,8 @@
  * 픽스처 노선: 시험 1호선 가(a)–나(b)–다(c), 시험 2호선 가(a)–마(e). 데이터 판 둘(옛·현재)과 열차 운행은 SQL 로(기계적 데이터 경로).
  */
 import {
+  publicNumberSearchSchema,
+  publicSearchSchema,
   publicServiceDetailSchema,
   publicStationDetailSchema,
   publicTimetableSchema,
@@ -298,6 +300,43 @@ describe('열차 엔드포인트', () => {
     expect((await get('/v1/public/trains/fx-metro/999')).statusCode).toBe(404);
     expect((await get('/v1/public/trains/nope/101')).statusCode).toBe(404);
     expect((await get('/v1/public/trains/fx-metro/1%2001')).statusCode).toBe(400);
+  });
+
+  it('번호 찾기: 운영기관 없이 번호만으로 현재 판 열차를 찾는다(P-1)', async () => {
+    const r = await ok('/v1/public/numbers/search?n=201', publicNumberSearchSchema);
+    expect(r.trains).toMatchObject([
+      {
+        operator: { id: 'op-fx-metro' },
+        train_no: '201',
+        train_class: { id: 'tc-fx-rapid' },
+        service: { id: 'svc-fx-axis' },
+        origin: { id: 'stn-fx-c' },
+        dest: { id: 'stn-fx-e' },
+        first_time: '10:00',
+      },
+    ]);
+    // 앞의 0 은 무시, 없는 번호·영문이 아닌 접두는 빈 목록
+    expect((await ok('/v1/public/numbers/search?n=0201', publicNumberSearchSchema)).trains).toHaveLength(1);
+    expect((await ok('/v1/public/numbers/search?n=999', publicNumberSearchSchema)).trains).toEqual([]);
+    expect((await ok('/v1/public/numbers/search?n=K201', publicNumberSearchSchema)).trains).toEqual([]);
+  });
+
+  it('통합 검색: 열차 등급 이름과 열차번호(P-8), LIKE 특수문자는 글자 그대로(P-7)', async () => {
+    const q = (s: string) => ok(`/v1/public/search?q=${encodeURIComponent(s)}`, publicSearchSchema);
+    const cls = await t.fx.client.query<{ name_ko: string }>(
+      `SELECT name_ko FROM train_class WHERE id = 'tc-fx-rapid'`,
+    );
+    const name = cls.rows[0]!.name_ko;
+    expect((await q(name)).items.find((i) => i.type === 'train_class')).toMatchObject({
+      id: 'tc-fx-rapid',
+      url_path: '/train-classes/#tc-fx-rapid',
+    });
+    const byNo = (await q('201')).items.filter((i) => i.type === 'train');
+    expect(byNo).toMatchObject([{ id: 'op-fx-metro:201', name: `${name} 201`, url_path: '/trains/fx-metro/201/' }]);
+    expect((await q(`${name} 201`)).items.filter((i) => i.type === 'train')).toHaveLength(1);
+    expect((await q('없는등급 201')).items.filter((i) => i.type === 'train')).toEqual([]);
+    expect((await q('%')).items).toEqual([]);
+    expect((await q('_')).items).toEqual([]);
   });
 });
 

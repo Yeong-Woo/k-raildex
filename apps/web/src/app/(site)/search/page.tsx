@@ -10,7 +10,7 @@ import { entityPath, firstParam, paths, pickParam, withQuery } from '@/lib/urls'
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
-const TYPES = ['all', 'station', 'line', 'service', 'plan', 'glossary_term'] as const;
+const TYPES = ['all', 'station', 'line', 'service', 'plan', 'train', 'train_class', 'glossary_term'] as const;
 type T = (typeof TYPES)[number];
 const TYPE_LABEL: Record<T, string> = {
   all: '전체',
@@ -18,6 +18,8 @@ const TYPE_LABEL: Record<T, string> = {
   line: '철도 노선',
   service: '운행 노선',
   plan: '계획',
+  train: '열차',
+  train_class: '열차 등급',
   glossary_term: '용어',
 };
 
@@ -26,7 +28,7 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
   return {
     ...pageMeta(
       q ? `"${q}" 검색` : '검색',
-      '역·철도 노선·운행 노선·계획·용어 통합 검색(초성·역번호·별칭).',
+      '역·철도 노선·운행 노선·계획·열차·열차 등급·용어 통합 검색(초성·역번호·별칭).',
       '/search/',
     ),
     robots: { index: false, follow: true },
@@ -46,8 +48,8 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
       <div className="page-head">
         <h1>검색</h1>
         <p className="lead">
-          역 이름·철도 노선·운행 노선·계획·용어를 찾습니다. 초성(예: ㅅㅇㅇ)·역번호·옛 이름·영문 이름으로도 찾을 수
-          있습니다.
+          역 이름·철도 노선·운행 노선·계획·열차 등급·열차번호(예: KTX 101)·용어를 찾습니다. 초성(예: ㅅㅇㅇ)·역번호·영문
+          이름과, 등록된 별칭·옛 이름으로도 찾을 수 있습니다.
         </p>
       </div>
       <form className="bigsearch" action={paths.search()} method="get" role="search" style={{ marginLeft: 0 }}>
@@ -106,7 +108,9 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
                 const href = i.url_path ?? entityPath(i.type, i.id);
                 return (
                   <li key={`${i.type}-${i.id}`}>
-                    <span className="badge outline">{codeLabel('entityType', i.type)}</span>
+                    <span className="badge outline">
+                      {i.type === 'train' ? '열차' : codeLabel('entityType', i.type)}
+                    </span>
                     {href ? <a href={href}>{i.name}</a> : <b>{i.name}</b>}
                     {i.station_codes ? <span className="muted num">{i.station_codes}</span> : null}
                     {i.matched && i.matched !== i.name ? (
@@ -115,6 +119,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
                         {matchedKindLabel(i.matched_kind) ? ` (${matchedKindLabel(i.matched_kind)})` : ''}
                       </span>
                     ) : null}
+                    {i.detail ? <span className="sub">{i.detail}</span> : null}
                     {i.areas.length ? <span className="sub">{i.areas.map(areaLabel).join(' · ')}</span> : null}
                   </li>
                 );

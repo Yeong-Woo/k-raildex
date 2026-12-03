@@ -229,10 +229,27 @@ export const publicTrainClassSchema = z
   .strict();
 export const publicTrainClassListSchema = z.object({ items: z.array(publicTrainClassSchema) }).strict();
 
-/** 번호 찾기: 열차번호(열차번호대)와 차량번호(차량번호대)를 따로 — 열차번호 ≠ 차량번호(C-3) */
+const numberRef = z.object({ id: z.string(), name_ko: z.string() }).strict();
+/** 번호 찾기에 걸린 열차(현재 판 — 운영기관 + 열차번호 하나에 한 줄) */
+export const publicNumberTrainSchema = z
+  .object({
+    operator: numberRef,
+    train_no: z.string(),
+    train_class: numberRef.nullable(),
+    service: numberRef.nullable(),
+    origin: numberRef.nullable(),
+    dest: numberRef.nullable(),
+    /** 첫 정차 출발 시각 HH:MM(가장 이른 운행) */
+    first_time: z.string().nullable(),
+  })
+  .strict();
+
+/** 번호 찾기: 열차(현재 판 운행), 열차번호(열차번호대)와 차량번호(차량번호대)를 따로 — 열차번호 ≠ 차량번호(C-3) */
 export const publicNumberSearchSchema = z
   .object({
     n: z.string(),
+    /** 그 번호의 열차(글자 접두는 넣지 않아도 찾는다 — "101" 로 K101 도). 최대 50 */
+    trains: z.array(publicNumberTrainSchema),
     train_number_ranges: z.array(publicTrainNumberRangeSchema),
     rolling_stock_ranges: z.array(publicRollingStockRangeSchema),
   })
@@ -243,13 +260,16 @@ export const publicNumberSearchSchema = z
 export const publicSearchItemSchema = z
   .object({
     id: z.string(),
-    type: z.enum(['station', 'line', 'service', 'plan', 'glossary_term']),
+    /** train = 현재 판의 열차(id = `<운영기관 id>:<열차번호>`), train_class = 열차 등급 */
+    type: z.enum(['station', 'line', 'service', 'plan', 'glossary_term', 'train_class', 'train']),
     name: z.string(),
     /** 일치한 이름(대표 이름과 다를 때, 내부 표기는 싣지 않음) */
     matched: z.string().nullable(),
     matched_kind: z.string().nullable(),
     station_codes: z.string().nullable(),
     areas: z.array(z.string()),
+    /** 덧붙이는 설명(열차: 기점 → 종점 · 운영기관) */
+    detail: z.string().nullable(),
     url_path: z.string().nullable(),
     score: z.number(),
   })

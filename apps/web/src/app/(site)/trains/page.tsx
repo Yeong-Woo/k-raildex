@@ -144,11 +144,14 @@ function RsrTable({ rows }: { rows: Rsr[] }) {
 export default async function TrainsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const op = (firstParam(sp.op) ?? '').trim();
-  const no = (firstParam(sp.no) ?? '').trim();
-  if (/^op-[a-z0-9]+(-[a-z0-9]+)*$/.test(op) && /^[A-Za-z0-9-]{1,20}$/.test(no)) redirect(paths.train(op, no));
-  const n = (firstParam(sp.n) ?? '').trim().slice(0, 20);
+  // 옛 주소의 `no`(운영기관 + 열차번호 찾기)도 `n` 으로 받는다
+  const n = (firstParam(sp.n) ?? firstParam(sp.no) ?? '').trim().slice(0, 20);
+  const submitted = sp.n !== undefined || sp.no !== undefined;
   const [t, found] = await Promise.all([getTrains(), n ? searchNumber(n).catch(() => null) : Promise.resolve(null)]);
-  // 열차번호 검색의 운영기관 = 열차번호대가 있는 운영기관
+  // 운영기관까지 고르고 그 번호의 열차가 하나면 바로 그 열차로 간다. 없으면 이 쪽에서 안내한다(404 로 보내지 않는다 — P-1)
+  const opTrains = found && op ? found.trains.filter((x) => x.operator.id === op) : [];
+  if (opTrains.length === 1) redirect(paths.train(opTrains[0]!.operator.id, opTrains[0]!.train_no));
+  // 운영기관 고르기 = 열차번호대가 있는 운영기관
   const operators = [...new Map(t.train_number_ranges.map((r) => [r.operator.id, r.operator])).values()].sort((a, b) =>
     a.name_ko.localeCompare(b.name_ko, 'ko'),
   );
@@ -168,12 +171,13 @@ export default async function TrainsPage({ searchParams }: { searchParams: SP })
           용어는 <a href={paths.terms()}>용어</a>.
         </p>
       </div>
-      <form className="filters" action={paths.trains()} method="get" role="search" aria-label="열차번호 검색">
+      <form className="filters" action={paths.trains()} method="get" role="search" aria-label="열차·번호 찾기">
         <div className="filter-row">
-          <label className="label" htmlFor="train-op">
-            열차 찾기
+          <label className="label" htmlFor="num-q">
+            열차·번호 찾기
           </label>
-          <select id="train-op" name="op" className="input" defaultValue={op || operators[0]?.id} required>
+          <select id="train-op" name="op" className="input" defaultValue={op} aria-label="운영기관">
+            <option value="">운영기관 전체</option>
             {operators.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name_ko}
@@ -181,39 +185,20 @@ export default async function TrainsPage({ searchParams }: { searchParams: SP })
             ))}
           </select>
           <input
-            id="train-no"
-            name="no"
-            defaultValue={no}
-            inputMode="text"
-            pattern="[A-Za-z0-9\-]{1,20}"
-            placeholder="열차번호 예: 101"
-            aria-label="열차번호"
-            className="input"
-            required
-          />
-          <button className="btn" type="submit">
-            열차 보기
-          </button>
-        </div>
-        {op || no ? <p className="note">운영기관과 열차번호(영문·숫자 20자 이내)를 넣어 주세요.</p> : null}
-      </form>
-      <form className="filters" action={paths.trains()} method="get" role="search">
-        <div className="filter-row">
-          <label className="label" htmlFor="num-q">
-            번호 찾기
-          </label>
-          <input
             id="num-q"
             name="n"
             defaultValue={n}
             inputMode="text"
-            placeholder="예: 102, 1001, A01"
+            placeholder="예: 101, K1234, A01"
             className="input"
           />
           <button className="btn" type="submit">
             찾기
           </button>
         </div>
+        {submitted && !n ? (
+          <p className="note">찾을 번호를 넣어 주세요 — 열차번호(예 101)나 차량번호(예 1001).</p>
+        ) : null}
       </form>
       {n ? (
         <section className="section" aria-labelledby="found-h">
@@ -221,9 +206,42 @@ export default async function TrainsPage({ searchParams }: { searchParams: SP })
             <h2 id="found-h">“{n}” 찾은 결과</h2>
           </div>
           {!found ? (
-            <p className="note">번호를 찾지 못했습니다.</p>
+            <p className="note">번호를 찾지 못했습니다. 숫자 또는 영문 + 숫자로 넣어 주세요(예 101, K1234).</p>
           ) : (
             <>
+              <h3 className="fp-sub">열차 {found.trains.length}</h3>
+              {found.trains.length ? (
+                <>
+                  {op && !opTrains.length ? (
+                    <p className="note">
+                      {operators.find((o) => o.id === op)?.name_ko ?? '고른 운영기관'}에는 그 번호의 열차가 없습니다.
+                      다른 운영기관의 같은 번호 열차입니다.
+                    </p>
+                  ) : null}
+                  <ul className="fp-list">
+                    {found.trains.map((x) => (
+                      <li key={`${x.operator.id}:${x.train_no}`}>
+                        <a href={paths.train(x.operator.id, x.train_no)}>
+                          <b>
+                            {x.train_class ? `${x.train_class.name_ko} ` : ''}
+                            {x.train_no}
+                          </b>
+                        </a>{' '}
+                        {x.origin && x.dest ? `${x.origin.name_ko} → ${x.dest.name_ko}` : null}
+                        {x.first_time ? <span className="num"> · {x.first_time} 출발</span> : null}
+                        <span className="name-sub">
+                          {x.operator.name_ko}
+                          {x.service ? ` · ${x.service.name_ko}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="note">
+                  그 번호의 열차가 없습니다(지금 시간표 기준). 아래 열차번호대에서 그 번호가 속한 범위를 볼 수 있습니다.
+                </p>
+              )}
               <h3 className="fp-sub">열차번호대 {found.train_number_ranges.length}</h3>
               {found.train_number_ranges.length ? (
                 <TnrTable rows={found.train_number_ranges} />

@@ -317,7 +317,7 @@ export class PublicController {
     const query = z
       .object({
         q: z.string().max(100).default(''),
-        type: z.enum(['station', 'line', 'service', 'plan', 'glossary_term']).optional(),
+        type: z.enum(['station', 'line', 'service', 'plan', 'glossary_term', 'train_class', 'train']).optional(),
         area,
         limit: z.coerce.number().int().min(1).max(100).default(30),
       })

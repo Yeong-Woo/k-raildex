@@ -1,8 +1,9 @@
 /**
  * 공개 읽기 모델 — 홈·권역·개통 예정·폐선·연표·번호 체계·검색·출처·노선도·용어·피드·사이트맵(docs/04-api.md 5절)
  */
-import type { PublicHome } from '@k-raildex/contracts';
+import { operatorSlug, secToHm, type PublicHome } from '@k-raildex/contracts';
 import type { Queryable } from '../db';
+import { REF_JSON } from '../train-sql';
 import {
   attachmentsOf,
   DOC_JSON,
@@ -356,12 +357,44 @@ export async function publicTrains(db: Queryable) {
  * 번호 찾기(n = 숫자, 앞에 문자 접두가 있으면 접두로도 맞춘다). 열차번호대와 차량번호대를 따로 돌려준다(C-3).
  * 차량번호는 number_prefix + 숫자(digits 자리) 꼴이라 접두를 떼고 범위를 본다.
  */
+type NameRef = { id: string; name_ko: string };
+interface NumberTrainRow {
+  operator: NameRef;
+  train_no: string;
+  first_sec: number | null;
+  train_class: NameRef | null;
+  service: NameRef | null;
+  origin: NameRef | null;
+  dest: NameRef | null;
+}
+
 export async function publicNumberSearch(db: Queryable, raw: string) {
   const m = /^\s*([^\d\s]*)\s*0*(\d{1,9})\s*$/.exec(raw);
-  if (!m) return { n: raw, train_number_ranges: [], rolling_stock_ranges: [] };
+  if (!m) return { n: raw, trains: [], train_number_ranges: [], rolling_stock_ranges: [] };
   const prefix = m[1] ? m[1].toUpperCase() : null;
   const num = Number(m[2]);
-  const [tnr, rsr] = await Promise.all([
+  // 열차번호의 글자 접두는 영문만(넣지 않으면 어떤 접두든) — 그 밖의 글자가 붙으면 열차는 찾지 않는다
+  const trainPrefix = prefix === null ? '[A-Z]*' : /^[A-Z]+$/.test(prefix) ? prefix : null;
+  const [trains, tnr, rsr] = await Promise.all([
+    // 현재 판의 열차: 숫자가 같고(앞의 0 무시) 글자 접두는 넣었으면 같아야 한다 — 품질 검토 P-1
+    trainPrefix === null
+      ? { rows: [] as NumberTrainRow[] }
+      : db.query<NumberTrainRow>(
+          `SELECT DISTINCT ON (v.operator_id, v.train_no)
+              json_build_object('id', o.id, 'name_ko', o.name_ko) AS operator, v.train_no, v.first_sec,
+              ${REF_JSON('c')} AS train_class, ${REF_JSON('sv')} AS service, ${REF_JSON('so')} AS origin, ${REF_JSON('sd')} AS dest
+         FROM v_train_trip v
+         JOIN v_trip_current ce ON ce.trip_id = v.trip_id
+         JOIN operator o ON o.id = v.operator_id AND o.deleted_at IS NULL
+         LEFT JOIN train_class c ON c.id = v.train_class_id AND c.deleted_at IS NULL
+         LEFT JOIN service sv ON sv.id = v.service_id AND sv.deleted_at IS NULL
+         LEFT JOIN station so ON so.id = v.origin_station_id AND so.deleted_at IS NULL
+         LEFT JOIN station sd ON sd.id = v.dest_station_id AND sd.deleted_at IS NULL
+        WHERE upper(v.train_no) ~ ('^' || $2::text || '0*' || $1::text || '$')
+        ORDER BY v.operator_id, v.train_no, v.first_sec NULLS LAST
+        LIMIT 50`,
+          [String(num), trainPrefix],
+        ),
     db.query<Row & { id: string }>(
       `${TNR_SQL} AND $1 BETWEEN r.range_from AND r.range_to AND ($2::text IS NULL OR upper(r.code_prefix) = $2)
         ORDER BY (r.range_to - r.range_from), r.id`,
@@ -375,6 +408,7 @@ export async function publicNumberSearch(db: Queryable, raw: string) {
   ]);
   return {
     n: raw,
+    trains: trains.rows.map(({ first_sec, ...r }) => ({ ...r, first_time: secToHm(first_sec) })),
     train_number_ranges: await withSources(db, tnr.rows),
     rolling_stock_ranges: await withSources(db, rsr.rows),
   };
@@ -411,15 +445,15 @@ export async function publicSearch(db: Queryable, q: { q: string; type?: string;
     `WITH m AS (
        SELECT s.entity_id, s.type, s.name, s.name_kind, s.code, s.area_codes, s.url_path,
               greatest(
-                CASE WHEN lower(s.name) = lower($1) THEN 3 WHEN lower(s.name) LIKE lower($1) || '%' THEN 2
-                     WHEN s.name ILIKE '%' || $1 || '%' THEN 1.2 ELSE similarity(s.name, $1) END,
+                CASE WHEN lower(s.name) = lower($1) THEN 3 WHEN lower(s.name) LIKE lower($5) || '%' THEN 2
+                     WHEN s.name ILIKE '%' || $5 || '%' THEN 1.2 ELSE similarity(s.name, $1) END,
                 CASE WHEN s.code IS NOT NULL AND $1 = ANY (string_to_array(s.code, ' ')) THEN 3 ELSE 0 END,
                 CASE WHEN $1 ~ '^[ㄱ-ㅎ]+$' AND s.chosung LIKE $1 || '%' THEN 2
                      WHEN $1 ~ '^[ㄱ-ㅎ]+$' AND s.chosung LIKE '%' || $1 || '%' THEN 1 ELSE 0 END
               ) + s.rank_boost / 100.0 AS score
          FROM mv_search s
-        WHERE (s.name ILIKE '%' || $1 || '%' OR s.name % $1
-               OR (s.code IS NOT NULL AND s.code ILIKE '%' || $1 || '%')
+        WHERE (s.name ILIKE '%' || $5 || '%' OR s.name % $1
+               OR (s.code IS NOT NULL AND s.code ILIKE '%' || $5 || '%')
                OR ($1 ~ '^[ㄱ-ㅎ]+$' AND s.chosung LIKE '%' || $1 || '%'))
           AND ($2::text IS NULL OR s.type = $2) AND ($3::text IS NULL OR $3 = ANY (s.area_codes))
           -- LG.8: 대표가 아닌 안의 철도 노선·그 안에만 있는 역 그룹은 검색에서 뺀다
@@ -433,11 +467,73 @@ export async function publicSearch(db: Queryable, q: { q: string; type?: string;
             CASE WHEN b.name_kind IN ('alias_internal', 'alias_source_raw') OR b.name_kind = 'name' THEN NULL ELSE b.name END AS matched,
             CASE WHEN b.name_kind IN ('alias_internal', 'alias_source_raw') OR b.name_kind = 'name' THEN NULL ELSE b.name_kind END AS matched_kind,
             (SELECT x.code FROM mv_search x WHERE x.entity_id = b.entity_id AND x.code IS NOT NULL LIMIT 1) AS station_codes,
-            b.area_codes AS areas, b.url_path, round(b.score::numeric, 3)::float8 AS score, count(*) OVER ()::int AS total
+            b.area_codes AS areas, NULL::text AS detail, b.url_path, round(b.score::numeric, 3)::float8 AS score,
+            count(*) OVER ()::int AS total
        FROM best b ORDER BY b.score DESC, b.name, b.entity_id LIMIT $4`,
-    [term, q.type ?? null, q.area ?? null, q.limit],
+    [term, MV_TYPES.has(q.type ?? '') || !q.type ? (q.type ?? null) : '-', q.area ?? null, q.limit, likeEscape(term)],
   );
-  return { q: q.q, items: rows.map(({ total: _t, ...r }) => r), total: rows[0]?.total ?? 0 };
+  // 열차 등급·열차번호(mv_search 밖 — 품질 검토 P-8). 권역으로 좁힌 검색에는 넣지 않는다
+  const extra = q.area ? [] : await searchTrainItems(db, term, q.type);
+  const items = [...extra, ...rows.map(({ total: _t, ...r }) => r)]
+    .sort((a, b) => Number(b.score) - Number(a.score))
+    .slice(0, q.limit);
+  return { q: q.q, items, total: (rows[0]?.total ?? 0) + extra.length };
+}
+
+const MV_TYPES = new Set(['station', 'line', 'service', 'plan', 'glossary_term']);
+/** LIKE·ILIKE 의 특수문자(% _ \\)를 글자 그대로 — 품질 검토 P-7 */
+const likeEscape = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/** 검색어에 맞는 열차 등급과 현재 판 열차("KTX 101", "101" — 등급 이름이나 영문 접두를 앞에 붙일 수 있다) */
+async function searchTrainItems(db: Queryable, term: string, type: string | undefined) {
+  const out: Row[] = [];
+  if (!type || type === 'train_class') {
+    const { rows } = await db.query<{ id: string; name_ko: string; exact: boolean }>(
+      `SELECT c.id, c.name_ko, (lower(c.name_ko) = lower($1) OR lower(c.name_en) = lower($1)) AS exact
+         FROM train_class c
+        WHERE c.deleted_at IS NULL
+          AND (c.name_ko ILIKE '%' || $2 || '%' OR c.name_en ILIKE '%' || $2 || '%' OR c.name_full ILIKE '%' || $2 || '%'
+               OR EXISTS (SELECT 1 FROM entity_name n WHERE n.entity_id = c.id AND n.name ILIKE '%' || $2 || '%'))
+        ORDER BY exact DESC, c.name_ko LIMIT 10`,
+      [term, likeEscape(term)],
+    );
+    for (const r of rows)
+      out.push({
+        id: r.id,
+        type: 'train_class',
+        name: r.name_ko,
+        matched: null,
+        matched_kind: null,
+        station_codes: null,
+        areas: [],
+        detail: null,
+        url_path: `/train-classes/#${r.id}`,
+        score: r.exact ? 3 : 1.5,
+      });
+  }
+  const m = /^(.*?)\s*(\d{1,9})$/.exec(term);
+  if (m && (!type || type === 'train')) {
+    const word = m[1]!.trim().toLowerCase();
+    const found = await publicNumberSearch(db, m[2]!);
+    for (const t of found.trains) {
+      // 앞에 붙인 말은 열차번호의 영문 접두이거나 등급 이름이어야 한다
+      const cls = t.train_class?.name_ko ?? '';
+      if (word && !t.train_no.toLowerCase().startsWith(word) && !cls.toLowerCase().startsWith(word)) continue;
+      out.push({
+        id: `${t.operator.id}:${t.train_no}`,
+        type: 'train',
+        name: `${cls ? `${cls} ` : ''}${t.train_no}`,
+        matched: null,
+        matched_kind: null,
+        station_codes: null,
+        areas: [],
+        detail: `${t.origin && t.dest ? `${t.origin.name_ko} → ${t.dest.name_ko} · ` : ''}${t.operator.name_ko}`,
+        url_path: `/trains/${encodeURIComponent(operatorSlug(t.operator.id))}/${encodeURIComponent(t.train_no)}/`,
+        score: word ? 2.8 : 2.4,
+      });
+    }
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------ 출처·노선도·용어
