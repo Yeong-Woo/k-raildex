@@ -974,3 +974,59 @@ test('철도 노선 통합 편집: 정거장을 넣으면 개략 선형도 그 �
     expect(r2.ok(), await r2.text()).toBe(true);
   }
 });
+
+test('철도 노선 통합 편집: 정거장 서랍에서 주소·좌표 메모를 담아 다른 변경과 함께 저장한다(역 그룹 대상에서도 같은 서랍)', async ({
+  page,
+}) => {
+  const api = process.env.E2E_API_URL;
+  const STOP = 'ls-fx-two--fx-a';
+  const stopOf = async () =>
+    (await (await page.request.get(`${api}/v1/admin/line_station/${STOP}`)).json()) as {
+      version: number;
+      data: { address_road: string | null; coord_note: string | null; km: number | null };
+    };
+  const before = await stopOf();
+  try {
+    await page.goto('/map?tab=edit&target=line&line=line-fx-two');
+    await expect(page.getByTestId('lm-line-summary')).toContainText('시험 2호선');
+    const row = page.getByTestId('lm-row').first();
+    await row.getByTestId('lm-stop-open').click();
+    const drawer = page.getByTestId('stop-drawer');
+    await expect(drawer).toContainText(STOP);
+    await expect(drawer.getByTestId('stop-drawer-put')).toBeDisabled();
+    await drawer.getByLabel('도로명주소').fill('시험특별시 서랍로 7');
+    await drawer.getByLabel('좌표 메모').fill('E2E 서랍');
+    await drawer.getByTestId('stop-drawer-put').click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 1');
+    expect((await stopOf()).data.address_road).toBe(before.data.address_road);
+    // 같은 정거장의 km 도 고친다 → 저장하면 한 op 로 합쳐진다
+    await row.getByLabel('km').fill('0.7');
+    await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 2');
+    await page.getByTestId('line-edit-preview').click();
+    await expect(page.getByTestId('line-edit-preview-result')).toContainText('고침 1');
+    await page.getByTestId('line-edit-save').click();
+    await expect(toast(page, '저장했습니다')).toBeVisible();
+    expect((await stopOf()).data).toMatchObject({
+      address_road: '시험특별시 서랍로 7',
+      coord_note: 'E2E 서랍',
+      km: 0.7,
+    });
+
+    // 역 그룹 대상에서 같은 서랍 — 고른 노선의 정거장이 아니면 바로 저장
+    await page.goto('/map?tab=edit&station=stn-fx-a');
+    await expect(page.getByTestId('map-selected-station')).toBeVisible();
+    await page.getByTestId('edit-stop-open').click();
+    await expect(page.getByTestId('stop-drawer')).toBeVisible();
+    await expect(page.getByTestId('stop-drawer').getByTestId('stop-drawer-save')).toBeDisabled();
+    await page.getByTestId('stop-drawer').getByRole('button', { name: '서랍 닫기' }).click();
+    await expect(page.getByTestId('stop-drawer')).toHaveCount(0);
+  } finally {
+    const cur = await stopOf();
+    const r = await page.request.patch(`${api}/v1/admin/line_station/${STOP}`, {
+      headers: { 'If-Match': String(cur.version) },
+      data: { address_road: before.data.address_road, coord_note: before.data.coord_note, km: before.data.km },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+});

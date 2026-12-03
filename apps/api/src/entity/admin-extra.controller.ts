@@ -54,10 +54,41 @@ const stopCoordsSchema = z
     note: z.string().nullish(),
   })
   .strict();
+/** 통합 편집의 정거장 서랍이 고치는 칸(정거장의 "그곳의 시설" — 좌표·주소·OSM 대응). 자리(순서·km·상태)는 정거장 목록에서 */
+const STOP_VALUE_KEYS = [
+  'address_road',
+  'address_jibun',
+  'geom',
+  'coord_source',
+  'coord_basis',
+  'coord_query',
+  'coord_same_as_id',
+  'coord_note',
+  'osm_map',
+] as const;
 const lineEditSchema = z
   .object({
     stations: lineStationsPutSchema.optional(),
     coords: stopCoordsSchema.optional(),
+    stop_values: z
+      .array(
+        z
+          .object({
+            id: idSchema('line_station'),
+            version: z.number().int().positive().optional(),
+            data: z
+              .record(z.string(), z.unknown())
+              .refine(
+                (d) =>
+                  Object.keys(d).length > 0 &&
+                  Object.keys(d).every((k) => (STOP_VALUE_KEYS as readonly string[]).includes(k)),
+                { message: `정거장 값은 ${STOP_VALUE_KEYS.join('·')} 만` },
+              ),
+          })
+          .strict(),
+      )
+      .max(200)
+      .optional(),
     line: z
       .object({
         version: z.number().int().positive().optional(),
@@ -361,17 +392,34 @@ export class AdminExtraController {
     const input = lineEditSchema.parse(body ?? {});
     const opts = writeOptionsSchema.parse(query);
     const ops: Op[] = input.stations ? await this.svc.planLineStationOps(id, input.stations.items) : [];
+    const removed = new Set(ops.filter((o) => o.op === 'delete').map((o) => o.id));
     if (input.coords) {
-      const fresh = new Set(ops.filter((o) => o.op === 'delete').map((o) => o.id));
       for (const c of await stopCoordOps(this.svc.db, input.coords)) {
         if (c.op !== 'update') continue;
-        if (fresh.has(c.id)) throw new ApiError(422, 'validation', `${c.id}: 목록에서 뺀 정거장의 좌표는 고칠 수 없음`);
+        if (removed.has(c.id))
+          throw new ApiError(422, 'validation', `${c.id}: 목록에서 뺀 정거장의 좌표는 고칠 수 없음`);
         // 같은 정거장을 목록에서도 고쳤으면 한 op 로 합친다(한 묶음에서 같은 개체를 두 번 고치면 version 이 어긋난다)
         const same = ops.find((o) => o.op === 'update' && o.entity_type === 'line_station' && o.id === c.id);
         if (same && same.op === 'update')
           same.data = { ...(same.data as Record<string, unknown>), ...(c.data as Record<string, unknown>) };
         else ops.push(c);
       }
+    }
+    // 정거장 서랍(좌표 출처·빌리기·주소·OSM 대응): 이 노선의 정거장만. 같은 정거장의 다른 변경과 한 op 로 합친다(서랍 값이 나중)
+    for (const v of input.stop_values ?? []) {
+      const ls = (await readEntity(this.svc.db, 'line_station', v.id)) as { line_id?: string } | null;
+      if (!ls || ls.line_id !== id) throw new ApiError(422, 'validation', `${v.id}: 이 노선의 정거장이 아님`);
+      if (removed.has(v.id)) throw new ApiError(422, 'validation', `${v.id}: 목록에서 뺀 정거장은 고칠 수 없음`);
+      const same = ops.find((o) => o.op === 'update' && o.entity_type === 'line_station' && o.id === v.id);
+      if (same && same.op === 'update') same.data = { ...(same.data as Record<string, unknown>), ...v.data };
+      else
+        ops.push({
+          op: 'update',
+          entity_type: 'line_station',
+          id: v.id,
+          data: v.data,
+          ...(v.version != null ? { expected_version: v.version } : {}),
+        });
     }
     if (input.line) {
       await requireEntity(this.svc.db, 'line', id);

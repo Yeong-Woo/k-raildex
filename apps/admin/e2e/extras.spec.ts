@@ -122,11 +122,30 @@ test('품질 V-S04: 거리 초과 행을 [거리 맞음]으로 확인하면 목�
     checked_at: '2026-01-01',
     sources: [{ source_id: 'src-fixture-notice' }],
   });
+  // 앞 정거장도 여기서 만든다(자기 지선에) — 다른 시험이 이 노선에 넣은 좌표 없는 정거장이 앞에 오면 거리를 못 잰다
+  await post('station', {
+    id: 'stn-e2e-near',
+    name_ko: '가까운역',
+    region_code: '11',
+    checked_at: '2026-01-01',
+    sources: [{ source_id: 'src-fixture-notice' }],
+  });
+  await post('line-station', {
+    id: 'ls-fx-two--e2e-near',
+    line_id: 'line-fx-two',
+    station_id: 'stn-e2e-near',
+    seq: 8,
+    branch: 'e2e',
+    status: 'operating',
+    geom: { lat: 37.5, lng: 127.0 },
+    coord_source: 'official',
+  });
   await post('line-station', {
     id: 'ls-fx-two--e2e-far',
     line_id: 'line-fx-two',
     station_id: 'stn-e2e-far',
     seq: 9,
+    branch: 'e2e',
     status: 'operating',
     // 0072: 좌표는 정거장에
     geom: { lat: 37.9, lng: 127.0 },

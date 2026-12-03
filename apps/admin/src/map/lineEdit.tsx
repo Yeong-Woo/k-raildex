@@ -8,7 +8,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@k-raildex/ui';
-import { api, ApiError, apiOptional, errorText } from '../lib/api';
+import { X } from 'lucide-react';
+import { api, ApiError, apiOptional, errorText, type EntityResponse } from '../lib/api';
+import { changedFields } from '../lib/diff';
+import { FormEngine } from '../form/FormEngine';
 import { toPutItems, type LsRow } from '../lib/line-stations';
 import { mergeViaWithStops, type Coord } from './geo';
 import type { FeatureCollection } from './useMap';
@@ -20,6 +23,23 @@ export interface CoordMeta {
   note: string;
 }
 const NO_META: CoordMeta = { coord_source: '', source_id: null, note: '' };
+
+/** 정거장 서랍이 고치는 칸(API 의 STOP_VALUE_KEYS 와 같다 — 정거장의 "그곳의 시설") */
+export const STOP_VALUE_KEYS = [
+  'address_road',
+  'address_jibun',
+  'geom',
+  'coord_source',
+  'coord_basis',
+  'coord_query',
+  'coord_same_as_id',
+  'coord_note',
+  'osm_map',
+];
+export interface StopValue {
+  version: number;
+  data: Record<string, unknown>;
+}
 
 /** 통합 편집에서 고치는 노선 값(API 의 LINE_EDIT_KEYS 와 같다) */
 export type LinePatch = Partial<Record<'geometries' | 'geometry_source' | 'geometry_source_note' | 'osm_map', unknown>>;
@@ -37,6 +57,10 @@ export interface LineEditStore {
   /** 노선 값 초안(선형·표시 선형 출처·OSM 대응) */
   line: LinePatch;
   patchLine: (p: LinePatch) => void;
+  /** 정거장 서랍에서 고친 값(좌표 출처·근거·빌리기·주소·OSM 대응 — 키 = 정거장 id) */
+  stopValues: Map<string, StopValue>;
+  /** 정거장 서랍을 연다(3단계) — 이 노선의 정거장이면 초안에 담고, 다른 노선 정거장이면 바로 저장한다 */
+  openStop: (id: string) => void;
   /** 이 화면에서 저장한 좌표 — 지도 점은 파생 갱신 뒤에 바뀌므로 그때까지 표식으로 보인다 */
   placed: Map<string, Coord>;
   /** 저장이 돌려준 오류(정거장 표 위에 보인다) */
@@ -98,6 +122,8 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
   const [preview, setPreview] = useState<EditResponse | null>(null);
   /** 정거장을 바꾸면 개략 선형(경유역 직선)도 그 정거장을 지나게 함께 고친다(4단계, LE-5 — 끌 수 있다) */
   const [autoShape, setAutoShape] = useState(true);
+  const [stopValues, setStopValues] = useState<Map<string, StopValue>>(() => new Map());
+  const [drawerId, setDrawerId] = useState<string | null>(null);
   const qc = useQueryClient();
 
   const reset = () => {
@@ -105,6 +131,7 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
     setMoved(new Map());
     setCoordMeta(NO_META);
     setLine({});
+    setStopValues(new Map());
     setErrors([]);
     setPreview(null);
   };
@@ -135,7 +162,7 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
   );
   const stationsDirty = !!rows && JSON.stringify(toPutItems(rows)) !== JSON.stringify(toPutItems(original));
   const lineKeys = Object.keys(line).filter((k) => k !== 'geometry_source_note');
-  const count = (stationsDirty ? 1 : 0) + moved.size + lineKeys.length;
+  const count = (stationsDirty ? 1 : 0) + moved.size + stopValues.size + lineKeys.length;
 
   // 개략 선형 맞춤: 닫히지 않은 정거장을 순서대로 지나게 경유 목록을 고친다(곡선으로 저장한 것·좌표 없는 정거장은 건드리지 않는다)
   const mapStations = useQuery({
@@ -183,6 +210,9 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
             note: coordMeta.note.trim() || null,
           },
         }
+      : {}),
+    ...(stopValues.size
+      ? { stop_values: [...stopValues].map(([id, v]) => ({ id, version: v.version, data: v.data })) }
       : {}),
     ...(Object.keys(lineData).length ? { line: { version: entity.data?.version, data: lineData } } : {}),
   });
@@ -254,6 +284,8 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
       setLine((cur) => ({ ...cur, ...p }));
       setPreview(null);
     },
+    stopValues,
+    openStop: setDrawerId,
     placed,
     errors,
     count,
@@ -266,6 +298,7 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
   const summary = [
     stationsDirty ? '정거장 표' : null,
     moved.size ? `좌표 ${moved.size}곳` : null,
+    stopValues.size ? `정거장 값 ${stopValues.size}곳` : null,
     ...lineKeys.map((k) => LINE_LABEL[k] ?? k),
     autoShape && shapeSync.geometries && !('geometries' in line) ? '개략 선형 맞춤' : null,
   ].filter(Boolean);
@@ -350,6 +383,141 @@ export function LineEditProvider({ lineId, children }: { lineId: string | null; 
           ) : null}
         </div>
       ) : null}
+      {drawerId ? (
+        <StopDrawer
+          key={drawerId}
+          id={drawerId}
+          lineId={lineId}
+          pending={stopValues.get(drawerId) ?? null}
+          onClose={() => setDrawerId(null)}
+          onPut={(v) => {
+            setStopValues((m) => new Map(m).set(drawerId, v));
+            // 서랍에서 좌표를 고쳤으면 지도에서 옮긴 좌표 초안은 버린다(서랍 값이 나중)
+            if ('geom' in v.data && moved.has(drawerId)) {
+              const next = new Map(moved);
+              next.delete(drawerId);
+              setMoved(next);
+            }
+            setPreview(null);
+            setDrawerId(null);
+          }}
+        />
+      ) : null}
     </Ctx.Provider>
+  );
+}
+
+const META_KEYS = ['version', 'created_at', 'updated_at', 'deleted_at', 'last_changeset_id', 'reviewed_at'];
+
+/**
+ * 정거장 서랍(3단계): 정거장의 위치 묶음(주소·주소 변환, 좌표, 좌표 출처·근사 근거·빌리기, OSM 대응)을 한곳에서.
+ * 지도 편집의 [정거장]·[정거장 표]·역 그룹 대상이 같은 서랍을 연다. 고른 노선의 정거장이면 초안에 담고(지도 위 [저장]으로 함께),
+ * 다른 노선의 정거장이면(역 그룹 대상에서 연 경우) 바로 저장한다.
+ */
+function StopDrawer({
+  id,
+  lineId,
+  pending,
+  onClose,
+  onPut,
+}: {
+  id: string;
+  lineId: string | null;
+  pending: StopValue | null;
+  onClose: () => void;
+  onPut: (v: StopValue) => void;
+}) {
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ['entity', 'line_station', id],
+    queryFn: () => api<EntityResponse>(`/v1/admin/line_station/${encodeURIComponent(id)}`),
+  });
+  const original = useMemo(
+    () => Object.fromEntries(Object.entries(q.data?.data ?? {}).filter(([k]) => !META_KEYS.includes(k))),
+    [q.data],
+  );
+  const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
+  const value = draft ?? { ...original, ...(pending?.data ?? {}) };
+  const changed = changedFields(original, value).filter((k) => STOP_VALUE_KEYS.includes(k));
+  const inBasket = !!lineId && q.data?.data.line_id === lineId;
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () =>
+      api<{ changeset_id: string | null }>(`/v1/admin/line_station/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        json: Object.fromEntries(changed.map((k) => [k, value[k]])),
+        ifMatch: q.data!.version,
+      }),
+    onSuccess: async (r) => {
+      toast.success(`저장했습니다 (${r.changeset_id ?? '변경 없음'})`);
+      await Promise.all(
+        [['entity'], ['map'], ['quality'], ['line-stations']].map((k) => qc.invalidateQueries({ queryKey: k })),
+      );
+      onClose();
+    },
+    onError: (e) => {
+      toast.error(errorText(e));
+      if (e instanceof ApiError && e.body.details)
+        setErrors(Object.fromEntries(e.body.details.map((d) => [d.path ?? '_', d.message])));
+    },
+  });
+  return (
+    <aside
+      className="absolute bottom-2 right-2 top-14 z-20 flex w-[min(560px,46vw)] flex-col rounded-md border border-border bg-bg shadow-lg"
+      data-testid="stop-drawer"
+      aria-label="정거장 위치·주소"
+    >
+      <div className="flex items-center gap-2 border-b border-border px-3 py-2 text-sm">
+        <strong>정거장 위치·주소</strong>
+        <span className="truncate text-xs text-fg-muted">{id}</span>
+        <button type="button" className="ml-auto text-fg-muted hover:text-fg" aria-label="서랍 닫기" onClick={onClose}>
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto p-3">
+        {q.isLoading ? (
+          <p className="text-xs text-fg-muted">불러오는 중…</p>
+        ) : q.error ? (
+          <p className="text-xs text-danger">{errorText(q.error)}</p>
+        ) : (
+          <FormEngine
+            type="line_station"
+            value={value}
+            onChange={setDraft}
+            errors={errors}
+            mode="edit"
+            only={['location']}
+          />
+        )}
+      </div>
+      <div className="flex items-center gap-2 border-t border-border px-3 py-2 text-xs">
+        {inBasket ? (
+          <Button
+            size="sm"
+            disabled={!changed.length}
+            data-testid="stop-drawer-put"
+            onClick={() =>
+              onPut({ version: q.data!.version, data: Object.fromEntries(changed.map((k) => [k, value[k]])) })
+            }
+          >
+            담기 ({changed.length})
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={!changed.length || save.isPending || !q.data}
+            data-testid="stop-drawer-save"
+            onClick={() => save.mutate()}
+          >
+            {save.isPending ? '저장 중…' : `저장 (${changed.length})`}
+          </Button>
+        )}
+        <span className="text-fg-muted">
+          {inBasket
+            ? '담은 값은 지도 위 [저장]으로 다른 변경과 함께 저장합니다'
+            : '이 정거장만 바로 저장합니다(변경 묶음 하나)'}
+        </span>
+      </div>
+    </aside>
   );
 }

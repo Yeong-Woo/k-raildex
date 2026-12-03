@@ -558,6 +558,17 @@ export function LineMapEditor({
                               </Badge>
                             ) : null}
                             {r.branch ? <Badge>지선 {r.branch}</Badge> : null}
+                            {r.id ? (
+                              <button
+                                type="button"
+                                className="shrink-0 rounded border border-border px-1 text-[10px] text-fg-muted hover:bg-muted"
+                                title="좌표 출처·빌리기·주소·OSM 대응(서랍)"
+                                data-testid="lm-stop-open"
+                                onClick={() => edit.openStop(r.id!)}
+                              >
+                                위치·주소{edit.stopValues.has(r.id) ? ' ●' : ''}
+                              </button>
+                            ) : null}
                             {r.station_kind && r.station_kind !== 'station' && isCode('stationKind', r.station_kind) ? (
                               <Badge>{codeLabel('stationKind', r.station_kind)}</Badge>
                             ) : null}

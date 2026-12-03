@@ -247,6 +247,7 @@ export function LineStationsEditor({ lineId, readOnly = false }: { lineId: strin
                         onChange={(p) => update(r._key, p)}
                         onMove={(d) => move(i, i + d)}
                         onRemove={() => setRows((rs) => rs.filter((x) => x._key !== r._key))}
+                        onOpenStop={basket ? basket.openStop : undefined}
                       />
                     );
                   })}
@@ -298,6 +299,7 @@ function SortableRow({
   onChange,
   onMove,
   onRemove,
+  onOpenStop,
 }: {
   row: LsRow;
   index: number;
@@ -312,6 +314,8 @@ function SortableRow({
   onChange: (p: Partial<LsRow>) => void;
   onMove: (d: number) => void;
   onRemove: () => void;
+  /** 정거장 서랍(위치·주소) 열기 — 통합 편집 안에서만 */
+  onOpenStop?: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: row._key,
@@ -371,6 +375,17 @@ function SortableRow({
               <ExternalLink className="size-3" />
             </Link>
             {!row.id ? <Badge tone="good">새 행</Badge> : null}
+            {row.id && onOpenStop ? (
+              <button
+                type="button"
+                className="rounded border border-border px-1 text-[10px] text-fg-muted hover:bg-muted"
+                title="좌표 출처·빌리기·주소·OSM 대응(서랍)"
+                data-testid="ls-stop-open"
+                onClick={() => onOpenStop(row.id!)}
+              >
+                위치·주소
+              </button>
+            ) : null}
             {regress ? (
               <span title="km 역행" className="text-warn">
                 <AlertTriangle className="size-3.5" />

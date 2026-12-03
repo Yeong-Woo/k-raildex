@@ -23,6 +23,7 @@ import { OsmMatchRows, useOsmMatchMarkers } from './OsmFeatureLayer';
 import type { MapPanelProps } from './EditWorkspace';
 import { useFeaturePopup } from './FeaturePopup';
 import { BASE, useMapPick } from './pick';
+import { useLineEdit } from './lineEdit';
 import { ReviewIssues, ReviewPicker, ReviewTag, useReviewList } from './ReviewPicker';
 import { KeepSplitButton, MergeStationButton } from '../editors/MergeStation';
 
@@ -54,6 +55,8 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
   const search = useSearch({ from: '/map' });
   const navigate = useNavigate({ from: '/map' });
   const qc = useQueryClient();
+  // 정거장 서랍(통합 편집 3단계) — 역 그룹 대상에서도 같은 서랍을 연다
+  const lineEdit = useLineEdit();
   const stationId = search.station ?? null;
   const [pending, setPending] = useState<Pending | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -398,6 +401,18 @@ export function EditMap({ map, overlay, keepView, onPick }: MapPanelProps) {
                 <label className="mb-1 block text-xs font-semibold text-fg-muted">좌표를 가져올 역</label>
                 <RefInput target="station" value={null} onChange={(id) => id && void takeFrom(id)} />
               </div>
+            ) : null}
+            {selStop && lineEdit ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                data-testid="edit-stop-open"
+                title="좌표 출처·근사 근거·빌리기·주소 변환·OSM 대응을 한곳에서(지도 편집 → 철도 노선과 같은 서랍)"
+                onClick={() => lineEdit.openStop(selStop.id)}
+              >
+                위치·주소 서랍 열기
+              </Button>
             ) : null}
             <details className="mt-2 text-[11px] text-fg-muted">
               <summary className="cursor-pointer select-none">도움말</summary>

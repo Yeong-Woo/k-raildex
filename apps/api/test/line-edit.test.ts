@@ -92,6 +92,26 @@ describe('철도 노선 통합 편집', () => {
     expect((await req('GET', '/v1/admin/line/line-fx-two')).json().data.osm_map.way_names).toEqual(['시험 2호선']);
   });
 
+  it('정거장 서랍 값(주소·좌표 출처)은 같은 정거장의 목록 변경과 한 op 로 — 다른 노선 정거장·허용하지 않는 칸은 막는다', async () => {
+    const cur = await stations();
+    const r = await req('POST', url, {
+      stations: { items: cur.map((x, i) => (i === 0 ? { ...x, station_code: 'T01' } : x)) },
+      stop_values: [{ id: cur[0]!.id, data: { address_road: '시험특별시 시험로 1', coord_note: '통합 편집 시험' } }],
+    });
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().ops).toHaveLength(1);
+    const first = (await req('GET', `/v1/admin/line_station/${cur[0]!.id}`)).json().data;
+    expect(first).toMatchObject({
+      station_code: 'T01',
+      address_road: '시험특별시 시험로 1',
+      coord_note: '통합 편집 시험',
+    });
+    const other = await req('POST', url, { stop_values: [{ id: 'ls-fx-one--fx-a', data: { coord_note: 'x' } }] });
+    expect(other.statusCode).toBe(422);
+    const badKey = await req('POST', url, { stop_values: [{ id: cur[0]!.id, data: { km: 3 } }] });
+    expect(badKey.statusCode).toBe(400);
+  });
+
   it('노선 version 이 다르면 409 — 아무것도 저장하지 않는다', async () => {
     const before = await changesetCount();
     const cur = await stations();
