@@ -883,3 +883,94 @@ test('철도 노선 통합 편집: 선형 탭과 정거장 탭에서 고친 것�
     expect(r2.ok(), await r2.text()).toBe(true);
   }
 });
+
+test('철도 노선 통합 편집: 정거장을 넣으면 개략 선형도 그 정거장을 지나게 함께 저장된다(끌 수 있음)', async ({
+  page,
+}) => {
+  const api = process.env.E2E_API_URL;
+  const LINE = 'line-fx-ext';
+  type Geom = { kind: string; via_station_ids: string[] | null; geom: unknown } & Record<string, unknown>;
+  const lineOf = async () =>
+    (await (await page.request.get(`${api}/v1/admin/line/${LINE}`)).json()) as {
+      version: number;
+      data: { geometries: Geom[] };
+    };
+  const stationsOf = async () =>
+    (
+      (await (await page.request.get(`${api}/v1/admin/lines/${LINE}/stations`)).json()) as {
+        items: ({ id: string; station_id: string } & Record<string, unknown>)[];
+      }
+    ).items;
+  const before = await lineOf();
+  const stopsBefore = await stationsOf();
+  // 픽스처: 연장 구간 노선은 개략 선형(다→라) 하나
+  expect(before.data.geometries).toHaveLength(1);
+  expect(before.data.geometries[0]).toMatchObject({ kind: 'schematic', via_station_ids: ['stn-fx-c', 'stn-fx-d'] });
+  expect(stopsBefore.map((x) => x.station_id)).not.toContain('stn-fx-e');
+  try {
+    await page.goto(`/map?tab=edit&target=line&line=${LINE}`);
+    await expect(page.getByTestId('lm-line-summary')).toContainText('연장');
+    await waitMapReady(page, 'current-stations');
+    await page.evaluate(() =>
+      (
+        window as unknown as { __kraildexMap: { jumpTo(o: { center: Coord; zoom: number }): void } }
+      ).__kraildexMap.jumpTo({ center: [127.05, 37.45], zoom: 11 }),
+    );
+    await waitMapReady(page, 'current-stations');
+    await page.getByRole('button', { name: '지도에서 역 추가' }).click();
+    await clickLngLat(page, 'line-map', [127.0, 37.4]);
+    await expect(page.getByTestId('lm-add-message')).toContainText('stn-fx-e');
+    await expect(page.getByTestId('line-edit-auto-shape')).toContainText('개략 선형도 정거장');
+    await expect(page.getByTestId('line-edit-auto-shape').getByRole('checkbox')).toBeChecked();
+    await page.getByTestId('line-edit-preview').click();
+    // 정거장 하나 새로 + 노선(개략 선형) 고침
+    await expect(page.getByTestId('line-edit-preview-result')).toContainText('새로 1');
+    await expect(page.getByTestId('line-edit-preview-result')).toContainText('고침');
+    await page.getByTestId('line-edit-save').click();
+    await expect(toast(page, '저장했습니다')).toBeVisible();
+    const after = await lineOf();
+    expect(after.data.geometries[0]!.via_station_ids).toContain('stn-fx-e');
+    // 정거장이 아닌 경유점(다 — 본선 쪽 끝)은 그대로 두고, 정거장은 노선 순서대로
+    expect(after.data.geometries[0]!.via_station_ids).toEqual([
+      'stn-fx-c',
+      ...(await stationsOf()).map((x) => x.station_id).filter((id) => id !== 'stn-fx-c'),
+    ]);
+  } finally {
+    const SKIP = [
+      'seq',
+      'line_id',
+      'created_at',
+      'updated_at',
+      'deleted_at',
+      'last_changeset_id',
+      'station_name_ko',
+      'station_kind',
+      'station_geom',
+      'borrowed_from_id',
+    ];
+    const keep = (await stationsOf())
+      .filter((x) => x.station_id !== 'stn-fx-e')
+      .map((x) => Object.fromEntries(Object.entries(x).filter(([k]) => !SKIP.includes(k))));
+    const r1 = await page.request.put(`${api}/v1/admin/lines/${LINE}/stations`, { data: { items: keep } });
+    expect(r1.ok(), await r1.text()).toBe(true);
+    const cur = await lineOf();
+    const g = before.data.geometries[0]!;
+    const r2 = await page.request.patch(`${api}/v1/admin/line/${LINE}`, {
+      headers: { 'If-Match': String(cur.version) },
+      data: {
+        geometries: [
+          {
+            kind: g.kind,
+            via_station_ids: g.via_station_ids,
+            geom: g.geom ?? null,
+            accuracy_m: g.accuracy_m ?? null,
+            method_note: g.method_note ?? null,
+            source_id: g.source_id,
+            note: g.note ?? null,
+          },
+        ],
+      },
+    });
+    expect(r2.ok(), await r2.text()).toBe(true);
+  }
+});
