@@ -22,6 +22,20 @@ function header(q: PublicMapAt) {
 }
 
 /**
+ * 점 행 → FeatureCollection(품질 검토 C-2 — 같은 꼬리가 세 번). 근사 좌표 역을 OSM 선형 위로 옮긴 점(snapped)이
+ * 하나라도 섞이면 OSM 저작권 표시를 붙인다.
+ */
+function snappedFc(rows: FRow[], head: Record<string, unknown> = {}): FeatureCollection {
+  const snapped = rows.some((r) => (r as FRow & { snapped?: boolean }).snapped);
+  return {
+    type: 'FeatureCollection',
+    ...head,
+    ...(snapped ? { attribution: OSM_ATTRIBUTION } : {}),
+    features: collect(rows.map(({ id, geometry, properties }) => ({ id, geometry, properties }))),
+  };
+}
+
+/**
  * 차량기지 지도 점(시설 kind depot, 좌표 있음 — 0035). 색은 첫 담당 노선색. 현재 지도 전용.
  * allKinds = 관리 앱 지도: 시험 선로 등 모든 시설 종류(2026-11-29 사용자 지시 — 모든 시설을 지도에).
  */
@@ -70,12 +84,7 @@ export async function publicMapStops(db: Queryable): Promise<FeatureCollection> 
       WHERE NOT m.borrowed AND m.status IN ('operating', 'suspended', 'under_construction')
       ORDER BY m.line_station_id`,
   );
-  const snapped = rows.some((r) => (r as FRow & { snapped: boolean }).snapped);
-  return {
-    type: 'FeatureCollection',
-    ...(snapped ? { attribution: OSM_ATTRIBUTION } : {}),
-    features: collect(rows.map(({ id, geometry, properties }) => ({ id, geometry, properties }))),
-  };
+  return snappedFc(rows);
 }
 
 export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<FeatureCollection> {
@@ -89,14 +98,7 @@ export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<
         -- 현재 지도에는 계획 단계(착공 전) 역 그룹을 그리지 않는다(2026-12-02 — 공사 중은 굵은 점선 노선과 함께 보인다)
         WHERE m.status <> 'planned' ORDER BY m.station_id`,
     );
-    const snapped = rows.some((r) => (r as FRow & { snapped: boolean }).snapped);
-    return {
-      type: 'FeatureCollection',
-      ...header(q),
-      // 근사 좌표 역을 OSM 선형 위로 옮긴 점이 섞인다
-      ...(snapped ? { attribution: OSM_ATTRIBUTION } : {}),
-      features: collect(rows.map(({ id, geometry, properties }) => ({ id, geometry, properties }))),
-    };
+    return snappedFc(rows, header(q));
   }
   const { rows } = await db.query<FRow>(
     `SELECT m.station_id AS id, ST_AsGeoJSON(m.geom, 6)::json AS geometry,
@@ -107,14 +109,7 @@ export async function publicMapStations(db: Queryable, q: PublicMapAt): Promise<
        FROM map_at_stations($1::int, $2, $3) m ORDER BY m.station_id`,
     [q.year, q.stage_min, q.include_undated],
   );
-  // 현재 지도와 같은 스냅 점(근사 좌표 역 → OSM 선형 위)이 섞인다
-  const snapped = rows.some((r) => (r as FRow & { snapped: boolean }).snapped);
-  return {
-    type: 'FeatureCollection',
-    ...header(q),
-    ...(snapped ? { attribution: OSM_ATTRIBUTION } : {}),
-    features: collect(rows.map(({ id, geometry, properties }) => ({ id, geometry, properties }))),
-  };
+  return snappedFc(rows, header(q));
 }
 
 export async function publicMapLines(db: Queryable, q: PublicMapAt): Promise<FeatureCollection> {
