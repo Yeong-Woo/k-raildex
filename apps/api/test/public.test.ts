@@ -427,6 +427,11 @@ describe('지도(6.5)', () => {
   it('운행 노선 선형: 운행 노선마다 FeatureCollection, 없는 운행 노선은 404', async () => {
     await t.fx.client.query('SELECT refresh_derived()');
     const svc = await ok('/v1/public/map/services/svc-fx-one.geojson', publicMapServiceSchema);
+    // 계획의 기존 노선 구간(P-4): 형식만 — 픽스처에는 구간을 적은 공용 노선이 없다. 없는 계획은 404
+    const sec = await get('/v1/public/map/plans/plan-fx-ext/sections.geojson');
+    expect(sec.statusCode).toBe(200);
+    expect(sec.json()).toMatchObject({ type: 'FeatureCollection', plan_id: 'plan-fx-ext', features: [] });
+    expect((await get('/v1/public/map/plans/plan-nope/sections.geojson')).statusCode).toBe(404);
     expect(svc.service_id).toBe('svc-fx-one');
     for (const f of svc.features) expect(f.properties.service_id).toBe('svc-fx-one');
     // 운행 노선 색이 없으면 대표 노선(시험 1호선) 색(Q127 A)

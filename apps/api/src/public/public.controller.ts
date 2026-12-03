@@ -19,6 +19,7 @@ import {
   publicLines,
   publicMapLines,
   publicMapPlans,
+  publicMapPlanSections,
   publicMapService,
   publicMapStations,
   publicMapStops,
@@ -373,6 +374,16 @@ export class PublicController {
       include_undated: boolParam.parse(q.include_undated),
     };
     return this.cache.serve(req, rep, () => publicMapPlans(this.db, query), { kind: 'map', contentType: GEOJSON });
+  }
+
+  /** 계획의 기존 노선 구간(지도 강조 — 공용·개량 노선은 구간만, P-4) */
+  @Get('map/plans/:id/sections.geojson')
+  async mapPlanSections(@Req() req: Req_, @Res() rep: Rep, @Param('id') id: string) {
+    return this.cache.serve(req, rep, () => publicMapPlanSections(this.db, id), {
+      id,
+      kind: 'mv',
+      contentType: GEOJSON,
+    });
   }
 
   /** 운행 노선 선형(지도 강조, FR-WEB-029) */

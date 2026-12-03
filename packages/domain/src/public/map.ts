@@ -245,3 +245,26 @@ export async function publicMapService(db: Queryable, id: string) {
     features: collect(rows),
   };
 }
+
+/**
+ * 계획의 기존 노선 구간(지도 강조 — 품질 검토 P-4): 선로를 같이 쓰거나 개량하는 노선은 노선 전체가 아니라
+ * 계획 구간(`plan_line` 의 from~to, `v_plan_line_section`)만 강조한다. 구간이 없는 연결(신설·연장 노선, 구간을 적지 않은 공용)은
+ * 여기 나오지 않는다 — 지도는 그 노선 전체를 강조한다. 계획이 없으면 null.
+ */
+export async function publicMapPlanSections(db: Queryable, id: string) {
+  const plan = await db.query<{ id: string }>(`SELECT id FROM plan WHERE id = $1 AND deleted_at IS NULL`, [id]);
+  if (!plan.rows[0]) return null;
+  const { rows } = await db.query<FRow>(
+    `SELECT v.plan_id || ':' || v.line_id AS id, ST_AsGeoJSON(v.geom, 6)::json AS geometry,
+            json_build_object('plan_id', v.plan_id, 'line_id', v.line_id, 'role', v.role, 'length_km', v.length_km) AS properties
+       FROM v_plan_line_section v JOIN v_public_line pv ON pv.line_id = v.line_id
+      WHERE v.plan_id = $1 ORDER BY v.line_id`,
+    [id],
+  );
+  return {
+    type: 'FeatureCollection' as const,
+    plan_id: id,
+    ...(rows.length ? { attribution: OSM_ATTRIBUTION } : {}),
+    features: collect(rows),
+  };
+}

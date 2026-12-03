@@ -84,6 +84,8 @@ interface PlanSummary {
   opened: { value: string | null; precision: string } | null;
   station_count: number;
   shape: { quality: string; odbl: boolean } | null;
+  /** 기존 노선(선로 공용·개량)의 계획 구간 — 지도는 그 노선 전체가 아니라 이 구간만 강조한다 */
+  sections: FC | null;
 }
 
 const VIEWS: Record<'capital' | 'national', MapView & { label: string }> = {
@@ -616,6 +618,7 @@ export function FutureMap({
           depots={depotOn ? depots : null}
           facilityTracks={depotOn ? facilityTracks : null}
           service={serviceFc === 'loading' ? null : serviceFc}
+          planSections={plan && plan !== 'loading' ? plan.sections : null}
           highlight={hash}
           follow={follow}
           vworldKey={vworldKey}

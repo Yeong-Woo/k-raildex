@@ -408,6 +408,7 @@ export default function MapCanvas({
   depots = null,
   facilityTracks = null,
   service = null,
+  planSections = null,
   highlight,
   follow = true,
   vworldKey,
@@ -427,6 +428,8 @@ export default function MapCanvas({
   facilityTracks?: FC | null;
   /** 강조할 운행 노선 선형(#service=) */
   service?: FC | null;
+  /** 고른 계획(#plan=)의 기존 노선 구간 — 이 노선들은 전체가 아니라 구간만 강조한다(P-4) */
+  planSections?: FC | null;
   highlight: MapHash;
   /** false = 강조만 하고 지도는 그대로(지도 클릭으로 고른 경우) */
   follow?: boolean;
@@ -516,9 +519,21 @@ export default function MapCanvas({
       m.addSource('stations', { type: 'geojson', data: EMPTY as never });
       m.addSource('stops', { type: 'geojson', data: EMPTY as never });
       m.addSource('service', { type: 'geojson', data: EMPTY as never });
+      m.addSource('plan-section', { type: 'geojson', data: EMPTY as never, attribution: ODBL_ATTR });
       m.addSource('depots', { type: 'geojson', data: EMPTY as never });
       m.addSource('facility-tracks', { type: 'geojson', data: EMPTY as never, attribution: ODBL_ATTR });
       for (const l of lineLayers()) m.addLayer(l);
+      // 계획의 기존 노선 구간 강조(hl-line 과 같은 모양 — 노선 전체 대신 구간만)
+      m.addLayer(
+        {
+          id: 'hl-plan-section',
+          type: 'line',
+          source: 'plan-section',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#F5B700', 'line-width': 12, 'line-opacity': 0.55, 'line-blur': 1 },
+        } as unknown as LayerSpecification,
+        'hl-line',
+      );
       for (const l of serviceLayers()) m.addLayer(l);
       m.addLayer({
         id: 'facility-track',
@@ -646,16 +661,21 @@ export default function MapCanvas({
       const lf: unknown[] = ['any'];
       if (highlight.line) lf.push(['==', ['get', 'line_id'], highlight.line]);
       // #plan= 은 그 계획에 연결된 철도 노선들을 강조한다(ML-3) — 배열 속성은 식에서 믿을 수 없어 선 id 목록으로 거른다
+      // 구간이 정해진 기존 노선(선로 공용·개량)은 노선 전체가 아니라 그 구간만(plan-section 층 — P-4)
+      const sections = highlight.plan ? (planSections ?? EMPTY) : EMPTY;
+      const sectioned = new Set(sections.features.map((f) => String(f.properties.line_id)));
+      (m.getSource('plan-section') as GeoJSONSource | undefined)?.setData(sections as never);
       if (highlight.plan) {
         const ids = (lines?.features ?? [])
-          .filter((f) => ofPlan(f.properties, highlight.plan!))
+          .filter((f) => ofPlan(f.properties, highlight.plan!) && !sectioned.has(String(f.properties.line_id)))
           .map((f) => f.properties.feature_id);
         if (ids.length) lf.push(['in', ['get', 'feature_id'], ['literal', ids]]);
       }
       m.setFilter('hl-line', (lf.length > 1 ? lf : ['==', ['get', 'feature_id'], '__none__']) as never);
       m.setFilter('hl-station', ['==', ['get', 'station_id'], highlight.station ?? '__none__'] as never);
-      const key = `${highlight.line ?? ''}|${highlight.plan ?? ''}|${highlight.station ?? ''}`;
-      if (key === '||' || fittedFor.current === key) return true;
+      // 구간 자료는 조금 늦게 온다 — 온 뒤에 한 번 더 범위를 맞춘다
+      const key = `${highlight.line ?? ''}|${highlight.plan ?? ''}|${highlight.station ?? ''}|${sections.features.length}`;
+      if (key === '|||0' || fittedFor.current === key) return true;
       // 지도에서 직접 고른 것은 확대·이동하지 않는다(사용자 요청 2026-11-24). 링크(#line=…)·패널 목록에서 고른 것만 그 범위로
       if (!follow) {
         fittedFor.current = key;
@@ -672,9 +692,9 @@ export default function MapCanvas({
       const fs = (lines?.features ?? []).filter(
         (f) =>
           (highlight.line && f.properties.line_id === highlight.line) ||
-          (highlight.plan && ofPlan(f.properties, highlight.plan)),
+          (highlight.plan && ofPlan(f.properties, highlight.plan) && !sectioned.has(String(f.properties.line_id))),
       );
-      const b = boundsOf(fs);
+      const b = boundsOf([...fs, ...sections.features]);
       if (b) {
         fittedFor.current = key;
         m.fitBounds(b, { padding: { top: 60, bottom: 140, left: 60, right: 60 }, maxZoom: 12.5, duration: 0 });
@@ -686,7 +706,7 @@ export default function MapCanvas({
       if (run()) clearInterval(t);
     }, 80);
     return () => clearInterval(t);
-  }, [highlight.line, highlight.plan, highlight.station, lines, stations, follow]);
+  }, [highlight.line, highlight.plan, highlight.station, lines, stations, planSections, follow]);
 
   // 보기 이동(수도권·전국)
   useEffect(() => {
