@@ -40,6 +40,7 @@ import {
   NO_COLOR_LINE,
   STATUS_COLORS,
   existingSectionOffsetExpression,
+  boundsOfFeatures,
 } from '@k-raildex/map';
 import type { MapHash } from '@/lib/map-years';
 
@@ -347,27 +348,7 @@ const LINE_OPACITY_DIM = ['case', isSchematic, 0.2, 0.28];
 const STOP_MIN_ZOOM = 14;
 const PICK_LAYERS = ['station', 'stop', 'depot', 'line-solid', 'line-dashed_bold', 'line-dashed_thin'];
 
-function boundsOf(features: FC['features']): [[number, number], [number, number]] | null {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  const walk = (c: unknown): void => {
-    if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
-      minX = Math.min(minX, c[0]);
-      maxX = Math.max(maxX, c[0]);
-      minY = Math.min(minY, c[1]);
-      maxY = Math.max(maxY, c[1]);
-    } else if (Array.isArray(c)) c.forEach(walk);
-  };
-  for (const f of features) walk(f.geometry?.coordinates);
-  return Number.isFinite(minX)
-    ? [
-        [minX, minY],
-        [maxX, maxY],
-      ]
-    : null;
-}
+const boundsOf = boundsOfFeatures;
 
 function createMap(container: HTMLElement, style: StyleSpecification, view: MapView): MlMap {
   return new MlMap({

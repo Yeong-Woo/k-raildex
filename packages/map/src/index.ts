@@ -354,3 +354,28 @@ export function svgDash(style: LineStyle): string | undefined {
   const s = LINE_STYLES[style];
   return s.dasharray ? s.dasharray.map((n) => n * s.width).join(' ') : undefined;
 }
+
+/** 좌표 경계 [[서, 남], [동, 북]] — GeoJSON Feature 들의 좌표를 모두 훑는다(관리 앱·공개 사이트 공용, 품질 검토 C-4). 좌표가 없으면 null */
+export function boundsOfFeatures(
+  features: readonly { geometry?: unknown }[],
+): [[number, number], [number, number]] | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const walk = (c: unknown): void => {
+    if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
+      minX = Math.min(minX, c[0]);
+      maxX = Math.max(maxX, c[0]);
+      minY = Math.min(minY, c[1]);
+      maxY = Math.max(maxY, c[1]);
+    } else if (Array.isArray(c)) c.forEach(walk);
+  };
+  for (const f of features) walk((f.geometry as { coordinates?: unknown } | null | undefined)?.coordinates);
+  return Number.isFinite(minX)
+    ? [
+        [minX, minY],
+        [maxX, maxY],
+      ]
+    : null;
+}

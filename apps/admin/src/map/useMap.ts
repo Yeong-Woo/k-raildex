@@ -16,6 +16,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   basemapStyle,
+  boundsOfFeatures,
   createBasemapControl,
   KOREA_CENTER,
   loadBasemapChoice,
@@ -116,28 +117,8 @@ export function useGeoJsonLayer(
   }, [map, sourceId]);
 }
 
-/** 좌표 배열 전체 경계 */
-export function boundsOf(fc: FeatureCollection): [[number, number], [number, number]] | null {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  const walk = (c: unknown): void => {
-    if (Array.isArray(c) && typeof c[0] === 'number' && typeof c[1] === 'number') {
-      minX = Math.min(minX, c[0]);
-      maxX = Math.max(maxX, c[0]);
-      minY = Math.min(minY, c[1]);
-      maxY = Math.max(maxY, c[1]);
-    } else if (Array.isArray(c)) c.forEach(walk);
-  };
-  for (const f of fc.features) walk((f.geometry as { coordinates?: unknown } | null)?.coordinates);
-  return Number.isFinite(minX)
-    ? [
-        [minX, minY],
-        [maxX, maxY],
-      ]
-    : null;
-}
+/** 좌표 배열 전체 경계(계산은 packages/map 공용) */
+export const boundsOf = (fc: FeatureCollection) => boundsOfFeatures(fc.features);
 
 /** 지도 클릭이 다른 뜻인 모드(좌표 찍기·다른 역 좌표 고르기 등)가 켜진 수 — 참고 레이어 팝업이 클릭을 가로채지 않게 */
 const busyMaps = new WeakMap<MlMap, number>();

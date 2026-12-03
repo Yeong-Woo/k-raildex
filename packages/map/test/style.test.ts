@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableBasemaps,
   basemapStyle,
+  boundsOfFeatures,
   futureLineLayers,
   existingSectionOffsetExpression,
   resolveBasemap,
@@ -50,5 +51,32 @@ describe('map styles', () => {
   it('defines a palette color for each of the 12 progress stages', () => {
     expect(STAGE_ORDER).toHaveLength(12);
     for (const s of STAGE_ORDER) expect(STAGE_COLORS[s]).toMatch(/^#[0-9A-F]{6}$/);
+  });
+});
+
+describe('boundsOfFeatures', () => {
+  it('점·선·여러 선의 좌표를 모두 훑어 [[서, 남], [동, 북]] 을 낸다 — 좌표가 없으면 null', () => {
+    expect(boundsOfFeatures([])).toBeNull();
+    expect(boundsOfFeatures([{ geometry: null }, {}])).toBeNull();
+    expect(
+      boundsOfFeatures([
+        { geometry: { type: 'Point', coordinates: [127.0, 37.5] } },
+        {
+          geometry: {
+            type: 'MultiLineString',
+            coordinates: [
+              [
+                [126.5, 37.0],
+                [127.5, 36.5],
+              ],
+              [[128.1, 38.2]],
+            ],
+          },
+        },
+      ]),
+    ).toEqual([
+      [126.5, 36.5],
+      [128.1, 38.2],
+    ]);
   });
 });
