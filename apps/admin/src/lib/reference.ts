@@ -10,7 +10,7 @@ export interface Reference {
   codes: Record<string, CodeOption[]>;
   areas: { code: string; name_ko: string }[];
   regions: { code: string; name_ko: string; short_ko: string; area_code: string }[];
-  external_systems: { code: string; name_ko: string; entity_type: string }[];
+  external_systems: { code: string; name_ko: string; entity_type: string | null }[];
 }
 
 /** 코드값 라벨·권역·시·도·외부 시스템(폼 구성) — 한 번 받아 캐시 */

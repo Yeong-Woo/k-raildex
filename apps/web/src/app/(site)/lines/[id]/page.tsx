@@ -430,7 +430,7 @@ export default async function LinePage({ params }: { params: Params }) {
                           {isCode('planLineRole', p.role) ? codeLabel('planLineRole', p.role) : p.role}
                         </td>
                         <td data-label="단계">
-                          <StageBadge stage={p.stage} />
+                          <StageBadge stage={p.stage} partial={p.partially_open} />
                         </td>
                         <td data-label="개통 예정" className="r">
                           <TargetText target={p.target_open} stage={p.stage} />

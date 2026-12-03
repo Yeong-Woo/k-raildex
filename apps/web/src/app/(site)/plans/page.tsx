@@ -205,7 +205,7 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
                         ) : null}
                       </td>
                       <td data-label="단계">
-                        <StageBadge stage={p.stage} />
+                        <StageBadge stage={p.stage} partial={p.partially_open} />
                       </td>
                       <td data-label="개통 예정" className="nowrap">
                         {p.opened ? (

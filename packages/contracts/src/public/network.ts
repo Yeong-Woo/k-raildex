@@ -83,6 +83,8 @@ export const publicPlanLinkSchema = z
     role: z.string(),
     stage: pubStage.nullable(),
     target_open: pubTargetSchema.nullable(),
+    /** 일부 구간이 먼저 개통했다(계획의 신설·연장 노선에 운영 중인 정거장과 아닌 정거장이 함께 있음 — 0091) */
+    partially_open: z.boolean(),
   })
   .strict();
 
@@ -280,7 +282,10 @@ const serviceCommon = {
   status: pubStatus,
   color: z.string().nullable(),
   train_class: pubRefSchema.nullable(),
+  /** 운행 개시(지금 이름·형태로 다니기 시작한 날) */
   opened: pubFuzzy,
+  /** 최초 구간 개통일(운행 개시와 다를 때만 값이 있다) */
+  first_opened: pubFuzzy,
   closed: pubFuzzy,
   areas: pubAreas,
   line_ids: z.array(z.string()),

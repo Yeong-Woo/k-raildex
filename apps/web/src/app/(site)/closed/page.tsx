@@ -120,7 +120,7 @@ export default async function ClosedPage() {
                   <a href={paths.plan(p.id)}>{p.name_ko}</a>
                 </span>
                 <span className="when">
-                  <StageBadge stage={p.stage} />
+                  <StageBadge stage={p.stage} partial={p.partially_open} />
                 </span>
               </li>
             ))}

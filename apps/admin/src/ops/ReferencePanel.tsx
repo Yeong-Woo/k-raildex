@@ -63,7 +63,11 @@ export function ReferencePanel() {
         <Table
           title="외부 시스템"
           head={['코드', '이름', '개체']}
-          rows={ref.data.external_systems.map((s) => [<code key="c">{s.code}</code>, s.name_ko, s.entity_type])}
+          rows={ref.data.external_systems.map((s) => [
+            <code key="c">{s.code}</code>,
+            s.name_ko,
+            s.entity_type ?? '여러 종류',
+          ])}
         />
       </div>
     </div>

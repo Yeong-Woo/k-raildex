@@ -381,7 +381,12 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       train_class_id: f('열차 등급', ref('train_class'), 'class'),
       status: f('상태', code('status'), 'class'),
       color: f('안내색', W.color, 'detail'),
-      opened: f('운행 개시', W.fuzzy, 'dates'),
+      opened: f('운행 개시', W.fuzzy, 'dates', {
+        help: '지금 이름·형태로 다니기 시작한 날(직결 운행 개시 등)',
+      }),
+      first_opened: f('최초 구간 개통', W.fuzzy, 'dates', {
+        help: '이 운행 노선에 속하는 구간 가운데 가장 먼저 열차가 다닌 날. 운행 개시와 같으면 비운다',
+      }),
       closed: f('운행 종료', W.fuzzy, 'dates'),
       successor_id: f('후속 운행 노선', ref('service'), 'relations'),
       description: f('설명', W.md, 'detail'),

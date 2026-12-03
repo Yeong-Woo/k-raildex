@@ -23,7 +23,8 @@ type Row = Record<string, unknown>;
 const PLAN_COLS = `p.id, p.name_ko, p.name_en, p.name_full, p.scope, st.stage, plan_stage_progress(st.stage) AS stage_progress,
   ${TARGET_JSON('t', 'st.stage')} AS target_open, ${fz('p.opened')} AS opened, pa.areas,
   coalesce((SELECT array_agg(pr.region_code ORDER BY pr.region_code) FROM plan_region pr WHERE pr.plan_id = p.id), '{}') AS regions,
-  p.is_national, p.color, p.review_status`;
+  p.is_national, p.color, p.review_status,
+  EXISTS (SELECT 1 FROM v_plan_partial_open po WHERE po.plan_id = p.id) AS partially_open`;
 
 const PLAN_FROM = `FROM plan p JOIN v_plan_stage st ON st.plan_id = p.id JOIN v_plan_area pa ON pa.plan_id = p.id
   LEFT JOIN v_plan_target_open t ON t.plan_id = p.id`;

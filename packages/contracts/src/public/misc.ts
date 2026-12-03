@@ -79,6 +79,8 @@ export const publicUpcomingPlanSchema = z
     name_ko: z.string(),
     stage: pubStage.nullable(),
     target_open: pubTargetSchema,
+    /** 일부 구간이 먼저 개통했다(계획의 신설·연장 노선에 운영 중인 정거장과 아닌 정거장이 함께 있음 — 0091) */
+    partially_open: z.boolean(),
     areas: pubAreas,
   })
   .strict();

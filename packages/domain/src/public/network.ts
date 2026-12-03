@@ -127,7 +127,8 @@ export async function publicLine(db: Queryable, id: string): Promise<PublicLineD
       [id],
     ),
     db.query(
-      `SELECT p.id AS plan_id, p.name_ko, pl.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open
+      `SELECT p.id AS plan_id, p.name_ko, pl.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open,
+              EXISTS (SELECT 1 FROM v_plan_partial_open po WHERE po.plan_id = p.id) AS partially_open
          FROM plan_line pl JOIN plan p ON p.id = pl.plan_id AND p.deleted_at IS NULL
          JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN v_plan_target_open t ON t.plan_id = p.id
         -- 이 노선 + 개통 전 연장·개량 구간 노선(합칠 노선 = 이 노선, LG-3)의 계획
@@ -333,7 +334,8 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
       [id],
     ),
     db.query(
-      `SELECT p.id AS plan_id, p.name_ko, ps.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open
+      `SELECT p.id AS plan_id, p.name_ko, ps.role, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open,
+              EXISTS (SELECT 1 FROM v_plan_partial_open po WHERE po.plan_id = p.id) AS partially_open
          FROM v_plan_station ps JOIN plan p ON p.id = ps.plan_id AND p.deleted_at IS NULL
          JOIN v_plan_stage st ON st.plan_id = p.id LEFT JOIN v_plan_target_open t ON t.plan_id = p.id
         WHERE ps.station_id = $1 ORDER BY t.date_from NULLS LAST, p.id`,
@@ -379,7 +381,7 @@ export async function publicStation(db: Queryable, id: string): Promise<PublicSt
 
 const SERVICE_COLS = `sv.id, sv.name_ko, sv.name_en, sv.name_full, sv.kind, sv.status, sv.color,
   (SELECT json_build_object('id', c.id, 'name_ko', c.name_ko) FROM train_class c WHERE c.id = sv.train_class_id AND c.deleted_at IS NULL) AS train_class,
-  ${fz('sv.opened')} AS opened, ${fz('sv.closed')} AS closed, va.areas,
+  ${fz('sv.opened')} AS opened, ${fz('sv.first_opened')} AS first_opened, ${fz('sv.closed')} AS closed, va.areas,
   coalesce((SELECT array_agg(sl.line_id ORDER BY sl.seq) FROM service_line sl JOIN line l ON l.id = sl.line_id AND l.deleted_at IS NULL
              WHERE sl.service_id = sv.id), '{}') AS line_ids,
   sv.review_status`;

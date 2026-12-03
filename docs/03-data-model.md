@@ -183,12 +183,14 @@ CREATE TABLE external_ref (
 );
 CREATE TABLE ref_external_system (
   code text PRIMARY KEY, name_ko text NOT NULL, source_id text REFERENCES source(id),
-  entity_type text NOT NULL,             -- station | line_station | line | ...
+  entity_type text,                      -- station | line_station | line | ... · NULL = 여러 종류의 개체(0090 — 위키 문서)
   multi_per_entity boolean NOT NULL DEFAULT true,
   multi_entity_per_code boolean NOT NULL DEFAULT false
 );
 ```
 
+- **위키 문서**(0090, 2026-12-03 결정 15): 체계 `kowiki`·`librewiki`·`namuwiki`, 코드 = 문서 제목. 철도 노선·운행 노선·역 그룹·계획·열차 등급·운영기관에 붙는다. 값의 근거가 아니라 대조·참고용 링크다(위키는 보조 출처 — C-2). 문서 하나가 여러 개체에 붙을 수 있다(KTX 운행 노선들 → "한국고속철도").
+- **역번호의 다른 표기**(0090, 결정 12): 정거장의 `station_code` 는 도감 표기 하나를 유지하고, 다른 표기는 외부 코드로 둔다 — `stn_no_operator`(운영기관이 쓰는 표기가 다를 때: GTX-A X101, 인천 2호선 I201, 자기부상 M01, 부산 1호선 095, 신분당선 D11, 서울 2호선 지선 211-1), `stn_no_service`(선로를 같이 쓰는 다른 운행 노선의 번호: 안산선 초지의 수인·분당선 K254). 공식 자료로 확인한 것만 넣는다.
 - 노선 문맥이 있는 코드(TAGO 역 id `tago_subway`, 표준데이터 행 `kric_std`)는 **정거장**에 붙인다. 노선 문맥이 없는 코드(RAFIS 역, 역키로정 역명)는 역에.
 
 #### 3-2-1. 노선번호·노선코드·역번호·역코드 (0073, 2026-12-01 사용자 정의)
@@ -607,7 +609,7 @@ CREATE TABLE service (
   kind text NOT NULL,             -- high_speed|intercity|wide_area|metro|tourist
   train_class_id text REFERENCES train_class(id),
   status text NOT NULL, color text,
-  FUZZY(opened), FUZZY(closed),
+  FUZZY(opened), FUZZY(first_opened), FUZZY(closed),   -- opened = 운행 개시(지금 이름·형태), first_opened = 최초 구간 개통(0090 — 다를 때만)
   successor_id text REFERENCES service(id),
   description text,
   REC

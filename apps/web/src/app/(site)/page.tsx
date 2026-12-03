@@ -241,7 +241,7 @@ export default async function HomePage() {
                     <div>
                       <a href={paths.plan(p.id)}>{p.name_ko}</a>
                       <div className="sub">
-                        <StageBadge stage={p.stage} />
+                        <StageBadge stage={p.stage} partial={p.partially_open} />
                       </div>
                     </div>
                     <span className="when">

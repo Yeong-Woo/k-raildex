@@ -92,7 +92,7 @@ export default async function ProgramPage({ params }: { params: Params }) {
                         {r[0]?.section ? <span className="name-sub">{r[0].section}</span> : null}
                       </td>
                       <td data-label="단계">
-                        <StageBadge stage={x.stage} />
+                        <StageBadge stage={x.stage} partial={x.partially_open} />
                       </td>
                       <td data-label="개통 예정">
                         <TargetText target={x.target_open} stage={x.stage} />

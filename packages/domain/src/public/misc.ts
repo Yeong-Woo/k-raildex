@@ -125,7 +125,8 @@ const NAME_SQL = `coalesce(
 // ------------------------------------------------------------------ 홈
 
 const UPCOMING_PLAN_SQL = `
-SELECT p.id, p.name_ko, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open, pa.areas
+SELECT p.id, p.name_ko, st.stage, ${TARGET_JSON('t', 'st.stage')} AS target_open, pa.areas,
+       EXISTS (SELECT 1 FROM v_plan_partial_open po WHERE po.plan_id = p.id) AS partially_open
   FROM plan p JOIN v_plan_stage st ON st.plan_id = p.id JOIN v_plan_area pa ON pa.plan_id = p.id
   JOIN v_plan_target_open t ON t.plan_id = p.id
  WHERE p.deleted_at IS NULL AND st.stage IS NOT NULL AND st.stage NOT IN ('opened', 'abandoned', 'dormant')

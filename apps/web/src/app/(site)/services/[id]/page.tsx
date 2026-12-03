@@ -216,6 +216,11 @@ export default async function ServicePage({ params }: { params: Params }) {
             <Fact label="운행 개시">
               <FuzzyDateText value={s.opened} />
             </Fact>
+            {s.first_opened ? (
+              <Fact label="최초 구간 개통">
+                <FuzzyDateText value={s.first_opened} />
+              </Fact>
+            ) : null}
           </>
         }
       />

@@ -422,7 +422,7 @@ export default async function StationPage({ params, searchParams }: { params: Pa
                           {isCode('planStationRole', p.role) ? codeLabel('planStationRole', p.role) : p.role}
                         </td>
                         <td data-label="단계">
-                          <StageBadge stage={p.stage} />
+                          <StageBadge stage={p.stage} partial={p.partially_open} />
                         </td>
                         <td data-label="개통 예정" className="r">
                           <TargetText target={p.target_open} stage={p.stage} />

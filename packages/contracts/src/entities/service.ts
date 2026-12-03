@@ -61,7 +61,10 @@ const shape = {
   train_class_id: nullish(idSchema('train_class')),
   status: z.enum(codes.status.values),
   color: nullish(colorSchema),
+  /** 운행 개시 — 지금 이름·형태로 다니기 시작한 날(직결 운행 개시 등) */
   opened: optFuzzy(),
+  /** 최초 구간 개통일(0090) — 이 운행 노선에 속하는 구간 가운데 가장 먼저 열차가 다닌 날. opened 와 같으면 비운다 */
+  first_opened: optFuzzy(),
   closed: optFuzzy(),
   successor_id: nullish(idSchema('service')),
   description: optText(),

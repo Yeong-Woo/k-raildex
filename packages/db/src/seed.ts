@@ -55,7 +55,8 @@ const AREA_EN: Record<string, string> = {
 export const EXTERNAL_SYSTEMS: readonly {
   code: string;
   name: string;
-  entity: string;
+  /** null = 여러 종류의 개체에 붙는다(0090 — 위키 문서) */
+  entity: string | null;
   multiEntity?: boolean;
   role?: 'line_no' | 'line_code' | 'stn_code';
 }[] = [
@@ -109,6 +110,23 @@ export const EXTERNAL_SYSTEMS: readonly {
   { code: 'kr_line_no', name: '노선번호 — 국가철도공단 자료', entity: 'line', role: 'line_no' },
   { code: 'korail_kilo_line', name: '코레일 역키로정 노선코드', entity: 'line' },
   { code: 'molit_metro_lines_line', name: '국토교통부 도시철도 전체노선 노선', entity: 'line' },
+  // 2026-12-03 품질 검토 결정 15: 위키 문서(보조 출처 — 값의 근거가 아니라 대조·참고용 링크). 코드 = 문서 제목
+  { code: 'kowiki', name: '위키백과(한국어) 문서 제목', entity: null, multiEntity: true },
+  { code: 'librewiki', name: '리브레 위키 문서 제목', entity: null, multiEntity: true },
+  { code: 'namuwiki', name: '나무위키 문서 제목', entity: null, multiEntity: true },
+  // 2026-12-03 품질 검토 결정 12: 역번호(정거장 station_code)는 도감 표기를 유지하고, 다른 표기는 여기에 둔다
+  {
+    code: 'stn_no_operator',
+    name: '역번호 — 운영기관 표기(도감 표기와 다를 때: X101·I201·M01·095·D11·211-1 등)',
+    entity: 'line_station',
+    multiEntity: true,
+  },
+  {
+    code: 'stn_no_service',
+    name: '역번호 — 운행 노선 기준(선로를 같이 쓰는 다른 운행 노선의 번호: 안산선 초지의 수인·분당선 K254 등)',
+    entity: 'line_station',
+    multiEntity: true,
+  },
 ];
 
 export async function seedReference(db: Queryable): Promise<void> {

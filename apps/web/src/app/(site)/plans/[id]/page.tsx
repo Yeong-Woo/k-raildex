@@ -121,7 +121,7 @@ export default async function PlanPage({ params }: { params: Params }) {
         }
         badges={
           <>
-            <StageBadge stage={p.stage} />
+            <StageBadge stage={p.stage} partial={p.partially_open} />
             <span className="badge outline">{codeLabel('planScope', p.scope)}</span>
             {p.areas.map((a) => (
               <span key={a} className="badge outline">

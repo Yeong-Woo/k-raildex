@@ -87,7 +87,7 @@ export default async function UpcomingPage({ searchParams }: { searchParams: SP 
                 <span>
                   <a href={paths.plan(p.id)}>{p.name_ko}</a>
                   <span className="sub">
-                    <StageBadge stage={p.stage} />
+                    <StageBadge stage={p.stage} partial={p.partially_open} />
                     <span className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
                       {p.areas.map(areaLabel).join(' · ')}
                     </span>

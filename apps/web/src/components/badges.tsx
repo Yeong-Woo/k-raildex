@@ -38,15 +38,26 @@ const STAGE_SHORT: Partial<Record<Stage, string>> = {
   eia: '환경영향',
 };
 
-export function StageBadge({ stage }: { stage: Stage | null }) {
+export function StageBadge({ stage, partial = false }: { stage: Stage | null; partial?: boolean }) {
   if (!stage) return <span className="badge outline">단계 미확인</span>;
   const group = STAGE_GROUP[stage];
   const line = group === 'build' || group === 'open' ? 'solid' : group === 'design' ? 'bold' : 'thin';
   return (
-    <span className={`badge stage stage-${group}`} title={codeLabel('planStage', stage)} data-line={line}>
-      <i aria-hidden="true">{line === 'solid' ? '━' : line === 'bold' ? '╍' : '┄'}</i>
-      {STAGE_SHORT[stage] ?? codeLabel('planStage', stage)}
-    </span>
+    <>
+      <span className={`badge stage stage-${group}`} title={codeLabel('planStage', stage)} data-line={line}>
+        <i aria-hidden="true">{line === 'solid' ? '━' : line === 'bold' ? '╍' : '┄'}</i>
+        {STAGE_SHORT[stage] ?? codeLabel('planStage', stage)}
+      </span>
+      {/* 일부 구간이 먼저 개통한 계획(품질 검토 D-15) — 단계는 남은 구간 기준이다 */}
+      {partial ? (
+        <>
+          {' '}
+          <span className="badge outline" title="일부 구간은 이미 개통했습니다. 단계·개통 예정은 남은 구간 기준입니다">
+            일부 구간 개통
+          </span>
+        </>
+      ) : null}
+    </>
   );
 }
 
