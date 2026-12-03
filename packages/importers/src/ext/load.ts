@@ -16,7 +16,10 @@ import { sha256, stableJson } from './normalize';
 export const EXT_TASK = 'ext-load';
 
 export interface ExtLoadOptions {
-  fromRaw: string;
+  /** 받은 파일 폴더. 없으면 fromDb 여야 한다 */
+  fromRaw?: string;
+  /** 파일 대신 원본 층(ext.raw_record)의 최신 한 벌을 다시 변환한다(변환 규칙·대응 규칙을 고친 뒤 — 0004) */
+  fromDb?: boolean;
   /** 이 데이터셋만(쉼표 목록 — 대응은 늘 전체를 다시 계산) */
   only?: string[];
   dryRun?: boolean;
@@ -64,7 +67,15 @@ function keyed(def: DatasetDef, rows: Row[]): { rows: Keyed[]; dup: number } {
   return { rows: out, dup };
 }
 
-const payloadOf = (r: Row) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_')));
+/** 원본 층에 담는 값 — 수집 도구가 붙인 `_` 칸은 뺀다. 데이터셋이 keepParams 로 고른 요청 인자만 `_params` 로 둔다
+ *  (TAGO 도시 코드처럼 뜻이 있는 것 — 쪽 번호 같은 것은 빼야 해시가 흔들리지 않는다, 0004) */
+function payloadOf(def: DatasetDef, r: Row): Row {
+  const out: Row = Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith('_')));
+  const p = r['_params'] as Row | undefined;
+  if (def.keepParams?.length && p)
+    out['_params'] = Object.fromEntries(def.keepParams.filter((k) => k in p).map((k) => [k, p[k]]));
+  return out;
+}
 
 async function insertJson(db: Queryable, sql: string, items: unknown[], extra: unknown[] = []) {
   for (let i = 0; i < items.length; i += CHUNK)
@@ -115,15 +126,15 @@ async function loadDataset(
 
   // 1) 원본 층
   await db.query(
-    `CREATE TEMP TABLE IF NOT EXISTS ext_new (record_key text PRIMARY KEY, payload jsonb, sha256 text) ON COMMIT DROP`,
+    `CREATE TEMP TABLE IF NOT EXISTS ext_new (record_key text PRIMARY KEY, payload jsonb, sha256 text, ord int) ON COMMIT DROP`,
   );
   await db.query(`TRUNCATE ext_new`);
   await insertJson(
     db,
-    `INSERT INTO ext_new SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(record_key text, payload jsonb, sha256 text)`,
-    rows.map(({ key, row }) => {
-      const p = payloadOf(row);
-      return { record_key: key, payload: p, sha256: sha256(stableJson(p)) };
+    `INSERT INTO ext_new SELECT * FROM jsonb_to_recordset($1::jsonb) AS x(record_key text, payload jsonb, sha256 text, ord int)`,
+    rows.map(({ key, row }, ord) => {
+      const p = payloadOf(def, row);
+      return { record_key: key, payload: p, sha256: sha256(stableJson(p)), ord };
     }),
   );
   const c = (
@@ -136,11 +147,11 @@ async function loadDataset(
     )
   ).rows[0]!;
   await db.query(
-    `INSERT INTO ext.raw_record (dataset_id, record_key, payload, sha256, first_load_id, last_load_id, changed_load_id)
-     SELECT $1, n.record_key, n.payload, n.sha256, $2, $2, $2 FROM ext_new n
+    `INSERT INTO ext.raw_record (dataset_id, record_key, payload, sha256, first_load_id, last_load_id, changed_load_id, ord)
+     SELECT $1, n.record_key, n.payload, n.sha256, $2, $2, $2, n.ord FROM ext_new n
      ON CONFLICT (dataset_id, record_key) DO UPDATE SET
        changed_load_id = CASE WHEN ext.raw_record.sha256 <> EXCLUDED.sha256 THEN EXCLUDED.last_load_id ELSE ext.raw_record.changed_load_id END,
-       payload = EXCLUDED.payload, sha256 = EXCLUDED.sha256, last_load_id = EXCLUDED.last_load_id`,
+       payload = EXCLUDED.payload, sha256 = EXCLUDED.sha256, last_load_id = EXCLUDED.last_load_id, ord = EXCLUDED.ord`,
     [id, load],
   );
 
@@ -262,28 +273,26 @@ export async function matchAll(db: Queryable): Promise<Record<string, Record<str
       WHERE r.dataset_id = ANY ($1) AND NOT EXISTS (SELECT 1 FROM ext.match m WHERE m.dataset_id = r.dataset_id AND m.record_key = r.record_key)`,
     [ids('code')],
   );
-  // 2. 레일포털을 거쳐: 선명 대응표 → 레일포털 선의 같은 이름 역 / 역번호·이름이 같은 레일포털 역
+  // 2. 레일포털을 거쳐: 선명 대응표(한 선명이 레일포털 선 여럿일 수 있다 — 0004) → 그 선들의 같은 이름 역.
+  //    같은 이름 역이 여럿이면 역번호(자료의 역번호 = 레일포털 역 코드)가 같은 것 하나로 좁힌다
   await db.query(
     `CREATE TEMP TABLE IF NOT EXISTS ext_cand (dataset_id text, record_key text, reason text, cands text[]) ON COMMIT DROP`,
   );
   await db.query(`TRUNCATE ext_cand`);
   await db.query(
     `INSERT INTO ext_cand
-     SELECT r.dataset_id, r.record_key, CASE WHEN bool_and(a.kric_opr_code IS NULL) THEN 'no_alias' END,
-            array_agg(DISTINCT k.record_key) FILTER (WHERE k.record_key IS NOT NULL)
-       FROM ext.station_record r
-       LEFT JOIN ext.line_alias a ON a.dataset_id = r.dataset_id AND a.opr_name = coalesce(r.opr_name, '') AND a.line_name = r.line_name
-       LEFT JOIN ext.station_record k ON k.dataset_id = 'kric-station-info' AND k.opr_code = a.kric_opr_code
-                                    AND k.line_code = a.kric_line_code AND k.name_key = r.name_key
-      WHERE r.dataset_id = ANY ($1) AND r.line_name IS NOT NULL
-      GROUP BY 1, 2
-     UNION ALL
-     SELECT r.dataset_id, r.record_key, NULL, array_agg(DISTINCT k.record_key) FILTER (WHERE k.record_key IS NOT NULL)
-       FROM ext.station_record r
-       LEFT JOIN ext.station_record k ON k.dataset_id = 'kric-station-info' AND k.stn_no = r.stn_no AND k.name_key = r.name_key
-      WHERE r.dataset_id = ANY ($2)
-      GROUP BY 1, 2`,
-    [ids('kric_alias'), ids('kric_stn_no')],
+     SELECT x.dataset_id, x.record_key, x.reason,
+            CASE WHEN cardinality(x.cands) > 1 AND cardinality(x.by_no) = 1 THEN x.by_no ELSE x.cands END
+       FROM (SELECT r.dataset_id, r.record_key, CASE WHEN bool_and(a.kric_opr_code IS NULL) THEN 'no_alias' END AS reason,
+                    array_agg(DISTINCT k.record_key) FILTER (WHERE k.record_key IS NOT NULL) AS cands,
+                    array_agg(DISTINCT k.record_key) FILTER (WHERE k.record_key IS NOT NULL AND k.station_code = r.stn_no) AS by_no
+               FROM ext.station_record r
+               LEFT JOIN ext.line_alias a ON a.dataset_id = r.dataset_id AND a.opr_name = coalesce(r.opr_name, '') AND a.line_name = r.line_name
+               LEFT JOIN ext.station_record k ON k.dataset_id = 'kric-station-info' AND k.opr_code = a.kric_opr_code
+                                            AND k.line_code = a.kric_line_code AND k.name_key = r.name_key
+              WHERE r.dataset_id = ANY ($1) AND r.line_name IS NOT NULL
+              GROUP BY 1, 2) x`,
+    [ids('kric_alias')],
   );
   await db.query(
     `INSERT INTO ext.match (dataset_id, record_key, entity_type, entity_id, method)
@@ -300,16 +309,40 @@ export async function matchAll(db: Queryable): Promise<Record<string, Record<str
       WHERE NOT EXISTS (SELECT 1 FROM ext.match m WHERE m.dataset_id = c.dataset_id AND m.record_key = c.record_key)`,
     [],
   );
-  // 3. 이름: 이름이 같은 역 그룹 하나(선명이 없는 기록 포함)
+  // 3. 이름: 이름이 같은 역 그룹 하나(선명이 없는 기록 포함). 여럿이면 자료의 운영기관(ext.operator_alias — 그 운영기관의
+  //    철도 노선·정거장이 있는 역 그룹)과 지역(TAGO 도시 코드 → 이름, ref_region 이름 또는 ext.region_alias)으로 좁힌다(0004)
   await db.query(`TRUNCATE ext_cand`);
   await db.query(
     `INSERT INTO ext_cand
-     SELECT r.dataset_id, r.record_key, NULL, array_agg(DISTINCT s.id) FILTER (WHERE s.id IS NOT NULL)
-       FROM ext.station_record r
-       LEFT JOIN public.station s ON s.deleted_at IS NULL AND ext.name_key(s.name_ko) = r.name_key
-      WHERE (r.dataset_id = ANY ($1) OR (r.dataset_id = ANY ($2) AND r.line_name IS NULL))
-        AND NOT EXISTS (SELECT 1 FROM ext.match m WHERE m.dataset_id = r.dataset_id AND m.record_key = r.record_key)
-      GROUP BY 1, 2`,
+     WITH r AS (
+       SELECT r.*,
+              CASE WHEN r.dataset_id = 'tago-train-city-stations'
+                   THEN (SELECT c.value FROM ext.code_record c WHERE c.dataset_id = 'tago-train-city-codes' AND c.code = r.region)
+                   ELSE r.region END AS region_text
+         FROM ext.station_record r
+        WHERE (r.dataset_id = ANY ($1) OR (r.dataset_id = ANY ($2) AND r.line_name IS NULL))
+          AND NOT EXISTS (SELECT 1 FROM ext.match m WHERE m.dataset_id = r.dataset_id AND m.record_key = r.record_key)
+     ), c AS (
+       SELECT r.dataset_id, r.record_key, s.id,
+              (r.opr_name IS NULL OR NOT EXISTS (SELECT 1 FROM ext.operator_alias oa WHERE oa.opr_name = r.opr_name)
+               OR EXISTS (SELECT 1 FROM public.line_station ls
+                            JOIN ext.operator_alias oa ON oa.opr_name = r.opr_name
+                            LEFT JOIN public.line_operator lo ON lo.line_id = ls.line_id AND lo.operator_id = oa.operator_id
+                           WHERE ls.station_id = s.id AND ls.deleted_at IS NULL
+                             AND (ls.operator_id = oa.operator_id OR lo.operator_id IS NOT NULL))) AS op_ok,
+              (r.region_text IS NULL
+               OR NOT EXISTS (SELECT 1 FROM public.ref_region g WHERE g.name_ko = r.region_text
+                              UNION ALL SELECT 1 FROM ext.region_alias ra WHERE ra.region_text = r.region_text)
+               OR s.region_code IN (SELECT g.code FROM public.ref_region g WHERE g.name_ko = r.region_text
+                                    UNION ALL SELECT ra.region_code FROM ext.region_alias ra WHERE ra.region_text = r.region_text)) AS region_ok
+         FROM r
+         LEFT JOIN public.station s ON s.deleted_at IS NULL AND ext.name_key(s.name_ko) = r.name_key
+     )
+     SELECT dataset_id, record_key, NULL,
+            CASE WHEN count(id) > 1 AND count(id) FILTER (WHERE op_ok AND region_ok) = 1
+                 THEN array_agg(id) FILTER (WHERE op_ok AND region_ok)
+                 ELSE array_agg(DISTINCT id) FILTER (WHERE id IS NOT NULL) END
+       FROM c GROUP BY 1, 2`,
     [ids('name'), ids('kric_alias')],
   );
   await db.query(
@@ -335,12 +368,52 @@ export async function matchAll(db: Queryable): Promise<Record<string, Record<str
   return out;
 }
 
+/** 원본 층의 최신 한 벌을 파일 모양으로 — 자료 안 순서(ord, 없으면 키 순) */
+async function snapshotFromDb(db: Queryable, id: string): Promise<SnapshotFile | null> {
+  const last = (
+    await db.query<{ id: string; fetched_at: string | null; name_ko: string | null; source_id: string | null }>(
+      `SELECT l.id::text, l.fetched_at::text, d.name_ko, d.source_id
+         FROM ext.load l JOIN ext.dataset d ON d.id = l.dataset_id
+        WHERE l.dataset_id = $1 ORDER BY l.id DESC LIMIT 1`,
+      [id],
+    )
+  ).rows[0];
+  if (!last) return null;
+  const raw = (
+    await db.query<{ payload: Row; ord: number | null }>(
+      `SELECT payload, ord FROM ext.raw_record
+        WHERE dataset_id = $1 AND last_load_id = (SELECT max(last_load_id) FROM ext.raw_record WHERE dataset_id = $1)
+        ORDER BY ord NULLS LAST, record_key`,
+      [id],
+    )
+  ).rows;
+  // 순서가 뜻이 있는 자료(역간거리)는 자료 안 순서가 없으면 다시 변환하지 않는다(0004 전에 적재한 것 — 파일로 다시 적재)
+  if (DATASETS[id]?.kind === 'distance' && raw.some((r) => r.ord === null))
+    throw new Error(`ext-load --from-db: ${id} 는 원본 층에 자료 안 순서(ord)가 없다 — 받은 파일로 다시 적재할 것`);
+  const rows = raw.map((r) => r.payload);
+  return {
+    name_ko: last.name_ko ?? undefined,
+    fetched_at: last.fetched_at ?? undefined,
+    source_id: last.source_id,
+    rows,
+  };
+}
+
 export async function runExtLoad(db: Queryable, o: ExtLoadOptions): Promise<ImportResult> {
-  const files = filesIn(o.fromRaw);
+  if (!o.fromRaw && !o.fromDb) throw new Error('ext-load: --from-raw <폴더> 또는 --from-db 가 필요함');
+  const files = o.fromRaw
+    ? filesIn(o.fromRaw)
+    : Object.keys(DATASETS)
+        .sort()
+        .map((id) => ({ id, path: '' }));
   return withRun(
     db,
     EXT_TASK,
-    { trigger: o.trigger, params: { fromRaw: o.fromRaw, only: o.only ?? null }, dryRun: o.dryRun },
+    {
+      trigger: o.trigger,
+      params: { fromRaw: o.fromRaw ?? null, fromDb: !!o.fromDb, only: o.only ?? null },
+      dryRun: o.dryRun,
+    },
     async (run) => {
       const say = (m: string) => {
         run.log.push(m);
@@ -350,7 +423,7 @@ export async function runExtLoad(db: Queryable, o: ExtLoadOptions): Promise<Impo
       const skipped: string[] = [];
       await db.query('BEGIN');
       try {
-        say(`# ext-load ${o.fromRaw}`);
+        say(`# ext-load ${o.fromRaw ?? '(원본 층에서 다시 변환)'}`);
         say('');
         say('| 데이터셋 | 종류 | 행 | 정규화 | 새로 | 바뀜 | 빠짐 | 키 겹침 |');
         say('| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |');
@@ -360,7 +433,10 @@ export async function runExtLoad(db: Queryable, o: ExtLoadOptions): Promise<Impo
             if (!def) skipped.push(f.id);
             continue;
           }
-          const file = JSON.parse(readFileSync(f.path, 'utf8')) as SnapshotFile;
+          const file = f.path
+            ? (JSON.parse(readFileSync(f.path, 'utf8')) as SnapshotFile)
+            : await snapshotFromDb(db, f.id);
+          if (!file) continue;
           const r = await loadDataset(db, f.id, def, file, run.id || null);
           stats[f.id] = r;
           say(

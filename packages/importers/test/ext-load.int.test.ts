@@ -139,7 +139,7 @@ describe('ext-load', () => {
     );
     const by = Object.fromEntries(cmp.map((c) => [c.field, c]));
     expect(by.name!.status).toBe('same'); // 가역 = 가
-    expect(by.stn_no!.status).toBe('same'); // 101
+    expect(by.stn_no!.status).toBe('theirs_blank'); // 레일포털 역 코드는 역번호가 아니다(kric-station-info v3)
     expect(by.address_road!.status).toBe('ours_blank');
     expect(by.geom!.status).toBe('same');
     expect(by.geom!.distance_m).toBeLessThan(100);
@@ -179,5 +179,62 @@ describe('ext-load', () => {
     const r = await runImporter(fx.client, 'ext-load', { fromRaw: writeResults(FIRST), dryRun: true });
     expect(r.runId).toBeNull();
     expect((await q<{ n: number }>(`SELECT count(*)::int AS n FROM ext.load`))[0]!.n).toBe(before);
+  });
+
+  it('서울 열린데이터: 노선명 대응표(선 여럿)로 레일포털을 거쳐 대응, 원본 층에서 다시 변환(--from-db)', async () => {
+    await runImporter(fx.client, 'ext-load', {
+      fromRaw: writeResults({
+        ...FIRST,
+        'seoul_open/seoul-open-subway-station': [
+          { STATION_CD: '0150', STATION_NM: '가', LINE_NUM: '01호선', FR_CODE: '101', STATION_NM_ENG: 'Ga' },
+        ],
+      }),
+    });
+    const m = await q<{ method: string; entity_id: string }>(
+      `SELECT method, entity_id FROM ext.match WHERE dataset_id = 'seoul-open-subway-station'`,
+    );
+    expect(m).toEqual([{ method: 'kric', entity_id: 'ls-fx-one--fx-a' }]);
+    // 자료 안 순서를 원본 층에 남긴다
+    expect(
+      (
+        await q<{ ord: number }>(`SELECT ord FROM ext.raw_record WHERE dataset_id = 'kric-station-info' ORDER BY ord`)
+      ).map((r) => r.ord),
+    ).toEqual([0, 1, 2]);
+
+    const before = await q(`SELECT dataset_id, record_key, entity_id, method FROM ext.match ORDER BY 1, 2`);
+    const r = await runImporter(fx.client, 'ext-load', { fromDb: true });
+    expect(r.stats['kric-station-info']).toMatchObject({ rows: 3, normalized: 3, added: 0, changed: 0, removed: 0 });
+    expect(r.stats['seoul-open-subway-station']).toMatchObject({ rows: 1, added: 0, changed: 0 });
+    expect(await q(`SELECT dataset_id, record_key, entity_id, method FROM ext.match ORDER BY 1, 2`)).toEqual(before);
+  });
+
+  it('역간거리 대조 뷰: 자료 안 순서대로 누적해 우리 철도 노선의 정거장에 붙인다(0005)', async () => {
+    const D = (name: string, km: string) => ({
+      철도운영기관명: '네오트랜스주식회사',
+      선명: '신분당',
+      역명: name,
+      역간거리: km,
+    });
+    await runImporter(fx.client, 'ext-load', {
+      fromRaw: writeResults({
+        'data_go_kr/odcloud-kr-sinbundang-distance': [D('다', '0.5'), D('나', '1.2'), D('가', '2.0')],
+      }),
+      onlyDatasets: ['odcloud-kr-sinbundang-distance'],
+    });
+    const p = await q<{ to_name: string; cum_km: string; line_id: string; line_station_id: string | null }>(
+      `SELECT to_name, cum_km::text, line_id, line_station_id FROM ext.v_distance_points
+        WHERE dataset_id = 'odcloud-kr-sinbundang-distance' ORDER BY ord`,
+    );
+    expect(p).toEqual([
+      { to_name: '다', cum_km: '0.500', line_id: 'line-fx-one', line_station_id: 'ls-fx-one--fx-c' },
+      { to_name: '나', cum_km: '1.700', line_id: 'line-fx-one', line_station_id: 'ls-fx-one--fx-b' },
+      { to_name: '가', cum_km: '3.700', line_id: 'line-fx-one', line_station_id: 'ls-fx-one--fx-a' },
+    ]);
+    // 우리 km 가 있는 점이 5개 미만이면 기준이 같다고 보지 않고 채울 값도 없다
+    const g = await q<{ same_basis: boolean | null; fill: number }>(
+      `SELECT bool_or(same_basis) AS same_basis, count(fill_km)::int AS fill FROM ext.v_distance_compare
+        WHERE dataset_id = 'odcloud-kr-sinbundang-distance'`,
+    );
+    expect(g[0]).toEqual({ same_basis: false, fill: 0 });
   });
 });

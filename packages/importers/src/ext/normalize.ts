@@ -62,11 +62,14 @@ export function roadAddress(v: unknown): string | null {
   for (let i = 1; i < tokens.length; i++) {
     const t = tokens[i]!;
     const prev = tokens[i - 1];
-    const number = /^(지하)?\d+(-\d+)?(\(.*\))?$/.test(t);
+    const number = /^(지하)?\d+(-\d+)?(\(.*)?$/.test(t);
     const hit = number && (isRoad(prev) || (prev === '지하' && !t.startsWith('지하') && isRoad(tokens[i - 2])));
     if (!hit) continue;
-    const keep = tokens.slice(0, i + 1);
-    const next = tokens.slice(i + 1).join(' ');
+    // 건물번호에 붙은 괄호가 여러 낱말에 걸치면("지하2(남대문로 5가)") 닫는 괄호까지
+    let end = i;
+    if (t.includes('(') && !t.includes(')')) while (end + 1 < tokens.length && !tokens[end]!.includes(')')) end++;
+    const keep = tokens.slice(0, end + 1);
+    const next = tokens.slice(end + 1).join(' ');
     const paren = /^(\([^()]*\))/.exec(next);
     return (paren ? [...keep, paren[1]] : keep).join(' ');
   }

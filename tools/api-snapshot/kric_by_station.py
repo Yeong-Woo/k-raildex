@@ -4,7 +4,8 @@
 받는 것:
   kric-station-transfer-info   역사별 환승정보             역마다 1번
   kric-station-timetable       역사별 운행시각표           역 × 요일(7 토요일·8 평일·9 휴일)
-  kric-subway-timetable        열차별 운행시각표           역 × 요일
+  kric-subway-timetable        열차별 운행시각표           역 × 요일 — 기본으로는 받지 않음(--only 로만, review-261203-2 Q174:
+                               역사별·급행판과 같은 내용이라 2026-12-03 다음 분기부터 뺌)
   kric-subway-timetable-exp    열차별 운행시각표(급행)     역 × 요일
 저장: docs/raw-open-api/results/<받은 날>/kric/<API id>.json (rows 의 각 행에 부른 매개변수 `_params`).
 호출이 1만 번을 넘어 오래 걸린다 — 끊겨도 이어 받는다: 진행 기록 `<API id>.progress.jsonl`(한 줄 = 호출 하나)을 쌓고, 다시 돌리면 한 것은 건너뛴다.
@@ -29,6 +30,8 @@ TARGETS = {
     'kric-subway-timetable': True,
     'kric-subway-timetable-exp': True,
 }
+# 기본으로는 받지 않는 것(--only 로 고르면 받는다)
+OPTIONAL = {'kric-subway-timetable'}
 # 자료 없음은 오류가 아니다(03). 그 밖의 코드는 멈출 사유일 수 있어 연달아 나오면 그 API 를 멈춘다
 NO_DATA = {'03'}
 STOP_AFTER_ERRORS = 15
@@ -49,7 +52,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     summary = []
     for eid, by_day in TARGETS.items():
-        if only and eid not in only:
+        if (only and eid not in only) or (not only and eid in OPTIONAL):
             continue
         ep = get(f'/endpoints/{eid}')
         prog = os.path.join(out, eid + '.progress.jsonl')

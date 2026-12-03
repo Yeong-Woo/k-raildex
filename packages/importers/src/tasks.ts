@@ -14,6 +14,8 @@ export const IMPORTER_JOB = 'importer.run';
 export const ImporterOptionsSchema = z
   .object({
     fromRaw: z.string().min(1).optional(),
+    /** ext-load: 파일 대신 원본 층(ext.raw_record)에서 다시 변환 */
+    fromDb: z.boolean().optional(),
     dryRun: z.boolean().optional(),
     trigger: z.enum(['schedule', 'manual', 'event']).optional(),
     /** osm-rail: Overpass 를 직접 부른다(기본은 --from-raw 추출 파일) */
@@ -63,8 +65,16 @@ export async function runImporter(
   const o = job.options;
   switch (job.task) {
     case EXT_TASK:
-      if (!o.fromRaw) throw new Error('ext-load: --from-raw <docs/raw-open-api/results/날짜> 가 필요하다');
-      return runExtLoad(db, { fromRaw: o.fromRaw, only: o.onlyDatasets, dryRun: o.dryRun, trigger: o.trigger, log });
+      if (!o.fromRaw && !o.fromDb)
+        throw new Error('ext-load: --from-raw <docs/raw-open-api/results/날짜> 또는 --from-db 가 필요하다');
+      return runExtLoad(db, {
+        fromRaw: o.fromRaw,
+        fromDb: o.fromDb,
+        only: o.onlyDatasets,
+        dryRun: o.dryRun,
+        trigger: o.trigger,
+        log,
+      });
     case OSM_TASK:
       return runOsmRail(db, {
         fromRaw: o.fromRaw,

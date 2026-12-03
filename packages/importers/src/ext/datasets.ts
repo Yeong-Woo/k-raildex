@@ -58,8 +58,8 @@ export interface CodeOut {
 }
 
 /** 대응 규칙(7절): code = 레일포털 코드(TAGO id 로 정거장), kric_alias = 선명 대응표로 레일포털 선을 찾아 그 선의 같은 이름 역,
- * kric_stn_no = 역번호·이름이 같은 레일포털 역, name = 이름이 같은 역 그룹 하나. kric_alias 는 선명이 없는 기록을 name 으로 */
-export type MatchRule = 'code' | 'kric_alias' | 'kric_stn_no' | 'name' | 'none';
+ * (선명 대응표가 레일포털 선 여럿이면 역번호로 좁힘 — 서울 열린데이터), name = 이름이 같은 역 그룹 하나(운영기관·지역으로 좁힘). kric_alias 는 선명이 없는 기록을 name 으로 */
+export type MatchRule = 'code' | 'kric_alias' | 'name' | 'none';
 
 interface Base {
   provider: 'data_go_kr' | 'tago' | 'kric' | 'seoul_open';
@@ -68,6 +68,8 @@ interface Base {
   version: number;
   /** 레코드 키 — 같은 키가 둘이면 적재 도구가 `#2` 를 붙이고 보고한다 */
   key: (r: Row) => string;
+  /** 원본 층에 남길 요청 인자(`_params` 가운데) — 원본 층에서 다시 변환할 때 필요한 것만 */
+  keepParams?: string[];
 }
 export type DatasetDef =
   | (Base & { kind: 'station'; match: MatchRule; station: (r: Row) => StationOut | null })
@@ -244,6 +246,7 @@ export const DATASETS: Record<string, DatasetDef> = {
     version: 1,
     match: 'name',
     key: (r) => s(r, 'nodeid') ?? '',
+    keepParams: ['cityCode'],
     station: (r) => {
       const name = s(r, 'nodename');
       if (!name) return null;
@@ -275,8 +278,8 @@ export const DATASETS: Record<string, DatasetDef> = {
     provider: 'seoul_open',
     kind: 'station',
     priority: 20,
-    version: 1,
-    match: 'kric_stn_no',
+    version: 2,
+    match: 'kric_alias',
     key: (r) => s(r, 'STATION_CD') ?? '',
     station: (r) => {
       const n = splitName(r['STATION_NM']);
