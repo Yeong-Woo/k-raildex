@@ -1366,62 +1366,6 @@
     ]
   },
   {
-    "legacy": "docs/raw-open-api/KRIC 역사 및 차량의 편의정보.md",
-    "endpoint": {
-      "id": "kric-station-cnv-facl",
-      "provider": "kric",
-      "name_ko": "레일포털 — 역사 및 차량의 편의정보(convenientInfo/stationCnvFacl)",
-      "base_url": "https://openapi.kric.go.kr/openapi/convenientInfo/stationCnvFacl",
-      "params": [
-        {
-          "name": "format",
-          "label": "형식",
-          "required": false,
-          "kind": "text",
-          "default": "json",
-          "fixed": true
-        },
-        {
-          "name": "railOprIsttCd",
-          "label": "운영기관 코드",
-          "required": true,
-          "kind": "text",
-          "example": "S1"
-        },
-        {
-          "name": "lnCd",
-          "label": "선 코드",
-          "required": true,
-          "kind": "text",
-          "example": "3"
-        },
-        {
-          "name": "stinCd",
-          "label": "역 코드",
-          "required": true,
-          "kind": "text",
-          "example": "322"
-        }
-      ],
-      "key_param": "serviceKey",
-      "key_env": "KRIC_KEY",
-      "response_format": "json",
-      "rows_path": "body",
-      "doc_url": "https://data.kric.go.kr/rips/M_01_02/detail.do?id=426&service=convenientInfo&operation=stationCnvFacl",
-      "note": "2026-12-02 호출 결과: resultCode 30(등록되지 않은 서비스키) — 레일포털에서 이 API 의 활용 신청이 필요하다"
-    },
-    "presets": [
-      {
-        "name": "예시 — 3호선 불광",
-        "params": {
-          "railOprIsttCd": "S1",
-          "lnCd": "3",
-          "stinCd": "322"
-        }
-      }
-    ]
-  },
-  {
     "legacy": "docs/raw-open-api/KRIC OpenAPI.md",
     "endpoint": {
       "id": "kric-subway-timetable-exp",
