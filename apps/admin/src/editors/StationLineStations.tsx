@@ -1,10 +1,18 @@
-/** 역 그룹 상세 [노선별] 탭(FR-ADM-051): 이 역 그룹에 속한 정거장 카드(운영기관·코레일 정거장 등급·관리역·위치·주소 — 0072) + 계산된 상태(읽기 전용) */
-import { useQueries, useQuery } from '@tanstack/react-query';
+/**
+ * 역 그룹 상세 [노선별] 탭(FR-ADM-051): 이 역 그룹에 속한 정거장 카드(운영기관·코레일 정거장 등급·관리역·위치·주소 — 0072) + 계산된 상태(읽기 전용).
+ * 카드의 [고치기]를 누르면 그 자리에서 정거장 폼이 열린다(2026-12-03 품질 검토 U-7·U-15 — 역 그룹에서 찾아 들어와 정거장 값을 바로 고친다).
+ */
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { codeLabel, formatFuzzy, isCode, type FuzzyDate } from '@k-raildex/contracts';
-import { Badge, Card, CardHeader, Empty } from '@k-raildex/ui';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { entityContracts } from '@k-raildex/contracts';
+import { Badge, Button, Card, CardHeader, Empty } from '@k-raildex/ui';
 import { ExternalLink } from 'lucide-react';
-import { api, errorText, qs, type EntityResponse } from '../lib/api';
+import { api, ApiError, errorText, qs, type EntityResponse } from '../lib/api';
+import { changedFields } from '../lib/diff';
+import { FormEngine } from '../form/FormEngine';
 import { useLabel } from '../form/widgets/RefInput';
 import { korailClassText } from './ManagedStations';
 
@@ -64,7 +72,15 @@ export function StationLineStations({ stationId, derived }: { stationId: string;
                   {d.error ? errorText(d.error) : '불러오는 중…'}
                 </Card>
               );
-            return <LineStationCard key={id} data={d.data.data} derived={d.data.derived} />;
+            return (
+              <LineStationCard
+                key={id}
+                data={d.data.data}
+                derived={d.data.derived}
+                version={d.data.version}
+                stationId={stationId}
+              />
+            );
           })}
         </div>
       )}
@@ -72,7 +88,18 @@ export function StationLineStations({ stationId, derived }: { stationId: string;
   );
 }
 
-function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
+function LineStationCard({
+  data,
+  derived,
+  version,
+  stationId,
+}: {
+  data: Obj;
+  derived: Obj;
+  version: number;
+  stationId: string;
+}) {
+  const [editing, setEditing] = useState(false);
   const lineId = String(data.line_id);
   const line = useLabel('line', lineId);
   const opId = (derived.operator_id as string | null | undefined) ?? null;
@@ -85,7 +112,7 @@ function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
   const pt = (derived.point as { lat: number; lng: number } | null | undefined) ?? null;
   const borrowed = (derived.borrowed_from_id as string | null | undefined) ?? null;
   return (
-    <Card className="p-4 text-sm" data-testid="line-station-card">
+    <Card className={`p-4 text-sm ${editing ? 'md:col-span-2' : ''}`} data-testid="line-station-card">
       <div className="mb-2 flex items-center gap-2">
         <Link
           to="/data/$type/$id"
@@ -99,12 +126,21 @@ function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
         <Badge tone={data.status === 'operating' ? 'good' : data.status === 'closed' ? 'neutral' : 'warn'}>
           {statusText(data.status)}
         </Badge>
+        <Button
+          size="sm"
+          variant={editing ? 'secondary' : 'outline'}
+          className="ml-auto h-6 px-2 text-xs"
+          data-testid="ls-inline-edit"
+          onClick={() => setEditing((e) => !e)}
+        >
+          {editing ? '닫기' : '고치기'}
+        </Button>
         <Link
           to="/data/$type/$id"
           params={{ type: 'line-station', id: String(data.id) }}
           search={{}}
-          className="ml-auto text-fg-muted"
-          title="정거장 편집"
+          className="text-fg-muted"
+          title="정거장 상세(이력·OSM·지도)"
         >
           <ExternalLink className="size-3.5" />
         </Link>
@@ -156,6 +192,76 @@ function LineStationCard({ data, derived }: { data: Obj; derived: Obj }) {
           )}
         </dd>
       </dl>
+      {editing ? (
+        <InlineStopEditor data={data} version={version} stationId={stationId} onDone={() => setEditing(false)} />
+      ) : null}
     </Card>
+  );
+}
+
+const META_KEYS = ['version', 'created_at', 'updated_at', 'deleted_at', 'last_changeset_id', 'reviewed_at'];
+
+/** 정거장 폼을 카드 안에서 연다 — 저장은 정거장 상세와 같은 경로(PATCH + If-Match → 변경 묶음 하나) */
+function InlineStopEditor({
+  data,
+  version,
+  stationId,
+  onDone,
+}: {
+  data: Obj;
+  version: number;
+  stationId: string;
+  onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const id = String(data.id);
+  const original = Object.fromEntries(Object.entries(data).filter(([k]) => !META_KEYS.includes(k)));
+  const [draft, setDraft] = useState<Obj>(original);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const changed = changedFields(original, draft);
+  const save = useMutation({
+    mutationFn: () =>
+      api<{ changeset_id: string | null }>(`/v1/admin/line-station/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        json: Object.fromEntries(changed.map((k) => [k, draft[k]])),
+        ifMatch: version,
+      }),
+    onSuccess: async (r) => {
+      toast.success(`저장했습니다 (${r.changeset_id ?? '변경 없음'})`);
+      await qc.invalidateQueries({ queryKey: ['entity', 'line_station', id] });
+      await qc.invalidateQueries({ queryKey: ['entity', 'station', stationId] });
+      onDone();
+    },
+    onError: (e) => {
+      if (e instanceof ApiError && e.status === 409)
+        toast.error('다른 곳에서 먼저 수정했습니다. 닫았다가 다시 열어 주세요.');
+      else toast.error(errorText(e));
+      if (e instanceof ApiError && e.body.details)
+        setErrors(Object.fromEntries(e.body.details.map((d) => [d.path ?? '_', d.message])));
+    },
+  });
+  const onSave = () => {
+    const r = entityContracts.line_station.create.safeParse(draft);
+    if (!r.success) {
+      setErrors(Object.fromEntries(r.error.issues.map((i) => [i.path.join('.') || '_', i.message])));
+      toast.error('입력값을 확인하세요');
+      return;
+    }
+    setErrors({});
+    save.mutate();
+  };
+  return (
+    <div className="mt-3 border-t border-border pt-3" data-testid="ls-inline-editor">
+      <FormEngine type="line_station" value={draft} onChange={setDraft} errors={errors} mode="edit" />
+      <div className="mt-3 flex items-center gap-2">
+        <Button size="sm" disabled={!changed.length || save.isPending} onClick={onSave} data-testid="ls-inline-save">
+          {save.isPending ? '저장 중…' : `저장 (${changed.length})`}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>
+          취소
+        </Button>
+        <span className="text-xs text-fg-muted">바뀐 칸만 저장합니다 — 변경 묶음 하나</span>
+      </div>
+    </div>
   );
 }

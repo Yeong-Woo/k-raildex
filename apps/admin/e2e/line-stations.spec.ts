@@ -44,6 +44,20 @@ test('역 상세 [노선별] 탭에 정거장 카드와 계산된 상태가 나�
   await expect(page.getByTestId('station-derived')).toContainText('운영 중');
 });
 
+test('역 상세 [노선별] 탭: 카드에서 정거장 값을 바로 고친다(U-7·U-15)', async ({ page }) => {
+  await page.goto('/data/station/stn-fx-a?tab=line-stations');
+  const card = page.getByTestId('line-station-card').first();
+  await card.getByTestId('ls-inline-edit').click();
+  const editor = card.getByTestId('ls-inline-editor');
+  await expect(editor).toBeVisible();
+  await expect(card.getByTestId('ls-inline-save')).toBeDisabled();
+  await editor.getByLabel('역번호', { exact: true }).fill('E2E9');
+  await card.getByTestId('ls-inline-save').click();
+  await expect(toast(page, '저장했습니다')).toBeVisible();
+  await expect(page.getByTestId('ls-inline-editor')).toHaveCount(0);
+  await expect(page.getByTestId('line-station-card').first()).toContainText('E2E9');
+});
+
 test('노선 정거장 순서: 새 역 그룹을 만들어 고른 행 뒤에 넣고 저장한다(폐선 노선 등)', async ({ page }) => {
   const api = process.env.E2E_API_URL;
   await page.goto('/data/line/line-fx-two?tab=stations');
