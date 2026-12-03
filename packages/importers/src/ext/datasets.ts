@@ -35,6 +35,13 @@ export interface StationOut {
   geom?: { lat: number; lng: number } | null;
   region?: string | null;
 }
+/** 역연혁 사건(0007 ext.station_event) — 날짜는 일 단위로 적힌 것만 */
+export interface EventOut {
+  seq: number;
+  event_date: string | null;
+  event_raw: string;
+  kind: 'open' | 'line_open' | 'close' | 'revive' | 'rename' | 'grade' | 'other';
+}
 export interface DistanceOut {
   opr_name?: string | null;
   line_name: string;
@@ -72,7 +79,12 @@ interface Base {
   keepParams?: string[];
 }
 export type DatasetDef =
-  | (Base & { kind: 'station'; match: MatchRule; station: (r: Row) => StationOut | null })
+  | (Base & {
+      kind: 'station';
+      match: MatchRule;
+      station: (r: Row) => StationOut | null;
+      events?: (r: Row) => EventOut[];
+    })
   | (Base & { kind: 'distance'; distance: (rows: Keyed[]) => { key: string; out: DistanceOut }[] })
   | (Base & { kind: 'transfer'; transfer: (r: Row) => TransferOut | null })
   | (Base & { kind: 'code'; code: (r: Row) => CodeOut | null })
@@ -107,6 +119,41 @@ const locationFile = (r: Row): StationOut | null => {
     geom: point(r['위도'], r['경도']),
   };
 };
+
+/**
+ * 역연혁 칸("날짜와 연혁내용을 보여주는 역 연혁표입니다. 날짜 내용 1909.11.01 보통역으로 영업개시 1938.09.22 …") → 사건.
+ * 날짜는 YYYY.MM.DD(일 단위만 event_date, 1999.12 같은 월 단위는 원문만). 종류는 낱말로 가른다 — 판정은 개통일 채우기·자료 대조에서.
+ */
+export function stationEvents(text: unknown): EventOut[] {
+  const t = (str(text) ?? '').replace(/\s+/g, ' ');
+  const re = /(\d{4})\.(\d{1,2})(?:\.(\d{1,2}))?\.? (.+?)(?= \d{4}\.\d{1,2}(?:\.\d{1,2})?\.? |$)/g;
+  const out: EventOut[] = [];
+  for (const m of t.matchAll(re)) {
+    const [, y, mo, d, body] = m;
+    const what = body!.trim();
+    const kind: EventOut['kind'] = /부활/.test(what)
+      ? 'revive'
+      : /폐지|폐역/.test(what)
+        ? 'close'
+        : /영업\s?개시|개업|정류장\s?설정|역 신설|역으로 신설/.test(what)
+          ? 'open'
+          : /선\S* ?개통|개통/.test(what)
+            ? 'line_open'
+            : /역명|명칭 변경|개칭/.test(what)
+              ? 'rename'
+              : /승격|격하|무배치|배치간이역|보통역|간이역/.test(what)
+                ? 'grade'
+                : 'other';
+    const date = d ? `${y}-${mo!.padStart(2, '0')}-${d.padStart(2, '0')}` : null;
+    out.push({
+      seq: out.length + 1,
+      event_date: date && !Number.isNaN(Date.parse(date)) ? date : null,
+      event_raw: m[0].trim(),
+      kind,
+    });
+  }
+  return out;
+}
 
 /** 역간거리 파일(선 안에서 자료 순서대로, 앞 역부터) */
 const prevDistance =
@@ -297,6 +344,28 @@ export const DATASETS: Record<string, DatasetDef> = {
     },
   },
   // --- 국가철도공단·코레일 파일 데이터(공공데이터포털) ---
+  // 국가철도공단 철도역 정보(공공데이터 15067652) — 받은 CSV 를 스냅샷으로(tools/api-snapshot/file_to_snapshot.py). 역연혁 → ext.station_event(0007)
+  'odcloud-kr-railway-station-info': {
+    provider: 'data_go_kr',
+    kind: 'station',
+    priority: 20,
+    version: 1,
+    match: 'name',
+    key: (r) => s(r, '역이름') ?? '',
+    station: (r) => {
+      const name = (s(r, '역이름') ?? '').replace(/역$/, '');
+      if (!name) return null;
+      return {
+        opr_name: '한국철도공사',
+        line_name: s(r, '관련노선'),
+        name_ko: name,
+        name_en: s(r, '역이름_영어'),
+        address_road: roadAddress(r['주소']),
+        geom: point(r['위도좌표'], r['경도좌표']),
+      };
+    },
+    events: (r) => stationEvents(r['역연혁']),
+  },
   'odcloud-kr-korail-metro-address': {
     provider: 'data_go_kr',
     kind: 'station',

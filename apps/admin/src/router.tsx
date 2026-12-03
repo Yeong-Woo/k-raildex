@@ -7,6 +7,7 @@ import { Changesets } from './pages/Changesets';
 import { ChangesetDetail } from './pages/ChangesetDetail';
 import { Trash } from './pages/Trash';
 import { Quality } from './pages/Quality';
+import { Compare } from './pages/Compare';
 import { MapPage } from './pages/MapPage';
 import { Bulk } from './pages/Bulk';
 import { OsmRuns } from './pages/OsmRuns';
@@ -83,6 +84,17 @@ const quality = createRoute({
     offset: typeof s.offset === 'number' ? s.offset : undefined,
   }),
   component: Quality,
+});
+
+const compare = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/compare',
+  validateSearch: (s: Record<string, unknown>): { kind?: string; q?: string; offset?: number } => ({
+    kind: typeof s.kind === 'string' ? s.kind : undefined,
+    q: typeof s.q === 'string' ? s.q : undefined,
+    offset: typeof s.offset === 'number' ? s.offset : undefined,
+  }),
+  component: Compare,
 });
 
 interface MapSearch {
@@ -221,6 +233,7 @@ const routeTree = rootRoute.addChildren([
   changeset,
   trash,
   quality,
+  compare,
   map,
   bulk,
   external,

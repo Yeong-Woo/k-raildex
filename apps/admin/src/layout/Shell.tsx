@@ -6,6 +6,7 @@ import {
   Cog,
   Database,
   Gauge,
+  Scale,
   Globe,
   History,
   Inbox,
@@ -138,6 +139,9 @@ export function Shell() {
           <div className="px-2 text-xs font-semibold text-fg-muted">검수·기록</div>
           <NavLink to="/quality">
             <Gauge className="size-4" /> 품질
+          </NavLink>
+          <NavLink to="/compare">
+            <Scale className="size-4" /> 자료 대조
           </NavLink>
           <NavLink to="/changesets">
             <Inbox className="size-4" /> 변경 묶음

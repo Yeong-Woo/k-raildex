@@ -1136,6 +1136,7 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 
 - 비교용 함수: `ext.name_key(text)`(괄호·공백·가운뎃점·끝 "역" 제거), `ext.addr_key(text)`(시·도 이름을 지금 이름으로, 괄호 참고항목·공백·"번지" 제거).
 - 대조 뷰: `ext.v_station_compare`(대응한 기록마다 칸 — 이름·영·일·중 이름·역번호·도로명·지번·좌표 — 을 우리 값과 견줘 `same`·`differs`·`ours_blank`·`theirs_blank`, 좌표는 100m 안이면 같음), `ext.v_unmatched`, 역간거리 대조 `ext.v_distance_points`·`v_distance_groups`·`v_distance_compare`(0005 — 묶음마다 누적한 거리와 정거장 km, 기준이 같은 묶음의 빈 km `fill_km`).
+- **자료 대조(0007, 2026-12-04 — `docs/design/data-compare-review.md`)**: `ext.station_event`(국가철도공단 철도역 정보의 역연혁 사건 — 날짜(일 단위만)·원문·종류 open·line_open·close·revive·rename·grade·other, ext-load 가 씀), `ext.compare_decision`("도감 값 유지" 판정 — 키 = 값 종류·개체·칸, 판정 때 후보 지문 `candidates_sha` 가 바뀌면 다시 오른다), `ext.v_compare_candidate`(후보 한 줄 — 주소·좌표·역번호·이름은 `v_station_compare` 에서, 거리는 같은 기준 묶음에서 혼자 벗어난 점, 개통일은 역연혁 사건), `ext.v_compare_item`(고를 것 — 자료 값이 도감과 다르거나 도감이 빈 칸에 자료끼리 엇갈리거나 개통일 판정이 애매한 것). 고르기는 변경 묶음(적용기), 판정은 ext 스키마(대조 상태 — EXT-2).
 - 쓰기: 기계적 데이터 쓰기 경로(Q98 A) — 적재 도구 `ext-load`(08 문서)가 SQL 한 트랜잭션으로 쓴다. 우리 값을 고치는 것은 대조 결과를 사람이 확인한 뒤 변경 묶음으로(EXT-7).
 
 ## 5. 코드값 목록

@@ -179,6 +179,18 @@ async function loadDataset(
       items,
       [id],
     );
+    if (def.events) {
+      const ev = rows.flatMap(({ key, row }) => def.events!(row).map((e) => ({ record_key: key, ...e })));
+      await db.query(`DELETE FROM ext.station_event WHERE dataset_id = $1`, [id]);
+      await insertJson(
+        db,
+        `INSERT INTO ext.station_event (dataset_id, record_key, seq, event_date, event_raw, kind)
+         SELECT $2, x.record_key, x.seq, x.event_date, x.event_raw, x.kind
+           FROM jsonb_to_recordset($1::jsonb) AS x(record_key text, seq int, event_date date, event_raw text, kind text)`,
+        ev,
+        [id],
+      );
+    }
   } else if (def.kind === 'distance') {
     await db.query(`DELETE FROM ext.distance_record WHERE dataset_id = $1`, [id]);
     const items = def.distance(rows).map(({ key, out }) => ({ record_key: key, ...out }));

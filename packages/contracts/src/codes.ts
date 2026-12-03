@@ -466,6 +466,28 @@ export const codes = {
     saturday: { ko: '토요일' },
     holiday: { ko: '휴일' },
   }),
+  /** 자료 대조 화면의 값 종류(0007 ext.compare_decision.kind, docs/design/data-compare-review.md DC-2) */
+  compareKind: table({
+    address: { ko: '주소' },
+    coord: { ko: '좌표' },
+    name: { ko: '이름' },
+    code: { ko: '역번호' },
+    km: { ko: '거리' },
+    opened: { ko: '개통일' },
+  }),
+  /** 자료 대조 화면에서 고칠 수 있는 칸(라벨) */
+  compareField: table({
+    address_road: { ko: '도로명 주소' },
+    address_jibun: { ko: '지번 주소' },
+    geom: { ko: '좌표' },
+    station_code: { ko: '역번호' },
+    name_en: { ko: '영어 이름' },
+    name_ja: { ko: '일본어 이름' },
+    name_zh_hans: { ko: '중국어 이름(간체)' },
+    name_zh_hant: { ko: '중국어 이름(번체)' },
+    km: { ko: '거리(km)' },
+    opened: { ko: '개통일' },
+  }),
   direction: table({
     up: { ko: '상행' },
     down: { ko: '하행' },
