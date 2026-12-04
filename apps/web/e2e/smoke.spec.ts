@@ -121,7 +121,8 @@ test('계획 목록(차수 탭 링크) → 상세(단계 띠·기대 일정·미
   const href = await page.locator('table.data tbody tr td a[href^="/plans/plan-"]').first().getAttribute('href');
   expect(href).toMatch(/^\/plans\/[^/]+\/$/);
   await page.goto(href!);
-  await expect(page.locator('ol.track > li')).toHaveCount(12);
+  // 0013: 진행 띠는 추진 방식별(재정 철도 13칸, 도시철도·민자는 다름 — STAGE_TRACK)
+  expect(await page.locator('ol.track > li').count()).toBeGreaterThanOrEqual(10);
   await expect(page.locator('#stages-h')).toHaveText('단계 이력');
   await expect(page.locator('#sources-h')).toHaveText('출처');
   const map = await page.getByRole('link', { name: '미래 지도에서 보기' }).getAttribute('href');
