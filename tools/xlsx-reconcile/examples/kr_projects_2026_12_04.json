@@ -1,0 +1,5128 @@
+{
+  "metrics": [
+    {
+      "plan_id": "plan-gyeongbu-hsr-phase2",
+      "kind": "total_cost",
+      "value": 83346.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "8조 3,346억원",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "경부고속철도 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongbu-hsr-phase2",
+      "kind": "progress",
+      "value": 96.3,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  96.3%",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "경부고속철도 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongbu-hsr-phase2",
+      "kind": "period_start",
+      "value": 2002,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2002년~2029년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "경부고속철도 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongbu-hsr-phase2",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2002년~2029년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "경부고속철도 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 32109,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "11조 3,299억원(국고 50%, 공단조달 50%)",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "호남고속철도",
+      "note": "원문 호남고속철도 페이지 — 2단계(광주송정~목포) 3조 2,109억원·2015~2027년, 공정률은 사업 페이지 값"
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "progress",
+      "value": 61.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  61.0%",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "호남고속철도",
+      "note": "원문 호남고속철도 페이지 — 2단계(광주송정~목포) 3조 2,109억원·2015~2027년, 공정률은 사업 페이지 값"
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "period_start",
+      "value": 2015,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2006년~2015년(1단계), 2015~2027년(2단계)",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "호남고속철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "period_end",
+      "value": 2027,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2006년~2015년(1단계), 2015~2027년(2단계)",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "호남고속철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "kind": "total_cost",
+      "value": 5762.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "5,762억원",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "인천발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "kind": "progress",
+      "value": 86.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  86.0%",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "인천발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2027년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "인천발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "kind": "period_end",
+      "value": 2027,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2027년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "인천발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "kind": "total_cost",
+      "value": 3640.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3,640억원",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "수원발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "kind": "progress",
+      "value": 98.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  98.0%",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "수원발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2027년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "수원발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "kind": "period_end",
+      "value": 2027,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2027년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "수원발 KTX 사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "total_cost",
+      "value": 41677.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "4조 1,677억원",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "평택~오송 2복선화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "progress",
+      "value": 35.1,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  35.1%",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "평택~오송 2복선화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "period_start",
+      "value": 2020,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년～2028년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "평택~오송 2복선화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "period_end",
+      "value": 2028,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년～2028년",
+      "source_id": "src-kr-major-projects-hsr",
+      "locator": "평택~오송 2복선화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "kind": "total_cost",
+      "value": 43055.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "4조 3,055억원(국고 1조 5,702억원, 지방비 6,723억원, 민자 2조 630억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신안산선 복선전철(BTO-rs)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "kind": "progress",
+      "value": 74.73,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  74.73%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신안산선 복선전철(BTO-rs)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신안산선 복선전철(BTO-rs)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "kind": "period_end",
+      "value": 2026,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신안산선 복선전철(BTO-rs)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "kind": "total_cost",
+      "value": 3583.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3,583억원",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "충청권 광역철도 1단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "kind": "progress",
+      "value": 34.2,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  34.2%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "충청권 광역철도 1단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2029년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "충청권 광역철도 1단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2029년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "충청권 광역철도 1단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 37080.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3조 7,080억원 (국고 1조 1,741억원, 지방비 5,032억원, 개발분담금 3,000억원, 민자 1조 7,307억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 A노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "progress",
+      "value": 99.9,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  99.9%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 A노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "period_start",
+      "value": 2018,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2018년~2030년(삼성역 잔여 구간 개통 시까지)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 A노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "period_end",
+      "value": 2030,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2018년~2030년(삼성역 잔여 구간 개통 시까지)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 A노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "kind": "total_cost",
+      "value": 21576.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2조 1,576억원(국고 9,503억원, 지방비 4,073억원, LH분담금 8,000억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "삼성-동탄 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "kind": "progress",
+      "value": 98.3,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  98.3%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "삼성-동탄 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "kind": "period_start",
+      "value": 2014,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2028년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "삼성-동탄 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "kind": "period_end",
+      "value": 2028,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2028년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "삼성-동탄 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "total_cost",
+      "value": 42894.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "4조 2,894억원(실시협약 기준)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 B노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "progress",
+      "value": 9.5,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  9.5%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 B노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "period_start",
+      "value": 2021,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2031년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 B노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2031년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 B노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "total_cost",
+      "value": 27925.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2조 7,925억원",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-상봉 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "progress",
+      "value": 9.6,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  9.6%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-상봉 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "period_start",
+      "value": 2022,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2022년~2030년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-상봉 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "period_end",
+      "value": 2030,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2022년~2030년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-상봉 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "total_cost",
+      "value": 11492.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 1,492억원(국고 4,549억원, 지방비 1,950억원, 개발분담금 4,993억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신분당선(광교~호매실)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "progress",
+      "value": 16.05,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  16.05%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신분당선(광교~호매실)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "period_start",
+      "value": 2021,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2029년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신분당선(광교~호매실)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2029년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "신분당선(광교~호매실)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-taehwagang-bukulsan",
+      "kind": "total_cost",
+      "value": 418.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "418억원(국고 293억원, 지방비 125억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "태화강~송정 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-taehwagang-bukulsan",
+      "kind": "progress",
+      "value": 74.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  74%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "태화강~송정 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-taehwagang-bukulsan",
+      "kind": "period_start",
+      "value": 2022,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2022년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "태화강~송정 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-taehwagang-bukulsan",
+      "kind": "period_end",
+      "value": 2026,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2022년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "태화강~송정 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "kind": "total_cost",
+      "value": 15484.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 5,484억원(국고 1,181억원, 민간투자비 1조 4,303억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "부전-마산 복선전철(BTL)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "kind": "progress",
+      "value": 99.5,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  99.5%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "부전-마산 복선전철(BTL)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "kind": "period_start",
+      "value": 2014,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년∼2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "부전-마산 복선전철(BTL)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "kind": "period_end",
+      "value": 2026,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년∼2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "부전-마산 복선전철(BTL)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "kind": "total_cost",
+      "value": 49272.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "4조 9.272억원",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 C노선(BTO)",
+      "note": "원문 표기 \"4조 9.272억원\" — 4조 9,272억으로 읽음"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "kind": "progress",
+      "value": 0.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  0%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 C노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "kind": "period_start",
+      "value": 2019,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2019년~2031년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 C노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2019년~2031년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "수도권 광역급행철도 C노선(BTO)",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-okcheon",
+      "kind": "total_cost",
+      "value": 490.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "490억원(국고 294억원, 지방비 196억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대전~옥천 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-okcheon",
+      "kind": "progress",
+      "value": 2.2,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  2.2%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대전~옥천 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-okcheon",
+      "kind": "period_start",
+      "value": 2021,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대전~옥천 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-okcheon",
+      "kind": "period_end",
+      "value": 2026,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2026년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대전~옥천 광역철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "kind": "total_cost",
+      "value": 21287.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2조 1,287억원 (국고 6,124억원, 지방비 2,624억원, 개발분담금 1,463억원, 민간사업비 11,075억원)",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대장-홍대 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "kind": "progress",
+      "value": 11.6,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  11.6%",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "대장-홍대 광역급행철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "kind": "total_cost",
+      "value": 18553.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 8,553억원",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-강남 복선전철",
+      "note": "1단계 신사~강남 2016~2022 · 2단계 용산~신사 2024~2031"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "[1단계 신사~강남] 2016년~2022년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-강남 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "[1단계 신사~강남] 2016년~2022년",
+      "source_id": "src-kr-major-projects-wide",
+      "locator": "용산-강남 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "kind": "total_cost",
+      "value": 10630.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 630억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선 개량 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "kind": "progress",
+      "value": 53.2,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  53.2%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선 개량 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "kind": "period_start",
+      "value": 2010,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2010년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선 개량 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2010년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선 개량 2단계",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 8602.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "8,602억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선(신창~대야) 복선전철화",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "progress",
+      "value": 46.3,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  46.3%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선(신창~대야) 복선전철화",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "period_start",
+      "value": 2018,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2018년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선(신창~대야) 복선전철화",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2018년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "장항선(신창~대야) 복선전철화",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 33289.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3조3,289억원(국고 2조 9,490억원 , 수탁 3,799억원)",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "월곶~판교 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "progress",
+      "value": 20.5,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  20.5%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "월곶~판교 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "period_start",
+      "value": 2015,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2015년~2028년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "월곶~판교 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "period_end",
+      "value": 2028,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2015년~2028년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "월곶~판교 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 47540.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "4조 7,540억원(국고 4조 2,058억원, 수탁 5,483억원)",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "인덕원-동탄 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "progress",
+      "value": 20.4,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  20.4%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "인덕원-동탄 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "period_start",
+      "value": 2015,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2015년~2028년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "인덕원-동탄 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "period_end",
+      "value": 2028,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2015년~2028년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "인덕원-동탄 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "total_cost",
+      "value": 31347.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3조 1,347억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "춘천~속초 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "progress",
+      "value": 23.5,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  23.5%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "춘천~속초 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "period_start",
+      "value": 2016,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "춘천~속초 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2016년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "춘천~속초 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "total_cost",
+      "value": 35436.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "3조 5,436억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "강릉-제진 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "progress",
+      "value": 23.4,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  23.4%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "강릉-제진 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "period_start",
+      "value": 2021,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "강릉-제진 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2021년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "강릉-제진 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "kind": "total_cost",
+      "value": 10935.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 935억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "여주-원주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "kind": "progress",
+      "value": 25.4,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  25.4%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "여주-원주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "kind": "period_start",
+      "value": 2014,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "여주-원주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "kind": "period_end",
+      "value": 2029,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2029년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "여주-원주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "kind": "total_cost",
+      "value": 5554.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "5,554억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "천안-청주공항 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "kind": "progress",
+      "value": 7.8,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  7.8%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "천안-청주공항 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "kind": "period_start",
+      "value": 2014,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "천안-청주공항 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "kind": "period_end",
+      "value": 2030,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2014년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "천안-청주공항 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "total_cost",
+      "value": 68187.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "6조 8,187억원(국고 6조7,861억원, 수탁 326억원)",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "남부내륙철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "progress",
+      "value": 2.9,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  2.9%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "남부내륙철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "period_start",
+      "value": 2020,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "남부내륙철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "남부내륙철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "kind": "total_cost",
+      "value": 17242.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 7,242억원(국고 1조5,713억원, 수탁 1,529억원)",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "대구산업선 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "kind": "progress",
+      "value": 4.5,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  4.5%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "대구산업선 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "kind": "period_start",
+      "value": 2020,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "대구산업선 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "kind": "period_end",
+      "value": 2030,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "대구산업선 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "kind": "total_cost",
+      "value": 11233.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 1,233억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "수서-광주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "kind": "progress",
+      "value": 6.1,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  6.1%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "수서-광주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "kind": "period_start",
+      "value": 2020,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년～2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "수서-광주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년～2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "수서-광주 복선전철",
+      "note": null
+    },
+    {
+      "plan_id": "plan-asansandan-inipcheoldo-hapdeok-asansandan",
+      "kind": "total_cost",
+      "value": 10719.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 719억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "석문산단 인입철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-asansandan-inipcheoldo-hapdeok-asansandan",
+      "kind": "progress",
+      "value": 1.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  1.0%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "석문산단 인입철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-asansandan-inipcheoldo-hapdeok-asansandan",
+      "kind": "period_start",
+      "value": 2020,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2032년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "석문산단 인입철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-asansandan-inipcheoldo-hapdeok-asansandan",
+      "kind": "period_end",
+      "value": 2032,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2020년~2032년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "석문산단 인입철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "kind": "total_cost",
+      "value": 21521.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2조 1,521억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "광주송정~순천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "kind": "progress",
+      "value": 2.8,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  2.8%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "광주송정~순천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "kind": "period_start",
+      "value": 2023,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "광주송정~순천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "kind": "period_end",
+      "value": 2030,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2030년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "광주송정~순천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "kind": "total_cost",
+      "value": 21291.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2조 1,291억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "충북선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "kind": "period_start",
+      "value": 2023,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "충북선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "충북선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "kind": "total_cost",
+      "value": 12948.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 2,948억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "가덕도신공항 접근철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "kind": "period_start",
+      "value": 2023,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "가덕도신공항 접근철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "kind": "period_end",
+      "value": 2031,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2023년~2031년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "가덕도신공항 접근철도",
+      "note": null
+    },
+    {
+      "plan_id": "plan-mungyeong-jeomchonseon-mungyeong-jeomchon-gimcheon",
+      "kind": "total_cost",
+      "value": 16025.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 6,025억원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "문경~김천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-mungyeong-jeomchonseon-mungyeong-jeomchon-gimcheon",
+      "kind": "period_start",
+      "value": 2025,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2033년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "문경~김천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-mungyeong-jeomchonseon-mungyeong-jeomchon-gimcheon",
+      "kind": "period_end",
+      "value": 2033,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2033년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "문경~김천 철도건설",
+      "note": null
+    },
+    {
+      "plan_id": "plan-saemangeumseon-daeya-saemangeumhang",
+      "kind": "total_cost",
+      "value": 15859.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "1조 5,859억 원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "새만금항 인입철도 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-saemangeumseon-daeya-saemangeumhang",
+      "kind": "progress",
+      "value": 0.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  0.0%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "새만금항 인입철도 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-saemangeumseon-daeya-saemangeumhang",
+      "kind": "period_start",
+      "value": 2025,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2033년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "새만금항 인입철도 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-saemangeumseon-daeya-saemangeumhang",
+      "kind": "period_end",
+      "value": 2033,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2033년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "새만금항 인입철도 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "kind": "total_cost",
+      "value": 9189.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "9,189억 원",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "호남선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "kind": "progress",
+      "value": 0.0,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "('26.9월 기준)  0.0%",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "호남선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "kind": "period_start",
+      "value": 2025,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2034년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "호남선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "kind": "period_end",
+      "value": 2034,
+      "as_of": {
+        "value": "2026-09",
+        "precision": "month"
+      },
+      "raw": "2025년～2034년",
+      "source_id": "src-kr-major-projects-conventional",
+      "locator": "호남선 고속화 건설사업",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 30351,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "3조 351억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-26",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "total_cost",
+      "value": 36845,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "3조 6,845억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-20",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "kind": "total_cost",
+      "value": 21291,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "2조 1,291억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-19",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "total_cost",
+      "value": 30632,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "3조 632억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-18",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "kind": "total_cost",
+      "value": 12948,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "1조 2,948억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-22",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "kind": "total_cost",
+      "value": 21147,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 1,147억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-21",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "kind": "total_cost",
+      "value": 21287,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 1,287억원(실시협약 기준)",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-17",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "total_cost",
+      "value": 27774,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 7,774억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "total_cost",
+      "value": 70478,
+      "as_of": {
+        "value": "2024",
+        "precision": "year"
+      },
+      "raw": "7조 478억원",
+      "source_id": "src-kr-silmyeong-2024",
+      "locator": "2024-19",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "total_cost",
+      "value": 64005,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "6조 4,005억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-22",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "total_cost",
+      "value": 49438,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "4조 9,438억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-21",
+      "note": null
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "kind": "total_cost",
+      "value": 31816,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "3조 1,816억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-20",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "total_cost",
+      "value": 27418,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 7,418억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-19",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "total_cost",
+      "value": 9657,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "9,657억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-18",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongwonseon-dongducheon-yeoncheon-soyosan-sintalli",
+      "kind": "total_cost",
+      "value": 4836,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "4,836억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-17",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "kind": "total_cost",
+      "value": 4411,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "4,411억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "total_cost",
+      "value": 27406,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 7,406억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-22",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "total_cost",
+      "value": 9657,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "9,657억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-21",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongwonseon-dongducheon-yeoncheon-soyosan-sintalli",
+      "kind": "total_cost",
+      "value": 4703,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "4,703억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-20",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "kind": "total_cost",
+      "value": 4318,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "4,318억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-17",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "total_cost",
+      "value": 24377,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 4,377억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-16",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "kind": "total_cost",
+      "value": 5603,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "5,603억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-15",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 28137,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 8,137억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongwonseon-dongducheon-yeoncheon-soyosan-sintalli",
+      "kind": "total_cost",
+      "value": 4712,
+      "as_of": {
+        "value": "2021",
+        "precision": "year"
+      },
+      "raw": "4,712억원",
+      "source_id": "src-kr-silmyeong-2021",
+      "locator": "2021-20",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "kind": "total_cost",
+      "value": 5603,
+      "as_of": {
+        "value": "2021",
+        "precision": "year"
+      },
+      "raw": "5,603억원",
+      "source_id": "src-kr-silmyeong-2021",
+      "locator": "2021-15",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "kind": "total_cost",
+      "value": 5618,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "5,618억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-17",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "kind": "total_cost",
+      "value": 2307,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2,307억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-15",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 28329,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 8,329억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 20175,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 175억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-jinju-gwangyang-jinju-gwangyang",
+      "kind": "total_cost",
+      "value": 2402,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2,402억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 7915,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "7,915억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-10",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27012,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 7,012억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-09",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 40532,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "4조 532억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 8575,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "8,575억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-15",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 45924,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "4조 5,924억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 31667,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "3조 1,667억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "kind": "total_cost",
+      "value": 10887,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "1조 887억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-12",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "total_cost",
+      "value": 11123,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "1조 1,123억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "kind": "total_cost",
+      "value": 42894,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "4조 2,894억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-09",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "kind": "total_cost",
+      "value": 27925,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "2조 7,925억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27006,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "2조 7,006억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-07",
+      "note": null
+    },
+    {
+      "plan_id": "plan-saemangeumseon-daeya-saemangeumhang",
+      "kind": "total_cost",
+      "value": 15859,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "1조 5,859억 원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "kind": "total_cost",
+      "value": 21287,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "2조 1,287억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "kind": "total_cost",
+      "value": 69955,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "6조 9,955억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "total_cost",
+      "value": 34968,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "3조 4,968억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-02",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "kind": "total_cost",
+      "value": 12948,
+      "as_of": {
+        "value": "2026",
+        "precision": "year"
+      },
+      "raw": "1조 2,948억원",
+      "source_id": "src-kr-silmyeong-2026",
+      "locator": "2026-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "kind": "total_cost",
+      "value": 34752,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "3조 4,752억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "kind": "total_cost",
+      "value": 11093,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "1조 1,093억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-10",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "total_cost",
+      "value": 29765,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 9,765억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 41910,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "4조 1,910억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-07",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 29275,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 9,275억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 8396,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "8,396억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27012,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "2조 7,012억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 43413,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "4조 3,413억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-03",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 30273,
+      "as_of": {
+        "value": "2025",
+        "precision": "year"
+      },
+      "raw": "3조 273억원",
+      "source_id": "src-kr-silmyeong-2025",
+      "locator": "2025-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "kind": "total_cost",
+      "value": 4382,
+      "as_of": {
+        "value": "2024",
+        "precision": "year"
+      },
+      "raw": "4,382억원",
+      "source_id": "src-kr-silmyeong-2024",
+      "locator": "2024-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 8428,
+      "as_of": {
+        "value": "2024",
+        "precision": "year"
+      },
+      "raw": "8,428억원",
+      "source_id": "src-kr-silmyeong-2024",
+      "locator": "2024-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27012,
+      "as_of": {
+        "value": "2024",
+        "precision": "year"
+      },
+      "raw": "2조 7,012억원",
+      "source_id": "src-kr-silmyeong-2024",
+      "locator": "2024-07",
+      "note": null
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "kind": "total_cost",
+      "value": 24444,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 4,444억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "kind": "total_cost",
+      "value": 28137,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 8,137억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-12",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 22580,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 2,580억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 7459,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "7,459억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-09",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27012,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 7,012억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 43226,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "4조 3,226억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-07",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 34271,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "3조 4,271억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-ulsan-pohang-ulsan-pohang",
+      "kind": "total_cost",
+      "value": 26784,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 6,784억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "kind": "total_cost",
+      "value": 25301,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 5,301억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-03",
+      "note": null
+    },
+    {
+      "plan_id": "plan-seohaeseon-hongseong-songsan-yesan-yamok",
+      "kind": "total_cost",
+      "value": 40842,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "4조 842억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-02",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 26921,
+      "as_of": {
+        "value": "2023",
+        "precision": "year"
+      },
+      "raw": "2조 6,921억원",
+      "source_id": "src-kr-silmyeong-2023",
+      "locator": "2023-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "kind": "total_cost",
+      "value": 22580,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 2,580억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-jinju-gwangyang-jinju-gwangyang",
+      "kind": "total_cost",
+      "value": 1672,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "1,672억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 742899,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "742,899억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-10",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 27012,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 7,012억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-09",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 42951,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "4조 2951억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaenambuseon-busan-ulsan-busan-ulsan",
+      "kind": "total_cost",
+      "value": 28270,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 8270억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 34186,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "3조 4,186억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-ulsan-pohang-ulsan-pohang",
+      "kind": "total_cost",
+      "value": 26782,
+      "as_of": {
+        "value": "2022",
+        "precision": "year"
+      },
+      "raw": "2조 6,782억원",
+      "source_id": "src-kr-silmyeong-2022",
+      "locator": "2022-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaenambuseon-busan-ulsan-busan-ulsan",
+      "kind": "total_cost",
+      "value": 28355,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 8355억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 34081,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "3조 4,081억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-ulsan-pohang-ulsan-pohang",
+      "kind": "total_cost",
+      "value": 26738,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 6,738억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-seohaeseon-hongseong-songsan-yesan-yamok",
+      "kind": "total_cost",
+      "value": 40947,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "40,947억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-02",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 24752,
+      "as_of": {
+        "value": "2020",
+        "precision": "year"
+      },
+      "raw": "2조 4,752억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2020-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-jinju-gwangyang-jinju-gwangyang",
+      "kind": "total_cost",
+      "value": 2402,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "2,402억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 7915,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "7,915억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-10",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaenambuseon-busan-ulsan-busan-ulsan",
+      "kind": "total_cost",
+      "value": 28263,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "2 조 8,263 억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 33998,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "3조 3,998억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-ulsan-pohang-ulsan-pohang",
+      "kind": "total_cost",
+      "value": 26701,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "2조 6,701억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-seohaeseon-hongseong-songsan-yesan-yamok",
+      "kind": "total_cost",
+      "value": 40955,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "40,955억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-02",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 24743,
+      "as_of": {
+        "value": "2019",
+        "precision": "year"
+      },
+      "raw": "2조 4,743억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2019-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-jinju-gwangyang-jinju-gwangyang",
+      "kind": "total_cost",
+      "value": 2402,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "2,402억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-14",
+      "note": null
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "kind": "total_cost",
+      "value": 7915,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "7,915억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-13",
+      "note": null
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "kind": "total_cost",
+      "value": 33641,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "33,641억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-12",
+      "note": null
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "kind": "total_cost",
+      "value": 37988,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "3조 7,988억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-11",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaenambuseon-busan-ulsan-busan-ulsan",
+      "kind": "total_cost",
+      "value": 27560,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "2조 7,560억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 32068,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "3조 2,068억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-ulsan-pohang-ulsan-pohang",
+      "kind": "total_cost",
+      "value": 26745,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "2조 6,745억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "kind": "total_cost",
+      "value": 21839,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "21,839억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-03",
+      "note": null
+    },
+    {
+      "plan_id": "plan-seohaeseon-hongseong-songsan-yesan-yamok",
+      "kind": "total_cost",
+      "value": 37823,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "37,823억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-02",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 19919,
+      "as_of": {
+        "value": "2018",
+        "precision": "year"
+      },
+      "raw": "1조9,919억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2018-01",
+      "note": null
+    },
+    {
+      "plan_id": "plan-singyeonguiseon-gyeongwonseon-jungangseon-susaek-seowonju",
+      "kind": "total_cost",
+      "value": 1390,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "1,390억원(건설사업비 1,250억원, 시설개량비 140억원)",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-10",
+      "note": null
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-samcheok-pohang-samcheok",
+      "kind": "total_cost",
+      "value": 32068,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "3조 2,068억원 (국고 100%)",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-08",
+      "note": null
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "kind": "total_cost",
+      "value": 21745,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "21,745억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-06",
+      "note": null
+    },
+    {
+      "plan_id": "plan-seohaeseon-hongseong-songsan-yesan-yamok",
+      "kind": "total_cost",
+      "value": 37823,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "37,823억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-05",
+      "note": null
+    },
+    {
+      "plan_id": "plan-wonju-gangreung-cheoldo-wonju-gangreung",
+      "kind": "total_cost",
+      "value": 38586,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "38,586억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-04",
+      "note": null
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "kind": "total_cost",
+      "value": 20022,
+      "as_of": {
+        "value": "2017",
+        "precision": "year"
+      },
+      "raw": "20,022억원",
+      "source_id": "src-kr-silmyeong-2016-2020",
+      "locator": "2017-02",
+      "note": null
+    }
+  ],
+  "stage": [
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "stage": "feasibility",
+      "date": "2022-04",
+      "text": "예비타당성조사 면제 재정경제부 재정사업평가위원회",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-01",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": true,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gadeokdo-airport-access-rail",
+      "stage": "basic_plan",
+      "date": "2024-09",
+      "text": "기본계획 고시(국토교통부, 제2024-464호)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-01",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "feasibility",
+      "date": "2011-12",
+      "text": "예비타당성조사, B노선(B/C 0.33)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-상봉 광역급행철도",
+      "bc": 0.33,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "feasibility",
+      "date": "2019-08",
+      "text": "예비타당성 통과(B/C 1.00, AHP 0.540)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-08",
+      "bc": 1.0,
+      "ahp": 0.54,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "basic_plan",
+      "date": "2022-03",
+      "text": "기본계획 고시",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "basic_design",
+      "date": "2022-09",
+      "text": "T/K 구간(제4공구) 기본설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-상봉 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "detail_design",
+      "date": "2023-01",
+      "text": "기타공사 구간(제1~3공구) 기본 및 실시설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-상봉 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b-yongsan-sangbong",
+      "stage": "implementation_approved",
+      "date": "2023-12",
+      "text": "제4공구(T/K) 우선시공분 사업실시계획 승인 및 착공",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-상봉 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "stage": "feasibility",
+      "date": "2012-12",
+      "text": "예비타당성조사(복선전철, KDI)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "여주-원주 복선전철",
+      "bc": 0.76,
+      "ahp": 0.453,
+      "failed": true,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "stage": "feasibility",
+      "date": "2015-07",
+      "text": "예비타당성조사(단선, B/C 1.04 AHP 0.584)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-12",
+      "bc": 1.04,
+      "ahp": 0.584,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "stage": "feasibility",
+      "date": "2020-12",
+      "text": "타당성재조사(B/C 0.85 AHP 0.571)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-12",
+      "bc": 0.85,
+      "ahp": 0.571,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "stage": "basic_design",
+      "date": "2018-09",
+      "text": "노반 기본설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "여주-원주 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeonggang-yeoju-wonju",
+      "stage": "implementation_approved",
+      "date": "2024-01",
+      "text": "사업실시계획 고시(국토교통부, 제2024-12호)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-12",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeongwonseon-dongducheon-yeoncheon-soyosan-sintalli",
+      "stage": "implementation_approved",
+      "date": "2014-10",
+      "text": "사업 실시계획 승인",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-17",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeongwonseon-dongducheon-yeoncheon-soyosan-sintalli",
+      "stage": "construction",
+      "date": "2014-10",
+      "text": "노반분야 착공",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-17",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "출처 보강(src-news-newsseoul-yeoncheon-2023 → 공단)"
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "stage": "feasibility",
+      "date": "2018-11",
+      "text": "예비타당성 조사(1차) 완료(KDI, B/C 0.85, AHP 0.49)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "광주송정~순천 철도건설",
+      "bc": 0.85,
+      "ahp": 0.49,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "stage": "basic_design",
+      "date": "2024-06",
+      "text": "궤도분야 기본설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "광주송정~순천 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2023-08 → 2024-06)"
+    },
+    {
+      "plan_id": "plan-gyeongjeonseon-gwangjusongjeong-suncheon",
+      "stage": "detail_design",
+      "date": "2023-08",
+      "text": "기타공사(제2,5공구) 노반 기본 및 실시설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "광주송정~순천 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2024-05 → 2023-08)"
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "stage": "pfi_test",
+      "date": "2018-12",
+      "text": "민자적격성 조사(B/C 0.71, AHP 0.488)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-21",
+      "bc": 0.71,
+      "ahp": 0.488,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-southern-inland-line",
+      "stage": "detail_design",
+      "date": "2022-06",
+      "text": "노반 기본 및 실시설계 착수(2~8공구)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-21",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "stage": "prefeasibility",
+      "date": "2016-09",
+      "text": "사전타당성조사 용역 수행 (대구시, B/C=0.67)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "대구산업선 철도건설",
+      "bc": 0.67,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "stage": "feasibility",
+      "date": "2015-03",
+      "text": "대구도시철도 1호선 국가산단 연장 예타 (KDI, B/C=0.25)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "대구산업선 철도건설",
+      "bc": 0.25,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "stage": "basic_design",
+      "date": "2023-08",
+      "text": "대구산업선 터널기계 기본설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "대구산업선 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daegusaneopseon-seodaegu-daehapsandan",
+      "stage": "detail_design",
+      "date": "2022-12",
+      "text": "대구산업선 제3공구 노반 기본 및 실시설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "대구산업선 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "pfi_test",
+      "date": "2021-02",
+      "text": "민자적격성 조사(KDI) * B/C 0.9, AHP 0.529",
+      "src": "src-kr-major-projects-wide",
+      "loc": "대장-홍대 광역급행철도",
+      "bc": 0.9,
+      "ahp": 0.529,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "third_party_notice",
+      "date": "2021-12",
+      "text": "제3자 제안공고(안) 작성 의뢰(국토교통부→철도공단, KOTI)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "대장-홍대 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "negotiator",
+      "date": "2023-02",
+      "text": "우선협상대상자 지정 및 협상 개시",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "concession",
+      "date": "2024-06",
+      "text": "실시협약 체결 및 사업시행자 지정",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "detail_design",
+      "date": "2023-10",
+      "text": "실시설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "대장-홍대 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-daejanghongdaeseon-bucheondaejang-hongdaeipgu",
+      "stage": "construction",
+      "date": "2025-12",
+      "text": "착공기념식",
+      "src": "src-kr-major-projects-wide",
+      "loc": "대장-홍대 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "출처 보강(src-news-heraldk-daejanghongdae-2025 → 공단)"
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "stage": "feasibility",
+      "date": "2020-04",
+      "text": "남북교류협력사업 인정(4.23, 교추협), 예타 면제 결정(4.24, 기재부), 국토부, 통일부 공동 동해북부선 추진기념식 개최(4.27)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-19",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": true,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "stage": "detail_design",
+      "date": "2021-08",
+      "text": "기타공구 3·5·7·8공구 기본 및 실시설계 용역 발주",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-19",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-donghaeseon-gangreung-jejin-gangreung-jeojin",
+      "stage": "construction",
+      "date": "2021-11",
+      "text": "제1공구(T/K) 강릉역 우선시공구간 착공",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "강릉-제진 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2022-01-05 → 2021-11)"
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "stage": "feasibility",
+      "date": "2018-04",
+      "text": "예비타당성 조사(기획재정부, B/C=0.59, AHP 0.468)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-14",
+      "bc": 0.59,
+      "ahp": 0.468,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "stage": "feasibility",
+      "date": "2019-01",
+      "text": "국가균형발전 프로젝트 예비타당성 조사 면제",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-17",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": true,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-donghaeseon-pohang-donghae-pohang-donghae",
+      "stage": "construction",
+      "date": "2020-12",
+      "text": "전차선로 신설공사 착공",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-14",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-mungyeong-jeomchonseon-mungyeong-jeomchon-gimcheon",
+      "stage": "basic_plan",
+      "date": "2025-06",
+      "text": "기본계획 고시(국토교통부고시 제2025-294호)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "문경~김천 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2024-12 → 2025-06)"
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "stage": "third_party_notice",
+      "date": "2009-12",
+      "text": "시설사업기본계획 고시(국토교통부 고시 제200-1299호)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "부전-마산 복선전철(BTL)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "stage": "negotiator",
+      "date": "2010-07",
+      "text": "우선협상대상자 선정(SK건설 컨소시엄)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "부전-마산 복선전철(BTL)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-bujeon-masan-line",
+      "stage": "implementation_approved",
+      "date": "2014-05-30",
+      "text": "사업실시계획 승인",
+      "src": "src-kr-major-projects-wide",
+      "loc": "부전-마산 복선전철(BTL)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "stage": "feasibility",
+      "date": "2011-12",
+      "text": "수도권광역급행철도 예비타당성조사(기획재정부)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "삼성-동탄 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "stage": "basic_plan",
+      "date": "2015-03-19",
+      "text": "기본계획 고시 (국토교통부 고시 제2015-159호)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "삼성-동탄 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-samseong-dongtan",
+      "stage": "opened",
+      "date": "2024-06-29",
+      "text": "구성역, 동탄검수선 개통",
+      "src": "src-kr-major-projects-wide",
+      "loc": "삼성-동탄 광역급행철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "feasibility",
+      "date": "2011-12",
+      "text": "예비타당성 조사(KDI)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-07",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "feasibility",
+      "date": "2016-10",
+      "text": "파주연장선 예비타당성조사(B/C=1.11)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 A노선(BTO)",
+      "bc": 1.11,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "pfi_test",
+      "date": "2016-01",
+      "text": "민자적격성 조사",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 A노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "third_party_notice",
+      "date": "2017-12-29",
+      "text": "민자사업지정 및 시설사업기본계획 고시",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 A노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "negotiator",
+      "date": "2018-05-01",
+      "text": "우선협상대상자 지정",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "concession",
+      "date": "2018-12-13",
+      "text": "실시협약체결 및 사업시행자 지정",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "implementation_approved",
+      "date": "2018-12-26",
+      "text": "사업 실시계획 승인",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-a-unjeong-samseong",
+      "stage": "construction",
+      "date": "2019-06-30",
+      "text": "공사착공",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 A노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2018-12-27 → 2019-06-30)"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "feasibility",
+      "date": "2011-12",
+      "text": "예비타당성조사 실시(KDI)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-22",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "third_party_notice",
+      "date": "2022-07",
+      "text": "민자구간 민간투자시설사업기본계획(RFP) 고시",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-22",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "negotiator",
+      "date": "2023-01",
+      "text": "우선협상대상자 선정",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-22",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "concession",
+      "date": "2024-03",
+      "text": "실시협약 체결",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-09",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "basic_design",
+      "date": "2022-09",
+      "text": "4공구(T/K) 기본설계 착수",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-22",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "detail_design",
+      "date": "2023-06",
+      "text": "실시설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 B노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-b",
+      "stage": "construction",
+      "date": "2024-03",
+      "text": "GTX-B 착공식 및 협약식",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 B노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "출처 보강(src-korea-photo-2024-03-07-gtx-b-groundbreaking → 공단)"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "stage": "feasibility",
+      "date": "2011-12",
+      "text": "예비타당성조사, C노선(B/C 0.66)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 C노선(BTO)",
+      "bc": 0.66,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "stage": "pfi_test",
+      "date": "2019-04",
+      "text": "민자적격성 조사 완료",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 C노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "stage": "third_party_notice",
+      "date": "2020-12",
+      "text": "시설사업기본계획 고시(국토교통부고시 제2020-1002호)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 C노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "stage": "negotiator",
+      "date": "2021-06",
+      "text": "우선협상대상자 선정",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 C노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-gtx-c",
+      "stage": "concession",
+      "date": "2023-08",
+      "text": "실시협약 체결",
+      "src": "src-kr-major-projects-wide",
+      "loc": "수도권 광역급행철도 C노선(BTO)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "stage": "feasibility",
+      "date": "2019-07",
+      "text": "예비타당성조사 (KDI, B/C = 1.24, AHP = 0.695)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "수서-광주 복선전철",
+      "bc": 1.24,
+      "ahp": 0.695,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-suseo-gwangju-line",
+      "stage": "detail_design",
+      "date": "2023-10",
+      "text": "제1공구(수서정거장) 실시설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "수서-광주 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "stage": "basic_plan",
+      "date": "2018-02-28",
+      "text": "기본계획 고시(국토교통부 고시 제2018-120호)",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "수원발 KTX 사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-suwon-ktx-seojeongri",
+      "stage": "implementation_approved",
+      "date": "2021-04",
+      "text": "사업실시계획 승인(국토교통부 고시 제2021-300호)",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "수원발 KTX 사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-singyeonguiseon-gyeongwonseon-jungangseon-susaek-seowonju",
+      "stage": "feasibility",
+      "date": "2014-05",
+      "text": "기존선 고속화 사업 예비타당성 조사",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "평창동계올림픽 지원 기존선 고속화 사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "stage": "feasibility",
+      "date": "2020-03",
+      "text": "예비타당성조사(KDI, B/C 0.83)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-18",
+      "bc": 0.83,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "stage": "basic_plan",
+      "date": "2021-12",
+      "text": "기본계획 고시(국토교통부고시 제2021-1388호)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-18",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "stage": "basic_design",
+      "date": "2022-07",
+      "text": "기본설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신분당선(광교~호매실)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "stage": "detail_design",
+      "date": "2023-01",
+      "text": "실시설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신분당선(광교~호매실)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-gwanggyo-homaesil",
+      "stage": "construction",
+      "date": "2022-05",
+      "text": "T/K공사(1~3공구) 공사 발주 및 착공",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신분당선(광교~호매실)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2024-10-22 → 2022-05)"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "pfi_test",
+      "date": "2008-04",
+      "text": "민자적격성 조사(국토부→PIMAC)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "third_party_notice",
+      "date": "2010-02",
+      "text": "제3자 제안 공고",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "negotiator",
+      "date": "2010-04",
+      "text": "우선협상 대상자 지정 및 협상",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "concession",
+      "date": "2012-04",
+      "text": "사업시행자 지정 및 실시협약 체결(국토부↔새서울철도㈜)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "detail_design",
+      "date": "2024-12",
+      "text": "2단계(용산~신사) 보완실시설계 착수",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-shinbundang-yongsan-gangnam",
+      "stage": "opened",
+      "date": "2022-05-28",
+      "text": "1단계 구간(신사~강남) 개통",
+      "src": "src-kr-major-projects-wide",
+      "loc": "용산-강남 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "feasibility",
+      "date": "2003-04",
+      "text": "예비타당성조사 (BC=1.34, 기획재정부)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": 1.34,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "feasibility",
+      "date": "2010-04",
+      "text": "타당성재조사(기획재정부)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "third_party_notice",
+      "date": "2016-10-13",
+      "text": "민자사업지정 및 시설사업기본계획 고시",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "negotiator",
+      "date": "2018-02-26",
+      "text": "우선협상대상자[(가칭) 넥스트레인(주)] 선정",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "concession",
+      "date": "2018-12-26",
+      "text": "실시협약 체결 및 사업시행자 지정(넥스트레인)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-sinansan-line",
+      "stage": "construction",
+      "date": "2019-08-30",
+      "text": "1구간 공사 착공",
+      "src": "src-kr-major-projects-wide",
+      "loc": "신안산선 복선전철(BTO-rs)",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2019-09-09 → 2019-08-30)"
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "stage": "feasibility",
+      "date": "2002-07",
+      "text": "예비타당성조사",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-03",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "stage": "detail_design",
+      "date": "2011-03-22",
+      "text": "노반 실시설계 용역 착수(1~5공구)",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2018-03",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "stage": "construction",
+      "date": "2014-12-20",
+      "text": "제1, 3, 4공구 노반공사 착공",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-03",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2015-11-04 → 2014-12-20)"
+    },
+    {
+      "plan_id": "plan-yeoju-mungyeong-cheoldo-yeoju-chungju",
+      "stage": "opened",
+      "date": "2021-12",
+      "text": "1단계(이천~충주) 개통 완료",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-03",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2024-11-30 → 2021-12)"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "feasibility",
+      "date": "2011-08",
+      "text": "예비타당성조사(B/C 1.04, AHP 0.535)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-11",
+      "bc": 1.04,
+      "ahp": 0.535,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "feasibility",
+      "date": "2012-05",
+      "text": "예비타당성조사(B/C 1.04, AHP 0.535)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-13",
+      "bc": 1.04,
+      "ahp": 0.535,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "feasibility",
+      "date": "2014-07",
+      "text": "타당성재조사(B/C 0.98, AHP 0.521)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "월곶~판교 복선전철",
+      "bc": 0.98,
+      "ahp": 0.521,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "feasibility",
+      "date": "2015-11",
+      "text": "타당성 재조사(B/C 0.98, AHP 0.521)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-13",
+      "bc": 0.98,
+      "ahp": 0.521,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "basic_design",
+      "date": "2019-02",
+      "text": "노반 기본설계 착수",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2019-13",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-wolgot-pangyo-line",
+      "stage": "detail_design",
+      "date": "2020-10",
+      "text": "노반 실시설계 착수",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-11",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "stage": "feasibility",
+      "date": "2011-04",
+      "text": "예비타당성조사",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-14",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "stage": "feasibility",
+      "date": "2012-10",
+      "text": "타당성 재조사",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-14",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "stage": "basic_design",
+      "date": "2018-09",
+      "text": "노반 기본설계 착수",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2019-14",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-indeogwon-dongtan-line",
+      "stage": "detail_design",
+      "date": "2020-05",
+      "text": "노반 실시설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "인덕원-동탄 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "stage": "basic_plan",
+      "date": "2018-02-28",
+      "text": "기본계획 고시((국토교통부 고시 제2018-121호)",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "인천발 KTX 사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-incheon-ktx-eocheon",
+      "stage": "implementation_approved",
+      "date": "2021-04",
+      "text": "사업실시계획 승인(국토교통부 고시 제2021-299호)",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "인천발 KTX 사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "feasibility",
+      "date": "2006-06",
+      "text": "장항선(온양온천~군산) 예비타당성조사(B/C 0.63, 기재부)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": 0.63,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "feasibility",
+      "date": "2008-11",
+      "text": "예비타당성조사(B/C 0.92, AHP 0.572)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": 0.92,
+      "ahp": 0.572,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "strategic_eia",
+      "date": "2016-12",
+      "text": "신성~주포 전략환경영향평가 협의 완료",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "detail_design",
+      "date": "2017-04",
+      "text": "후속분야(건축·궤도·시스템) 실시설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "construction",
+      "date": "2014-11",
+      "text": "남포~간치 노반 3,4공구 착공",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2022 → 2014-11)"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-gaeryang-onyangoncheon-gunsan",
+      "stage": "opened",
+      "date": "2020-12",
+      "text": "남포~간치 개통",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "장항선 개량 2단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "feasibility",
+      "date": "2002-11",
+      "text": "익산대야 복선전철화 예비타당성조사",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "feasibility",
+      "date": "2006-05",
+      "text": "장항선(온양온천~군산) 예비타당성조사(KDI)",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": 0.63,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "feasibility",
+      "date": "2008-08",
+      "text": "장항선 2단계 개량사업 예비타당성조사(KDI)",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": 0.92,
+      "ahp": 0.572,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "feasibility",
+      "date": "2017-11",
+      "text": "예비타당성조사(B/C 1.03, AHP 0.578)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-15",
+      "bc": 1.03,
+      "ahp": 0.578,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "basic_plan",
+      "date": "2011-11",
+      "text": "장항선 개량 2단계 타당성 조사 및 기본계획(신창~대야 복선전철화 타당성조사) 고시",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "detail_design",
+      "date": "2018-04",
+      "text": "실시설계 발주(궤도, 전력, 통신, 신호)",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-janghangseon-onyangoncheon-gunsan-bokseonjeoncheolhwa-onyangoncheon-gu",
+      "stage": "opened",
+      "date": "2007-12",
+      "text": "온양온천~신례원, 주포~남포, 장항~군산 개통",
+      "src": "src-kr-silmyeong-2025",
+      "loc": "2025-05",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "feasibility",
+      "date": "2001-06",
+      "text": "예비타당성조사(기획예산처 B/C 1.01)",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2020-17",
+      "bc": 1.01,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "basic_plan",
+      "date": "2012-06-12",
+      "text": "기본계획 고시(국토해양부)",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "detail_design",
+      "date": "2012-11-28",
+      "text": "노반 기본 및 실시설계 착수",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "implementation_approved",
+      "date": "2015-07-15",
+      "text": "영천~신경주 사업실시계획 승인",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "construction",
+      "date": "2019-05",
+      "text": "영천~신경주 궤도, 시스템분야 착공",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-yeongcheon-singyeongju",
+      "stage": "opened",
+      "date": "2021-12",
+      "text": "영천~신경주 복선전철 개통",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "출처 보강(src-news-khan-dongnam-4lines-2021 → 공단)"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "feasibility",
+      "date": "2002-11",
+      "text": "fwSpace/  익산대야 복선전철화 예비타당성조사",
+      "src": "src-kr-silmyeong-2024",
+      "loc": "2024-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "feasibility",
+      "date": "2006-06",
+      "text": "fwSpace/  장항선(온양~군산) 복선전철화 사업 예비타당성조사",
+      "src": "src-kr-silmyeong-2024",
+      "loc": "2024-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "basic_plan",
+      "date": "2011-11",
+      "text": "fwSpace/  장항선 개량 2단계 타당성조사 및 기본계획(신창~  대야 복선전철화 타당성조사) 고시",
+      "src": "src-kr-silmyeong-2024",
+      "loc": "2024-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "detail_design",
+      "date": "2012-11-28",
+      "text": "노반 기본 및 실시설계 착수",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2020-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "implementation_approved",
+      "date": "2014-12-28",
+      "text": "사업실시계획 승인(도담~안동 구간)",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2018-11",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "construction",
+      "date": "2018-06",
+      "text": "도담~안동 구간 궤도, 시스템분야 착공",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2020-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-jungangseon-dodam-yeongcheon-dodam-yeongcheon",
+      "stage": "opened",
+      "date": "2007-12",
+      "text": "fwSpace/  온양온천~신례원, 주포~남포, 장항~군산 개통",
+      "src": "src-kr-silmyeong-2024",
+      "loc": "2024-08",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2024-12-20 → 2007-12)"
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "stage": "feasibility",
+      "date": "2020-03",
+      "text": "타당성재조사 결정(기획재정부)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "천안-청주공항 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "stage": "basic_design",
+      "date": "2018-11",
+      "text": "궤도 및 시스템(전력, 통신, 신호)분야 기본설계 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "천안-청주공항 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2017-12 → 2018-11)"
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "stage": "detail_design",
+      "date": "2022-12",
+      "text": "노반 기본 및 실시설계 용역 착수",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "천안-청주공항 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-cheonan-cheongjugonghangseon-cheonan-cheongjugonghang",
+      "stage": "construction",
+      "date": "2026-02",
+      "text": "노반공사 착공",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "천안-청주공항 복선전철",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "feasibility",
+      "date": "2014-05",
+      "text": "예비타당성조사(B/C 0.79 AHP 0.518)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "춘천~속초 철도건설",
+      "bc": 0.79,
+      "ahp": 0.518,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "feasibility",
+      "date": "2016-07",
+      "text": "예비타당성조사(B.C 0.79, AHP=0.518)",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-18",
+      "bc": null,
+      "ahp": 0.518,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "strategic_eia",
+      "date": "2019-04",
+      "text": "전략환경영향평가서(본안) 협의 완료",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "춘천~속초 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "basic_plan",
+      "date": "2020-02",
+      "text": "기본계획 고시",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-16",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "detail_design",
+      "date": "2021-11",
+      "text": "기타설계 6개(2,3,4,5,6,8)공구 실시설계 착수",
+      "src": "src-kr-silmyeong-2022",
+      "loc": "2022-16",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chuncheon-sokcho-cheoldo-chuncheon-sokcho",
+      "stage": "construction",
+      "date": "2022-09",
+      "text": "노반 제1,7공구(T/K) 착공",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "춘천~속초 철도건설",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2022-10 → 2022-09)"
+    },
+    {
+      "plan_id": "plan-chungbukseon-jochiwon-bongyang",
+      "stage": "detail_design",
+      "date": "2025-07",
+      "text": "턴키공사 노반 실시설계 착수(제2,3,4공구)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "충북선 고속화 건설사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2025-06-19 → 2025-07)"
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "stage": "feasibility",
+      "date": "2022-08",
+      "text": "KDI 수요예측재조사 완료 (예타 대비 △13.2% 감소)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "충청권 광역철도 1단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "stage": "detail_design",
+      "date": "2019-12",
+      "text": "노반 기본설계 및 실시설계 착수",
+      "src": "src-kr-silmyeong-2016-2020",
+      "loc": "2019-15",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "날짜 바꿈(2021-12 → 2019-12)"
+    },
+    {
+      "plan_id": "plan-chungcheong-wide-area-rail-1",
+      "stage": "implementation_approved",
+      "date": "2023-12",
+      "text": "사업실시계획 승인(국토교통부 고시 제2023-833호)",
+      "src": "src-kr-major-projects-wide",
+      "loc": "충청권 광역철도 1단계",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "stage": "prefeasibility",
+      "date": "2016-08",
+      "text": "사전타당성조사 시행(B/C 1.17, 공단)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-20",
+      "bc": 1.17,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "stage": "feasibility",
+      "date": "2017-09",
+      "text": "예비타당성조사",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-20",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "stage": "basic_plan",
+      "date": "2021-06",
+      "text": "기본계획 고시(국토교통부고시 제2021-911호)",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-20",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "stage": "basic_design",
+      "date": "2022-05",
+      "text": "궤도·시스템분야 기본설계 착수",
+      "src": "src-kr-silmyeong-2023",
+      "loc": "2023-20",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-pyeongtaek-osong-2nd-double-track",
+      "stage": "construction",
+      "date": "2023-06",
+      "text": "전 공구 T/K 노반공사 착공",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "평택~오송 2복선화 건설사업",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "출처 보강(src-news-newsseoul-pyeongtaek-osong-2023 → 공단)"
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "stage": "prefeasibility",
+      "date": "2013-10",
+      "text": "광주송정~목포 구간 사전타당성 조사",
+      "src": "src-kr-silmyeong-2026",
+      "loc": "2026-26",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "stage": "basic_plan",
+      "date": "2006-08-28",
+      "text": "호남고속철도 건설기본계획 확정 및 고시(건교부 2006-336호)",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "호남고속철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-honam-hsr-gomagwon-imseongri",
+      "stage": "detail_design",
+      "date": "2015-11",
+      "text": "광주송정~고막원 구간 분야별 실시설계 착수",
+      "src": "src-kr-major-projects-hsr",
+      "loc": "호남고속철도",
+      "bc": null,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "stage": "prefeasibility",
+      "date": "2019-03",
+      "text": "사전타당성조사 완료(B/C 1.11)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "호남선 고속화 건설사업",
+      "bc": 1.11,
+      "ahp": null,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    },
+    {
+      "plan_id": "plan-honamseon-gasuwon-nonsan",
+      "stage": "feasibility",
+      "date": "2022-09",
+      "text": "예비타당성조사(B/C 0.83, AHP 0.617)",
+      "src": "src-kr-major-projects-conventional",
+      "loc": "호남선 고속화 건설사업",
+      "bc": 0.83,
+      "ahp": 0.617,
+      "failed": false,
+      "exempt": false,
+      "act": "추가"
+    }
+  ]
+}
