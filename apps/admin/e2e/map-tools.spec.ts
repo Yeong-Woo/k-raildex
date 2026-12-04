@@ -430,14 +430,14 @@ test('노선 편집: 지도에서 역을 클릭해 정거장에 넣고 저장하
 
   // 역 그룹 찾아 추가(2026-12-04 — 지도 점 클릭 추가 모드는 없앰): 이미 있는 역(가)은 다시 넣지 않는다
   const addBox = page.getByTestId('lm-add-search');
-  await pickRef(page, addBox, 'stn-fx-a', /stn-fx-a/);
+  await pickRef(page, addBox, 'stn-fx-a', /^가/);
   const msg = page.getByTestId('lm-add-message');
   await expect(msg).toContainText('이미 이 노선의');
   await expect(names).toHaveCount(before.length);
   await expect(page.locator('.maplibregl-popup')).toHaveCount(0);
 
   // 다(stn-fx-c)를 찾아 추가 → 경로가 가장 적게 늘어나는 자리에
-  await pickRef(page, addBox, 'stn-fx-c', /stn-fx-c/);
+  await pickRef(page, addBox, 'stn-fx-c', /^다/);
   await expect(msg).toContainText(/다\(stn-fx-c\) → \d+번째에 넣었습니다/);
   const at = Number(/(\d+)번째/.exec((await msg.textContent()) ?? '')![1]);
   await expect(names).toHaveCount(before.length + 1);
@@ -840,7 +840,7 @@ test('철도 노선 통합 편집: 선형 탭과 정거장 탭에서 고친 것�
       ).__kraildexMap.jumpTo({ center: [127.05, 37.475], zoom: 11 }),
     );
     await waitMapReady(page, 'current-stations');
-    await pickRef(page, page.getByTestId('lm-add-search'), 'stn-fx-a', /stn-fx-a/);
+    await pickRef(page, page.getByTestId('lm-add-search'), 'stn-fx-a', /^가/);
     await expect(page.getByTestId('lm-station-name')).toHaveText(['가']);
     await expect(page.getByTestId('line-edit-count')).toHaveText('바뀐 것 2');
     // 탭을 다녀와도 초안이 남는다
@@ -916,7 +916,7 @@ test('철도 노선 통합 편집: 정거장을 넣으면 개략 선형도 그 �
       ).__kraildexMap.jumpTo({ center: [127.05, 37.45], zoom: 11 }),
     );
     await waitMapReady(page, 'current-stations');
-    await pickRef(page, page.getByTestId('lm-add-search'), 'stn-fx-e', /stn-fx-e/);
+    await pickRef(page, page.getByTestId('lm-add-search'), 'stn-fx-e', /^마/);
     await expect(page.getByTestId('lm-add-message')).toContainText('stn-fx-e');
     await expect(page.getByTestId('line-edit-auto-shape')).toContainText('개략 선형도 정거장');
     await expect(page.getByTestId('line-edit-auto-shape').getByRole('checkbox')).toBeChecked();

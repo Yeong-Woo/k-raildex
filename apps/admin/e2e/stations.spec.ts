@@ -1,4 +1,5 @@
 import { expect, pickRef, test, toast } from './fixtures';
+import { createPlanWithItem } from './plan-fixture';
 
 const ID = `stn-e2e-${Date.now().toString(36)}`;
 const NAME = `이투이역${Date.now().toString(36).slice(-3)}`;
@@ -60,18 +61,16 @@ test('노선 흡수(LG.7): 연장 구간 노선 상세 [본 노선에 합치기]
   const api = process.env.E2E_API_URL;
   const SRC = [{ source_id: 'src-fixture-notice' }];
   const ok = async (r: { ok(): boolean; text(): Promise<string> }) => expect(r.ok(), await r.text()).toBe(true);
+  // 0009 PL: 반영 항목(plan_item)과 함께 한 변경 묶음으로(V-H04)
   await ok(
-    await page.request.post(`${api}/v1/admin/plan`, {
-      data: {
-        id: 'plan-e2e-merge',
-        name_ko: '시험 2호선 연장',
-        refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
-        stage_events: [
-          { stage: 'construction', date: { value: '2024', precision: 'year' }, source_id: 'src-fixture-notice' },
-        ],
-        checked_at: '2026-11-30',
-        sources: SRC,
-      },
+    await createPlanWithItem(page, api!, {
+      id: 'plan-e2e-merge',
+      name_ko: '시험 2호선 연장',
+      stage_events: [
+        { stage: 'construction', date: { value: '2024', precision: 'year' }, source_id: 'src-fixture-notice' },
+      ],
+      checked_at: '2026-11-30',
+      sources: SRC,
     }),
   );
   const plan = await (await page.request.get(`${api}/v1/admin/plan/plan-e2e-merge`)).json();

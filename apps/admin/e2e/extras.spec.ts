@@ -1,4 +1,5 @@
 import { expect, pickRef, removeEntity, test, toast } from './fixtures';
+import { createPlanWithItem } from './plan-fixture';
 
 test('정차 패턴 매트릭스: 셀을 눌러 정차/통과를 바꾸고 저장', async ({ page }) => {
   await page.goto('/data/service/svc-fx-one');
@@ -269,17 +270,15 @@ test('계획 편집: 노선 없는 계획에 [새 노선 만들기]로 착공 �
   page,
 }) => {
   const api = process.env.E2E_API_URL;
-  const r = await page.request.post(`${api}/v1/admin/plan`, {
-    data: {
-      id: 'plan-e2e-noline',
-      name_ko: '이투이선',
-      refs: [{ program_id: 'pp-fx-national-rail-4', class: 'new', source_id: 'src-fixture-notice' }],
-      stage_events: [
-        { stage: 'basic_plan', date: { value: '2024', precision: 'year' }, source_id: 'src-fixture-notice' },
-      ],
-      checked_at: '2026-01-01',
-      sources: [{ source_id: 'src-fixture-notice' }],
-    },
+  // 0009 PL: 상위 계획 반영은 반영 항목(plan_item) — 노선 단위 계획은 항목이 있어야 하므로(V-H04) 한 변경 묶음으로 만든다
+  const r = await createPlanWithItem(page, api!, {
+    id: 'plan-e2e-noline',
+    name_ko: '이투이선',
+    stage_events: [
+      { stage: 'basic_plan', date: { value: '2024', precision: 'year' }, source_id: 'src-fixture-notice' },
+    ],
+    checked_at: '2026-01-01',
+    sources: [{ source_id: 'src-fixture-notice' }],
   });
   expect(r.ok(), await r.text()).toBe(true);
   await page.goto('/quality?rule=X-plan-no-line');
