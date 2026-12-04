@@ -88,6 +88,7 @@ export const TABLE_LABELS: Record<string, string> = {
   plan_milestone: '계획 기대 일정',
   plan_program_figure: '상위 계획 수치',
   plan_program_direction: '상위 계획 추진방향',
+  plan_metric: '계획 사업 수치',
   plan_program_notice: '상위 계획 고시',
   plan_program_point: '상위 계획 요점',
   plan_ref: '상위 계획 반영(호환 뷰)',

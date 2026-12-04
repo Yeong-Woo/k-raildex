@@ -350,13 +350,15 @@ describe('역 파생 값', () => {
 });
 
 describe('계획 파생 값', () => {
-  it('현재 단계: 최고 도달 / 철회 시 직전 단계 / 휴면', async () => {
+  // 0013: 철회 = 그보다 앞선 실제 도달 이력으로(옛 규칙은 진행도 -1 의 단계 코드). plan-withdrawn 은 상위계획 반영 → 예타 → 예타 철회 →
+  // 상위계획 반영으로 돌아가고, 반영 항목이 추가검토뿐이라 계산 단계 추가검토(0012)
+  it('현재 단계: 최고 도달 / 철회 시 앞선 도달 단계 / 휴면', async () => {
     const { rows } = await db.query(`SELECT plan_id, stage FROM v_plan_stage ORDER BY plan_id`);
     expect(rows).toEqual([
       { plan_id: 'plan-dormant', stage: 'dormant' },
       { plan_id: 'plan-ext', stage: 'construction' },
       { plan_id: 'plan-replace', stage: 'detail_design' },
-      { plan_id: 'plan-withdrawn', stage: 'prefeasibility' },
+      { plan_id: 'plan-withdrawn', stage: 'review_listed' },
     ]);
   });
 

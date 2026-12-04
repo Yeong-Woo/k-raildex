@@ -270,12 +270,13 @@ describe('품질·지도 API', () => {
       ['line-fx-ext', 'schematic', 'plan-fx-ext'],
       ['line-fx-replace', 'traced', 'plan-fx-replace'],
     ]);
+    // 0013: 날짜 없던 plan-fx-withdrawn(예타 철회)은 계산 단계 추가검토(진행도 -1)라 연표에서 빠진다
     expect((await req('GET', '/v1/admin/map/timeline?stage_min=concept')).json()).toMatchObject({
       years: [
         { year: 2029, count: 1 },
         { year: 2032, count: 1 },
       ],
-      undated: 1,
+      undated: 0,
     });
   });
 });

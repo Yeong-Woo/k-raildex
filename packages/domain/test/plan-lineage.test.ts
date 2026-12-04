@@ -6,6 +6,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
+import { currentStage } from '../src/calc';
 import {
   adminPlanItemSheet,
   adminPlanLineage,
@@ -14,6 +15,7 @@ import {
   listEntities,
   DomainError,
   ensureServiceUser,
+  readEntity,
   fixtureOps,
   type Op,
 } from '../src';
@@ -197,8 +199,8 @@ describe('계산 단계 추가검토(0012)', () => {
     const m = Object.fromEntries(r.map((x) => [x.plan_id, x.stage]));
     expect(m['plan-lx-skip']).toBe('review_listed'); // 1차·3차 추가검토
     expect(m['plan-lx-pw']).toBe('review_listed'); // 1차 추가검토뿐(2차에서 분할돼 끝남)
-    expect(m['plan-lx-pb']).toBeNull(); // 2차 추가검토 → 3차 신규
-    expect(m['plan-lx-yw']).toBeNull();
+    expect(m['plan-lx-pb']).toBe('plan_listed'); // 2차 추가검토 → 3차 신규 — 0013: 이력이 없어도 반영 항목으로 상위계획 반영(계산)
+    expect(m['plan-lx-yw']).toBe('plan_listed');
     // 진행 이력이 있으면 그 단계(추가검토여도)
     const v = (await rows<{ version: number }>(`SELECT version FROM plan WHERE id = 'plan-lx-skip'`))[0]!.version;
     await apply([
@@ -214,6 +216,123 @@ describe('계산 단계 추가검토(0012)', () => {
     ]);
     const s = await rows<{ stage: string }>(`SELECT stage FROM v_plan_stage WHERE plan_id = 'plan-lx-skip'`);
     expect(s[0]!.stage).toBe('prefeasibility');
+  });
+});
+
+describe('단계·추진 절차(0013)', () => {
+  it('예타 미확보는 기록만 — 다시 받은 예타 통과로 도달, B/C·AHP·사업 수치·추진 방식·최초 추진 근거', async () => {
+    const v = (await rows<{ version: number }>(`SELECT version FROM plan WHERE id = 'plan-lx-ac'`))[0]!.version;
+    const notPassed = {
+      stage: 'feasibility',
+      kind: 'not_passed',
+      date: { value: '2012-12', precision: 'month' },
+      source_id: SRC,
+      bc: 0.76,
+      ahp: 0.453,
+      note: '복선전철',
+    };
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'plan',
+        id: 'plan-lx-ac',
+        expected_version: v,
+        data: {
+          delivery: 'public',
+          stage_events: [notPassed],
+          metrics: [
+            {
+              kind: 'total_cost',
+              value: 10935,
+              as_of: { value: '2026-09', precision: 'month' },
+              raw: '1조 935억원',
+              source_id: SRC,
+            },
+            { kind: 'progress', value: 25.4, as_of: { value: '2026-09', precision: 'month' }, source_id: SRC },
+          ],
+        },
+      },
+    ]);
+    const st = async () =>
+      (
+        await rows<{ stage: string | null; raw: string | null }>(
+          `SELECT s.stage, plan_current_stage('plan-lx-ac') AS raw FROM v_plan_stage s WHERE s.plan_id = 'plan-lx-ac'`,
+        )
+      )[0]!;
+    // 미확보뿐: 이력 규칙은 단계 없음 → 반영 항목(2차 기시행·3차 이월)으로 상위계획 반영
+    expect(await st()).toEqual({ stage: 'plan_listed', raw: null });
+    const p = await readEntity(db, 'plan', 'plan-lx-ac');
+    expect(currentStage(p!.stage_events as never)).toBeNull();
+    expect(p!.metrics).toMatchObject([
+      { kind: 'progress', value: 25.4 },
+      { kind: 'total_cost', value: 10935, raw: '1조 935억원' },
+    ]);
+    const v2 = Number(p!.version);
+    await apply([
+      {
+        op: 'update',
+        entity_type: 'plan',
+        id: 'plan-lx-ac',
+        expected_version: v2,
+        data: {
+          stage_events: [
+            notPassed,
+            {
+              stage: 'feasibility',
+              kind: 'reached',
+              date: { value: '2015-08', precision: 'month' },
+              source_id: SRC,
+              bc: 1.04,
+              ahp: 0.584,
+            },
+          ],
+        },
+      },
+    ]);
+    expect(await st()).toEqual({ stage: 'feasibility', raw: 'feasibility' });
+    const p2 = await readEntity(db, 'plan', 'plan-lx-ac');
+    expect(currentStage(p2!.stage_events as never)).toBe('feasibility');
+    const o = await rows(`SELECT program_id, class FROM v_plan_origin WHERE plan_id = 'plan-lx-ac'`);
+    expect(o).toEqual([{ program_id: 'pp-lx-2', class: 'continued' }]);
+  });
+
+  it('B/C·미확보는 조사 단계에만(계약)', async () => {
+    const v = (await rows<{ version: number }>(`SELECT version FROM plan WHERE id = 'plan-lx-ac'`))[0]!.version;
+    await expect(
+      apply([
+        {
+          op: 'update',
+          entity_type: 'plan',
+          id: 'plan-lx-ac',
+          expected_version: v,
+          data: {
+            stage_events: [
+              {
+                stage: 'construction',
+                kind: 'not_passed',
+                date: { value: '2020', precision: 'year' },
+                source_id: SRC,
+                bc: 1,
+              },
+            ],
+          },
+        },
+      ]),
+    ).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it('민자 단계: 같은 자리의 단계는 그 이름 그대로, 철회는 앞선 도달 단계로', () => {
+    const ev = (stage: string, y: string, kind = 'reached') => ({ stage, kind, date: { value: y, precision: 'year' } });
+    expect(
+      currentStage([ev('private_proposal', '2016'), ev('pfi_test', '2017'), ev('concession', '2019')] as never),
+    ).toBe('concession');
+    expect(
+      currentStage([
+        ev('basic_plan', '2018'),
+        ev('implementation_approved', '2020'),
+        ev('implementation_approved', '2021', 'withdrawn'),
+      ] as never),
+    ).toBe('basic_plan');
   });
 });
 

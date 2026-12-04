@@ -48,9 +48,18 @@ describe('map styles', () => {
     expect((existingSectionOffsetExpression() as unknown[])[0]).toBe('interpolate');
   });
 
-  it('defines a palette color for each of the 12 progress stages', () => {
-    expect(STAGE_ORDER).toHaveLength(12);
-    for (const s of STAGE_ORDER) expect(STAGE_COLORS[s]).toMatch(/^#[0-9A-F]{6}$/);
+  it('defines a palette color for each progress stage (0013: 13 칸 재정 철도 띠 + 민자 단계)', () => {
+    expect(STAGE_ORDER).toHaveLength(13);
+    for (const s of [
+      ...STAGE_ORDER,
+      'private_proposal',
+      'pfi_test',
+      'third_party_notice',
+      'negotiator',
+      'concession',
+      'review_listed',
+    ])
+      expect(STAGE_COLORS[s], s).toMatch(/^#[0-9A-F]{6}$/);
   });
 });
 

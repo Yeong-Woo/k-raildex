@@ -22,13 +22,19 @@ export const STAGE_COLORS: Readonly<Record<string, string>> = {
   review_listed: '#A7AFBA',
   concept: '#7A8798',
   plan_listed: '#7A8798',
+  private_proposal: '#7A8798',
   prefeasibility: '#8059BB',
   feasibility: '#8059BB',
+  pfi_test: '#8059BB',
   strategic_eia: '#8059BB',
   basic_plan: '#1F68BC',
+  third_party_notice: '#1F68BC',
+  negotiator: '#1F68BC',
+  concession: '#1F68BC',
   basic_design: '#1F68BC',
   eia: '#1F68BC',
   detail_design: '#1F68BC',
+  implementation_approved: '#1F68BC',
   construction: '#D0750A',
   trial_run: '#D0750A',
   opened: '#1C8742',
@@ -82,7 +88,7 @@ export const CLOSED_LINE = { color: '#9AA0A6', dasharray: [1, 1.5], label: '폐�
 /** 폐지 선: 노선 상태 폐지·폐선 */
 export const isClosedExpression = (): unknown[] => ['in', ['get', 'status'], ['literal', ['closed', 'abandoned']]];
 
-/** 12단계 진행 띠 순서(docs/05 FR-ADM-055) */
+/** 진행 띠 순서(재정 철도 — docs/05 FR-ADM-055, 0013: 실시설계 → 환경영향평가 → 실시계획 승인). 방식별 띠는 contracts STAGE_TRACK */
 export const STAGE_ORDER = [
   'concept',
   'plan_listed',
@@ -91,8 +97,9 @@ export const STAGE_ORDER = [
   'strategic_eia',
   'basic_plan',
   'basic_design',
-  'eia',
   'detail_design',
+  'eia',
+  'implementation_approved',
   'construction',
   'trial_run',
   'opened',

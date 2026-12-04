@@ -77,7 +77,7 @@ export async function adminPlanSheet(db: Queryable, program?: string): Promise<A
          FROM plan_ref r JOIN plan_program pp ON pp.id = r.program_id AND pp.deleted_at IS NULL
         WHERE true ${filter}
         GROUP BY r.plan_id)
-     SELECT p.id, p.name_ko, p.scope, st.stage, t.value AS target_open, coalesce(pa.areas, '{}') AS areas, p.review_status,
+     SELECT p.id, p.name_ko, p.scope, p.delivery, st.stage, t.value AS target_open, coalesce(pa.areas, '{}') AS areas, p.review_status,
             (SELECT count(*)::int FROM record_source rs WHERE rs.entity_id = p.id) AS source_count,
             coalesce(f.refs, '[]'::json) AS refs
        FROM plan p

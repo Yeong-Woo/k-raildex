@@ -129,6 +129,14 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
       orderBy: 'date_from NULLS LAST, id',
     },
     { field: 'milestones', table: 'plan_milestone', fk: 'plan_id', kind: 'objects', orderBy: 'id' },
+    // 0013: 사업 수치 — 시점 순
+    {
+      field: 'metrics',
+      table: 'plan_metric',
+      fk: 'plan_id',
+      kind: 'objects',
+      orderBy: 'kind, as_of_from NULLS LAST, id',
+    },
     { field: 'lines', table: 'plan_line', fk: 'plan_id', kind: 'objects', orderBy: 'line_id, role' },
     {
       field: 'regions',

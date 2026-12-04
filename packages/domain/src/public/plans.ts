@@ -2,7 +2,12 @@
  * 공개 읽기 모델 — 계획 사업·상위 계획·환승센터(docs/spec/04-api.md 5절).
  * 현재 단계·개통 목표·권역은 뷰(v_plan_stage·v_plan_target_open·v_plan_area). 감시 키워드(plan_watch_keyword)는 내부용이라 싣지 않는다.
  */
-import type { PublicPlanDetail, PublicPlanListItem, PublicTransferCenterDetail } from '@k-raildex/contracts';
+import {
+  PLAN_STAGE_PROGRESS,
+  type PublicPlanDetail,
+  type PublicPlanListItem,
+  type PublicTransferCenterDetail,
+} from '@k-raildex/contracts';
 import type { Queryable } from '../db';
 import { MILESTONE_AUTO_MARK } from '../quality';
 import { programIds } from '../list';
@@ -24,7 +29,7 @@ type Row = Record<string, unknown>;
 const PLAN_COLS = `p.id, p.name_ko, p.name_en, p.name_full, p.scope, st.stage, plan_stage_progress(st.stage) AS stage_progress,
   ${TARGET_JSON('t', 'st.stage')} AS target_open, ${fz('p.opened')} AS opened, pa.areas,
   coalesce((SELECT array_agg(pr.region_code ORDER BY pr.region_code) FROM plan_region pr WHERE pr.plan_id = p.id), '{}') AS regions,
-  p.is_national, p.color, p.review_status,
+  p.is_national, p.color, p.review_status, p.delivery,
   EXISTS (SELECT 1 FROM v_plan_partial_open po WHERE po.plan_id = p.id) AS partially_open`;
 
 const PLAN_FROM = `FROM plan p JOIN v_plan_stage st ON st.plan_id = p.id JOIN v_plan_area pa ON pa.plan_id = p.id
@@ -142,7 +147,7 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
   if (!plan) return null;
   const [events, milestones, refs, lines, stations, relations, centers, lineage, ended] = await Promise.all([
     db.query<Row & { source_id: string | null }>(
-      `SELECT e.stage, e.kind, ${fz('e.date')} AS date, e.note, e.source_id FROM plan_stage_event e
+      `SELECT e.stage, e.kind, ${fz('e.date')} AS date, e.note, e.source_id, e.bc::float8 AS bc, e.ahp::float8 AS ahp FROM plan_stage_event e
         WHERE e.plan_id = $1 ORDER BY e.date_from NULLS LAST, plan_stage_progress(e.stage), e.id`,
       [id],
     ),
@@ -228,6 +233,21 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
       [id],
     ),
   ]);
+  // 0013: 사업 수치(시점별)·최초 추진 근거(반영 항목에서 계산)
+  const [metrics, origin] = await Promise.all([
+    db.query<Row & { source_id: string }>(
+      `SELECT m.kind, m.value::float8 AS value, ${fz('m.as_of')} AS as_of, m.raw, m.source_id, m.locator, m.note
+         FROM plan_metric m WHERE m.plan_id = $1 ORDER BY m.kind, m.as_of_from NULLS LAST, m.id`,
+      [id],
+    ),
+    db.query(
+      `SELECT o.item_id, o.program_id, o.program_name_ko, o.program_short, o.class, o.item_label, o.notice_number,
+              CASE WHEN o.notice_date_precision IS NULL THEN NULL
+                   ELSE json_build_object('value', o.notice_date_value, 'precision', o.notice_date_precision) END AS notice_date
+         FROM v_plan_origin o WHERE o.plan_id = $1`,
+      [id],
+    ),
+  ]);
   const [names, baseSources, attachments, evts] = await Promise.all([
     namesOf(db, [id]),
     sourcesOf(db, [id]),
@@ -239,20 +259,24 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     ...events.rows.map((r) => r.source_id),
     ...milestones.rows.map((r) => r.source_id),
     ...refs.rows.map((r) => r.source_id),
+    ...metrics.rows.map((r) => r.source_id),
   ]);
   const at = plan.target_open?.value ? plan.target_open.value.slice(0, 4) : 'future';
   // 지도는 이 계획에 연결된 철도 노선을 강조한다(ML-3) — 그 노선이 보이는 단계 기준으로 연다(기본은 기본계획 이상)
-  const stageOf = (plan as { stage?: string | null }).stage ?? null;
+  // 0013: 단계 이름 대신 진행도로(민자 단계 포함) — 사전타당성 이하·추가검토 = all, 예타·전략환경 자리 = feasibility
+  const progressOf = Number((plan as { stage_progress?: number }).stage_progress ?? -1);
   const stageKey =
-    stageOf === null || ['concept', 'plan_listed', 'prefeasibility'].includes(stageOf)
+    progressOf <= PLAN_STAGE_PROGRESS.prefeasibility
       ? '&stage=all'
-      : ['feasibility', 'strategic_eia'].includes(stageOf)
+      : progressOf <= PLAN_STAGE_PROGRESS.strategic_eia
         ? '&stage=feasibility'
         : '';
   return {
     ...(plan as unknown as PublicPlanDetail),
     stage_events: events.rows as PublicPlanDetail['stage_events'],
     milestones: milestones.rows as PublicPlanDetail['milestones'],
+    metrics: metrics.rows as PublicPlanDetail['metrics'],
+    origin: (origin.rows[0] as PublicPlanDetail['origin']) ?? null,
     refs: refs.rows as PublicPlanDetail['refs'],
     lines: lines.rows as PublicPlanDetail['lines'],
     stations: stations.rows as PublicPlanDetail['stations'],

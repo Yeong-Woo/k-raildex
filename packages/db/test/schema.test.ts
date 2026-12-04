@@ -23,6 +23,8 @@ const NON_CODE_CHECKS = new Set([
   'feature_member_member_type_check',
   'route_stop_osm_type_check', // osm.route_stop n·w·r(0072)
   'entity_name_translation_lang_chk', // nameLang 의 부분 집합(외국어 표기 언어, 0073)
+  'plan_stage_event_result_chk', // planStage 의 부분 집합(B/C·AHP 를 둘 수 있는 조사 단계, 0013)
+  'plan_stage_event_not_passed_chk', // 〃(미확보를 둘 수 있는 조사 단계, 0013)
 ]);
 
 describe('codes ↔ DB CHECK 동기화', () => {

@@ -48,8 +48,18 @@ export const planStageEventSchema = z
     note: optText(),
     source_id: idSchema('source'),
     origin: z.enum(codes.planStageEventOrigin.values).default('manual'),
+    /** 0013: 타당성 조사 결과(예타·사전타당성·적격성조사만) */
+    bc: nullish(z.number().min(0).max(99)),
+    ahp: nullish(z.number().min(0).max(1)),
   })
-  .strict();
+  .strict()
+  .superRefine((e, ctx) => {
+    const study = e.stage === 'prefeasibility' || e.stage === 'feasibility' || e.stage === 'pfi_test';
+    if (!study && (e.bc != null || e.ahp != null))
+      issue(ctx, ['bc'], 'B/C·AHP 는 사전타당성조사·예비타당성조사·적격성조사에만');
+    if (!study && e.kind === 'not_passed')
+      issue(ctx, ['kind'], '미확보는 사전타당성조사·예비타당성조사·적격성조사에만');
+  });
 export type PlanStageEvent = z.infer<typeof planStageEventSchema>;
 
 /** 기대 일정 plan_milestone. Q94 A: basis 'estimate' 금지, 출처 필수(DB CHECK) */
@@ -68,6 +78,29 @@ export const planMilestoneSchema = z
     if (m.source_id == null) issue(ctx, ['source_id'], '기대 일정은 출처가 필요함(Q94 A, V-H16)');
   });
 export type PlanMilestone = z.infer<typeof planMilestoneSchema>;
+
+/** 0013 사업 수치 plan_metric(시점별 — 총사업비 억 원·공정률 %·사업기간 연). 원문 표기는 raw */
+export const planMetricSchema = z
+  .object({
+    kind: z.enum(codes.planMetricKind.values),
+    value: z.number(),
+    as_of: fuzzyDateSchema,
+    raw: optText(),
+    source_id: idSchema('source'),
+    locator: optText(),
+    note: optText(),
+  })
+  .strict()
+  .superRefine((m, ctx) => {
+    if (m.kind === 'progress' && (m.value < 0 || m.value > 100)) issue(ctx, ['value'], '공정률은 0~100');
+    if (
+      (m.kind === 'period_start' || m.kind === 'period_end') &&
+      (m.value < 1890 || m.value > 2100 || !Number.isInteger(m.value))
+    )
+      issue(ctx, ['value'], '사업기간은 연도(정수)');
+    if (m.kind === 'total_cost' && m.value <= 0) issue(ctx, ['value'], '총사업비는 0 보다 커야 함');
+  });
+export type PlanMetric = z.infer<typeof planMetricSchema>;
 
 /** 계획 ↔ 노선 plan_line (Q90 A) */
 export const planLineSchema = z
@@ -116,9 +149,13 @@ const shape = {
   stage_override: nullish(z.enum(recordedPlanStages)),
   /** 공식 노선색이 있을 때만(Q91 A) */
   color: nullish(colorSchema),
+  /** 0013 추진 방식(재정 철도·도시철도·민간투자·혼합) */
+  delivery: nullish(z.enum(codes.planDelivery.values)),
   ...curatedFields,
   stage_events: z.array(planStageEventSchema).default([]),
   milestones: z.array(planMilestoneSchema).default([]),
+  /** 0013 사업 수치(시점 순) */
+  metrics: z.array(planMetricSchema).default([]),
   /** 계획 ↔ 노선(LG): 지도 선형·OSM 대응·역은 노선에(계획은 갖지 않는다 — 계획 선형·역은 노선에서 계산, 0066) */
   lines: z.array(planLineSchema).default([]),
   regions: z.array(regionCodeSchema).default([]),

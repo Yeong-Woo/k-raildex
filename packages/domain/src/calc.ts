@@ -6,11 +6,6 @@ import { compareFuzzy, fuzzyFrom, PLAN_STAGE_PROGRESS, type Code, type FuzzyDate
 type Stage = Code<'planStage'>;
 type Status = Code<'status'>;
 
-const STAGE_BY_PROGRESS = Object.entries(PLAN_STAGE_PROGRESS)
-  .filter(([, p]) => p >= 0)
-  .sort((a, b) => a[1] - b[1])
-  .map(([s]) => s as Stage);
-
 export interface StageEventLike {
   stage: Stage;
   kind: Code<'planStageEventKind'>;
@@ -42,20 +37,33 @@ export function currentStage(events: StageEventLike[], override: Stage | null = 
       return pa !== pb ? pa - pb : a.i - b.i;
     })
     .map((x) => x.e);
+  // 0013: 현재 단계 = 진행도가 가장 높은 도달 이력의 단계(같으면 나중 것) — DB plan_current_stage 와 같은 규칙.
+  // 미확보(not_passed)는 기록만, 철회는 그보다 앞선 도달 이력 가운데 가장 높은 것으로 돌아간다(없으면 구상)
   let best = -1;
   let cur: Stage | null = null;
+  let reached: { stage: Stage; p: number }[] = [];
   for (const e of sorted) {
+    const p = PLAN_STAGE_PROGRESS[e.stage];
     if (e.kind === 'reached') {
       if (e.stage === 'abandoned') cur = 'abandoned';
       else if (e.stage === 'dormant') cur = 'dormant';
       else {
-        best = Math.max(best, PLAN_STAGE_PROGRESS[e.stage]);
-        cur = STAGE_BY_PROGRESS[best] ?? null;
+        reached.push({ stage: e.stage, p });
+        if (p >= best) {
+          best = p;
+          cur = e.stage;
+        }
       }
     } else if (e.kind === 'withdrawn') {
-      best = Math.max(PLAN_STAGE_PROGRESS[e.stage] - 1, 0);
-      cur = STAGE_BY_PROGRESS[best] ?? null;
-    } else {
+      let found: { stage: Stage; p: number } | null = null;
+      for (let i = reached.length - 1; i >= 0; i--) {
+        const r = reached[i]!;
+        if (r.p < p && (!found || r.p > found.p)) found = r;
+      }
+      best = found ? found.p : 0;
+      cur = found ? found.stage : 'concept';
+      reached = reached.filter((r) => r.p < p);
+    } else if (e.kind === 'dormant') {
       cur = 'dormant';
     }
   }

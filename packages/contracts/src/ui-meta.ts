@@ -451,8 +451,14 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
         help: '예외용 — 평소에는 단계 이력에서 계산',
       }),
       color: f('공식 노선색', W.color, 'detail', { help: '공식 색이 있을 때만(출처 field=color)' }),
+      delivery: f('추진 방식', code('planDelivery'), 'class', {
+        help: '재정 철도·도시철도·민간투자·혼합 — 진행 띠의 단계와 이름이 달라진다(0013)',
+      }),
       stage_events: f('단계 이력', editor('plan_stages'), 'dates'),
       milestones: f('기대 일정', editor('plan_milestones'), 'dates', { help: '공식·보도 근거만(Q94)' }),
+      metrics: f('사업 수치', editor('plan_metrics'), 'detail', {
+        help: '총사업비(억 원)·공정률(%)·사업기간(연) — 기준 시점과 출처, 다시 모으면 줄을 더한다(0013)',
+      }),
       lines: f('노선과 역할', editor('plan_lines'), 'relations'),
       regions: f('시·도', W.regions, 'location'),
       relations: f('관련 계획', editor('plan_relations'), 'relations'),

@@ -43,7 +43,7 @@ const planCommon = {
   name_full: z.string().nullable(),
   scope: z.enum(codes.planScope.values),
   stage: pubStage.nullable(),
-  /** 0(구상)~11(개통), 폐기·휴면 -1 */
+  /** 0(구상)~14(개통), 폐기·휴면·추가검토 -1 (0013 — codes PLAN_STAGE_PROGRESS) */
   stage_progress: z.number().int(),
   target_open: pubTargetSchema.nullable(),
   /** 일부 구간이 먼저 개통했다(계획의 신설·연장 노선에 운영 중인 정거장과 아닌 정거장이 함께 있음 — 0091) */
@@ -54,6 +54,8 @@ const planCommon = {
   is_national: z.boolean(),
   color: z.string().nullable(),
   review_status: z.enum(codes.reviewStatus.values),
+  /** 0013 추진 방식(비면 재정 철도로 본다) */
+  delivery: z.enum(codes.planDelivery.values).nullable(),
 };
 
 export const publicPlanListItemSchema = z
@@ -80,9 +82,40 @@ export const publicPlanDetailSchema = z
           date: pubFuzzy,
           note: z.string().nullable(),
           source_id: z.string().nullable(),
+          /** 0013 타당성 조사 결과 */
+          bc: z.number().nullable(),
+          ahp: z.number().nullable(),
         })
         .strict(),
     ),
+    /** 0013 사업 수치(시점별 — 종류·시점 순) */
+    metrics: z.array(
+      z
+        .object({
+          kind: z.enum(codes.planMetricKind.values),
+          value: z.number(),
+          as_of: pubFuzzy,
+          raw: z.string().nullable(),
+          source_id: z.string(),
+          locator: z.string().nullable(),
+          note: z.string().nullable(),
+        })
+        .strict(),
+    ),
+    /** 0013 최초 추진 근거(반영 항목 가운데 상위 계획 고시가 가장 이른 것) */
+    origin: z
+      .object({
+        item_id: z.string(),
+        program_id: z.string(),
+        program_name_ko: z.string(),
+        program_short: z.string(),
+        class: z.enum(codes.planRefClass.values),
+        item_label: z.string().nullable(),
+        notice_number: z.string().nullable(),
+        notice_date: pubFuzzy,
+      })
+      .strict()
+      .nullable(),
     /** 기대 일정(Q88·Q94 — 공식·보도 근거만) */
     milestones: z.array(
       z

@@ -278,14 +278,24 @@ export const codes = {
     /** 0012 계산 단계(저장 안 함): 현재 반영이 추가검토뿐이고 진행이 상위계획 반영 이하 — 신규·이월과 따로 보인다(2026-12-04 사용자 결정) */
     review_listed: { ko: '추가검토', desc: '상위 계획에 추가검토 사업으로만 실림 — 시행이 정해지지 않음' },
     concept: { ko: '구상' },
-    plan_listed: { ko: '상위계획 반영' },
+    plan_listed: { ko: '상위계획 반영', desc: '0013 부터 계산(반영 항목) — 최초 추진 근거' },
+    /** 0013 민간투자: 민간제안(민간투자법 제9조) — 추진 근거 자리 */
+    private_proposal: { ko: '민간제안' },
     prefeasibility: { ko: '사전타당성조사' },
     feasibility: { ko: '예비타당성조사' },
+    /** 0013 민간투자: 적격성조사(KDI 공공투자관리센터) — 예타 자리 */
+    pfi_test: { ko: '적격성조사' },
     strategic_eia: { ko: '전략환경영향평가' },
     basic_plan: { ko: '기본계획' },
+    /** 0013 민간투자: 제3자 제안공고(제9조③) 또는 시설사업기본계획 고시(제10조) — 기본계획 자리 */
+    third_party_notice: { ko: '제3자 제안공고' },
+    negotiator: { ko: '협상대상자 지정' },
+    concession: { ko: '실시협약 체결' },
     basic_design: { ko: '기본설계' },
+    detail_design: { ko: '실시설계', desc: '0013 부터 착수일 — 실시계획 승인은 따로' },
     eia: { ko: '환경영향평가' },
-    detail_design: { ko: '실시설계' },
+    /** 0013: 실시계획 승인·고시(철도건설법 제9조·민간투자법 제15조, 도시철도는 사업계획 승인 제7조) */
+    implementation_approved: { ko: '실시계획 승인' },
     construction: { ko: '착공·시공' },
     trial_run: { ko: '시운전' },
     opened: { ko: '개통' },
@@ -295,14 +305,24 @@ export const codes = {
   /** 0012: 단계 이력·기대 일정·수동 지정에 쓰는 단계(계산 단계 review_listed 제외 — DB CHECK 와 같음) */
   planStageRecorded: table({
     concept: { ko: '구상' },
-    plan_listed: { ko: '상위계획 반영' },
+    plan_listed: { ko: '상위계획 반영', desc: '0013 부터 계산(반영 항목) — 최초 추진 근거' },
+    /** 0013 민간투자: 민간제안(민간투자법 제9조) — 추진 근거 자리 */
+    private_proposal: { ko: '민간제안' },
     prefeasibility: { ko: '사전타당성조사' },
     feasibility: { ko: '예비타당성조사' },
+    /** 0013 민간투자: 적격성조사(KDI 공공투자관리센터) — 예타 자리 */
+    pfi_test: { ko: '적격성조사' },
     strategic_eia: { ko: '전략환경영향평가' },
     basic_plan: { ko: '기본계획' },
+    /** 0013 민간투자: 제3자 제안공고(제9조③) 또는 시설사업기본계획 고시(제10조) — 기본계획 자리 */
+    third_party_notice: { ko: '제3자 제안공고' },
+    negotiator: { ko: '협상대상자 지정' },
+    concession: { ko: '실시협약 체결' },
     basic_design: { ko: '기본설계' },
+    detail_design: { ko: '실시설계', desc: '0013 부터 착수일 — 실시계획 승인은 따로' },
     eia: { ko: '환경영향평가' },
-    detail_design: { ko: '실시설계' },
+    /** 0013: 실시계획 승인·고시(철도건설법 제9조·민간투자법 제15조, 도시철도는 사업계획 승인 제7조) */
+    implementation_approved: { ko: '실시계획 승인' },
     construction: { ko: '착공·시공' },
     trial_run: { ko: '시운전' },
     opened: { ko: '개통' },
@@ -311,8 +331,24 @@ export const codes = {
   }),
   planStageEventKind: table({
     reached: { ko: '도달' },
+    /** 0013: 예타·적격성조사 미확보 — 기록은 남고 진행도에 넣지 않음 */
+    not_passed: { ko: '미확보', desc: '조사는 받았지만 타당성을 확보하지 못함' },
     withdrawn: { ko: '철회·보류' },
     dormant: { ko: '휴면' },
+  }),
+  /** 0013: 계획 사업 추진 방식 */
+  planDelivery: table({
+    public: { ko: '재정 철도', desc: '철도건설법 — 국가철도망·사업별 기본계획·실시계획 승인' },
+    urban: { ko: '도시철도', desc: '도시철도법 — 도시철도망·노선별 기본계획·사업계획 승인' },
+    ppp: { ko: '민간투자', desc: '민간투자법 — 민간제안·적격성조사·제3자 제안공고·실시협약' },
+    mixed: { ko: '혼합', desc: '재정 구간과 민자 구간이 함께' },
+  }),
+  /** 0013: 사업 수치 종류(시점별) */
+  planMetricKind: table({
+    total_cost: { ko: '총사업비', desc: '억 원' },
+    progress: { ko: '공정률', desc: '%' },
+    period_start: { ko: '사업기간 시작', desc: '연' },
+    period_end: { ko: '사업기간 끝', desc: '연' },
   }),
   planStageEventOrigin: table({
     manual: { ko: '수기' },
@@ -666,19 +702,96 @@ export const PLAN_STAGE_PROGRESS: Readonly<Record<Code<'planStage'>, number>> = 
   review_listed: -1,
   concept: 0,
   plan_listed: 1,
+  private_proposal: 1,
   prefeasibility: 2,
   feasibility: 3,
+  pfi_test: 3,
   strategic_eia: 4,
   basic_plan: 5,
-  basic_design: 6,
-  eia: 7,
-  detail_design: 8,
-  construction: 9,
-  trial_run: 10,
-  opened: 11,
+  third_party_notice: 5,
+  negotiator: 6,
+  concession: 7,
+  basic_design: 8,
+  detail_design: 9,
+  eia: 10,
+  implementation_approved: 11,
+  construction: 12,
+  trial_run: 13,
+  opened: 14,
   abandoned: -1,
   dormant: -1,
 };
+
+/** 0013: 추진 방식별 진행 띠(같은 자리 단계는 방식에 맞는 것). 방식이 없으면 재정 철도 */
+export const STAGE_TRACK: Readonly<Record<Code<'planDelivery'>, readonly Code<'planStage'>[]>> = {
+  public: [
+    'concept',
+    'plan_listed',
+    'prefeasibility',
+    'feasibility',
+    'strategic_eia',
+    'basic_plan',
+    'basic_design',
+    'detail_design',
+    'eia',
+    'implementation_approved',
+    'construction',
+    'trial_run',
+    'opened',
+  ],
+  urban: [
+    'concept',
+    'plan_listed',
+    'feasibility',
+    'basic_plan',
+    'basic_design',
+    'detail_design',
+    'implementation_approved',
+    'construction',
+    'trial_run',
+    'opened',
+  ],
+  ppp: [
+    'concept',
+    'private_proposal',
+    'pfi_test',
+    'third_party_notice',
+    'negotiator',
+    'concession',
+    'detail_design',
+    'implementation_approved',
+    'construction',
+    'trial_run',
+    'opened',
+  ],
+  mixed: [
+    'concept',
+    'plan_listed',
+    'feasibility',
+    'basic_plan',
+    'third_party_notice',
+    'negotiator',
+    'concession',
+    'basic_design',
+    'detail_design',
+    'eia',
+    'implementation_approved',
+    'construction',
+    'trial_run',
+    'opened',
+  ],
+};
+
+/** 0013: 추진 방식별 단계 이름(도시철도는 같은 코드에 다른 이름 — 사용자 결정 2026-12-04) */
+export function stageLabel(stage: Code<'planStage'>, delivery?: Code<'planDelivery'> | null): string {
+  if (delivery === 'urban') {
+    if (stage === 'basic_plan') return '도시철도기본계획 승인';
+    if (stage === 'implementation_approved') return '사업계획 승인';
+    if (stage === 'plan_listed') return '도시철도망 반영';
+  }
+  if (delivery === 'ppp' && stage === 'third_party_notice') return '제3자 제안공고·시설사업기본계획';
+  return codes.planStage.labels[stage].ko;
+}
 
 /** 단계 이력·기대 일정·수동 지정에 쓸 수 있는 단계(= codes.planStageRecorded) */
 export const RECORDED_PLAN_STAGES = codes.planStageRecorded.values;

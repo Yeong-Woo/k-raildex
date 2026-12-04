@@ -733,6 +733,7 @@ describe('품질·지도(픽스처)', () => {
       ],
       undated: 0,
     });
-    expect((await mapTimeline(db, 'concept')).undated).toBe(1);
+    // 0013: 날짜 없는 계획(plan-fx-withdrawn — 예타 철회)은 철회 뒤 앞선 도달 이력이 없어 구상 → 반영 항목이 추가검토뿐이라 계산 단계 추가검토(진행도 -1)로 지도 연표에서 빠진다
+    expect((await mapTimeline(db, 'concept')).undated).toBe(0);
   });
 });

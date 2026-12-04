@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareFuzzy, formatFuzzy, fuzzyFrom, fuzzyTo, isValidFuzzy, type FuzzyDate } from '../src/fuzzy-date';
 import { entityTypeOfId, ID_PREFIX, isEntityId, lineStationId } from '../src/ids';
-import { codes, PLAN_STAGE_PROGRESS } from '../src/codes';
+import { codes, PLAN_STAGE_PROGRESS, STAGE_TRACK, stageLabel } from '../src/codes';
 
 const f = (value: string | null, precision: FuzzyDate['precision']): FuzzyDate => ({ value, precision });
 
@@ -65,8 +65,19 @@ describe('ids', () => {
 });
 
 describe('codes', () => {
-  it('orders plan stages by progress', () => {
+  it('orders plan stages by progress (0013: 같은 자리는 같은 진행도 — 민자 단계)', () => {
     const progressing = codes.planStage.values.filter((s) => PLAN_STAGE_PROGRESS[s] >= 0);
-    expect(progressing.map((s) => PLAN_STAGE_PROGRESS[s])).toEqual(progressing.map((_, i) => i));
+    const ps = progressing.map((s) => PLAN_STAGE_PROGRESS[s]);
+    expect(ps).toEqual([...ps].sort((a, b) => a - b));
+    expect(new Set(ps)).toEqual(new Set(ps.map((_, i) => i).filter((i) => i <= Math.max(...ps))));
+  });
+  it('stage tracks follow progress order and labels by delivery', () => {
+    for (const track of Object.values(STAGE_TRACK)) {
+      const ps = track.map((s) => PLAN_STAGE_PROGRESS[s]);
+      expect(ps).toEqual([...ps].sort((a, b) => a - b));
+    }
+    expect(stageLabel('implementation_approved', 'urban')).toBe('사업계획 승인');
+    expect(stageLabel('basic_plan', 'urban')).toBe('도시철도기본계획 승인');
+    expect(stageLabel('implementation_approved')).toBe('실시계획 승인');
   });
 });

@@ -90,6 +90,8 @@ export const adminPlanSheetSchema = z
           id: z.string(),
           name_ko: z.string(),
           scope: z.enum(codes.planScope.values),
+          /** 0013 추진 방식 */
+          delivery: z.enum(codes.planDelivery.values).nullable(),
           stage: z.enum(codes.planStage.values).nullable(),
           target_open: z.string().nullable(),
           areas: z.array(z.string()),

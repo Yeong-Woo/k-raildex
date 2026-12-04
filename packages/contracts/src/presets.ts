@@ -24,20 +24,17 @@ export const ENTITY_PRESETS: Partial<Record<EntityType, readonly EntityPreset[]>
       key: 'nrp5-hearing',
       label: '제5차 국가철도망 계획 추가',
       description:
-        '제5차 국가철도망 구축계획(pp-national-rail-5)에 반영된 계획 — 단계 "상위계획 반영"(2026-12), 출처 "제5차 국가철도망 구축계획 공청회"로 채웠습니다. 이름·id 와 반영 내역(구간·내용)을 적고 저장하세요. 정식 고시가 나오면 고시 출처로 덮어씁니다.',
+        '제5차 국가철도망 구축계획(pp-national-rail-5) 사업 — 출처 "제5차 국가철도망 구축계획 공청회"·추진 방식 재정 철도로 채웠습니다. 상위계획 반영은 단계 이력이 아니라 반영 항목(상위 계획 화면 [반영 항목])으로 넣습니다(0013 — 최초 추진 근거는 반영 항목에서 계산). 정식 고시가 나오면 고시 출처로 덮어씁니다.',
       values: {
-        refs: [{ program_id: 'pp-national-rail-5', class: 'new', source_id: NRP5_HEARING }],
-        stage_events: [
+        delivery: 'public',
+        sources: [
           {
-            stage: 'plan_listed',
-            kind: 'reached',
-            date: { value: '2026-12', precision: 'month' },
             source_id: NRP5_HEARING,
-            origin: 'manual',
+            field: null,
+            locator: null,
             note: '제5차 국가철도망 구축계획 공청회 — 정식 고시 전',
           },
         ],
-        sources: [{ source_id: NRP5_HEARING, field: null, locator: null, note: null }],
       },
     },
   ],

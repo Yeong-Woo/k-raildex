@@ -622,7 +622,10 @@ describe('계산 규칙 TS = SQL', () => {
   });
 
   it('계획 현재 단계·개통 목표', async () => {
-    const { rows } = await db.query<{ plan_id: string; stage: string }>(`SELECT plan_id, stage FROM v_plan_stage`);
+    // TS currentStage = 단계 이력 규칙(plan_current_stage). v_plan_stage 는 그 위에 반영 항목 규칙(상위계획 반영·추가검토 — 0012·0013)을 더한다
+    const { rows } = await db.query<{ plan_id: string; stage: string }>(
+      `SELECT id AS plan_id, plan_current_stage(id) AS stage FROM plan WHERE deleted_at IS NULL`,
+    );
     for (const r of rows) {
       const p = await readEntity(db, 'plan', r.plan_id);
       expect(currentStage(p!.stage_events as never, p!.stage_override as never), r.plan_id).toBe(r.stage);
