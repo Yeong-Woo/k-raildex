@@ -24,6 +24,7 @@
     "db:migrate": "pnpm -F @k-raildex/db run db:migrate",
     "db:reset": "pnpm -F @k-raildex/db run db:reset",
     "stack:up": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) $( grep -qE '^CF_ACCESS_AUD=.+' .env 2>/dev/null && echo --profile admin-ext ) up -d --build --wait",
+    "stack:up:noweb": "bash scripts/stack-up-noweb.sh",
     "stack:down": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) --profile admin-ext down",
     "stack:logs": "docker compose -f docker/compose.dev.yml $( [ -f .env ] && echo --env-file .env ) --profile app $( grep -qE '^CLOUDFLARE_TUNNEL_TOKEN=.+' .env 2>/dev/null && echo --profile tunnel ) $( grep -qE '^CF_ACCESS_AUD=.+' .env 2>/dev/null && echo --profile admin-ext ) logs -f --tail=100",
     "knip": "knip"
