@@ -35,4 +35,6 @@ export * from './stops';
 export * from './address';
 export * from './admin-trains';
 export * from './admin-plan-lineage';
+export * from './admin-plan-sheet';
+export * from './sheet-export';
 export * from './compare';

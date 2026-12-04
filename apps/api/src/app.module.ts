@@ -27,6 +27,7 @@ import { OpsModule } from './ops/ops.module';
 import { PublicModule } from './public/public.module';
 import { TrainsModule } from './trains/trains.module';
 import { PlanLineageModule } from './plan-lineage/plan-lineage.module';
+import { PlanSheetModule } from './plan-sheet/plan-sheet.module';
 import { ACCESS_KEYS, CONFIG, EXTERNAL_HTTP, JOB_QUEUE, OBJECT_STORE, PG_POOL, type ExternalHttp } from './tokens';
 
 export interface AppModuleOptions {
@@ -88,6 +89,7 @@ export class AppModule {
         QualityModule,
         TrainsModule,
         PlanLineageModule,
+        PlanSheetModule,
         AddressModule,
         MapModule,
         EntityModule,

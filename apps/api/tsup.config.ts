@@ -12,4 +12,8 @@ export default defineConfig({
   clean: true,
   sourcemap: true,
   noExternal: [/^@k-raildex\//],
+  // 묶인 CJS 의존성(도메인의 exceljs — 엑셀식 표 내려받기, 0011)이 Node 내장 모듈을 require 할 수 있게 ESM 번들에 require 를 만든다(worker 와 같음)
+  banner: {
+    js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
+  },
 });

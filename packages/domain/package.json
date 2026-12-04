@@ -16,6 +16,7 @@
   "dependencies": {
     "@k-raildex/contracts": "workspace:*",
     "@k-raildex/db": "workspace:*",
+    "exceljs": "4.4.0",
     "pg": "8.23.1",
     "zod": "4.6.7"
   },
