@@ -2,7 +2,9 @@
 
 규칙(ext.v_compare_candidate kind = opened, 0007):
   - 도감 개통일이 빈 정거장만. 후보 상태가 ours_blank 이고 값이 하나뿐인 것만 채운다.
-    ours_blank = 정거장 하나뿐·폐지 기록 없는 역의 첫 영업 시작 사건, 또는 사건 내용에 그 철도 노선 이름이 든 "○○선 개통" 사건.
+    ours_blank = 역명 변경·폐지 기록이 없고 영업 시작 사건이 하나뿐인 역(정거장 하나)의 그 사건(0008).
+  - "○○선 개통" 사건(line_open)은 쓰지 않는다 — 운영 자료로 보니 복선전철·전철화·누리로 운행 시작·"개통 예정" 같은 개량·운행 사건이 대부분(2026-12-04).
+  - 역사 이전·이설·신축 뒤 영업개시("1943.06.01 역사 이전 영업개시")는 개통이 아니다 — 뺀다.
   - 정거장이 여럿인 역의 첫 영업 시작·폐지 뒤 부활(ambiguous)·후보가 엇갈리는 것은 채우지 않는다 → 관리 앱 [자료 대조] 개통일 탭.
   - 노선 개통일로 추정하지 않는다(원칙 1). 출처 = 데이터셋 출처(src-kric-station-info), 위치 = 역 이름 · 사건 원문.
 사용: python3 ext_fill_opened_2026_12_04.py [--apply]
@@ -20,7 +22,7 @@ SQL = """select json_agg(x) from (
     from ext.v_compare_candidate c
     join ext.dataset d on d.id = c.dataset_id
     join ext.station_event e on e.dataset_id = c.dataset_id and e.record_key = c.record_key and e.event_date::text = c.theirs
-   where c.kind = 'opened' and c.ours is null
+   where c.kind = 'opened' and c.ours is null and e.kind = 'open' and e.event_raw !~ '이전|이설|신축'
    group by c.target_id) x"""
 rows = json.loads(subprocess.run(['docker', 'exec', '-i', 'k-raildex-dev-db-1', 'psql', '-U', 'raildex', '-d', 'raildex', '-At', '-c', SQL],
                                  capture_output=True, text=True, check=True).stdout or 'null') or []
