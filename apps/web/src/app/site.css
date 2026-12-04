@@ -662,11 +662,6 @@ details.more > .body {
   color: var(--kr-fg-muted);
   padding: var(--kr-space-6) 0 var(--kr-space-8);
 }
-.site-footer .in {
-  display: flex;
-  gap: var(--kr-space-6);
-  flex-wrap: wrap;
-}
 .site-footer a {
   color: inherit;
 }
@@ -2283,11 +2278,6 @@ table.matrix th.pat {
 }
 
 /* ---- P2 공통(WP 7.4) ---- */
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--kr-space-1) var(--kr-space-3);
-}
 .input {
   min-height: 36px;
   padding: 0 var(--kr-space-3);
@@ -2403,8 +2393,43 @@ table.matrix th.pat {
   justify-content: flex-end;
   margin-top: var(--kr-space-4);
 }
+.site-footer .in {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--kr-space-6);
+}
+.site-footer .footer-about,
+.site-footer .footer-col,
+.site-footer .footer-legal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kr-space-1);
+}
+.site-footer .footer-brand {
+  color: var(--kr-fg);
+  font-size: var(--kr-text-sm);
+}
+.site-footer .footer-head {
+  font-size: var(--kr-text-xs);
+  font-weight: 600;
+  color: var(--kr-fg);
+  margin: 0 0 var(--kr-space-1);
+}
+.site-footer .footer-legal {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--kr-border);
+  padding-top: var(--kr-space-3);
+}
 .site-footer .copyright {
-  flex-basis: 100%;
+  color: var(--kr-fg);
+}
+@media (max-width: 639px) {
+  .site-footer .in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .site-footer .footer-about {
+    grid-column: 1 / -1;
+  }
 }
 
 /* 소개처럼 제목·목록이 있는 긴 글(about 페이지) */
@@ -2467,4 +2492,16 @@ table.matrix th.pat {
 }
 .prog-check .num {
   font-size: var(--kr-text-xs);
+}
+
+/* 문의(Contact Us) — 메일 양식 */
+.contact-kind {
+  margin-block: var(--kr-space-6);
+}
+.contact-template {
+  white-space: pre-wrap;
+  padding: var(--kr-space-3);
+  border: 1px solid var(--kr-border, #ddd);
+  border-radius: 6px;
+  font-size: 0.875rem;
 }

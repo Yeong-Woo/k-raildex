@@ -1,11 +1,11 @@
-/** 사이트 소개·비공식 고지·비상업 고지·저작권(P2 `/about/`, NFR-WEB-004·005) */
+/** 사이트 소개·비공식 고지·운영 원칙·비상업 고지(P2 `/about/`, NFR-WEB-004·005). 저작권·라이선스는 `/copyright/`(2026-12-04 나눔) */
 import type { Metadata } from 'next';
-import { SITE_COPYRIGHT, SITE_DISCLAIMER, SITE_HOBBY_NOTE, pageMeta } from '@/lib/site';
+import { SITE_CONTACT_EMAIL, SITE_DISCLAIMER, SITE_HOBBY_NOTE, pageMeta } from '@/lib/site';
 import { paths } from '@/lib/urls';
 
 export const metadata: Metadata = pageMeta(
   '사이트 소개',
-  '한국철도도감 소개 — 대한민국 철도의 현재와 계획을 출처와 함께 정리하는 비공식 철도 팬 사이트(비상업). 저작권·라이선스와 이용 조건.',
+  '한국철도도감 소개 — 대한민국 철도의 현재와 계획을 출처와 함께 정리하는 비공식 철도 팬 사이트(비상업). 운영 원칙과 비상업 고지.',
   '/about/',
 );
 
@@ -44,7 +44,8 @@ export default function AboutPage() {
             계획 사업은 늘 사업 단계와 함께 보이고, 개통 예정은 공식 발표·보도로 확인한 것만 싣습니다(바뀔 수 있음).
           </li>
           <li>
-            사람이 검수하지 않은 값에는 “검수 전” 배지를 붙입니다. 틀린 곳은 각 페이지의 “오류 제보”로 알려 주세요.
+            사람이 검수하지 않은 값에는 “검수 전” 배지를 붙입니다. 틀린 곳은 각 페이지의 “오류 제보”나{' '}
+            <a href={paths.contact()}>문의(Contact Us)</a>로 알려 주세요.
           </li>
         </ul>
         <h2 id="non-commercial">비상업 고지</h2>
@@ -53,38 +54,19 @@ export default function AboutPage() {
           다만 접속량을 보기 위해 Cloudflare Web Analytics(쿠키·지문을 쓰지 않는 집계형 접속 통계)만 둡니다. 공공누리
           제4유형(비상업·변경 금지) 저작물을 원본 그대로 싣기 때문에 상업적 기능을 넣지 않습니다.
         </p>
-        <h2 id="copyright">저작권</h2>
+        <h2 id="more">더 보기</h2>
         <ul>
           <li>
-            <b>이 사이트의 글·구성·정리한 자료</b>: {SITE_COPYRIGHT}. 각 사실 값의 근거가 된 원자료의 권리는 그 출처
-            기관에 있습니다.
+            <a href={paths.copyright()}>저작권·라이선스</a> — 이 사이트와 원자료의 권리, 공공누리·OpenStreetMap 등
+            라이선스
           </li>
           <li>
-            <b>철도 운영기관·관계 기관의 명칭, 노선 이름·노선색, 공식 노선도</b>: 각 권리자에게 있습니다. 공식 노선도는
-            게시 조건이 허락하는 것만 원본 그대로 싣고, 나머지는 원본 링크만 둡니다.
-          </li>
-          <li>권리자의 요청이 있으면 해당 자료를 고치거나 내립니다. 각 페이지의 “오류 제보”로 알려 주세요.</li>
-        </ul>
-        <h2 id="licenses">라이선스</h2>
-        <ul>
-          <li>
-            <b>공공누리</b>: 공공기관 저작물은 각 출처의 공공누리 유형에 따라 출처를 표시합니다. 제4유형 원문은 변경
-            없이 비상업 조건으로만 제공합니다.
+            <a href={paths.sources()}>출처</a> — 출처별 조건과 원문 내려받기
           </li>
           <li>
-            <b>OpenStreetMap</b>: 지도 선형 일부는 © OpenStreetMap 기여자, ODbL 을 따릅니다. OSM 자료는 자체 데이터와
-            분리해 지도에만 씁니다.
-          </li>
-          <li>
-            <b>배경 지도</b>: VWorld(국토교통부). 쓸 수 없을 때는 OpenStreetMap 표준 타일.
-          </li>
-          <li>
-            <b>글꼴</b>: Pretendard(SIL Open Font License 1.1), 사이트에서 직접 제공합니다(외부 글꼴 서버 없음).
+            <a href={paths.contact()}>문의(Contact Us)</a> — 건의사항·오류 제보({SITE_CONTACT_EMAIL})
           </li>
         </ul>
-        <p>
-          출처별 조건과 원문 내려받기는 <a href={paths.sources()}>출처·라이선스</a>에 모았습니다.
-        </p>
         <h2>참고 사이트</h2>
         <p>
           화면 구성은 여러 철도 정보 사이트를 참고했지만 데이터는 복제하지 않고 1차 출처에서 직접 모읍니다. 새 소식은{' '}

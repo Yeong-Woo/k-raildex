@@ -25,6 +25,8 @@ export const paths = {
   futureMap: () => '/map/?at=future',
   sources: () => '/sources/',
   about: () => '/about/',
+  contact: () => '/contact/',
+  copyright: () => '/copyright/',
   upcoming: () => '/upcoming/',
   closed: () => '/closed/',
   timeline: () => '/timeline/',
@@ -114,6 +116,50 @@ export function issueUrl(base: string | undefined, title: string, pagePath: stri
   u.searchParams.set('title', `[오류 제보] ${title}`);
   u.searchParams.set('body', `페이지: ${pagePath}\n\n무엇이 틀렸나요?\n\n근거(출처 링크):\n`);
   return u.toString();
+}
+
+/** 문의 메일 종류: 건의사항·오류 제보 */
+export type ContactKind = 'suggestion' | 'error';
+
+/** 문의 메일 양식(제목·본문). 오류 제보는 페이지 이름·주소를 미리 채운다 */
+export function contactTemplate(
+  kind: ContactKind,
+  page?: { title: string; url: string },
+): { subject: string; body: string } {
+  if (kind === 'error')
+    return {
+      subject: `[오류 제보] ${page?.title ?? '(페이지 이름)'}`,
+      body: [
+        `페이지: ${page?.url ?? '(주소)'}`,
+        '',
+        '1. 틀린 내용(어느 칸·문장인지):',
+        '',
+        '2. 바른 내용:',
+        '',
+        '3. 근거(공식 출처 링크·문서 이름·쪽 — 고시·운영기관·보도 등):',
+        '',
+        '4. 그 밖에 알려 주실 것:',
+        '',
+      ].join('\n'),
+    };
+  return {
+    subject: '[건의사항] (제목)',
+    body: [
+      '1. 건의 내용(더 했으면 하는 자료·기능, 고쳤으면 하는 점):',
+      '',
+      '2. 이유·쓰임새:',
+      '',
+      '3. 참고 자료(있으면 링크):',
+      '',
+    ].join('\n'),
+  };
+}
+
+/** mailto 주소(제목·본문 양식 포함). 공백은 %20 으로(메일 앱마다 + 를 그대로 보이는 것이 있다) */
+export function contactMailto(email: string, kind: ContactKind, page?: { title: string; url: string }): string {
+  const t = contactTemplate(kind, page);
+  const q = (s: string) => encodeURIComponent(s).replace(/%0A/g, '%0D%0A');
+  return `mailto:${email}?subject=${q(t.subject)}&body=${q(t.body)}`;
 }
 
 /** id 접두사 → 사이트 경로(연표 대상 등 종류를 모를 때). 모르는 접두사는 null */

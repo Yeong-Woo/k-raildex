@@ -634,6 +634,8 @@ export async function publicSitemap(db: Queryable) {
     '/terms/',
     '/sources/',
     '/about/',
+    '/contact/',
+    '/copyright/',
   ].map((path) => ({ path, lastmod: null }));
   const items = [...fixed, ...rows];
   return { items, total: items.length };

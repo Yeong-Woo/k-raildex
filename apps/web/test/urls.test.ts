@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { anchorId, entityPath, issueUrl, paths, pickParam, withQuery } from '../src/lib/urls';
+import {
+  anchorId,
+  contactMailto,
+  contactTemplate,
+  entityPath,
+  issueUrl,
+  paths,
+  pickParam,
+  withQuery,
+} from '../src/lib/urls';
 
 describe('경로는 끝 / 유지(FR-WEB-004)', () => {
   it('상세·목록 경로', () => {
@@ -47,5 +56,25 @@ describe('앵커·오류 제보', () => {
     const u = new URL(issueUrl('https://github.com/o/r/issues/new', '동탄역', '/stations/stn-dongtan/')!);
     expect(u.searchParams.get('title')).toBe('[오류 제보] 동탄역');
     expect(u.searchParams.get('body')).toContain('/stations/stn-dongtan/');
+  });
+});
+
+describe('문의 메일 양식(2026-12-04)', () => {
+  it('오류 제보: 페이지 이름·주소를 채우고 줄바꿈은 CRLF·공백은 %20', () => {
+    const m = contactMailto('k.raildex.contact@gmail.com', 'error', {
+      title: '경부선',
+      url: 'https://k-raildex.com/lines/line-gyeongbu/',
+    });
+    expect(m.startsWith('mailto:k.raildex.contact@gmail.com?subject=')).toBe(true);
+    const u = new URL(m);
+    expect(u.searchParams.get('subject')).toBe('[오류 제보] 경부선');
+    expect(u.searchParams.get('body')).toContain('페이지: https://k-raildex.com/lines/line-gyeongbu/\r\n');
+    expect(u.searchParams.get('body')).toContain('근거(공식 출처 링크');
+    expect(m).not.toContain('+');
+  });
+  it('건의사항 양식', () => {
+    const t = contactTemplate('suggestion');
+    expect(t.subject).toBe('[건의사항] (제목)');
+    expect(t.body).toContain('건의 내용');
   });
 });

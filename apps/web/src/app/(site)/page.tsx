@@ -1,13 +1,13 @@
-/** 홈(P1): 소개, 검색, 통계, 권역·시·도별 집계, 개통 예정, 최근 변경, 미래 지도 진입 */
+/** 홈(P1): 소개, 검색, 통계, 권역·시·도별 집계, 개통 예정, 미래 지도 진입(최근 변경은 2026-12-04 뺌 — 변경 기록은 Atom) */
 import type { Metadata } from 'next';
-import { codeLabel, isCode } from '@k-raildex/contracts';
+import { isCode } from '@k-raildex/contracts';
 import { STAGE_GROUP, type StageGroup } from '@k-raildex/ui/tokens';
 import { StageBadge, TargetText } from '@/components/badges';
 import { JsonLd } from '@/components/json-ld';
 import { areaHasData, getHome } from '@/lib/data';
-import { fmtMonthDay, fmtNum } from '@/lib/format';
+import { fmtNum } from '@/lib/format';
 import { pageMeta, SITE_NAME, siteUrl } from '@/lib/site';
-import { entityPath, paths } from '@/lib/urls';
+import { paths } from '@/lib/urls';
 
 export const metadata: Metadata = {
   ...pageMeta(
@@ -221,7 +221,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <div className="split section">
+        <div className="section">
           <section aria-labelledby="up-h">
             <div className="section-head">
               <h2 id="up-h">개통 예정</h2>
@@ -246,44 +246,6 @@ export default async function HomePage() {
                     </div>
                     <span className="when">
                       <TargetText target={p.target_open} stage={p.stage} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <section aria-labelledby="chg-h">
-            <div className="section-head">
-              <h2 id="chg-h">최근 변경</h2>
-              <span className="muted" style={{ fontSize: 'var(--kr-text-sm)' }}>
-                데이터 판 단위
-              </span>
-            </div>
-            {home.recent_changes.length === 0 ? (
-              <p className="note">최근 변경이 없습니다.</p>
-            ) : (
-              <ul className="ulist clist surface">
-                {home.recent_changes.map((c) => (
-                  <li key={c.version}>
-                    <time dateTime={c.committed_at}>{fmtMonthDay(c.committed_at)}</time>
-                    <span>
-                      {c.entities.slice(0, 4).map((e, i) => {
-                        const href = e.url_path ?? entityPath(e.type, e.id);
-                        return (
-                          <span key={e.id}>
-                            {i > 0 ? ', ' : ''}
-                            <span className="muted" style={{ fontSize: 'var(--kr-text-xs)' }}>
-                              {codeLabel('entityType', e.type)}{' '}
-                            </span>
-                            {href ? <a href={href}>{e.name_ko}</a> : e.name_ko}
-                          </span>
-                        );
-                      })}
-                      {c.entity_count > 4 ? <span className="muted"> 외 {fmtNum(c.entity_count - 4)}건</span> : null}
-                      <span className="muted num" style={{ fontSize: 'var(--kr-text-xs)' }}>
-                        {' '}
-                        · 판 #{c.version}
-                      </span>
                     </span>
                   </li>
                 ))}

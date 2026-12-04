@@ -41,13 +41,21 @@ test.describe('첫 방문 안내', () => {
   });
 });
 
-test('사이트 소개: 비공식 고지·저작권, 바닥 저작권 표시', async ({ page }) => {
+test('사이트 소개·저작권·문의 페이지, 바닥 저작권 표시', async ({ page }) => {
   await page.goto('/about/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('사이트 소개');
   await expect(page.locator('#unofficial')).toBeVisible();
   await expect(page.locator('main')).toContainText('아무 관련이 없습니다');
+  await expect(page.locator('footer')).toContainText('© 2026 한국철도도감(K-Raildex). All rights reserved.');
+  await page.locator('footer').getByRole('link', { name: '저작권·라이선스' }).click();
+  await expect(page).toHaveURL(/\/copyright\/$/);
   await expect(page.locator('#copyright')).toHaveText('저작권');
-  await expect(page.locator('footer')).toContainText('© 2026 한국철도도감');
+  await page.locator('footer').getByRole('link', { name: '문의(Contact Us)' }).click();
+  await expect(page).toHaveURL(/\/contact\/$/);
+  await expect(page.getByRole('link', { name: '오류 제보 메일 쓰기' })).toHaveAttribute(
+    'href',
+    /^mailto:k\.raildex\.contact@gmail\.com\?subject=/,
+  );
 });
 
 test('노선 목록 → 상세(정거장 순서·출처)', async ({ page }) => {
@@ -133,6 +141,8 @@ test('상위 계획·P2 목록 페이지', async ({ page }) => {
     ['/terms/', '철도 용어'],
     ['/sources/', '출처·라이선스'],
     ['/about/', '소개'],
+    ['/copyright/', '저작권'],
+    ['/contact/', '문의'],
   ] as const) {
     const res = await page.goto(path);
     expect(res?.status(), path).toBe(200);

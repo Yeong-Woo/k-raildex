@@ -6,7 +6,8 @@ import type { ReactNode } from 'react';
 import { codeLabel, type PublicAttachment } from '@k-raildex/contracts';
 import { fmtBytes, fmtDate } from '@/lib/format';
 import type { SourceGroup } from '@/lib/sources';
-import { issueUrl, paths } from '@/lib/urls';
+import { SITE_CONTACT_EMAIL, siteUrl } from '@/lib/site';
+import { contactMailto, issueUrl, paths } from '@/lib/urls';
 import { ReviewBadge } from './badges';
 
 export interface Crumb {
@@ -160,14 +161,24 @@ export function Section({
   );
 }
 
-/** 오류 제보(GitHub 이슈 양식). 주소 환경 변수가 없으면 그리지 않는다 */
+/** 오류 제보: 문의 메일(양식에 페이지 이름·주소를 채움, 2026-12-04). GitHub 이슈 주소 환경 변수가 있으면 그 링크도 */
 function ReportLink({ title, path }: { title: string; path: string }) {
-  const url = issueUrl(process.env.PUBLIC_ISSUES_URL || process.env.NEXT_PUBLIC_ISSUE_URL, title, path);
-  if (!url) return null;
+  const mail = contactMailto(SITE_CONTACT_EMAIL, 'error', { title, url: `${siteUrl()}${path}` });
+  const issue = issueUrl(process.env.PUBLIC_ISSUES_URL || process.env.NEXT_PUBLIC_ISSUE_URL, title, path);
   return (
-    <a href={url} rel="noopener" target="_blank">
-      오류 제보
-    </a>
+    <>
+      <a href={mail} title={`${SITE_CONTACT_EMAIL} 로 오류 제보 메일 쓰기`}>
+        오류 제보
+      </a>
+      {issue ? (
+        <>
+          {' '}
+          <a href={issue} rel="noopener" target="_blank">
+            (GitHub)
+          </a>
+        </>
+      ) : null}
+    </>
   );
 }
 
