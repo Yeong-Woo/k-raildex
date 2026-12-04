@@ -21,6 +21,7 @@ export const STAGE_STRIP: readonly Stage[] = (Object.keys(PLAN_STAGE_PROGRESS) a
 
 /** 띠 칸에 쓰는 짧은 이름 */
 const STAGE_STRIP_LABEL: Readonly<Record<Stage, string>> = {
+  review_listed: '추가검토',
   concept: '구상',
   plan_listed: '계획 반영',
   prefeasibility: '사전타당성',
@@ -121,10 +122,42 @@ export function stageGroupOf(stage: Stage | null): StageGroup | null {
   return stage ? STAGE_GROUP[stage] : null;
 }
 
+/** 상위 계획 고르기: 'all'(모든 계획) 또는 고른 상위 계획 id 들(합집합 — 사용자 결정 2026-12-04, 설계 plan-program-page 6절) */
+export type ProgramSel = 'all' | readonly string[];
+
+/**
+ * `?program=` 읽기: 쉼표로 이은 값(`a,b`)과 되풀이 값(`program=a&program=b` — JS 없는 체크 목록 폼)을 함께 받는다.
+ * 허용 목록(`allowed`, 표시 순서) 밖의 값은 버리고 그 순서로 정렬·중복 제거. `all` 이 있으면 'all', 남은 것이 없으면 기본값.
+ */
+export function parseProgramParam(
+  v: string | readonly string[] | undefined,
+  allowed: readonly string[],
+  fallback: ProgramSel,
+): ProgramSel {
+  const raw = (typeof v === 'string' ? [v] : (v ?? [])).flatMap((x) => x.split(',')).map((x) => x.trim());
+  if (raw.includes('all')) return 'all';
+  const picked = allowed.filter((id) => id !== 'all' && raw.includes(id));
+  return picked.length ? picked : fallback;
+}
+
+/** 주소에 쓰는 값(쉼표로 잇기) */
+export function programParam(sel: ProgramSel): string {
+  return sel === 'all' ? 'all' : sel.join(',');
+}
+
+const asSel = (program: string | ProgramSel): ProgramSel =>
+  program === 'all' ? 'all' : typeof program === 'string' ? [program] : program;
+
+/** 반영 행이 고른 상위 계획의 것인지 */
+export function refInPrograms(r: { program_id: string }, program: string | ProgramSel): boolean {
+  const sel = asSel(program);
+  return sel === 'all' || sel.includes(r.program_id);
+}
+
 export interface PlanFilter {
-  /** 'all' 또는 상위 계획 id */
-  program: string;
-  /** 'all' 또는 planRefClass(선택한 차수 안의 구분) */
+  /** 'all', 상위 계획 id 하나 또는 여럿(합집합) */
+  program: string | ProgramSel;
+  /** 'all' 또는 planRefClass(고른 상위 계획 안의 구분) */
   cls: string;
   stage: StageFilter;
   area: string;
@@ -133,14 +166,15 @@ export interface PlanFilter {
 
 type PlanLike = Pick<PublicPlanListItem, 'refs' | 'stage' | 'areas' | 'scope'>;
 
-export function planInProgram(p: Pick<PlanLike, 'refs'>, program: string): boolean {
-  return program === 'all' || p.refs.some((r) => r.program_id === program);
+/** 고른 상위 계획 가운데 하나 이상에 실린 사업(합집합) */
+export function planInProgram(p: Pick<PlanLike, 'refs'>, program: string | ProgramSel): boolean {
+  return asSel(program) === 'all' || p.refs.some((r) => refInPrograms(r, program));
 }
 
-/** 구분 일치: 차수를 고르면 그 차수 반영 행의 구분, 전체면 아무 반영 행 */
-export function planClassMatches(p: Pick<PlanLike, 'refs'>, program: string, cls: string): boolean {
+/** 구분 일치: 고른 상위 계획의 반영 행 가운데 그 구분이 있으면, 전체면 아무 반영 행 */
+export function planClassMatches(p: Pick<PlanLike, 'refs'>, program: string | ProgramSel, cls: string): boolean {
   if (cls === 'all') return true;
-  return p.refs.some((r) => (program === 'all' || r.program_id === program) && r.class === cls);
+  return p.refs.some((r) => refInPrograms(r, program) && r.class === cls);
 }
 
 export function planMatches(p: PlanLike, f: PlanFilter, areaMatches: (areas: readonly string[], a: string) => boolean) {
@@ -175,25 +209,89 @@ export function stageLabel(s: Stage | null): string {
 type Lineage = Code<'planItemLineage'>;
 type ItemClass = Code<'planRefClass'>;
 
-/** 상위 계획 페이지의 항목 묶음(사용자 지시 2026-12-04): 신규·이월이 핵심, 기 시행은 앞 회차를 가리키고, 추가검토는 따로 */
-export type ProgramItemGroup = 'new' | 'carried' | 'continued' | 'review';
+/**
+ * 상위 계획 페이지의 항목 묶음 = 문서 표기(class) 그대로(사용자 결정 2026-12-04, 0011): 신규·이월(원문 "*")·기 시행·추가검토.
+ * 계보(lineage)는 묶음을 바꾸지 않고 항목 옆 한 줄로만 보인다.
+ */
+export type ProgramItemGroup = ItemClass;
 
 export const PROGRAM_ITEM_GROUPS: readonly { key: ProgramItemGroup; title: string; sub: string }[] = [
-  { key: 'new', title: '신규 사업', sub: '이 계획에 처음 실린 사업' },
-  {
-    key: 'carried',
-    title: '이월 사업',
-    sub: '앞 회차 계획에 있던 사업이 다시 실림(분리·통합 포함) — 문서 표기는 신규일 수 있음',
-  },
-  { key: 'continued', title: '기 시행 사업', sub: '이미 추진 중인 사업 — 앞 회차 반영을 가리킨다' },
+  { key: 'new', title: '신규 사업', sub: '이 계획에 신규사업으로 실린 사업' },
+  { key: 'carried', title: '이월 사업', sub: '원문이 앞 회차 계획에 기포함으로 표시한 사업(*)' },
+  { key: 'continued', title: '기 시행 사업', sub: '계획 수립 때 이미 시행 중인 사업' },
   { key: 'review', title: '추가검토 사업', sub: '여건 변화에 따라 추진을 검토하는 사업' },
 ];
 
-/** 항목 묶음: 문서 표기(class) + 계보(lineage) */
-export function programItemGroup(cls: ItemClass, lineage: Lineage | null): ProgramItemGroup {
-  if (cls === 'review') return 'review';
-  if (cls === 'continued') return 'continued';
-  return lineage && lineage !== 'first' ? 'carried' : 'new';
+/** 항목 묶음: 문서 표기(class) */
+export function programItemGroup(cls: ItemClass): ProgramItemGroup {
+  return cls;
+}
+
+/** 원문 표의 사업명 = 노선명 + 사업구간 + 사업내용(원문이 따로 쓴 사업명 title 이 있으면 그것) */
+export function programItemName(it: {
+  title: string | null;
+  line_name: string | null;
+  section: string | null;
+  content: string | null;
+}): string {
+  if (it.title) return it.title;
+  return [it.line_name, it.section, it.content].filter((x) => x && x !== '-').join(' ') || '—';
+}
+
+interface ItemLike {
+  class: ItemClass;
+  direction_no: number | null;
+}
+interface DirectionLike {
+  no: number;
+  name: string;
+}
+
+export interface DirectionCountRow {
+  /** 추진방향 번호. null = 추가검토 줄 또는 추진방향 미지정 줄(key 로 구분) */
+  no: number | null;
+  key: string;
+  name: string;
+  new: number;
+  carried: number;
+  continued: number;
+  total: number;
+}
+
+export interface DirectionSummary {
+  rows: DirectionCountRow[];
+  /** 추진방향 미지정(추가검토 아님) — 드묾. 없으면 null */
+  unassigned: DirectionCountRow | null;
+  review: number;
+  total: { new: number; carried: number; continued: number; review: number; all: number };
+}
+
+/** 추진방향 × (신규·이월·기 시행) 건수 + 추가검토 건수 — 상위 계획 페이지 요약 표(설계 4절, nrp4-projects "건수" 표) */
+export function directionSummary(items: readonly ItemLike[], directions: readonly DirectionLike[]): DirectionSummary {
+  const known = new Set(directions.map((d) => d.no));
+  const count = (pred: (it: ItemLike) => boolean, key: string, no: number | null, name: string): DirectionCountRow => {
+    const rs = items.filter((it) => it.class !== 'review' && pred(it));
+    const c = (k: ItemClass) => rs.filter((it) => it.class === k).length;
+    return { no, key, name, new: c('new'), carried: c('carried'), continued: c('continued'), total: rs.length };
+  };
+  const rows = [...directions]
+    .sort((a, b) => a.no - b.no)
+    .map((d) => count((it) => it.direction_no === d.no, `d-${d.no}`, d.no, d.name));
+  const un = count(
+    (it) => it.direction_no == null || !known.has(it.direction_no),
+    'unassigned',
+    null,
+    '추진방향 미지정',
+  );
+  const review = items.filter((it) => it.class === 'review').length;
+  const all = [...rows, un];
+  const sum = (k: 'new' | 'carried' | 'continued') => all.reduce((n, r) => n + r[k], 0);
+  return {
+    rows,
+    unassigned: un.total ? un : null,
+    review,
+    total: { new: sum('new'), carried: sum('carried'), continued: sum('continued'), review, all: items.length },
+  };
 }
 
 export interface FromItem {

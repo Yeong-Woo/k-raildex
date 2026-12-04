@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { areaMatches } from '../src/lib/filters';
 import {
   comparePlans,
+  directionSummary,
   fromItemLabel,
   lineageText,
+  parseProgramParam,
   planClassMatches,
+  planInProgram,
   planMatches,
   programItemGroup,
+  programItemName,
+  programParam,
   STAGE_STRIP,
   stageStrip,
 } from '../src/lib/plans';
@@ -71,6 +76,33 @@ describe('계획 목록 필터', () => {
     expect(planMatches(p as never, { ...f, scope: 'station' }, areaMatches)).toBe(false);
     expect(planMatches(p as never, { ...f, area: 'honam' }, areaMatches)).toBe(false);
   });
+  it('상위 계획 여러 개(합집합): 하나 이상에 실린 사업, 구분은 고른 상위 계획의 반영 행만', () => {
+    expect(planInProgram(p as never, ['pp-metro-seoul-2', 'pp-national-rail-3'])).toBe(true);
+    expect(planInProgram(p as never, ['pp-metro-seoul-2'])).toBe(false);
+    expect(planInProgram(p as never, 'all')).toBe(true);
+    expect(planClassMatches(p as never, ['pp-national-rail-4', 'pp-metro-seoul-2'], 'review')).toBe(false);
+    expect(planClassMatches(p as never, ['pp-national-rail-4', 'pp-national-rail-3'], 'review')).toBe(true);
+    expect(planMatches(p as never, { ...f, program: ['pp-metro-seoul-2', 'pp-national-rail-4'] }, areaMatches)).toBe(
+      true,
+    );
+  });
+  it('?program= 읽기: 쉼표·되풀이 값, 허용 순서로 정렬, all, 옛 한 개 주소, 모르는 값은 기본값', () => {
+    const allowed = ['pp-national-rail-4', 'pp-national-rail-3', 'pp-metro-seoul-2'];
+    const def = ['pp-national-rail-4'] as const;
+    expect(parseProgramParam('pp-national-rail-3', allowed, def)).toEqual(['pp-national-rail-3']);
+    expect(parseProgramParam('pp-metro-seoul-2,pp-national-rail-4', allowed, def)).toEqual([
+      'pp-national-rail-4',
+      'pp-metro-seoul-2',
+    ]);
+    expect(parseProgramParam(['pp-national-rail-3', 'pp-national-rail-3,pp-x'], allowed, def)).toEqual([
+      'pp-national-rail-3',
+    ]);
+    expect(parseProgramParam('all', allowed, def)).toBe('all');
+    expect(parseProgramParam('pp-x', allowed, def)).toEqual(def);
+    expect(parseProgramParam(undefined, allowed, 'all')).toBe('all');
+    expect(programParam(['a', 'b'])).toBe('a,b');
+    expect(programParam('all')).toBe('all');
+  });
   it('정렬: 진행 중 단계 높은 것 먼저, 개통·폐기는 뒤', () => {
     const mk = (name_ko: string, stage_progress: number) => ({ name_ko, stage_progress }) as never;
     const sorted = [mk('가', 11), mk('나', 3), mk('다', 9), mk('라', -1)].sort(comparePlans);
@@ -79,13 +111,47 @@ describe('계획 목록 필터', () => {
 });
 
 describe('반영 항목 묶음·계보(0009 PL)', () => {
-  it('상위 계획 페이지 묶음: 추가검토 → 따로, 기시행 → 기 시행, 신규 + 앞 회차 있음 → 이월', () => {
-    expect(programItemGroup('review', 'carried')).toBe('review');
-    expect(programItemGroup('continued', 'carried')).toBe('continued');
-    expect(programItemGroup('new', 'first')).toBe('new');
-    expect(programItemGroup('new', null)).toBe('new');
-    expect(programItemGroup('new', 'carried')).toBe('carried'); // 문서 표기는 신규, 계보는 이월(L6)
-    expect(programItemGroup('new', 'split_from')).toBe('carried');
+  it('상위 계획 페이지 묶음 = 문서 표기(0011 — 계보는 묶음을 바꾸지 않음)', () => {
+    expect(programItemGroup('review')).toBe('review');
+    expect(programItemGroup('continued')).toBe('continued');
+    expect(programItemGroup('new')).toBe('new');
+    expect(programItemGroup('carried')).toBe('carried');
+  });
+  it('사업명 = 노선명 + 사업구간 + 사업내용(원문 "-" 는 뺌), 문서 사업명이 있으면 그것', () => {
+    expect(
+      programItemName({ title: null, line_name: '경부고속선', section: '광명~평택', content: '2복선전철화' }),
+    ).toBe('경부고속선 광명~평택 2복선전철화');
+    expect(programItemName({ title: null, line_name: null, section: '구로차량기지 이전', content: '-' })).toBe(
+      '구로차량기지 이전',
+    );
+    expect(programItemName({ title: '별도 사업명', line_name: 'x', section: 'y', content: 'z' })).toBe('별도 사업명');
+    expect(programItemName({ title: null, line_name: null, section: null, content: null })).toBe('—');
+  });
+  it('추진방향 요약 표: 추진방향 × 신규·이월·기 시행, 추가검토·미지정 따로', () => {
+    const dirs = [
+      { no: 2, name: '주요 거점간 고속연결' },
+      { no: 1, name: '철도운영 효율성 제고' },
+      { no: 6, name: '안전하고 편리한 이용환경 조성' },
+    ];
+    const items = [
+      { class: 'new', direction_no: 1 },
+      { class: 'carried', direction_no: 1 },
+      { class: 'continued', direction_no: 1 },
+      { class: 'continued', direction_no: 2 },
+      { class: 'review', direction_no: null },
+      { class: 'review', direction_no: 2 }, // 추가검토는 추진방향이 있어도 추가검토 줄로
+      { class: 'new', direction_no: null },
+      { class: 'new', direction_no: 9 }, // 없는 추진방향 번호 → 미지정
+    ] as const;
+    const s = directionSummary(items, dirs);
+    expect(s.rows.map((r) => r.no)).toEqual([1, 2, 6]);
+    expect(s.rows[0]).toMatchObject({ new: 1, carried: 1, continued: 1, total: 3 });
+    expect(s.rows[1]).toMatchObject({ new: 0, carried: 0, continued: 1, total: 1 });
+    expect(s.rows[2]!.total).toBe(0);
+    expect(s.unassigned).toMatchObject({ new: 2, total: 2 });
+    expect(s.review).toBe(2);
+    expect(s.total).toEqual({ new: 3, carried: 1, continued: 2, review: 2, all: 8 });
+    expect(directionSummary([{ class: 'new', direction_no: 1 }], dirs).unassigned).toBeNull();
   });
   it('계보 문구와 앞 회차 항목 글자', () => {
     const from = [

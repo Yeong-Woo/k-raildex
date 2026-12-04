@@ -1,6 +1,7 @@
 /**
- * 계획 목록(P1): 차수 탭(상위 계획, `?program=`, 기본 제4차 국가철도망 — 기존 사이트와 같음) + 구분(`?class=`) + 단계(`?stage=` 묶음) +
- * 권역(`?area=`) + 범위(`?scope=`). 모두 링크(JS 없이 동작). 기존 앵커 `#program-<옛 id>` 는 페이지 스크립트가 새 앵커로 잇는다(Q69 A).
+ * 계획 목록(P1): 상위 계획 고르기(`?program=a,b` 여럿 — 합집합, 설계 plan-program-page 6절. 기본 제4차 국가철도망 — 기존 사이트와 같음.
+ * 옛 한 개 주소 `?program=<id>` 그대로) + 구분(`?class=`) + 단계(`?stage=` 묶음) + 권역(`?area=`) + 범위(`?scope=`).
+ * 상위 계획은 체크 목록 + 적용 단추(GET 폼 — `program=a&program=b` 도 받는다), 나머지는 링크(모두 JS 없이 동작). 기존 앵커 `#program-<옛 id>` 는 페이지 스크립트가 새 앵커로 잇는다(Q69 A).
  */
 import type { Metadata } from 'next';
 import { codeLabel, codes } from '@k-raildex/contracts';
@@ -16,12 +17,16 @@ import {
   planClassMatches,
   planInProgram,
   planMatches,
+  parseProgramParam,
   PROGRAM_GROUP_LABEL,
+  programParam,
   programGroupOf,
   STAGE_FILTER_LABEL,
   STAGE_FILTERS,
   stageGroupOf,
+  refInPrograms,
   type PlanFilter,
+  type ProgramSel,
   type StageFilter,
 } from '@/lib/plans';
 import { pageMeta } from '@/lib/site';
@@ -41,9 +46,15 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
   const sp = await searchParams;
   const [plans, programs, regions] = await Promise.all([getPlans(), getPrograms(), getRegionIndex()]);
   const withPlans = programs.filter((pg) => plans.some((p) => planInProgram(p, pg.id))).sort((a, b) => a.ord - b.ord);
-  const programIds = ['all', ...withPlans.map((p) => p.id)];
   const defProgram = withPlans.some((p) => p.id === DEFAULT_PROGRAM) ? DEFAULT_PROGRAM : 'all';
-  const program = pickParam(sp.program, programIds, defProgram);
+  const defSel: ProgramSel = defProgram === 'all' ? 'all' : [defProgram];
+  const sel = parseProgramParam(
+    sp.program,
+    withPlans.map((p) => p.id),
+    defSel,
+  );
+  const program = programParam(sel);
+  const chosen = sel === 'all' ? [] : withPlans.filter((p) => sel.includes(p.id));
   const cls = pickParam(sp.class, CLASSES, 'all');
   const stage = pickParam(sp.stage, STAGE_FILTERS, 'all') as StageFilter;
   const area = pickParam(sp.area, ['all', ...codes.area.values] as const, 'all');
@@ -52,21 +63,21 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
   const defaults = { program: defProgram, class: 'all', stage: 'all', area: 'all', scope: 'all' };
   const link = (change: Record<string, string | undefined>, hash?: string) =>
     withQuery(paths.plans(), current, change, defaults, hash);
-  const f: PlanFilter = { program, cls, stage, area, scope };
+  const f: PlanFilter = { program: sel, cls, stage, area, scope };
 
-  const inProgram = plans.filter((p) => planInProgram(p, program));
+  const inProgram = plans.filter((p) => planInProgram(p, sel));
   const beforeArea = inProgram.filter((p) => planMatches(p, { ...f, area: 'all' }, areaMatches));
   const shown = beforeArea.filter((p) => areaMatches(p.areas, area)).sort(comparePlans);
-  const prog = withPlans.find((p) => p.id === program);
+  const prog = chosen.length === 1 ? chosen[0] : undefined;
 
   const groups = (['national_rail', 'metro_network', 'other'] as const)
     .map((g) => ({ g, items: withPlans.filter((p) => programGroupOf(p.kind) === g) }))
     .filter((x) => x.items.length);
-  const classTabs = CLASSES.filter((c) => c === 'all' || inProgram.some((p) => planClassMatches(p, program, c))).map(
+  const classTabs = CLASSES.filter((c) => c === 'all' || inProgram.some((p) => planClassMatches(p, sel, c))).map(
     (c) => ({
       value: c,
       label: c === 'all' ? '전체' : codeLabel('planRefClass', c),
-      count: inProgram.filter((p) => planClassMatches(p, program, c)).length,
+      count: inProgram.filter((p) => planClassMatches(p, sel, c)).length,
       href: link({ class: c }),
     }),
   );
@@ -88,7 +99,16 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
     label: s === 'all' ? '전체' : codeLabel('planScope', s),
     href: link({ scope: s }),
   }));
-  const refsIn = (p: (typeof plans)[number]) => p.refs.filter((r) => program === 'all' || r.program_id === program);
+  const refsIn = (p: (typeof plans)[number]) => p.refs.filter((r) => refInPrograms(r, sel));
+  /** 폼이 함께 보낼 나머지 조건(기본값이 아닌 것만) */
+  const keep = (
+    [
+      ['class', cls],
+      ['stage', stage],
+      ['area', area],
+      ['scope', scope],
+    ] as const
+  ).filter(([, v]) => v !== 'all');
 
   return (
     <div className="container" style={{ paddingBottom: 'var(--kr-space-12)' }}>
@@ -103,37 +123,54 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
         </p>
       </div>
       <div className="filters">
-        <div className="filter-row">
-          <span className="label">차수</span>
+        <form className="filter-row" action={paths.plans()} method="get" aria-label="상위 계획 고르기">
+          <span className="label">상위 계획</span>
           <div style={{ display: 'grid', gap: 'var(--kr-space-2)' }}>
             {groups.map(({ g, items }) => (
-              <div key={g} className="prog-group">
-                <span className="muted" style={{ fontSize: 'var(--kr-text-xs)', minWidth: '7em' }}>
-                  {PROGRAM_GROUP_LABEL[g]}
-                </span>
-                <LinkTabs
-                  small
-                  label={PROGRAM_GROUP_LABEL[g]}
-                  current={program}
-                  items={items.map((p) => ({
-                    value: p.id,
-                    label: p.short ?? p.name_ko,
-                    count: plans.filter((x) => planInProgram(x, p.id)).length,
-                    href: link({ program: p.id, class: 'all' }),
-                  }))}
-                />
-              </div>
+              <fieldset key={g} className="prog-group prog-checks">
+                <legend className="muted">{PROGRAM_GROUP_LABEL[g]}</legend>
+                {items.map((p) => (
+                  <label key={p.id} className="prog-check">
+                    <input
+                      type="checkbox"
+                      name="program"
+                      value={p.id}
+                      defaultChecked={sel !== 'all' && sel.includes(p.id)}
+                    />{' '}
+                    {p.short ?? p.name_ko}{' '}
+                    <span className="muted num">{plans.filter((x) => planInProgram(x, p.id)).length}</span>
+                  </label>
+                ))}
+              </fieldset>
             ))}
-            <LinkTabs
-              small
-              label="차수 전체"
-              current={program}
-              items={[
-                { value: 'all', label: '모든 계획', count: plans.length, href: link({ program: 'all', class: 'all' }) },
-              ]}
-            />
+            <div className="prog-group">
+              {keep.map(([k, v]) => (
+                <input key={k} type="hidden" name={k} value={v} />
+              ))}
+              <button className="btn" type="submit">
+                적용
+              </button>
+              <LinkTabs
+                small
+                label="상위 계획 전체"
+                current={program}
+                items={[
+                  {
+                    value: 'all',
+                    label: '모든 계획',
+                    count: plans.length,
+                    href: link({ program: 'all', class: 'all' }),
+                  },
+                ]}
+              />
+              {defProgram !== 'all' && program !== defProgram ? (
+                <a href={link({ program: defProgram, class: 'all' })} style={{ fontSize: 'var(--kr-text-xs)' }}>
+                  기본({withPlans.find((p) => p.id === defProgram)?.short ?? defProgram})으로
+                </a>
+              ) : null}
+            </div>
           </div>
-        </div>
+        </form>
         {classTabs.length > 2 ? (
           <FilterRow label="구분">
             <LinkTabs items={classTabs} current={cls} label="구분" small />
@@ -158,11 +195,25 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
           {codeLabel('planProgramStatus', prog.status)}
           {prog.issuer ? ` · ${prog.issuer}` : ''} — <a href={paths.planProgram(prog.id)}>이 계획의 요지·고시 이력</a>
         </p>
+      ) : chosen.length > 1 ? (
+        <p className="note">
+          고른 상위 계획 {chosen.length}개 가운데 하나 이상에 실린 사업:{' '}
+          {chosen.map((c, i) => (
+            <span key={c.id}>
+              {i ? ' · ' : null}
+              <a href={paths.planProgram(c.id)}>{c.short ?? c.name_ko}</a>
+            </span>
+          ))}
+        </p>
       ) : null}
       <p className="muted num" style={{ fontSize: 'var(--kr-text-sm)' }} aria-live="polite">
         {fmtNum(shown.length)}개 사업
       </p>
-      <section id={`program-${program}`} className="section" style={{ marginTop: 'var(--kr-space-3)' }}>
+      <section
+        id={`program-${chosen.length === 1 ? chosen[0]!.id : program === 'all' ? 'all' : 'selected'}`}
+        className="section"
+        style={{ marginTop: 'var(--kr-space-3)' }}
+      >
         {shown.length === 0 ? (
           <p className="empty surface">조건에 맞는 사업이 없습니다.</p>
         ) : (
@@ -187,9 +238,9 @@ export default async function PlansPage({ searchParams }: { searchParams: SP }) 
                         {p.name_full && p.name_full !== p.name_ko ? (
                           <span className="name-sub">{p.name_full}</span>
                         ) : null}
-                        {program === 'all' && p.refs.length ? (
+                        {chosen.length !== 1 && rs.length ? (
                           <span className="name-sub">
-                            {[...new Set(p.refs.map((r) => r.program_short ?? r.program_id))].join(' · ')}
+                            {[...new Set(rs.map((r) => r.program_short ?? r.program_id))].join(' · ')}
                           </span>
                         ) : null}
                       </td>

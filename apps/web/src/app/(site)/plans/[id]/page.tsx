@@ -274,7 +274,13 @@ export default async function PlanPage({ params }: { params: Params }) {
                           <td>
                             <a href={`${paths.planProgram(r.program_id)}#${r.item_id}`}>{r.program_name_ko}</a>
                             {r.edition ? <span className="name-sub">{r.edition}</span> : null}
-                            {r.task_group ? <span className="name-sub">{r.task_group}</span> : null}
+                            {r.direction_name || r.task_group ? (
+                              <span className="name-sub">
+                                {r.direction_name
+                                  ? `${r.direction_no != null ? `(${r.direction_no}) ` : ''}${r.direction_name}`
+                                  : r.task_group}
+                              </span>
+                            ) : null}
                           </td>
                           <td data-label="구분">
                             {r.class ? codeLabel('planRefClass', r.class) : '—'}
@@ -286,6 +292,7 @@ export default async function PlanPage({ params }: { params: Params }) {
                           </td>
                           <td data-label="구간·내용">
                             {r.title ? <span className="name-sub">{r.title}</span> : null}
+                            {r.line_name ? `${r.line_name} ` : ''}
                             {r.section ?? '—'}
                             {r.part ? <span className="name-sub">이 사업 해당: {r.part}</span> : null}
                             {r.content ? <span className="name-sub">{r.content}</span> : null}

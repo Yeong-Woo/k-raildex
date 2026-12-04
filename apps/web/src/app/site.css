@@ -2430,3 +2430,41 @@ table.matrix th.pat {
 .doc-text li + li {
   margin-top: var(--kr-space-1);
 }
+
+/* 상위 계획 페이지 반영 항목 표(0011): 넓은 화면은 원문 칸(노선명·사업구간·사업내용), 좁은 화면(카드)은 첫 줄에 사업명만 */
+.pi-narrow {
+  display: none;
+}
+@media (max-width: 639px) {
+  .pi-narrow {
+    display: inline;
+  }
+  .pi-wide,
+  table.data.cardify td.pi-wide {
+    display: none;
+  }
+}
+
+/* 계획 목록 상위 계획 체크 목록(여러 개 고르기 — JS 없이 GET 폼) */
+.prog-checks {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.prog-checks legend {
+  float: left;
+  padding: 0;
+  min-width: 7em;
+  font-size: var(--kr-text-xs);
+}
+.prog-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--kr-text-sm);
+  white-space: nowrap;
+}
+.prog-check .num {
+  font-size: var(--kr-text-xs);
+}
