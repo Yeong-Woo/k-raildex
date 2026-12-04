@@ -1,5 +1,5 @@
 /**
- * 계획 사업 plan (docs/spec/03-data-model.md 4-11절) + 반영 내역·단계 이력·기대 일정·철도 노선·역·지역·관계·선형·감시 키워드.
+ * 계획 사업 plan (docs/spec/03-data-model.md 4-11절) + 단계 이력·기대 일정·철도 노선·역·지역·관계·선형·감시 키워드.
  */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';
@@ -20,7 +20,7 @@ import {
   regionCodeSchema,
 } from './common';
 
-/** 상위 계획 반영 내역 plan_ref (seq = 배열 순서) */
+/** 상위 계획 반영 내역(옛 plan_ref 행 모양) — 0009 부터 반영 항목 plan_item 이 원천이고, 이 모양은 여러 건 입력 열 목록·읽기 뷰 plan_ref 에만 쓴다 */
 export const planRefSchema = z
   .object({
     program_id: idSchema('plan_program'),
@@ -117,7 +117,6 @@ const shape = {
   /** 공식 노선색이 있을 때만(Q91 A) */
   color: nullish(colorSchema),
   ...curatedFields,
-  refs: z.array(planRefSchema).default([]),
   stage_events: z.array(planStageEventSchema).default([]),
   milestones: z.array(planMilestoneSchema).default([]),
   /** 계획 ↔ 노선(LG): 지도 선형·OSM 대응·역은 노선에(계획은 갖지 않는다 — 계획 선형·역은 노선에서 계산, 0066) */

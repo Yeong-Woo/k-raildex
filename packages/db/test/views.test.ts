@@ -18,6 +18,7 @@ const ENTITY_TABLES: Record<string, string> = {
   service: 'service',
   plan_program: 'plan_program',
   plan: 'plan',
+  plan_item: 'plan_item',
   event: 'event',
 };
 const CURATED = new Set(['operator', 'station', 'line', 'service', 'plan_program', 'plan', 'event']);
@@ -35,6 +36,20 @@ async function put(table: string, row: Record<string, unknown>) {
   if (type && CURATED.has(type)) {
     await db.query('INSERT INTO record_source (entity_id, source_id) VALUES ($1, $2)', [row.id, SRC]);
   }
+}
+
+/** 0009 PL: 반영 항목 + 사업 연결(옛 plan_ref 행) */
+async function planItem(planId: string, programId: string, cls: string, section?: string) {
+  const id = `pi-${programId.replace(/^pp-/, '')}-${planId.replace(/^plan-/, '')}`;
+  await put('plan_item', {
+    id,
+    program_id: programId,
+    class: cls,
+    section: section ?? null,
+    source_id: SRC,
+    checked_at: D,
+  });
+  await db.query('INSERT INTO plan_item_plan (item_id, plan_id) VALUES ($1, $2)', [id, planId]);
 }
 
 const pt = (lng: number, lat: number) => `SRID=4326;POINT(${lng} ${lat})`;
@@ -163,10 +178,7 @@ beforeAll(async () => {
     checked_at: D,
   });
   await put('plan', { id: 'plan-ext', name_ko: '일호선 연장', checked_at: D });
-  await db.query(
-    `INSERT INTO plan_ref (plan_id, program_id, class, section, source_id, seq) VALUES ('plan-ext','pp-national-rail-4','new','나~다',$1,1)`,
-    [SRC],
-  );
+  await planItem('plan-ext', 'pp-national-rail-4', 'new', '나~다');
   await db.query(
     `INSERT INTO plan_stage_event (plan_id, stage, kind, date_value, date_precision, source_id) VALUES
        ('plan-ext','plan_listed','reached','2021-07-05','day',$1),
@@ -209,10 +221,7 @@ beforeAll(async () => {
   await db.query(`INSERT INTO plan_line (plan_id, line_id, role) VALUES ('plan-ext','line-one-ext','extends')`);
   // 계획: 예타 철회로 되돌아간 사업, 휴면 사업, 노선 대체(이호선 대체)
   await put('plan', { id: 'plan-withdrawn', name_ko: '철회 사업', checked_at: D });
-  await db.query(
-    `INSERT INTO plan_ref (plan_id, program_id, class, source_id, seq) VALUES ('plan-withdrawn','pp-national-rail-4','review',$1,1)`,
-    [SRC],
-  );
+  await planItem('plan-withdrawn', 'pp-national-rail-4', 'review');
   await db.query(
     `INSERT INTO plan_stage_event (plan_id, stage, kind, date_value, date_precision, source_id) VALUES
        ('plan-withdrawn','plan_listed','reached','2016','year',$1),
@@ -221,20 +230,14 @@ beforeAll(async () => {
     [SRC],
   );
   await put('plan', { id: 'plan-dormant', name_ko: '휴면 사업', checked_at: D });
-  await db.query(
-    `INSERT INTO plan_ref (plan_id, program_id, class, source_id, seq) VALUES ('plan-dormant','pp-national-rail-4','new',$1,1)`,
-    [SRC],
-  );
+  await planItem('plan-dormant', 'pp-national-rail-4', 'new');
   await db.query(
     `INSERT INTO plan_stage_event (plan_id, stage, kind, date_value, date_precision, source_id) VALUES
        ('plan-dormant','plan_listed','reached','2006','year',$1), ('plan-dormant','dormant','dormant','2016','year',$1)`,
     [SRC],
   );
   await put('plan', { id: 'plan-replace', name_ko: '이호선 대체 신선', checked_at: D, color: '#123456' });
-  await db.query(
-    `INSERT INTO plan_ref (plan_id, program_id, class, source_id, seq) VALUES ('plan-replace','pp-national-rail-4','new',$1,1)`,
-    [SRC],
-  );
+  await planItem('plan-replace', 'pp-national-rail-4', 'new');
   await db.query(
     `INSERT INTO plan_stage_event (plan_id, stage, kind, date_value, date_precision, source_id) VALUES ('plan-replace','detail_design','reached','2025','year',$1)`,
     [SRC],

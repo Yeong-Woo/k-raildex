@@ -270,6 +270,7 @@ export function buildOpenApi(): Json {
     ['post', '/v1/admin/documents/{id}/crop', '그림 잘라 내기 → figure_crop'],
     ['get', '/v1/admin/quality', '품질 규칙별 건수'],
     ['get', '/v1/admin/quality/{rule}', '품질 규칙 대상 목록'],
+    ['get', '/v1/admin/plan-lineage', '계획 계보: 상위 계획 종류(kind)의 반영 항목·계보 간선(0009 PL)'],
     ['get', '/v1/admin/timetable-editions', '시간표 판 목록(상태·운행 수)'],
     ['get', '/v1/admin/trains', '열차 목록(edition, operator_id, service_id, train_class_id, q, problem)'],
     ['get', '/v1/admin/trains/stop-candidates', '미해석 정차의 정거장 후보(trip_id, seq, q)'],

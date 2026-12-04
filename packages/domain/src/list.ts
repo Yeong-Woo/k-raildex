@@ -26,8 +26,12 @@ export interface ListQuery {
   line?: string;
   /** 운영기관 id — 노선(line_operator)·정거장(지정 또는 노선 운영기관)·역 그룹·운행 노선(노선 경유)·시설 */
   operator?: string;
-  /** 계획만(2026-11-29): 상위 계획 id(plan_ref 반영 내역) */
+  /** 계획·반영 항목(2026-11-29·12-04): 상위 계획 id(계획 = plan_ref 반영 내역, 반영 항목 = program_id) */
   program?: string;
+  /** 반영 항목만: 가리키는 계획 사업 id */
+  plan?: string;
+  /** 반영 항목만: 계보 구분(v_plan_item_lineage.lineage) */
+  lineage?: string;
   /** 계획만: 사업 유형 = 노선 연결 역할(plan_line.role — new 신설·extends 연장·upgrades 개량·shares·replaces) */
   plan_role?: string;
   /** 계획만: 표시 선형 품질(v_plan_shape.quality — 목록은 요약 물리화 mv_plan_shape_quality), 'none' = 표시 선형 없음 */
@@ -175,6 +179,12 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
     case 'rolling_stock_range':
       label = `t.series || ' ' || coalesce(t.number_prefix, '') || t.number_from::text || '~' || t.number_to::text`;
       break;
+    case 'plan_item':
+      // 0009 PL: 반영 항목 — 이름 = 문서의 사업명 또는 구간, 상위 계획·분류는 따로 열
+      joins.push('LEFT JOIN plan_program pi_pp ON pi_pp.id = t.program_id');
+      joins.push('LEFT JOIN v_plan_item_lineage pi_l ON pi_l.item_id = t.id');
+      label = `coalesce(t.title, t.section, t.id)`;
+      break;
     case 'line_station':
       joins.push('LEFT JOIN station ls_s ON ls_s.id = t.station_id');
       // 0072: 정거장 위치·주소(빌린 정거장의 값 포함)
@@ -197,10 +207,16 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
     joins.push('LEFT JOIN v_plan_stage vps ON vps.plan_id = t.id');
     stage = 'vps.stage';
   }
+  // 반영 항목의 "상태" 자리 = 분류(planItemGroup — 필터·정렬·열이 같은 값을 쓴다)
+  if (type === 'plan_item') status = PLAN_ITEM_GROUP;
   // LG-2: 착공 전 노선은 상태를 저장하지 않고 계획에서 계산(v_line_status) — 비었을 때만 계산한다
   if (type === 'line') status = '(coalesce(t.status, (SELECT v.status FROM v_line_status v WHERE v.line_id = t.id)))';
   return { label, labelEn, joins, status, stage };
 }
+
+/** 반영 항목 분류(codes.planItemGroup): 문서 표기(class) + 계보(v_plan_item_lineage — 별칭 pi_l) */
+const PLAN_ITEM_GROUP = `(CASE WHEN t.class = 'review' THEN 'review' WHEN t.class = 'continued' THEN 'continued'
+  WHEN coalesce(pi_l.lineage, 'first') <> 'first' THEN 'carried' ELSE 'new' END)`;
 
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -372,6 +388,17 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
                 FROM facility_line fl JOIN line l ON l.id = fl.line_id AND l.deleted_at IS NULL WHERE fl.facility_id = t.id`)},
     'operators', ${NAMES(`SELECT json_agg(o.name_ko) FROM operator o WHERE o.id = t.operator_id`)},
     'osm', ${OSM_STATE('facility')}, 'osm_refs', ${OSM_REFS('facility')})`,
+  plan_item: `json_build_object(
+  'program', (SELECT json_build_object('id', pp.id, 'name_ko', pp.name_ko, 'short', pp.short, 'round', pp.round)
+                FROM plan_program pp WHERE pp.id = t.program_id),
+  'class', t.class, 'lineage', pi_l.lineage, 'section', t.section, 'content', t.content, 'title', t.title,
+  'length_km', t.length_km, 'cost_100m_krw', t.cost_100m_krw, 'locator', t.locator,
+  'from', coalesce((SELECT json_agg(json_build_object('id', a.id, 'short', apg.short, 'section', coalesce(a.title, a.section))
+                             ORDER BY apg.round DESC, a.id)
+                      FROM v_plan_item_edge e JOIN plan_item a ON a.id = e.from_item_id JOIN plan_program apg ON apg.id = a.program_id
+                     WHERE e.to_item_id = t.id), '[]'),
+  'plans', coalesce((SELECT json_agg(json_build_object('id', q.id, 'name_ko', q.name_ko, 'part', ip.part) ORDER BY ip.ord, q.id)
+                       FROM plan_item_plan ip JOIN plan q ON q.id = ip.plan_id AND q.deleted_at IS NULL WHERE ip.item_id = t.id), '[]'))`,
   plan: `json_build_object(
   'roles', coalesce((SELECT array_agg(DISTINCT pl.role ORDER BY pl.role) FROM plan_line pl WHERE pl.plan_id = t.id), '{}'),
   'lines', coalesce((SELECT json_agg(json_build_object('id', l.id, 'name_ko', l.name_ko, 'role', pl.role) ORDER BY pl.role, l.name_ko)
@@ -417,7 +444,15 @@ export async function listEntities(
   if (query.area) where.push(areaCond(type, cols, query.area, p));
   if (query.line) where.push(lineCond(type, query.line, p));
   if (query.operator) where.push(operatorCond(type, cols, query.operator, p));
-  if (query.program || query.plan_role || query.shape) {
+  if (type === 'plan_item') {
+    if (query.program) where.push(`t.program_id = ${p.add(query.program)}`);
+    if (query.plan)
+      where.push(
+        `EXISTS (SELECT 1 FROM plan_item_plan ip WHERE ip.item_id = t.id AND ip.plan_id = ${p.add(query.plan)})`,
+      );
+    if (query.lineage) where.push(`coalesce(pi_l.lineage, 'first') = ${p.add(query.lineage)}`);
+  } else if (query.plan || query.lineage) throw badQuery('plan', 'plan·lineage 필터는 반영 항목(plan_item)만');
+  if (type !== 'plan_item' && (query.program || query.plan_role || query.shape)) {
     if (type !== 'plan') throw badQuery('program', 'program·plan_role·shape 필터는 계획(plan)만');
     if (query.program)
       where.push(`EXISTS (SELECT 1 FROM plan_ref r WHERE r.plan_id = t.id AND r.program_id = ${p.add(query.program)})`);
@@ -491,6 +526,12 @@ export async function listEntities(
   } else if (q) {
     const qv = p.add(q);
     order = `(t.id = ${qv} OR ${ex.label} = ${qv}) DESC, similarity(${ex.label}, ${qv}) DESC, t.id`;
+  } else if (type === 'plan_program') {
+    // 상위 계획: 표시 순서(국가철도망 → 시·도 도시철도망 → 나머지, 2026-12-04)
+    order = 't.ord, t.id';
+  } else if (type === 'plan_item') {
+    // 반영 항목: 상위 계획 표시 순서 → 문서 순서
+    order = '(SELECT pp.ord FROM plan_program pp WHERE pp.id = t.program_id), t.program_id, t.ord, t.id';
   } else {
     order = 't.id';
   }

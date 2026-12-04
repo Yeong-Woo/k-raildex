@@ -38,6 +38,41 @@ export const HARD_RULES: HardRule[] = [
              AND NOT EXISTS (SELECT 1 FROM plan_ref f WHERE f.plan_id = p.id)`,
   },
   {
+    // 0009 PL: 반영 항목을 지우거나 연결을 끊어도 사업 쪽 규칙을 본다(호환 뷰 plan_ref 는 삭제된 항목을 뺀다)
+    id: 'V-H04b',
+    message: '노선 단위 계획 사업에 남은 반영 항목이 없음(항목 삭제·연결 해제)',
+    sql: `SELECT p.id AS entity_id, ip.item_id AS detail FROM plan_item_plan ip JOIN plan p ON p.id = ip.plan_id
+           WHERE ip.item_id = ANY($1) AND p.deleted_at IS NULL AND p.scope = 'line'
+             AND NOT EXISTS (SELECT 1 FROM plan_ref f WHERE f.plan_id = p.id)`,
+  },
+  {
+    id: 'V-PL01',
+    message: '반영 항목은 계획 사업을 하나 이상 가리켜야 함(L5)',
+    sql: `SELECT i.id AS entity_id, NULL AS detail FROM plan_item i
+           WHERE i.id = ANY($1) AND i.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM plan_item_plan ip JOIN plan p ON p.id = ip.plan_id AND p.deleted_at IS NULL
+                              WHERE ip.item_id = i.id)`,
+  },
+  {
+    id: 'V-PL02',
+    message: '계보 간선은 같은 종류 상위 계획의 앞 회차 → 뒤 회차 항목만(한쪽 방향, L3)',
+    sql: `SELECT l.to_item_id AS entity_id, l.from_item_id AS detail
+            FROM plan_item_link l
+            JOIN plan_item a ON a.id = l.from_item_id JOIN plan_program pa ON pa.id = a.program_id
+            JOIN plan_item b ON b.id = l.to_item_id JOIN plan_program pb ON pb.id = b.program_id
+           WHERE (l.to_item_id = ANY($1) OR l.from_item_id = ANY($1) OR pa.id = ANY($1) OR pb.id = ANY($1))
+             AND (pa.kind <> pb.kind OR pa.round IS NULL OR pb.round IS NULL OR pa.round >= pb.round)`,
+  },
+  {
+    id: 'V-PL03',
+    message: '같은 계획 사업을 가리키는 항목 사이의 간선은 저장하지 않음(이월은 자동 계산)',
+    sql: `SELECT l.to_item_id AS entity_id, l.from_item_id AS detail
+            FROM plan_item_link l
+           WHERE (l.to_item_id = ANY($1) OR l.from_item_id = ANY($1))
+             AND EXISTS (SELECT 1 FROM plan_item_plan x JOIN plan_item_plan y ON y.plan_id = x.plan_id
+                          WHERE x.item_id = l.from_item_id AND y.item_id = l.to_item_id)`,
+  },
+  {
     id: 'V-H05',
     message: '정차역(정거장)의 노선이 운행 노선의 철도 노선에 없음',
     sql: `SELECT sp.service_id AS entity_id, x.id AS detail

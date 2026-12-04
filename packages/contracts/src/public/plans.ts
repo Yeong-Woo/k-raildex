@@ -14,6 +14,18 @@ import {
   pubTargetSchema,
 } from './common';
 
+/** 반영 항목 참조(앞 회차 항목 링크용) */
+const pubPlanItemRef = z
+  .object({
+    item_id: z.string(),
+    program_id: z.string(),
+    program_short: z.string().nullable(),
+    section: z.string().nullable(),
+    title: z.string().nullable(),
+    class: z.enum(codes.planRefClass.values),
+  })
+  .strict();
+
 const planRefSummary = z
   .object({
     program_id: z.string(),
@@ -96,9 +108,40 @@ export const publicPlanDetailSchema = z
           task_group: z.string().nullable(),
           source_id: z.string().nullable(),
           locator: z.string().nullable(),
+          /** 0009 PL: 반영 항목 id·문서의 사업명·해당 부분·계보 구분(L6)·앞 회차 항목 */
+          item_id: z.string(),
+          title: z.string().nullable(),
+          part: z.string().nullable(),
+          lineage: z.enum(codes.planItemLineage.values).nullable(),
+          from_items: z.array(pubPlanItemRef),
         })
         .strict(),
     ),
+    /** 0009 PL: 사업 사이 계보(분할·통합·승계 — 반영 항목 간선에서 계산). in = 앞 사업 → 이 사업, out = 이 사업 → 뒤 사업 */
+    lineage: z.array(
+      z
+        .object({
+          plan_id: z.string(),
+          name_ko: z.string(),
+          kind: z.enum(['split', 'merge', 'succession']),
+          direction: z.enum(['in', 'out']),
+          program_id: z.string(),
+          program_short: z.string().nullable(),
+          /** 상대 사업 항목의 문서 표기(같은 이름 사업 구별) */
+          section: z.string().nullable(),
+        })
+        .strict(),
+    ),
+    /** 분할·통합으로 끝난 사업(v_plan_end) */
+    ended: z
+      .object({
+        kind: z.enum(codes.planEndKind.values),
+        program_id: z.string().nullable(),
+        program_short: z.string().nullable(),
+        successors: z.array(pubRefSchema),
+      })
+      .strict()
+      .nullable(),
     lines: z.array(
       z
         .object({
@@ -187,8 +230,31 @@ export const publicPlanProgramSchema = z
   })
   .strict();
 export const publicPlanProgramListSchema = pubList(publicPlanProgramSchema);
+/** 0009 PL: 상위 계획 문서의 반영 항목(문서 순서) + 계보 구분 + 가리키는 사업 */
+export const publicPlanProgramItemSchema = z
+  .object({
+    item_id: z.string(),
+    ord: z.number().int(),
+    edition: z.string().nullable(),
+    title: z.string().nullable(),
+    section: z.string().nullable(),
+    content: z.string().nullable(),
+    class: z.enum(codes.planRefClass.values),
+    category: z.enum(codes.planRefCategory.values).nullable(),
+    timing: z.string().nullable(),
+    length_km: z.number().nullable(),
+    cost_100m_krw: z.number().nullable(),
+    source_id: z.string(),
+    locator: z.string().nullable(),
+    lineage: z.enum(codes.planItemLineage.values).nullable(),
+    from_items: z.array(pubPlanItemRef),
+    plans: z.array(z.object({ plan_id: z.string(), part: z.string().nullable() }).strict()),
+  })
+  .strict();
+export type PublicPlanProgramItem = z.infer<typeof publicPlanProgramItemSchema>;
+
 export const publicPlanProgramDetailSchema = publicPlanProgramSchema
-  .extend({ plans: z.array(publicPlanListItemSchema) })
+  .extend({ plans: z.array(publicPlanListItemSchema), items: z.array(publicPlanProgramItemSchema) })
   .strict();
 
 // ------------------------------------------------------------------ 환승센터

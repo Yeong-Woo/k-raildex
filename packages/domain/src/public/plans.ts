@@ -29,6 +29,15 @@ const PLAN_COLS = `p.id, p.name_ko, p.name_en, p.name_full, p.scope, st.stage, p
 const PLAN_FROM = `FROM plan p JOIN v_plan_stage st ON st.plan_id = p.id JOIN v_plan_area pa ON pa.plan_id = p.id
   LEFT JOIN v_plan_target_open t ON t.plan_id = p.id`;
 
+/** 0009 PL: 항목의 앞 회차 항목(계보 간선) JSON 배열 — 별칭 i 가 plan_item */
+const FROM_ITEMS = (
+  alias: string,
+) => `coalesce((SELECT json_agg(json_build_object('item_id', a.id, 'program_id', a.program_id,
+      'program_short', apg.short, 'section', a.section, 'title', a.title, 'class', a.class) ORDER BY apg.round DESC, a.ord, a.id)
+    FROM v_plan_item_edge e JOIN plan_item a ON a.id = e.from_item_id AND a.deleted_at IS NULL
+    JOIN plan_program apg ON apg.id = a.program_id
+   WHERE e.to_item_id = ${alias}.id), '[]'::json)`;
+
 /** LG.8: 공개 사이트의 계획 ↔ 노선 = 신설·연장은 대표·미탈락 안만(LG-1), 개량·공용·대체는 그대로 */
 const PUBLIC_LINK = (pl: string) =>
   `(${pl}.role NOT IN ('new', 'extends') OR (${pl}.is_representative AND ${pl}.dropped_precision IS NULL))`;
@@ -46,6 +55,12 @@ const PLAN_LIST_EXTRA = `
 const markRe = MILESTONE_AUTO_MARK.replace(/[()]/g, '\\$&');
 const publicMilestoneNote = (col: string) =>
   `nullif(btrim(regexp_replace(${col}, '[^\n]*${markRe}[^\n]*', '', 'g'), E' \n'), '')`;
+
+function endedOf(row: Row | undefined): PublicPlanDetail['ended'] {
+  if (!row) return null;
+  const r = row as NonNullable<PublicPlanDetail['ended']> & { successors: PublicPlanDetail['lineage'] | null };
+  return { ...r, successors: r.successors ?? [] } as PublicPlanDetail['ended'];
+}
 
 export interface PlanListQuery extends Page {
   program_id?: string;
@@ -121,7 +136,7 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
   );
   const plan = rows[0] as (Row & { target_open: { value: string | null } | null }) | undefined;
   if (!plan) return null;
-  const [events, milestones, refs, lines, stations, relations, centers] = await Promise.all([
+  const [events, milestones, refs, lines, stations, relations, centers, lineage, ended] = await Promise.all([
     db.query<Row & { source_id: string | null }>(
       `SELECT e.stage, e.kind, ${fz('e.date')} AS date, e.note, e.source_id FROM plan_stage_event e
         WHERE e.plan_id = $1 ORDER BY e.date_from NULLS LAST, plan_stage_progress(e.stage), e.id`,
@@ -136,8 +151,11 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     db.query<Row & { source_id: string | null }>(
       `SELECT f.program_id, pg.short AS program_short, pg.name_ko AS program_name_ko, f.class, f.category, f.section,
               f.edition, f.timing, f.content, f.length_km::float8 AS length_km, f.cost_100m_krw::float8 AS cost_100m_krw,
-              f.task_group, f.source_id, f.locator
+              f.task_group, f.source_id, f.locator, f.id AS item_id, f.title, f.part, l.lineage,
+              ${FROM_ITEMS('i')} AS from_items
          FROM plan_ref f JOIN plan_program pg ON pg.id = f.program_id AND pg.deleted_at IS NULL
+         JOIN plan_item i ON i.id = f.id
+         LEFT JOIN v_plan_item_lineage l ON l.item_id = f.id
         WHERE f.plan_id = $1 ORDER BY f.seq`,
       [id],
     ),
@@ -174,6 +192,36 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
         WHERE x.plan_id = $1 ORDER BY c.id`,
       [id],
     ),
+    // 0009 PL: 사업 계보(앞 사업 → 이 사업 = in, 이 사업 → 뒤 사업 = out). 회차 = 뒤 항목의 상위 계획, 구간 = 상대 사업 항목의 문서 표기
+    db.query(
+      `SELECT DISTINCT ON (direction, plan_id) plan_id, name_ko, kind, direction, program_id, program_short, section
+         FROM (SELECT a.plan_id, q.name_ko, gl.kind, 'in' AS direction, pb.id AS program_id, pb.short AS program_short,
+                      coalesce(ai.title, ai.section) AS section, pb.round
+                 FROM v_plan_item_edge e
+                 JOIN v_plan_item_node a ON a.item_id = e.from_item_id JOIN v_plan_item_node b ON b.item_id = e.to_item_id
+                 JOIN v_plan_lineage gl ON gl.from_plan_id = a.plan_id AND gl.to_plan_id = b.plan_id
+                 JOIN plan q ON q.id = a.plan_id JOIN plan_item ai ON ai.id = a.item_id JOIN plan_program pb ON pb.id = b.program_id
+                WHERE e.basis = 'stored' AND b.plan_id = $1 AND a.plan_id <> $1
+               UNION ALL
+               SELECT b.plan_id, q.name_ko, gl.kind, 'out', pb.id, pb.short, coalesce(bi.title, bi.section), pb.round
+                 FROM v_plan_item_edge e
+                 JOIN v_plan_item_node a ON a.item_id = e.from_item_id JOIN v_plan_item_node b ON b.item_id = e.to_item_id
+                 JOIN v_plan_lineage gl ON gl.from_plan_id = a.plan_id AND gl.to_plan_id = b.plan_id
+                 JOIN plan q ON q.id = b.plan_id JOIN plan_item bi ON bi.id = b.item_id JOIN plan_program pb ON pb.id = b.program_id
+                WHERE e.basis = 'stored' AND a.plan_id = $1 AND b.plan_id <> $1) x
+        ORDER BY direction, plan_id, round`,
+      [id],
+    ),
+    db.query(
+      `SELECT x.ended_kind AS kind, pg.id AS program_id, pg.short AS program_short,
+              (SELECT json_agg(json_build_object('id', q.id, 'name_ko', q.name_ko) ORDER BY q.name_ko)
+                 FROM plan q WHERE q.id = ANY (x.successor_plan_ids) AND q.deleted_at IS NULL) AS successors
+         FROM v_plan_end x
+         LEFT JOIN plan_program pg ON pg.kind = x.program_kind AND pg.round = x.ended_round AND pg.deleted_at IS NULL
+        WHERE x.plan_id = $1
+        ORDER BY x.ended_round DESC LIMIT 1`,
+      [id],
+    ),
   ]);
   const [names, baseSources, attachments, evts] = await Promise.all([
     namesOf(db, [id]),
@@ -205,6 +253,8 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     stations: stations.rows as PublicPlanDetail['stations'],
     relations: relations.rows as PublicPlanDetail['relations'],
     transfer_centers: centers.rows as PublicPlanDetail['transfer_centers'],
+    lineage: lineage.rows as PublicPlanDetail['lineage'],
+    ended: endedOf(ended.rows[0]),
     map_path: `/map/?at=${at}${stageKey}#plan=${id}`,
     events: evts,
     names: names.get(id) ?? [],
@@ -269,7 +319,25 @@ export async function publicPlanProgram(db: Queryable, id: string) {
   if (!rows[0]) return null;
   const [withSources] = await programSources(db, rows);
   const plans = await publicPlans(db, { program_id: id, limit: 10_000, offset: 0 });
-  return { ...withSources!, plans: plans.items };
+  // 0009 PL: 문서의 반영 항목(문서 순서) + 계보 구분 + 가리키는 사업(삭제되지 않은 것)
+  const items = await db.query<Row & { source_id: string }>(
+    `SELECT i.id AS item_id, i.ord, i.edition, i.title, i.section, i.content, i.class, i.category, i.timing,
+            i.length_km::float8 AS length_km, i.cost_100m_krw::float8 AS cost_100m_krw, i.source_id, i.locator,
+            l.lineage, ${FROM_ITEMS('i')} AS from_items,
+            coalesce((SELECT json_agg(json_build_object('plan_id', ip.plan_id, 'part', ip.part) ORDER BY ip.ord, ip.plan_id)
+                        FROM plan_item_plan ip JOIN plan q ON q.id = ip.plan_id AND q.deleted_at IS NULL
+                       WHERE ip.item_id = i.id), '[]'::json) AS plans
+       FROM plan_item i LEFT JOIN v_plan_item_lineage l ON l.item_id = i.id
+      WHERE i.program_id = $1 AND i.deleted_at IS NULL
+      ORDER BY i.ord, i.id`,
+    [id],
+  );
+  const sources = await withChildSources(
+    db,
+    withSources!.sources,
+    items.rows.map((r) => r.source_id),
+  );
+  return { ...withSources!, sources, plans: plans.items, items: items.rows };
 }
 
 // ------------------------------------------------------------------ 환승센터

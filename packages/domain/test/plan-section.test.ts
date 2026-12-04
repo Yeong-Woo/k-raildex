@@ -3,7 +3,15 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, ensureServiceUser, fixtureOps, lineSection, mapAtLines, planGeometry } from '../src';
+import {
+  applyChangeset,
+  ensureServiceUser,
+  fixtureOps,
+  lineSection,
+  mapAtLines,
+  planGeometry,
+  expandPlanRefs,
+} from '../src';
 
 let fx: FreshDb;
 let db: pg.Client;
@@ -33,7 +41,7 @@ beforeAll(async () => {
     title: 'OSM 배정 + 공용 계획',
     origin: 'admin_edit',
     author_id: author,
-    ops: [
+    ops: expandPlanRefs([
       { op: 'update', entity_type: 'line', id: 'line-fx-one', data: { osm_map: { way_ids: [701, 702] } } },
       {
         op: 'create',
@@ -48,7 +56,7 @@ beforeAll(async () => {
           sources: [{ source_id: SRC }],
         },
       },
-    ],
+    ]),
   });
   await db.query('SELECT refresh_derived()');
 });
@@ -187,7 +195,7 @@ describe('OSM 공사 선형 ∪ 자체 선형(0055 — 결정 B, LG 노선 단�
       title: '신설 노선 + 자체 선형',
       origin: 'admin_edit',
       author_id: author,
-      ops: [
+      ops: expandPlanRefs([
         {
           op: 'create',
           entity_type: 'line',
@@ -231,7 +239,7 @@ describe('OSM 공사 선형 ∪ 자체 선형(0055 — 결정 B, LG 노선 단�
             sources: [{ source_id: SRC }],
           },
         },
-      ],
+      ]),
     });
     await db.query('SELECT refresh_derived()');
     const g = await planGeometry(db, 'plan-fx-union');

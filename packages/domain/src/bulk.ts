@@ -5,7 +5,8 @@
  * - 값 변환: 퍼지 날짜(2028·2028-03·2028-H2·2028-03-01·?/미정), 참조(id 또는 이름 — 역은 별칭 포함, 여럿이면 후보와 함께 오류),
  *   참/거짓(예/아니요/true/false/1/0), 코드값(값 또는 한국어 라벨), 시·도(코드·이름·약칭).
  * - 대상: 개체 생성(station·line_station·train_number_range·rolling_stock_range·event)과
- *   계획 하위 목록 추가(plan_refs·plan_milestones — 계획마다 update op 하나, 기존 목록 뒤에 붙인다).
+ *   계획 하위 목록 추가(plan_milestones — 계획마다 update op 하나, 기존 목록 뒤에 붙인다)와
+ *   상위 계획 반영 항목(plan_refs — 행마다 반영 항목 plan_item 생성 + 그 계획 사업 연결, 0009 PL).
  * - 반영은 하지 않는다. submitBulk 는 submitDraft(origin bulk_import)로 검수 대기에 올린다(FR-ADM-007).
  */
 import {
@@ -15,8 +16,8 @@ import {
   isEntityId,
   isValidFuzzy,
   lineStationId,
+  PlanItemCreateSchema,
   planMilestoneSchema,
-  planRefSchema,
   type CodeDomain,
   type EntityType,
   type FuzzyDate,
@@ -739,8 +740,19 @@ function buildData(
 
 async function validateRows(db: Queryable, target: BulkTarget, rows: BulkRow[], fields: BulkField[]): Promise<void> {
   const known = new Set(fields.map((f) => f.name));
-  if (target === 'plan_refs' || target === 'plan_milestones') {
-    const schema = target === 'plan_refs' ? planRefSchema : planMilestoneSchema;
+  if (target === 'plan_refs') {
+    const used = new Set<string>();
+    for (const r of rows) {
+      if (r.errors.length) continue;
+      const item = await planItemFromRow(db, r.data, used);
+      const z1 = PlanItemCreateSchema.safeParse(item);
+      if (!z1.success) r.errors.push(...zodRowErrors(z1.error, known));
+      else r.data = item;
+    }
+    return;
+  }
+  if (target === 'plan_milestones') {
+    const schema = planMilestoneSchema;
     for (const r of rows) {
       if (r.errors.length) continue;
       const { plan_id: _p, ...item } = r.data;
@@ -768,6 +780,22 @@ async function validateRows(db: Queryable, target: BulkTarget, rows: BulkRow[], 
     const taken = await db.query(`SELECT 1 FROM entity WHERE id = $1`, [id]);
     if (taken.rows.length) r.errors.push({ field: 'id', message: `이미 쓰인 id(삭제된 id 포함): ${id}` });
   }
+}
+
+/** 여러 건 입력의 반영 행 → 반영 항목(plan_item) 생성 데이터. id = pi-<상위 계획 꼬리>-<사업 꼬리>[-n] */
+async function planItemFromRow(db: Queryable, data: AnyObject, used: Set<string>): Promise<AnyObject> {
+  const { plan_id, ...rest } = data;
+  const programId = String(rest.program_id ?? '');
+  const planId = String(plan_id ?? '');
+  const base = `pi-${programId.replace(/^pp-/, '')}-${planId.replace(/^plan-/, '')}`;
+  let id = base;
+  for (let n = 2; n < 50; n++) {
+    if (!used.has(id) && !(await db.query(`SELECT 1 FROM entity WHERE id = $1`, [id])).rows.length) break;
+    id = `${base}-${n}`;
+  }
+  used.add(id);
+  const today = new Date().toISOString().slice(0, 10);
+  return { id, ...rest, checked_at: today, plans: [{ plan_id: planId }] };
 }
 
 async function freeLineStationId(db: Queryable, lineId: string, stationId: string, used: Set<string>): Promise<string> {
@@ -826,8 +854,10 @@ export async function submitBulk(
       violations: [{ rule: 'bulk', path: 'rows', message: '데이터 행이 없음' }],
     });
   const ops: Op[] = [];
-  if (input.target === 'plan_refs' || input.target === 'plan_milestones') {
-    const field = input.target === 'plan_refs' ? 'refs' : 'milestones';
+  if (input.target === 'plan_refs') {
+    for (const r of rows) ops.push({ op: 'create', entity_type: 'plan_item', data: r.data });
+  } else if (input.target === 'plan_milestones') {
+    const field = 'milestones';
     const byPlan = new Map<string, AnyObject[]>();
     for (const r of rows) {
       const { plan_id, ...item } = r.data;

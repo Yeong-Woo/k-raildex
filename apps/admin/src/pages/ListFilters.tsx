@@ -121,6 +121,12 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
     COORD,
     OSM,
   ],
+  // 2026-12-04: 반영 항목 — 상위 계획·계보·계획 사업. 분류(신규·이월·기시행·추가검토)는 목록 위 상태 자리
+  plan_item: [
+    { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },
+    { key: 'lineage', label: '계보', kind: 'code', domain: 'planItemLineage' },
+    { key: 'plan', label: '계획 사업', kind: 'ref', target: 'plan' },
+  ],
   // 2026-11-29: 상위 계획·사업 유형(노선 연결 역할)·표시 선형. 현재 단계는 목록 위 상태 선택
   plan: [
     { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },
@@ -173,7 +179,7 @@ function FilterSelect({ def, value, onChange }: { def: ListFilter; value: string
     staleTime: 5 * 60_000,
     queryFn: () =>
       api<{ items: { id: string; name_ko: string | null }[] }>(
-        `/v1/admin/${toSlug((def as { target: EntityType }).target)}${qs({ sort: 'name_ko', limit: 500, info: 'false' })}`,
+        `/v1/admin/${toSlug((def as { target: EntityType }).target)}${qs({ sort: (def as { target: EntityType }).target === 'plan_program' ? 'ord' : 'name_ko', limit: 500, info: 'false' })}`,
       ),
   });
   let options: { value: string; label: string }[];

@@ -6,6 +6,7 @@ import {
   Cog,
   Database,
   Gauge,
+  GitBranch,
   Scale,
   Globe,
   History,
@@ -103,17 +104,9 @@ export function Shell() {
             <LayoutDashboard className="size-4" /> 대시보드
           </NavLink>
         </nav>
-        {NAV_GROUPS.map((g) => (
-          <nav key={g.label} className="flex flex-col gap-0.5">
-            <div className="flex items-center gap-1 px-2 text-xs font-semibold text-fg-muted">
-              <Database className="size-3" /> {g.label}
-            </div>
-            {g.types.map((t) => (
-              <NavLink key={t} to="/data/$type" params={{ type: toSlug(t) }}>
-                {entityUiMeta[t].label}
-              </NavLink>
-            ))}
-          </nav>
+        {/* 철도망·계획 → 열차 → 지도 → 나머지 개체 묶음(2026-12-04 사용자 지시) */}
+        {NAV_GROUPS.slice(0, 2).map((g) => (
+          <EntityNavGroup key={g.label} group={g} />
         ))}
         <nav className="flex flex-col gap-0.5">
           <div className="px-2 text-xs font-semibold text-fg-muted">시간표</div>
@@ -135,6 +128,9 @@ export function Shell() {
             <RouteIcon className="size-4" /> OSM 수집
           </NavLink>
         </nav>
+        {NAV_GROUPS.slice(2).map((g) => (
+          <EntityNavGroup key={g.label} group={g} />
+        ))}
         <nav className="flex flex-col gap-0.5">
           <div className="px-2 text-xs font-semibold text-fg-muted">검수·기록</div>
           <NavLink to="/quality">
@@ -194,5 +190,26 @@ export function Shell() {
         }}
       />
     </div>
+  );
+}
+
+/** 개체 종류 묶음 하나(철도망·계획·연표·번호·기타). 계획 묶음 끝에 계획 계보 */
+function EntityNavGroup({ group: g }: { group: (typeof NAV_GROUPS)[number] }) {
+  return (
+    <nav className="flex flex-col gap-0.5">
+      <div className="flex items-center gap-1 px-2 text-xs font-semibold text-fg-muted">
+        <Database className="size-3" /> {g.label}
+      </div>
+      {g.types.map((t) => (
+        <NavLink key={t} to="/data/$type" params={{ type: toSlug(t) }}>
+          {entityUiMeta[t].label}
+        </NavLink>
+      ))}
+      {g.label === '계획' ? (
+        <NavLink to="/plan-lineage">
+          <GitBranch className="size-4" /> 계획 계보
+        </NavLink>
+      ) : null}
+    </nav>
   );
 }

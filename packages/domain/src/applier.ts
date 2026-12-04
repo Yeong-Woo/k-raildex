@@ -597,8 +597,32 @@ async function softDelete(
       }
     }
   }
+  // 0009 PL: 이 사업만 가리키는 반영 항목은 사업과 함께 휴지통으로 간다(옛 plan_ref 가 사업의 하위 행이던 것과 같게).
+  // 다른 사업도 가리키는 항목의 연결은 삭제를 막는다(먼저 연결을 끊는다)
+  let ownItems: string[] = [];
+  if (type === 'plan') {
+    ownItems = (
+      await ctx.db.query<{ id: string }>(
+        `SELECT i.id FROM plan_item i JOIN plan_item_plan ip ON ip.item_id = i.id AND ip.plan_id = $1
+          WHERE i.deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM plan_item_plan o JOIN plan q ON q.id = o.plan_id AND q.deleted_at IS NULL
+                             WHERE o.item_id = i.id AND o.plan_id <> $1)`,
+        [id],
+      )
+    ).rows.map((r) => r.id);
+    const own = new Set(ownItems);
+    for (let i = refs.length - 1; i >= 0; i--) if (refs[i]!.owner_id && own.has(refs[i]!.owner_id!)) refs.splice(i, 1);
+  }
   if (refs.length)
     throw new DomainError('referenced', `${id} 를 가리키는 활성 행이 있어 삭제할 수 없음(V-H12)`, { references: refs });
+  if (ownItems.length) {
+    await ctx.db.query(
+      `UPDATE plan_item SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4, updated_by = $2
+        WHERE id = ANY ($1::text[])`,
+      [ownItems, ctx.authorId, `사업 삭제(${id})`, ctx.changesetId],
+    );
+    for (const it of ownItems) ctx.affected.add(it);
+  }
   const table = ENTITY_SPECS[type].table;
   await ctx.db.query(
     `UPDATE "${table}" SET deleted_at = now(), deleted_by = $2, delete_reason = $3, last_changeset_id = $4, updated_by = $2 WHERE id = $1`,
@@ -646,6 +670,15 @@ async function restore(ctx: Ctx, type: EntityType, id: string): Promise<Omit<OpR
     `UPDATE "${table}" SET deleted_at = NULL, deleted_by = NULL, delete_reason = NULL, last_changeset_id = $2, updated_by = $3 WHERE id = $1`,
     [id, ctx.changesetId, ctx.authorId],
   );
+  // 0009 PL: 사업과 함께 휴지통에 간 반영 항목을 되살린다
+  if (type === 'plan') {
+    const back = await ctx.db.query<{ id: string }>(
+      `UPDATE plan_item SET deleted_at = NULL, deleted_by = NULL, delete_reason = NULL, last_changeset_id = $2, updated_by = $3
+        WHERE deleted_at IS NOT NULL AND delete_reason = $4 RETURNING id`,
+      [id, ctx.changesetId, ctx.authorId, `사업 삭제(${id})`],
+    );
+    for (const r of back.rows) ctx.affected.add(r.id);
+  }
   const after = await requireEntity(ctx.db, type, id);
   addRelated(ctx, type, after);
   return { entity_type: type, entity_id: id, before, after, changed: true };

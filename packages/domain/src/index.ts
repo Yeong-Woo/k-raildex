@@ -34,4 +34,5 @@ export * from './schema-graph';
 export * from './stops';
 export * from './address';
 export * from './admin-trains';
+export * from './admin-plan-lineage';
 export * from './compare';

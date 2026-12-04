@@ -290,6 +290,16 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
               선형 편집
             </Link>
           ) : null}
+          {(type === 'plan' || type === 'plan_item') && !isNew && !deleted ? (
+            <Link
+              to="/plan-lineage"
+              search={{ q: id }}
+              className={buttonVariants({ variant: 'outline' })}
+              data-testid="plan-lineage-link"
+            >
+              계보 보기
+            </Link>
+          ) : null}
           {/* 역 그룹도 상세에서 바로 지도 편집으로(철도 노선의 "선형 편집"과 같은 자리 — 품질 검토 U-5) */}
           {type === 'station' && !isNew && !deleted ? (
             <Link
@@ -398,7 +408,7 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
           <>
             {type === 'line' ? (
               <TabsContent value="stations" className="pt-4">
-                <LineStationsEditor lineId={id} readOnly />
+                <LineStationsEditor lineId={id} />
               </TabsContent>
             ) : null}
             {type === 'station' ? (

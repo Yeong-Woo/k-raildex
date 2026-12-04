@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, ensureServiceUser, fixtureOps, type Queryable } from '@k-raildex/domain';
+import { applyChangeset, ensureServiceUser, expandPlanRefs, fixtureOps, type Queryable } from '@k-raildex/domain';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildOsmDataset,
@@ -436,7 +436,7 @@ describe('osm-rail 수집기(DB)', () => {
       title: '계획 선로',
       origin: 'admin_edit',
       author_id: author,
-      ops: [
+      ops: expandPlanRefs([
         // 같은 이름(시험 1호선)의 계획 선로가 있어도 운영 노선에는 붙지 않는다
         {
           op: 'update',
@@ -479,7 +479,7 @@ describe('osm-rail 수집기(DB)', () => {
           id: 'line-fx-replace',
           data: { osm_map: { way_names: ['시험 2호선 대체 계획선', '시험 1호선'] } },
         },
-      ],
+      ]),
     });
     const lineWays = await q<{ way_id: string }>(`SELECT way_id FROM osm.v_line_way WHERE way_id IN (109, 110, 111)`);
     expect(lineWays).toEqual([]);

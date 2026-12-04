@@ -27,6 +27,7 @@ export const INFO_HEADERS: Partial<Record<EntityType, string[]>> = {
   service: ['종류 · 등급', '철도 노선', '운영기관', '정차', '선형'],
   facility: ['종류 · 시·도', '주소', '좌표', 'OSM', '철도 노선', '운영기관'],
   plan: ['사업 유형 · 노선', '상위 계획', '표시 선형'],
+  plan_item: ['상위 계획', '문서 구분 · 계보', '구간 · 내용', '연장 · 사업비', '계획 사업'],
 };
 
 const label = (domain: CodeDomain, v: unknown) =>
@@ -317,6 +318,86 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
           </td>
         </>
       );
+    case 'plan_item': {
+      const prog = (i.program ?? null) as { id: string; name_ko: string; short: string | null } | null;
+      const from = arr<{ id: string; short: string | null; section: string | null }>(i.from);
+      const plans = arr<Ref & { part?: string | null }>(i.plans);
+      const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' ? Number(v) : null);
+      const km = num(i.length_km);
+      const cost = num(i.cost_100m_krw);
+      return (
+        <>
+          <td className={td} data-testid="pi-program">
+            {prog ? (
+              <Link
+                to="/data/$type/$id"
+                params={{ type: 'plan-program', id: prog.id }}
+                search={{}}
+                className="hover:underline"
+                title={prog.id}
+              >
+                {prog.name_ko}
+              </Link>
+            ) : (
+              <Missing />
+            )}
+          </td>
+          <td className={td} data-testid="pi-class">
+            <Badge tone={i.class === 'review' ? 'warn' : i.class === 'continued' ? 'neutral' : 'good'}>
+              {label('planRefClass', i.class) ?? '-'}
+            </Badge>
+            {typeof i.lineage === 'string' && i.lineage !== 'first' ? (
+              <div className="mt-0.5 text-fg-muted">
+                {label('planItemLineage', i.lineage)}
+                {from.length ? ' ← ' : ''}
+                {from.map((f, k) => (
+                  <span key={f.id}>
+                    {k ? ' · ' : ''}
+                    <Link
+                      to="/data/$type/$id"
+                      params={{ type: 'plan-item', id: f.id }}
+                      search={{}}
+                      className="hover:underline"
+                    >
+                      {f.short ?? ''} 「{f.section ?? f.id}」
+                    </Link>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </td>
+          <td className={td}>
+            {typeof i.section === 'string' ? i.section : <span className="text-fg-muted">-</span>}
+            {typeof i.content === 'string' ? <div className="text-fg-muted">{i.content}</div> : null}
+          </td>
+          <td className={`${td} whitespace-nowrap text-right tabular-nums`}>
+            {km != null ? `${km} km` : <span className="text-fg-muted">-</span>}
+            {cost != null ? <div className="text-fg-muted">{cost.toLocaleString('ko-KR')}억 원</div> : null}
+          </td>
+          <td className={td} data-testid="pi-plans">
+            {plans.length ? (
+              <ul className="flex flex-col gap-0.5">
+                {plans.map((p) => (
+                  <li key={p.id}>
+                    <Link
+                      to="/data/$type/$id"
+                      params={{ type: 'plan', id: p.id }}
+                      search={{}}
+                      className="hover:underline"
+                    >
+                      {p.name_ko}
+                    </Link>
+                    {p.part ? <span className="text-fg-muted"> ({p.part})</span> : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Missing text="사업 없음" />
+            )}
+          </td>
+        </>
+      );
+    }
     case 'plan': {
       const shape = typeof i.shape === 'string' ? i.shape : null;
       const programs = arr<Ref>(i.programs);

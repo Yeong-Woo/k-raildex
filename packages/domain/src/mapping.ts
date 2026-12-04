@@ -119,7 +119,6 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
     { field: 'figures', table: 'plan_program_figure', fk: 'program_id', kind: 'objects', orderColumn: 'seq' },
   ]),
   plan: spec('plan', [
-    { field: 'refs', table: 'plan_ref', fk: 'plan_id', kind: 'objects', orderColumn: 'seq' },
     {
       field: 'stage_events',
       table: 'plan_stage_event',
@@ -224,6 +223,11 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
   glossary_term: spec('glossary_term'),
   source_group: spec('source_group', [], true),
   rolling_stock_model: spec('rolling_stock_model'),
+  // 0009 PL: 반영 항목 — 사업 연결(다대다)·계보 간선(뒤 항목이 앞 항목을 가리킴)
+  plan_item: spec('plan_item', [
+    { field: 'plans', table: 'plan_item_plan', fk: 'item_id', kind: 'objects', orderColumn: 'ord' },
+    { field: 'predecessors', table: 'plan_item_link', fk: 'to_item_id', kind: 'objects', orderBy: 'from_item_id' },
+  ]),
   facility: spec('facility', [
     { field: 'lines', table: 'facility_line', fk: 'facility_id', kind: 'objects', orderColumn: 'ord' },
     { field: 'osm_map', table: 'facility_osm_map', fk: 'facility_id', kind: 'single' },

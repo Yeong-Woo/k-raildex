@@ -10,6 +10,7 @@ import { LineCreateSchema, LineReadSchema, LineUpdateSchema } from './line';
 import { LineStationCreateSchema, LineStationReadSchema, LineStationUpdateSchema } from './line-station';
 import { OperatorCreateSchema, OperatorReadSchema, OperatorUpdateSchema } from './operator';
 import { PlanCreateSchema, PlanReadSchema, PlanUpdateSchema } from './plan';
+import { PlanItemCreateSchema, PlanItemReadSchema, PlanItemUpdateSchema } from './plan-item';
 import { PlanProgramCreateSchema, PlanProgramReadSchema, PlanProgramUpdateSchema } from './plan-program';
 import {
   RollingStockModelCreateSchema,
@@ -76,6 +77,7 @@ export * from './train-class';
 export * from './service';
 export * from './plan-program';
 export * from './plan';
+export * from './plan-item';
 export * from './event';
 export * from './train-number-range';
 export * from './rolling-stock-range';
@@ -122,6 +124,7 @@ export const entityContracts = {
     update: RollingStockModelUpdateSchema,
     read: RollingStockModelReadSchema,
   },
+  plan_item: { create: PlanItemCreateSchema, update: PlanItemUpdateSchema, read: PlanItemReadSchema },
 } as const satisfies Record<EntityType, ContractSet>;
 
 export type EntityContracts = typeof entityContracts;

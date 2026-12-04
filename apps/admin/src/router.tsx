@@ -13,6 +13,7 @@ import { Bulk } from './pages/Bulk';
 import { OsmRuns } from './pages/OsmRuns';
 import { External, type ExternalSearch } from './pages/External';
 import { SchemaPage, type SchemaSearch } from './pages/SchemaPage';
+import { PlanLineage, type PlanLineageSearch } from './pages/PlanLineage';
 import { Trains, type TrainsSearch } from './pages/Trains';
 import { TrainDetail } from './pages/TrainDetail';
 
@@ -175,6 +176,18 @@ const osmRuns = createRoute({
   }),
   component: OsmRuns,
 });
+/** 계획 계보(0009 PL) */
+const planLineage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plan-lineage',
+  validateSearch: (s: Record<string, unknown>): PlanLineageSearch => ({
+    kind: typeof s.kind === 'string' && s.kind ? s.kind : undefined,
+    q: typeof s.q === 'string' && s.q ? s.q : undefined,
+    all: s.all === true || s.all === 'true' ? true : undefined,
+    view: s.view === 'whole' ? 'whole' : undefined,
+  }),
+  component: PlanLineage,
+});
 const settings = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: Settings });
 const bulk = createRoute({ getParentRoute: () => rootRoute, path: '/bulk', component: Bulk });
 
@@ -223,6 +236,7 @@ const trainDetail = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
+  planLineage,
   trains,
   trainDetail,
   schemaRoute,

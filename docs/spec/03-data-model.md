@@ -37,6 +37,7 @@
 | 운행 노선  | `svc-`  | `svc-sudogwon-1`                                                                                                            |
 | 상위 계획  | `pp-`   | **변경**: `national_rail_4` → `pp-national-rail-4`, `metro_seoul_2` → `pp-metro-seoul-2` (밑줄 → 하이픈 + 접두사)           |
 | 계획 사업  | `plan-` | `plan-honam-hsr-gomagwon-imseongri`                                                                                         |
+| 반영 항목  | `pi-`   | `pi-national-rail-2-gyeonggang-yeoju-wonju` (`pi-<상위 계획 꼬리>-<사업 꼬리>[-n]`, 0009 PL — 상위 계획 문서의 사업 한 줄)  |
 | 이벤트     | `evt-`  | `evt-opened-gtx-a-2024-03-30`                                                                                               |
 | 열차번호대 | `tnr-`  |                                                                                                                             |
 | 차량번호대 | `rsn-`  |                                                                                                                             |
@@ -675,6 +676,35 @@ CREATE TABLE plan_program_point  (program_id text REFERENCES plan_program(id), s
 CREATE TABLE plan_program_figure (program_id text REFERENCES plan_program(id), seq int, label text NOT NULL, value text NOT NULL, source_id text REFERENCES source(id), PRIMARY KEY (program_id, seq));
 ```
 
+### 4-10-1. 반영 항목·계보 PL (0009, 2026-12-04 결정 L1~L6 — `docs/design/plan-lineage-redesign.md`)
+
+> `plan_ref`(계획 사업의 하위 행)를 **반영 항목 개체 `plan_item`** 으로 바꿨다. 아래 4-11절의 `plan_ref` 표는 이제 같은 열의 **읽기 전용 호환 뷰**다(항목 ⨝ 사업 연결, 삭제된 항목 제외, `seq` = 사업마다 상위 계획 순·문서 순). `plan.refs` 필드는 없어졌다.
+
+- **원칙**: 반영 항목 = 상위 계획 문서에 실린 사업 한 줄(문서 값만 — 사업명·구간·내용·구분·연장·사업비·쪽). 계획 사업 = 절차(예타·기본계획·실시계획·착공·개통)를 따로 받는 추진 단위(L1 — 복선화 ≠ 전철화, 단계 사업은 단계마다). 단선 ↔ 복선 같은 변경은 사업 내용의 이력(L3a). 항목 ↔ 사업은 다대다(L2), 모든 항목은 사업을 하나 이상 가리킨다(L5). 사업이 통합되면 옛 사업은 끝나고 새 사업을 만든다(L2).
+- **계보 간선**: 앞 회차 항목 → 뒤 회차 항목, 분할·통합은 회차 사이에서만(L3). 근거는 상위 계획 문서 자체(L4 — 간선에 출처 없음). 같은 사업을 가리키는 항목 사이(이월·이름 변경·회차 건너뜀)는 **저장하지 않고 계산**한다 — 저장 간선 = 서로 다른 사업 사이의 분할·통합.
+
+```sql
+CREATE TABLE plan_item (            -- 개체(entity_table curated = false: 자기 출처 열 source_id)
+  id text PRIMARY KEY REFERENCES entity(id),       -- pi-…
+  program_id text NOT NULL REFERENCES plan_program(id),
+  edition, title(문서의 사업명), section, content,
+  class text NOT NULL,      -- 문서 표기 new|continued(기시행)|review — 계보 구분은 뷰(L6)
+  category, timing, task_group, length_km, cost_100m_krw,
+  source_id text NOT NULL REFERENCES source(id), locator, ord(문서 순서), note,
+  REC
+);
+CREATE TABLE plan_item_plan (item_id → plan_item ON DELETE CASCADE, plan_id → plan, part text, ord, PRIMARY KEY (item_id, plan_id));
+CREATE TABLE plan_item_link (from_item_id → plan_item, to_item_id → plan_item, note, PRIMARY KEY (from_item_id, to_item_id), CHECK (from <> to));
+```
+
+- 계약 `plan_item`: `plans[] {plan_id, part}`, `predecessors[] {from_item_id, note}`(뒤 항목이 앞 항목을 가리킨다).
+- 검증: V-PL01 항목은 살아 있는 사업을 하나 이상 · V-PL02 간선은 같은 `kind`·`round` 있는 상위 계획의 앞 회차 → 뒤 회차만(한쪽 방향 — 사이클 불가) · V-PL03 같은 사업을 가리키는 두 항목 사이 간선 금지 · V-H04b 항목을 지우거나 끊어 노선 단위 사업에 항목이 남지 않으면 거부.
+- 사업 삭제(적용기): 그 사업만 가리키는 항목은 함께 휴지통으로(`delete_reason = '사업 삭제(<id>)'`), 사업 복구 때 함께 되살린다. 다른 사업도 가리키는 항목의 연결은 삭제를 막는다(V-H12).
+- 뷰: `v_plan_item_node`(살아 있는 항목·사업·회차) · `v_plan_item_edge`(저장 `stored` ∪ 계산 `same_plan` — 사업의 회차 r 항목 → 그 사업이 다음으로 나오는 회차의 항목) · `v_plan_item_lineage`(항목별 `first|carried|reappeared|split_from|merged_from|succeeded_from`, 앞 항목 id·회차) · `v_plan_lineage`(사업 → 사업, split·merge·succession) · `v_plan_end`(분할·통합으로 끝난 사업: 그 종류의 마지막 항목 회차에서 다른 사업으로 가는 저장 간선이 있고 뒤 회차 자기 항목이 없음).
+- 이관(0009): `plan_ref` 행마다 항목 1 + 연결 1(삭제된 사업의 행은 삭제된 항목). `plan_relation` 의 `succeeded_by`·`part_of` 9건 → 회차가 맞는 8건은 간선, 1건(용산~청량리 2복선 → GTX-B, 앞 사업 항목이 뒤 사업보다 늦음)은 `related` + 메모. `plan_relation.relation` 은 `same_corridor|related` 만 남는다.
+
+- 상위 계획 정리(2026-12-04): 회차 있는 계획에 묶이지 않는 사업은 `pp-standalone`(kind other, "개별 추진 사업(상위 계획 없음)") 한 곳에 반영 항목으로 둔다 — 기본계획마다 상위 계획을 만들지 않는다. 하위 사업이 실리지 않는 계획(국토종합계획 등)은 상위 계획으로 두지 않는다(kind `territorial` 코드값은 남김, 쓰는 상위 계획 없음).
+
 ### 4-11. 계획 사업 `plan`
 
 > LG 재설계(4-7-1절, 2026-11-30 결정) 뒤에는 계획이 지도 정보를 갖지 않는다 — 아래 `plan_station`·`plan_geometry`(와 4-19 `plan_osm_map`)는 폐지 예정, `plan_line` 에 대표·탈락 열이 붙는다.
@@ -692,7 +722,7 @@ CREATE TABLE plan (
   color           text CHECK (color ~ '^#[0-9A-Fa-f]{6}$'),   -- 공식 노선색이 있을 때만(출처 field='color') (Q91 A)
   REC
 );
-CREATE TABLE plan_ref (            -- 상위 계획 반영 내역
+CREATE VIEW plan_ref (             -- (0009 부터 읽기 전용 호환 뷰 — 4-10-1절) 상위 계획 반영 내역
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   plan_id text NOT NULL REFERENCES plan(id), program_id text NOT NULL REFERENCES plan_program(id),
   edition text, timing text,
@@ -741,7 +771,7 @@ CREATE TABLE plan_region (plan_id text REFERENCES plan(id), region_code text REF
 CREATE TABLE plan_relation (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   plan_id text NOT NULL REFERENCES plan(id), target_plan_id text NOT NULL REFERENCES plan(id),
-  relation text NOT NULL,   -- succeeded_by|part_of|same_corridor|related
+  relation text NOT NULL,   -- same_corridor|related (0009: succeeded_by·part_of 는 반영 항목 계보 간선으로)
   note text, source_id text NOT NULL REFERENCES source(id),
   CHECK (plan_id <> target_plan_id), UNIQUE (plan_id, target_plan_id, relation)
 );

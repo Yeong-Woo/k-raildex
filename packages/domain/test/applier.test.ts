@@ -15,6 +15,7 @@ import {
   submitDraft,
   targetOpen,
   type Op,
+  expandPlanRefs,
 } from '../src';
 
 let fx: FreshDb;
@@ -22,7 +23,7 @@ let db: pg.Client;
 let author: string;
 
 const apply = (ops: Op[], title = '시험') =>
-  applyChangeset(db, { title, origin: 'admin_edit', author_id: author, ops });
+  applyChangeset(db, { title, origin: 'admin_edit', author_id: author, ops: expandPlanRefs(ops) });
 
 async function expectDomainError(p: Promise<unknown>, code: string, rule?: string) {
   try {
@@ -225,11 +226,31 @@ describe('수정', () => {
     ]);
   });
 
-  it('노선 단위 계획은 반영 내역이 필요(V-H04)', async () => {
+  it('노선 단위 계획은 반영 항목이 필요(V-H04 — 0009: 항목 삭제로 끊기면 V-H04b)', async () => {
     await expectDomainError(
-      apply([{ op: 'update', entity_type: 'plan', id: 'plan-fx-withdrawn', data: { refs: [] } }]),
+      apply([{ op: 'delete', entity_type: 'plan_item', id: 'pi-fx-national-rail-4-fx-withdrawn', reason: '시험' }]),
       'validation',
-      'V-H04',
+      'V-H04b',
+    );
+  });
+
+  it('반영 항목: 사업 없음(V-PL01)·같은 사업 간선(V-PL03)·회차 역방향(V-PL02)', async () => {
+    await expectDomainError(
+      apply([{ op: 'update', entity_type: 'plan_item', id: 'pi-fx-national-rail-4-fx-ext', data: { plans: [] } }]),
+      'validation',
+      'V-PL01',
+    );
+    await expectDomainError(
+      apply([
+        {
+          op: 'update',
+          entity_type: 'plan_item',
+          id: 'pi-fx-national-rail-4-fx-ext',
+          data: { predecessors: [{ from_item_id: 'pi-fx-national-rail-4-fx-replace' }] },
+        },
+      ]),
+      'validation',
+      'V-PL02', // 같은 회차(4차 → 4차)
     );
   });
 
@@ -557,7 +578,7 @@ describe('제안(draft)', () => {
       title: '잘못된 제안',
       origin: 'agent',
       author_id: author,
-      ops: [{ op: 'update', entity_type: 'plan', id: 'plan-fx-withdrawn', data: { refs: [] } }],
+      ops: [{ op: 'delete', entity_type: 'plan_item', id: 'pi-fx-national-rail-4-fx-withdrawn', reason: '시험' }],
     });
     await expect(approveDraft(db, bad, author)).rejects.toBeInstanceOf(DomainError);
     const cs = await db.query(`SELECT status, error FROM changeset WHERE id = $1`, [bad]);

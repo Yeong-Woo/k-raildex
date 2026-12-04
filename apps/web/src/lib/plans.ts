@@ -169,3 +169,61 @@ export const PROGRAM_GROUP_LABEL = { national_rail: '국가철도망', metro_net
 export function stageLabel(s: Stage | null): string {
   return s ? codeLabel('planStage', s) : '단계 미확인';
 }
+
+// ------------------------------------------------------------------ 반영 항목 계보(0009 PL)
+
+type Lineage = Code<'planItemLineage'>;
+type ItemClass = Code<'planRefClass'>;
+
+/** 상위 계획 페이지의 항목 묶음(사용자 지시 2026-12-04): 신규·이월이 핵심, 기 시행은 앞 회차를 가리키고, 추가검토는 따로 */
+export type ProgramItemGroup = 'new' | 'carried' | 'continued' | 'review';
+
+export const PROGRAM_ITEM_GROUPS: readonly { key: ProgramItemGroup; title: string; sub: string }[] = [
+  { key: 'new', title: '신규 사업', sub: '이 계획에 처음 실린 사업' },
+  {
+    key: 'carried',
+    title: '이월 사업',
+    sub: '앞 회차 계획에 있던 사업이 다시 실림(분리·통합 포함) — 문서 표기는 신규일 수 있음',
+  },
+  { key: 'continued', title: '기 시행 사업', sub: '이미 추진 중인 사업 — 앞 회차 반영을 가리킨다' },
+  { key: 'review', title: '추가검토 사업', sub: '여건 변화에 따라 추진을 검토하는 사업' },
+];
+
+/** 항목 묶음: 문서 표기(class) + 계보(lineage) */
+export function programItemGroup(cls: ItemClass, lineage: Lineage | null): ProgramItemGroup {
+  if (cls === 'review') return 'review';
+  if (cls === 'continued') return 'continued';
+  return lineage && lineage !== 'first' ? 'carried' : 'new';
+}
+
+export interface FromItem {
+  item_id: string;
+  program_id: string;
+  program_short: string | null;
+  section: string | null;
+  title: string | null;
+}
+
+/** 계보 구분 짧은 말(L6) — 처음 실림·앞 항목 없음은 null. 앞 회차 항목은 화면이 「구간」 링크로 붙인다 */
+export function lineageText(lineage: Lineage | null, from: readonly FromItem[]): string | null {
+  if (!lineage || lineage === 'first' || from.length === 0) return null;
+  switch (lineage) {
+    case 'carried':
+      return '이월';
+    case 'reappeared':
+      return '재등장(회차 건너뜀)';
+    case 'split_from':
+      return '분리';
+    case 'merged_from':
+      return '통합';
+    case 'succeeded_from':
+      return '승계';
+    default:
+      return null;
+  }
+}
+
+/** 앞 회차 항목 링크 글자: "1차 「평택-원주」" */
+export function fromItemLabel(f: FromItem): string {
+  return `${f.program_short ?? f.program_id} 「${f.title ?? f.section ?? '—'}」`;
+}

@@ -440,9 +440,6 @@ describe('plan', () => {
     is_national: true,
     stage_override: null,
     color: '#9A6292',
-    refs: [
-      { program_id: 'pp-national-rail-4', class: 'continued', category: 'wide_area', length_km: 83.1, source_id: SRC },
-    ],
     stage_events: [{ stage: 'construction', date: { value: '2018-12-27', precision: 'day' }, source_id: SRC }],
     milestones: [milestone],
     lines: [
@@ -455,7 +452,7 @@ describe('plan', () => {
       },
     ],
     regions: ['11', '41'],
-    relations: [{ target_plan_id: 'plan-gtx-a-ext', relation: 'succeeded_by', source_id: SRC }],
+    relations: [{ target_plan_id: 'plan-gtx-a-ext', relation: 'same_corridor', source_id: SRC }],
     watch_keywords: ['GTX-A', '수도권광역급행철도'],
   };
 

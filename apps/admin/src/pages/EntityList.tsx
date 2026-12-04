@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { codeLabel, ENTITY_PRESETS, entityUiMeta, isCode, type EntityType } from '@k-raildex/contracts';
+import { codeLabel, codes, ENTITY_PRESETS, entityUiMeta, isCode, type EntityType } from '@k-raildex/contracts';
 import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
@@ -63,7 +63,9 @@ export function EntityList() {
   const meta = entityUiMeta[type];
   const offset = search.offset ?? 0;
   const total = query.data?.total ?? 0;
-  const statusDomain = type === 'plan' ? 'planStage' : 'status';
+  // 계획 = 현재 단계, 반영 항목 = 분류(신규·이월·기시행·추가검토 — 문서 표기 + 계보), 그 밖 = 상태
+  const statusDomain = type === 'plan' ? 'planStage' : type === 'plan_item' ? 'planItemGroup' : 'status';
+  const statusLabel = type === 'plan' ? '단계' : type === 'plan_item' ? '분류' : '상태';
 
   /** 열 제목 정렬(품질 검토 A-8): 누를 때마다 오름차순 → 내림차순 → 기본 순서 */
   const sortTh = (field: string, label: string) => {
@@ -129,13 +131,13 @@ export function EntityList() {
         />
         <Select
           className="w-40"
-          aria-label={type === 'plan' ? '단계' : '상태'}
+          aria-label={statusLabel}
           value={search.status ?? ''}
           onChange={(e) =>
             void navigate({ search: { ...search, status: e.target.value || undefined, offset: undefined } })
           }
         >
-          <option value="">{type === 'plan' ? '모든 단계' : '모든 상태'}</option>
+          <option value="">{type === 'plan' ? '모든 단계' : `모든 ${statusLabel}`}</option>
           {(statusDomain === 'planStage'
             ? [
                 'concept',
@@ -150,7 +152,9 @@ export function EntityList() {
                 'abandoned',
                 'dormant',
               ]
-            : ['operating', 'suspended', 'under_construction', 'planned', 'abandoned', 'closed']
+            : statusDomain === 'planItemGroup'
+              ? [...codes.planItemGroup.values]
+              : ['operating', 'suspended', 'under_construction', 'planned', 'abandoned', 'closed']
           ).map((v) => (
             <option key={v} value={v}>
               {isCode(statusDomain, v) ? codeLabel(statusDomain, v) : v}
@@ -203,7 +207,7 @@ export function EntityList() {
               <tr>
                 {sortTh('name_ko', '이름')}
                 {sortTh('id', 'id')}
-                {sortTh(type === 'plan' ? 'stage' : 'status', type === 'plan' ? '현재 단계' : '상태')}
+                {sortTh(type === 'plan' ? 'stage' : 'status', type === 'plan' ? '현재 단계' : statusLabel)}
                 {infoHeaders.map((h) => (
                   <th key={h} className="px-3 py-2">
                     {h}
@@ -266,7 +270,7 @@ function Row({
   issues?: ReviewIssue[] | null;
 }) {
   const st = it.stage ?? it.status;
-  const domain = it.stage ? 'planStage' : 'status';
+  const domain = it.stage ? 'planStage' : type === 'plan_item' ? 'planItemGroup' : 'status';
   return (
     <tr className="border-t border-border hover:bg-muted/50">
       <td className="px-3 py-1.5">
@@ -288,7 +292,23 @@ function Row({
       <td className="px-3 py-1.5">
         <code className="text-xs text-fg-muted">{it.id}</code>
       </td>
-      <td className="px-3 py-1.5">{st ? (isCode(domain, st) ? codeLabel(domain, st) : st) : '-'}</td>
+      <td className="whitespace-nowrap px-3 py-1.5" data-testid="list-status">
+        {st ? (
+          type === 'plan_item' ? (
+            <Badge
+              tone={st === 'review' ? 'warn' : st === 'continued' ? 'neutral' : st === 'carried' ? 'info' : 'good'}
+            >
+              {isCode(domain, st) ? codeLabel(domain, st) : st}
+            </Badge>
+          ) : isCode(domain, st) ? (
+            codeLabel(domain, st)
+          ) : (
+            st
+          )
+        ) : (
+          '-'
+        )}
+      </td>
       <InfoCells type={type} info={it.info} />
       {issues === undefined ? null : (
         <td className="px-3 py-1.5" data-testid="info-review">

@@ -16,6 +16,7 @@ import { fmtEok, fmtKm, formatFuzzy } from '@/lib/format';
 import { stageLabel, stageStrip } from '@/lib/plans';
 import { clip, pageMeta } from '@/lib/site';
 import { groupSources, sourceNumberFor } from '@/lib/sources';
+import { LineageNote, PlanLineage } from '@/components/plan-lineage';
 import { paths, withQuery } from '@/lib/urls';
 
 type Params = Promise<{ id: string }>;
@@ -246,6 +247,7 @@ export default async function PlanPage({ params }: { params: Params }) {
           </Section>
 
           <Section id="refs" title="상위 계획 반영 내역" sub={refs.length ? `${refs.length}건` : undefined}>
+            <PlanLineage lineage={p.lineage} ended={p.ended} />
             {refs.length === 0 ? (
               <p className="note">상위 계획에 실린 기록이 없습니다.</p>
             ) : (
@@ -268,21 +270,24 @@ export default async function PlanPage({ params }: { params: Params }) {
                     {refs.map((r, i) => {
                       const sg = srcOf(r.source_id);
                       return (
-                        <tr key={`${r.program_id}-${i}`}>
+                        <tr key={`${r.item_id}-${i}`}>
                           <td>
-                            <a href={withQuery(paths.plans(), {}, { program: r.program_id })}>{r.program_name_ko}</a>
+                            <a href={`${paths.planProgram(r.program_id)}#${r.item_id}`}>{r.program_name_ko}</a>
                             {r.edition ? <span className="name-sub">{r.edition}</span> : null}
                             {r.task_group ? <span className="name-sub">{r.task_group}</span> : null}
                           </td>
                           <td data-label="구분">
                             {r.class ? codeLabel('planRefClass', r.class) : '—'}
+                            <LineageNote lineage={r.lineage} from={r.from_items} />
                             {r.category ? (
                               <span className="name-sub">{codeLabel('planRefCategory', r.category)}</span>
                             ) : null}
                             {r.timing ? <span className="name-sub">{r.timing}</span> : null}
                           </td>
                           <td data-label="구간·내용">
+                            {r.title ? <span className="name-sub">{r.title}</span> : null}
                             {r.section ?? '—'}
+                            {r.part ? <span className="name-sub">이 사업 해당: {r.part}</span> : null}
                             {r.content ? <span className="name-sub">{r.content}</span> : null}
                           </td>
                           <td data-label="연장" className="r num nowrap">

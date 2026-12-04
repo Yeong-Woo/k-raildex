@@ -73,6 +73,7 @@ const ID_FIELD_TARGET: Record<string, EntityType> = {
   dropped_source_id: 'source',
   branch_from_id: 'line_station',
   train_class_id: 'train_class',
+  from_item_id: 'plan_item',
 };
 const ID_LIST_TARGET: Record<string, EntityType> = {
   via_station_ids: 'station',
@@ -196,4 +197,7 @@ export const CHILD_LABELS: Record<string, string> = {
   dropped_source_id: '탈락 출처',
   exclude_way_ids: '제외 OSM way id',
   auto: '이름 자동 대응',
+  // 반영 항목(0009 PL)
+  part: '해당 부분',
+  from_item_id: '앞 회차 항목',
 };

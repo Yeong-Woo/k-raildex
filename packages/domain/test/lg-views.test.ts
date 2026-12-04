@@ -14,6 +14,7 @@ import {
   pickLineShape,
   readEntity,
   type Op,
+  expandPlanRefs,
 } from '../src';
 
 let fx: FreshDb;
@@ -21,7 +22,8 @@ let db: pg.Client;
 let author: string;
 const SRC = 'src-fixture-notice';
 
-const apply = (ops: Op[]) => applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops });
+const apply = (ops: Op[]) =>
+  applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops: expandPlanRefs(ops) });
 const rows = async <T = Record<string, unknown>>(sql: string, params: unknown[] = []) =>
   (await db.query(sql, params)).rows as T[];
 const refresh = () => db.query('REFRESH MATERIALIZED VIEW mv_line_own_gap');

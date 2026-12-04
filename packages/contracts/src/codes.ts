@@ -38,6 +38,7 @@ export const codes = {
     facility: { ko: '시설' },
     source_group: { ko: '출처 계열' },
     rolling_stock_model: { ko: '차량 형식' },
+    plan_item: { ko: '반영 항목' },
   }),
   status: table({
     operating: { ko: '운영 중' },
@@ -239,6 +240,28 @@ export const codes = {
     review: { ko: '추가검토' },
     continued: { ko: '기시행' },
   }),
+  /** 반영 항목 계보 구분(뷰 v_plan_item_lineage, PL L6 — 저장하지 않음) */
+  planItemLineage: table({
+    first: { ko: '처음 실림' },
+    carried: { ko: '이월', desc: '같은 사업이 바로 앞 회차에 있음' },
+    reappeared: { ko: '재등장', desc: '같은 사업이 앞 회차에 있었고 그 사이 회차에는 없음' },
+    split_from: { ko: '분리', desc: '앞 회차의 다른 사업에서 나뉨' },
+    merged_from: { ko: '통합', desc: '앞 회차의 여러 사업이 합쳐짐' },
+    succeeded_from: { ko: '승계', desc: '앞 회차의 다른 사업을 이음' },
+  }),
+  /** 반영 항목 분류(문서 표기 + 계보 — 공개 상위 계획 페이지 묶음과 같은 규칙, 2026-12-04): 추가검토 → review, 기시행 → continued, 신규 + 앞 회차 있음 → carried */
+  planItemGroup: table({
+    new: { ko: '신규사업' },
+    carried: { ko: '이월사업', desc: '문서 표기는 신규여도 앞 회차에 있던 사업(분리·통합 포함)' },
+    continued: { ko: '기시행사업' },
+    review: { ko: '추가검토사업' },
+  }),
+  /** 분할·통합으로 끝난 사업(뷰 v_plan_end) */
+  planEndKind: table({
+    split: { ko: '분할' },
+    merged: { ko: '통합' },
+    succeeded: { ko: '승계' },
+  }),
   planRefCategory: table({
     high_speed: { ko: '고속철도' },
     conventional: { ko: '일반철도' },
@@ -291,9 +314,8 @@ export const codes = {
     closes: { ko: '폐역 예정' },
     subject: { ko: '사업 대상 역' },
   }),
+  // 0009: 후속·포함(succeeded_by·part_of)은 반영 항목 계보 간선으로 옮겼다(PL)
   planRelation: table({
-    succeeded_by: { ko: '후속 사업' },
-    part_of: { ko: '후속 사업에 포함' },
     same_corridor: { ko: '같은 축' },
     related: { ko: '관련' },
   }),

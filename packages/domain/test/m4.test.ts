@@ -34,6 +34,7 @@ import {
   uploadDocument,
   type ImageCropper,
   type Op,
+  expandPlanRefs,
 } from '../src';
 import { makePdf } from './pdf';
 
@@ -44,7 +45,7 @@ const store = new MemoryObjectStore();
 const SRC = [{ source_id: 'src-fixture-notice' }];
 
 const apply = (ops: Op[], title = '시험') =>
-  applyChangeset(db, { title, origin: 'admin_edit', author_id: author, ops });
+  applyChangeset(db, { title, origin: 'admin_edit', author_id: author, ops: expandPlanRefs(ops) });
 
 async function domainError(p: Promise<unknown>, code: string): Promise<DomainError> {
   try {

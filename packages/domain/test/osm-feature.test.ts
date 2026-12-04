@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { freshDb, type FreshDb } from '@k-raildex/db/testing';
-import { applyChangeset, ensureServiceUser, fixtureOps } from '../src';
+import { applyChangeset, ensureServiceUser, fixtureOps, expandPlanRefs } from '../src';
 
 let fx: FreshDb;
 let db: pg.Client;
@@ -11,7 +11,7 @@ const SRC = 'src-fixture-notice';
 const D = '2026-11-30';
 
 const apply = (ops: Parameters<typeof applyChangeset>[1]['ops']) =>
-  applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops });
+  applyChangeset(db, { title: '시험', origin: 'admin_edit', author_id: author, ops: expandPlanRefs(ops) });
 const rows = async (sql: string) => (await db.query(sql)).rows;
 /** 정거장 대응(0072)·역 그룹 대응(0059)은 물리화 — 데이터 변경 뒤 차례로 갱신 */
 const refresh = async () => {
