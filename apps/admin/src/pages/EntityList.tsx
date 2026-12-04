@@ -7,6 +7,7 @@ import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { fromSlug } from '../lib/entity-types';
+import { planStageFilterValues } from '../lib/plan-stages';
 import { LIST_FILTERS, ListFilters, MultiRefFilter } from './ListFilters';
 import { PlanSheet } from '../sheet/PlanSheet';
 import { INFO_HEADERS, InfoCells } from './ListInfo';
@@ -180,20 +181,7 @@ export function EntityList() {
             >
               <option value="">{type === 'plan' ? '모든 단계' : `모든 ${statusLabel}`}</option>
               {(statusDomain === 'planStage'
-                ? [
-                    'review_listed',
-                    'concept',
-                    'plan_listed',
-                    'prefeasibility',
-                    'feasibility',
-                    'basic_plan',
-                    'detail_design',
-                    'construction',
-                    'trial_run',
-                    'opened',
-                    'abandoned',
-                    'dormant',
-                  ]
+                ? planStageFilterValues()
                 : statusDomain === 'planItemGroup'
                   ? [...codes.planItemGroup.values]
                   : ['operating', 'suspended', 'under_construction', 'planned', 'abandoned', 'closed']

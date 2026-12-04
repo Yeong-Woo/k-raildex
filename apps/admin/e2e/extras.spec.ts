@@ -479,19 +479,16 @@ test('목록 한눈에 보기: 역 그룹 주소·좌표·점검, 노선 정거�
   await expect(page.getByTestId('info-geometry').first()).toBeVisible();
 });
 
-test('계획 사업 단축 입력: [제5차 국가철도망 계획 추가]는 상위계획 반영(2026-12)·공청회 출처를 채운 새 폼을 연다', async ({
+test('계획 사업 단축 입력: [제5차 국가철도망 계획 추가]는 공청회 출처·추진 방식을 채운 새 폼을 연다(0013 — 상위계획 반영은 반영 항목으로)', async ({
   page,
 }) => {
   await page.goto('/data/plan');
   await page.getByTestId('preset-nrp5-hearing').click();
   await expect(page).toHaveURL(/\/data\/plan\/new\?preset=nrp5-hearing/);
   await expect(page.getByTestId('entity-preset')).toContainText('제5차 국가철도망 계획 추가');
-  // 단계 이력·반영 내역·출처가 채워져 있다
-  const html = await page.locator('main').innerHTML();
-  expect(html).toContain('2026-12');
-  await expect(page.locator('main')).toContainText('상위계획 반영');
+  // 출처·추진 방식이 채워져 있다(단계 이력 "상위계획 반영"은 넣지 않는다 — 0013)
   await expect(page.locator('main')).toContainText('src-molit-nrp5-public-hearing');
-  await expect(page.locator('main')).toContainText('pp-national-rail-5');
+  await expect(page.getByTestId('entity-preset')).toContainText('pp-national-rail-5');
   // 다른 개체 목록에는 단추가 없다
   await page.goto('/data/station');
   await expect(page.getByTestId('preset-nrp5-hearing')).toHaveCount(0);

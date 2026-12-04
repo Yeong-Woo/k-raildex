@@ -5,18 +5,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useMemo } from 'react';
-import { codeLabel, type AdminPlanSheet } from '@k-raildex/contracts';
+import { codeLabel, stageLabel, type AdminPlanSheet, type Code } from '@k-raildex/contracts';
 import { Empty } from '@k-raildex/ui';
 import { api, qs } from '../lib/api';
+import { planStageFilterValues } from '../lib/plan-stages';
 import { useReference } from '../lib/reference';
 import { SheetGrid, type SheetColumn } from './SheetGrid';
 import { useSheetSources } from './hooks';
 import { codeOptions, ymd } from './sheet';
 
-type Row = AdminPlanSheet['plans'][number];
+/** delivery(0013 추진 방식)는 표 API 가 내려 줄 때만 — 없으면 빈 칸 */
+type Row = AdminPlanSheet['plans'][number] & { delivery?: Code<'planDelivery'> | null };
 type Ref = Row['refs'][number];
 
-const STAGE_OPTIONS = codeOptions('planStage');
+/** 단계 선택지: 진행도 순(추가검토 먼저, 폐기·휴면 끝) — 이름은 방식 없는 기본 이름 */
+const STAGE_OPTIONS = planStageFilterValues().map((v) => ({ value: v, label: stageLabel(v) }));
+const DELIVERY_OPTIONS = codeOptions('planDelivery');
 const SCOPE_OPTIONS = codeOptions('planScope');
 const REVIEW_OPTIONS = codeOptions('reviewStatus');
 
@@ -49,7 +53,21 @@ export function PlanSheet({ program }: { program?: string }) {
         ),
       },
       { key: 'scope', label: '범위', width: 80, options: SCOPE_OPTIONS, value: (r) => r.scope },
-      { key: 'stage', label: '단계', width: 96, options: STAGE_OPTIONS, value: (r) => r.stage },
+      {
+        key: 'delivery',
+        label: '추진 방식',
+        width: 84,
+        options: DELIVERY_OPTIONS,
+        value: (r) => r.delivery ?? null,
+      },
+      {
+        key: 'stage',
+        label: '단계',
+        width: 110,
+        options: STAGE_OPTIONS,
+        value: (r) => r.stage,
+        render: (r) => (r.stage ? stageLabel(r.stage, r.delivery ?? null) : null),
+      },
       { key: 'target_open', label: '개통 목표', width: 90, value: (r) => r.target_open },
       {
         key: 'areas',
