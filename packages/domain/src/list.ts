@@ -26,7 +26,8 @@ export interface ListQuery {
   line?: string;
   /** 운영기관 id — 노선(line_operator)·정거장(지정 또는 노선 운영기관)·역 그룹·운행 노선(노선 경유)·시설 */
   operator?: string;
-  /** 계획·반영 항목(2026-11-29·12-04): 상위 계획 id(계획 = plan_ref 반영 내역, 반영 항목 = program_id) */
+  /** 계획·반영 항목(2026-11-29·12-04): 상위 계획 id(계획 = plan_ref 반영 내역, 반영 항목 = program_id).
+   *  쉼표로 여러 개 — 고른 상위 계획 가운데 하나 이상(합집합, 사용자 결정 2026-12-04) */
   program?: string;
   /** 반영 항목만: 가리키는 계획 사업 id */
   plan?: string;
@@ -214,9 +215,20 @@ function exprsFor(type: EntityType, cols: Map<string, ColumnInfo>): TypeExprs {
   return { label, labelEn, joins, status, stage };
 }
 
-/** 반영 항목 분류(codes.planItemGroup): 문서 표기(class) + 계보(v_plan_item_lineage — 별칭 pi_l) */
-const PLAN_ITEM_GROUP = `(CASE WHEN t.class = 'review' THEN 'review' WHEN t.class = 'continued' THEN 'continued'
-  WHEN coalesce(pi_l.lineage, 'first') <> 'first' THEN 'carried' ELSE 'new' END)`;
+/** 반영 항목 분류(codes.planItemGroup) = 문서 표기(class) — 0011 부터 이월은 원문 "*"(사용자 결정 2026-12-04) */
+const PLAN_ITEM_GROUP = `t.class`;
+
+/** program 필터 값(쉼표로 여러 개) */
+export function programIds(v: string): string[] {
+  return [
+    ...new Set(
+      v
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
 
 function escapeLike(s: string): string {
   return s.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -391,7 +403,8 @@ const LIST_INFO_SQL: Partial<Record<EntityType, string>> = {
   plan_item: `json_build_object(
   'program', (SELECT json_build_object('id', pp.id, 'name_ko', pp.name_ko, 'short', pp.short, 'round', pp.round)
                 FROM plan_program pp WHERE pp.id = t.program_id),
-  'class', t.class, 'lineage', pi_l.lineage, 'section', t.section, 'content', t.content, 'title', t.title,
+  'class', t.class, 'lineage', pi_l.lineage, 'section', t.section, 'content', t.content, 'title', t.title, 'line_name', t.line_name, 'timing', t.timing,
+  'direction_no', t.direction_no, 'direction_name', (SELECT d.name FROM plan_program_direction d WHERE d.program_id = t.program_id AND d.no = t.direction_no),
   'length_km', t.length_km, 'cost_100m_krw', t.cost_100m_krw, 'locator', t.locator,
   'from', coalesce((SELECT json_agg(json_build_object('id', a.id, 'short', apg.short, 'section', coalesce(a.title, a.section))
                              ORDER BY apg.round DESC, a.id)
@@ -445,7 +458,7 @@ export async function listEntities(
   if (query.line) where.push(lineCond(type, query.line, p));
   if (query.operator) where.push(operatorCond(type, cols, query.operator, p));
   if (type === 'plan_item') {
-    if (query.program) where.push(`t.program_id = ${p.add(query.program)}`);
+    if (query.program) where.push(`t.program_id = ANY(${p.add(programIds(query.program))})`);
     if (query.plan)
       where.push(
         `EXISTS (SELECT 1 FROM plan_item_plan ip WHERE ip.item_id = t.id AND ip.plan_id = ${p.add(query.plan)})`,
@@ -455,7 +468,9 @@ export async function listEntities(
   if (type !== 'plan_item' && (query.program || query.plan_role || query.shape)) {
     if (type !== 'plan') throw badQuery('program', 'program·plan_role·shape 필터는 계획(plan)만');
     if (query.program)
-      where.push(`EXISTS (SELECT 1 FROM plan_ref r WHERE r.plan_id = t.id AND r.program_id = ${p.add(query.program)})`);
+      where.push(
+        `EXISTS (SELECT 1 FROM plan_ref r WHERE r.plan_id = t.id AND r.program_id = ANY(${p.add(programIds(query.program))}))`,
+      );
     if (query.plan_role)
       where.push(`EXISTS (SELECT 1 FROM plan_line pl WHERE pl.plan_id = t.id AND pl.role = ${p.add(query.plan_role)})`);
     if (query.shape === 'none')

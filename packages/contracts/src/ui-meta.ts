@@ -428,6 +428,9 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       notices: f('고시 이력', editor('plan_program_notices'), 'relations'),
       points: f('철도 부문 요지', W.strings, 'detail'),
       figures: f('규모', editor('plan_program_figures'), 'detail'),
+      directions: f('추진방향', editor('plan_program_directions'), 'relations', {
+        help: '원문 번호·이름(국가철도망 "7대 추진방향" 등). 과제 이름 = 과제별 사업계획의 절 제목이 다를 때',
+      }),
       ...recFields,
     },
   },
@@ -444,7 +447,7 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       operator_text: f('운영 예정 기관', W.text, 'detail'),
       description: f('설명', W.md, 'detail'),
       is_national: f('전국 사업', W.bool, 'class'),
-      stage_override: f('현재 단계 수동 지정', code('planStage'), 'class', {
+      stage_override: f('현재 단계 수동 지정', code('planStageRecorded'), 'class', {
         help: '예외용 — 평소에는 단계 이력에서 계산',
       }),
       color: f('공식 노선색', W.color, 'detail', { help: '공식 색이 있을 때만(출처 field=color)' }),
@@ -560,12 +563,15 @@ export const entityUiMeta: Readonly<Record<EntityType, EntityUiMeta>> = {
       program_id: f('상위 계획', ref('plan_program'), 'basic'),
       edition: f('판(변경 고시)', W.text, 'basic', { help: '비면 최초 고시' }),
       title: f('문서의 사업명', W.text, 'basic', { help: '문서 표기 그대로' }),
+      line_name: f('노선명', W.text, 'basic', { help: '원문 노선명 그대로 — 원문이 "-" 이면 비움' }),
       section: f('구간', W.text, 'basic', { help: '문서 표기 그대로' }),
       content: f('사업 내용', W.text, 'basic', { help: '복선전철·단선전철화 등 문서 표기' }),
-      class: f('문서 구분', code('planRefClass'), 'class', { help: '문서에 적힌 구분 — 이월 여부는 계보에서 계산' }),
-      category: f('분야', code('planRefCategory'), 'class'),
-      timing: f('추진 시기 표기', W.text, 'detail'),
-      task_group: f('과제 묶음', W.text, 'detail'),
+      class: f('분류', code('planRefClass'), 'class', {
+        help: '원문 구분 — 이월 = 원문 "*"(앞 회차 기포함). 추가검토에서 올라온 사업은 신규',
+      }),
+      category: f('구분(고속·일반·광역)', code('planRefCategory'), 'class'),
+      timing: f('소분류', W.text, 'class', { help: '원문 소제목 그대로(예: 3차 "계획중 사업")' }),
+      direction_no: f('추진방향 번호', W.int, 'class', { help: '상위 계획의 추진방향 번호. 추가검토는 비움' }),
       length_km: f('연장(km)', W.num, 'detail'),
       cost_100m_krw: f('사업비(억 원)', W.num, 'detail'),
       source_id: f('출처(문서)', ref('source'), 'provenance'),

@@ -19,6 +19,7 @@ import { basemapSource, defaultBasemap, resolveBasemap, type BasemapId, type Bas
 export * from './basemap';
 
 export const STAGE_COLORS: Readonly<Record<string, string>> = {
+  review_listed: '#A7AFBA',
   concept: '#7A8798',
   plan_listed: '#7A8798',
   prefeasibility: '#8059BB',

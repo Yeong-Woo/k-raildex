@@ -73,6 +73,14 @@ export const HARD_RULES: HardRule[] = [
                           WHERE x.item_id = l.from_item_id AND y.item_id = l.to_item_id)`,
   },
   {
+    // 0011: 추진방향 번호는 그 상위 계획에 있는 번호만(외래 키는 커밋 때 확인 — 여기서 먼저 알린다). 상위 계획에서 추진방향을 지울 때도 본다
+    id: 'V-PL04',
+    message: '반영 항목의 추진방향 번호가 상위 계획의 추진방향에 없음',
+    sql: `SELECT i.id AS entity_id, i.direction_no::text AS detail FROM plan_item i
+           WHERE (i.id = ANY($1) OR i.program_id = ANY($1)) AND i.direction_no IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM plan_program_direction d WHERE d.program_id = i.program_id AND d.no = i.direction_no)`,
+  },
+  {
     id: 'V-H05',
     message: '정차역(정거장)의 노선이 운행 노선의 철도 노선에 없음',
     sql: `SELECT sp.service_id AS entity_id, x.id AS detail

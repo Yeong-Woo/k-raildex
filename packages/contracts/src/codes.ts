@@ -237,8 +237,10 @@ export const codes = {
   }),
   planRefClass: table({
     new: { ko: '신규' },
-    review: { ko: '추가검토' },
+    /** 0011: 원문 "*" — 앞 회차 계획에 기포함된 신규사업(사용자 결정 2026-12-04 — 추가검토에서 올라온 사업은 신규) */
+    carried: { ko: '이월', desc: '원문이 앞 회차 계획에 기포함으로 표시한 신규사업(*)' },
     continued: { ko: '기시행' },
+    review: { ko: '추가검토' },
   }),
   /** 반영 항목 계보 구분(뷰 v_plan_item_lineage, PL L6 — 저장하지 않음) */
   planItemLineage: table({
@@ -252,7 +254,10 @@ export const codes = {
   /** 반영 항목 분류(문서 표기 + 계보 — 공개 상위 계획 페이지 묶음과 같은 규칙, 2026-12-04): 추가검토 → review, 기시행 → continued, 신규 + 앞 회차 있음 → carried */
   planItemGroup: table({
     new: { ko: '신규사업' },
-    carried: { ko: '이월사업', desc: '문서 표기는 신규여도 앞 회차에 있던 사업(분리·통합 포함)' },
+    carried: {
+      ko: '이월사업',
+      desc: '원문이 앞 회차 계획에 기포함으로 표시한 신규사업(*) — 0011 부터 문서 표기와 같음',
+    },
     continued: { ko: '기시행사업' },
     review: { ko: '추가검토사업' },
   }),
@@ -270,6 +275,25 @@ export const codes = {
   }),
   /** 진행 순서대로. abandoned·dormant 는 진행도 밖 */
   planStage: table({
+    /** 0012 계산 단계(저장 안 함): 현재 반영이 추가검토뿐이고 진행이 상위계획 반영 이하 — 신규·이월과 따로 보인다(2026-12-04 사용자 결정) */
+    review_listed: { ko: '추가검토', desc: '상위 계획에 추가검토 사업으로만 실림 — 시행이 정해지지 않음' },
+    concept: { ko: '구상' },
+    plan_listed: { ko: '상위계획 반영' },
+    prefeasibility: { ko: '사전타당성조사' },
+    feasibility: { ko: '예비타당성조사' },
+    strategic_eia: { ko: '전략환경영향평가' },
+    basic_plan: { ko: '기본계획' },
+    basic_design: { ko: '기본설계' },
+    eia: { ko: '환경영향평가' },
+    detail_design: { ko: '실시설계' },
+    construction: { ko: '착공·시공' },
+    trial_run: { ko: '시운전' },
+    opened: { ko: '개통' },
+    abandoned: { ko: '폐기' },
+    dormant: { ko: '휴면', desc: '후속 상위 계획 미반영' },
+  }),
+  /** 0012: 단계 이력·기대 일정·수동 지정에 쓰는 단계(계산 단계 review_listed 제외 — DB CHECK 와 같음) */
+  planStageRecorded: table({
     concept: { ko: '구상' },
     plan_listed: { ko: '상위계획 반영' },
     prefeasibility: { ko: '사전타당성조사' },
@@ -637,8 +661,9 @@ export const codes = {
 export type CodeDomain = keyof typeof codes;
 export type Code<D extends CodeDomain> = (typeof codes)[D]['values'][number];
 
-/** 사업 단계 진행도(정렬·비교용). abandoned·dormant 는 -1 */
+/** 사업 단계 진행도(정렬·비교용). abandoned·dormant·review_listed(계산 단계 추가검토) 는 -1 */
 export const PLAN_STAGE_PROGRESS: Readonly<Record<Code<'planStage'>, number>> = {
+  review_listed: -1,
   concept: 0,
   plan_listed: 1,
   prefeasibility: 2,
@@ -654,6 +679,13 @@ export const PLAN_STAGE_PROGRESS: Readonly<Record<Code<'planStage'>, number>> = 
   abandoned: -1,
   dormant: -1,
 };
+
+/** 단계 이력·기대 일정·수동 지정에 쓸 수 있는 단계(= codes.planStageRecorded) */
+export const RECORDED_PLAN_STAGES = codes.planStageRecorded.values;
+export const recordedPlanStages = codes.planStageRecorded.values as unknown as [
+  Code<'planStageRecorded'>,
+  ...Code<'planStageRecorded'>[],
+];
 
 export function codeLabel<D extends CodeDomain>(domain: D, value: Code<D>): string {
   const labels = codes[domain].labels as Record<string, CodeInfo>;

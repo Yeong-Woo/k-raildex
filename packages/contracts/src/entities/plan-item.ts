@@ -35,11 +35,15 @@ const shape = {
   title: optText(),
   section: optText(),
   content: optText(),
-  /** 문서 표기 구분(신규·기시행·추가검토). 계보 구분은 뷰(v_plan_item_lineage) */
+  /** 원문 노선명 그대로(0011). 원문이 "-" 이면 비움 — 화면은 사업구간으로 보인다 */
+  line_name: optText(),
+  /** 문서 표기 구분(신규·이월·기시행·추가검토 — 이월 = 원문 "*"). 계보 구분은 뷰(v_plan_item_lineage) */
   class: z.enum(codes.planRefClass.values),
   category: nullish(z.enum(codes.planRefCategory.values)),
+  /** 소분류 — 원문 소제목 그대로("계획중 사업" 등) */
   timing: optText(),
-  task_group: optText(),
+  /** 추진방향 번호(→ 상위 계획 directions.no, 0011). 추가검토는 비움 */
+  direction_no: nullish(z.number().int().min(1)),
   length_km: nullish(z.number()),
   cost_100m_krw: nullish(z.number()),
   source_id: idSchema('source'),
@@ -54,6 +58,8 @@ const shape = {
 
 const contract = defineContract(shape, recReadFields, (row, ctx) => {
   checkUnique(row, ctx, 'plans', keyBy('plan_id'));
+  if (row.class === 'review' && row.direction_no != null)
+    issue(ctx, ['direction_no'], '추가검토 사업은 추진방향이 없음');
   checkUnique(row, ctx, 'predecessors', keyBy('from_item_id'));
   const preds = row.predecessors;
   if (typeof row.id === 'string' && Array.isArray(preds))

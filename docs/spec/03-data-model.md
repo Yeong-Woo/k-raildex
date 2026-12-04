@@ -674,6 +674,9 @@ CREATE TABLE plan_program_notice (
 );
 CREATE TABLE plan_program_point  (program_id text REFERENCES plan_program(id), seq int, text text NOT NULL, PRIMARY KEY (program_id, seq));
 CREATE TABLE plan_program_figure (program_id text REFERENCES plan_program(id), seq int, label text NOT NULL, value text NOT NULL, source_id text REFERENCES source(id), PRIMARY KEY (program_id, seq));
+-- 0011: 추진방향(원문 번호 no 가 키 — 계약 plan_program.directions[], 번호 순). 세부추진방향은 두지 않는다(2026-12-04 사용자 결정)
+CREATE TABLE plan_program_direction (program_id text REFERENCES plan_program(id) ON DELETE CASCADE, no int CHECK (no >= 1), name text NOT NULL,
+  task_name text /* 과제별 사업계획의 절 제목(원문 — 추진방향 이름과 다를 때) */, locator text, note text, PRIMARY KEY (program_id, no));
 ```
 
 ### 4-10-1. 반영 항목·계보 PL (0009, 2026-12-04 결정 L1~L6 — `docs/design/plan-lineage-redesign.md`)
@@ -687,9 +690,11 @@ CREATE TABLE plan_program_figure (program_id text REFERENCES plan_program(id), s
 CREATE TABLE plan_item (            -- 개체(entity_table curated = false: 자기 출처 열 source_id)
   id text PRIMARY KEY REFERENCES entity(id),       -- pi-…
   program_id text NOT NULL REFERENCES plan_program(id),
-  edition, title(문서의 사업명), section, content,
-  class text NOT NULL,      -- 문서 표기 new|continued(기시행)|review — 계보 구분은 뷰(L6)
-  category, timing, task_group, length_km, cost_100m_krw,
+  edition, title(문서의 사업명), line_name(원문 노선명 — 0011, 원문 "-" 이면 비움), section, content,
+  class text NOT NULL,      -- 문서 표기 new 신규|carried 이월(원문 "*" — 앞 회차 기포함, 0011)|continued 기시행|review 추가검토 — 계보 구분은 뷰(L6)
+  category(구분 고속·일반·광역·도시), timing(소분류 — 원문 소제목, 예 3차 "계획중 사업"),
+  direction_no int,         -- 0011: → plan_program_direction(program_id, no) (외래 키 DEFERRABLE INITIALLY DEFERRED). 추가검토는 비움
+  length_km, cost_100m_krw,
   source_id text NOT NULL REFERENCES source(id), locator, ord(문서 순서), note,
   REC
 );
@@ -698,7 +703,8 @@ CREATE TABLE plan_item_link (from_item_id → plan_item, to_item_id → plan_ite
 ```
 
 - 계약 `plan_item`: `plans[] {plan_id, part}`, `predecessors[] {from_item_id, note}`(뒤 항목이 앞 항목을 가리킨다).
-- 검증: V-PL01 항목은 살아 있는 사업을 하나 이상 · V-PL02 간선은 같은 `kind`·`round` 있는 상위 계획의 앞 회차 → 뒤 회차만(한쪽 방향 — 사이클 불가) · V-PL03 같은 사업을 가리키는 두 항목 사이 간선 금지 · V-H04b 항목을 지우거나 끊어 노선 단위 사업에 항목이 남지 않으면 거부.
+- 0011(2026-12-04, `docs/design/plan-program-page.md`): **분류는 원문 기준으로 저장**한다 — 이월 = 원문 "*"(앞 회차 신규사업에 기포함)만. 추가검토에서 올라온 사업은 신규(공식). 계보(앞 회차와의 연결)는 우리 시스템 안의 표현이라 분류를 바꾸지 않는다. 3차 "계획중 사업"은 신규 + 소분류 "계획중 사업". 옛 `task_group`(과제 이름 글자)은 추진방향으로 옮기고 없앴다(호환 뷰 `plan_ref.task_group` = 추진방향의 과제 이름, 없으면 이름; `plan_ref` 에 `line_name`·`direction_no`·`direction_name` 열 추가). 잔여 사업비·진행사항(기시행 표)은 그 시점의 자료라 두지 않는다.
+- 검증: V-PL04(0011) 항목의 추진방향 번호는 그 상위 계획의 추진방향에 있어야 함(추진방향을 지울 때도) · 계약: 추가검토는 추진방향 없음 · V-PL01 항목은 살아 있는 사업을 하나 이상 · V-PL02 간선은 같은 `kind`·`round` 있는 상위 계획의 앞 회차 → 뒤 회차만(한쪽 방향 — 사이클 불가) · V-PL03 같은 사업을 가리키는 두 항목 사이 간선 금지 · V-H04b 항목을 지우거나 끊어 노선 단위 사업에 항목이 남지 않으면 거부.
 - 사업 삭제(적용기): 그 사업만 가리키는 항목은 함께 휴지통으로(`delete_reason = '사업 삭제(<id>)'`), 사업 복구 때 함께 되살린다. 다른 사업도 가리키는 항목의 연결은 삭제를 막는다(V-H12).
 - 뷰: `v_plan_item_node`(살아 있는 항목·사업·회차) · `v_plan_item_edge`(저장 `stored` ∪ 계산 `same_plan` — 사업의 회차 r 항목 → 그 사업이 다음으로 나오는 회차의 항목) · `v_plan_item_lineage`(항목별 `first|carried|reappeared|split_from|merged_from|succeeded_from`, 앞 항목 id·회차) · `v_plan_lineage`(사업 → 사업, split·merge·succession) · `v_plan_end`(분할·통합으로 끝난 사업: 그 종류의 마지막 항목 회차에서 다른 사업으로 가는 저장 간선이 있고 뒤 회차 자기 항목이 없음).
 - 이관(0009): `plan_ref` 행마다 항목 1 + 연결 1(삭제된 사업의 행은 삭제된 항목). `plan_relation` 의 `succeeded_by`·`part_of` 9건 → 회차가 맞는 8건은 간선, 1건(용산~청량리 2복선 → GTX-B, 앞 사업 항목이 뒤 사업보다 늦음)은 `related` + 메모. `plan_relation.relation` 은 `same_corridor|related` 만 남는다.
@@ -726,12 +732,13 @@ CREATE VIEW plan_ref (             -- (0009 부터 읽기 전용 호환 뷰 — 
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   plan_id text NOT NULL REFERENCES plan(id), program_id text NOT NULL REFERENCES plan_program(id),
   edition text, timing text,
-  class text NOT NULL,   -- new|review|continued
+  class text NOT NULL,   -- new|carried|continued|review
   category text,         -- high_speed|conventional|wide_area|urban
   section text, content text,
-  length_km numeric(8,2), cost_100m_krw numeric(12,1), task_group text,
+  length_km numeric(8,2), cost_100m_krw numeric(12,1), task_group text /* 0011: 추진방향 과제 이름(계산) */,
   source_id text NOT NULL REFERENCES source(id), locator text,
-  seq integer NOT NULL
+  seq integer NOT NULL,
+  title text, part text, line_name text, direction_no int, direction_name text   -- 0011 끝에 추가
 );
 CREATE TABLE plan_stage_event (    -- 단계 이력(과거·현재 사실)
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1230,7 +1237,7 @@ CREATE TABLE app_setting (key text PRIMARY KEY, value jsonb NOT NULL, updated_at
 | `v_station_service`                                                                                                                                | 정차 운행 노선: 정차 패턴의 정거장 → 역, 패턴 없으면 소속 노선 모든 역(`assumed`)                                                                                                                                                                                                                                              | `service_kinds`                     |
 | `v_station_area` · `v_line_area` · `v_service_area` · `v_plan_area`                                                                                | 권역(기존 build.ts 규칙 이식)                                                                                                                                                                                                                                                                                                  | `areas`                             |
 | `v_station_review`                                                                                                                                 | 소속 노선 중 하나라도 verified 면 verified                                                                                                                                                                                                                                                                                     | 상속 review                         |
-| `v_plan_stage`                                                                                                                                     | stage_override ?? 단계 이력 규칙(아래)                                                                                                                                                                                                                                                                                         | `Plan.stage`                        |
+| `v_plan_stage`                                                                                                                                     | stage_override ?? 단계 이력 규칙(아래). 0012: 수동 지정이 없고 단계가 없거나 구상·상위계획 반영이며 "현재" 반영 항목(회차 있는 종류마다 마지막 회차, 회차 없는 것은 모두)이 모두 추가검토면 계산 단계 `review_listed`(추가검토 — 저장 안 함, 진행도 -1, 단계 이력·수동 지정·기대 일정에는 못 씀 = 코드 `planStageRecorded`)                                                                                                                                                                                                                                                                                         | `Plan.stage`                        |
 | `v_plan_target_open`                                                                                                                               | 유효한 `plan_milestone(stage=opened)`(as_of 최신)                                                                                                                                                                                                                                                                              | `Plan.target_open`                  |
 | `v_unopened_target`                                                                                                                                | 미개통 역·노선의 개통 목표 = 연결 계획 개통 예정 중 가장 이른 것 ?? 개체 opened                                                                                                                                                                                                                                                | `unopenedTargetDate()`              |
 | `v_plan_shape`                                                                                                                                     | 계획별 표시 선형과 품질 등급(osm_construction > traced/official > osm_proposed(OSM 계획 선로, 0056) > osm_existing(기존 노선 구간, 0052) > schematic)                                                                                                                                                                          | plans.geojson                       |

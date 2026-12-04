@@ -5,6 +5,7 @@
 import type { PublicPlanDetail, PublicPlanListItem, PublicTransferCenterDetail } from '@k-raildex/contracts';
 import type { Queryable } from '../db';
 import { MILESTONE_AUTO_MARK } from '../quality';
+import { programIds } from '../list';
 import {
   attachmentsOf,
   eventsOf,
@@ -94,8 +95,11 @@ function planWhere(q: PlanListQuery): { where: string[]; params: unknown[] } {
   const where: string[] = ['p.deleted_at IS NULL'];
   const params: unknown[] = [];
   const p = (v: unknown) => `$${params.push(v)}`;
+  // 쉼표로 여러 개 — 합집합(사용자 결정 2026-12-04)
   if (q.program_id)
-    where.push(`EXISTS (SELECT 1 FROM plan_ref f WHERE f.plan_id = p.id AND f.program_id = ${p(q.program_id)})`);
+    where.push(
+      `EXISTS (SELECT 1 FROM plan_ref f WHERE f.plan_id = p.id AND f.program_id = ANY(${p(programIds(q.program_id))}))`,
+    );
   if (q.ref_class)
     where.push(`EXISTS (SELECT 1 FROM plan_ref f WHERE f.plan_id = p.id AND f.class = ${p(q.ref_class)})`);
   if (q.category)
@@ -151,7 +155,8 @@ export async function publicPlan(db: Queryable, id: string): Promise<PublicPlanD
     db.query<Row & { source_id: string | null }>(
       `SELECT f.program_id, pg.short AS program_short, pg.name_ko AS program_name_ko, f.class, f.category, f.section,
               f.edition, f.timing, f.content, f.length_km::float8 AS length_km, f.cost_100m_krw::float8 AS cost_100m_krw,
-              f.task_group, f.source_id, f.locator, f.id AS item_id, f.title, f.part, l.lineage,
+              f.task_group, f.line_name, f.direction_no, f.direction_name,
+              f.source_id, f.locator, f.id AS item_id, f.title, f.part, l.lineage,
               ${FROM_ITEMS('i')} AS from_items
          FROM plan_ref f JOIN plan_program pg ON pg.id = f.program_id AND pg.deleted_at IS NULL
          JOIN plan_item i ON i.id = f.id
@@ -278,6 +283,9 @@ SELECT pg.id, pg.name_ko, pg.name_en, pg.name_full, pg.kind, pg.short, pg.round,
        coalesce((SELECT json_agg(json_build_object('label', f.label, 'value', f.value, 'source_id', f.source_id) ORDER BY f.seq)
                    FROM plan_program_figure f WHERE f.program_id = pg.id), '[]'::json) AS figures,
        coalesce((SELECT array_agg(x.text ORDER BY x.seq) FROM plan_program_point x WHERE x.program_id = pg.id), '{}') AS points,
+       coalesce((SELECT json_agg(json_build_object('no', d.no, 'name', d.name, 'task_name', d.task_name, 'locator', d.locator,
+                                                   'note', d.note) ORDER BY d.no)
+                   FROM plan_program_direction d WHERE d.program_id = pg.id), '[]'::json) AS directions,
        pg.checked_at::text AS checked_at, pg.review_status
   FROM plan_program pg WHERE pg.deleted_at IS NULL`;
 
@@ -321,7 +329,8 @@ export async function publicPlanProgram(db: Queryable, id: string) {
   const plans = await publicPlans(db, { program_id: id, limit: 10_000, offset: 0 });
   // 0009 PL: 문서의 반영 항목(문서 순서) + 계보 구분 + 가리키는 사업(삭제되지 않은 것)
   const items = await db.query<Row & { source_id: string }>(
-    `SELECT i.id AS item_id, i.ord, i.edition, i.title, i.section, i.content, i.class, i.category, i.timing,
+    `SELECT i.id AS item_id, i.ord, i.edition, i.title, i.section, i.content, i.line_name, i.direction_no, i.note,
+            i.class, i.category, i.timing,
             i.length_km::float8 AS length_km, i.cost_100m_krw::float8 AS cost_100m_krw, i.source_id, i.locator,
             l.lineage, ${FROM_ITEMS('i')} AS from_items,
             coalesce((SELECT json_agg(json_build_object('plan_id', ip.plan_id, 'part', ip.part) ORDER BY ip.ord, ip.plan_id)

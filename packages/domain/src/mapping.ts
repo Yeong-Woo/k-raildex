@@ -117,6 +117,8 @@ export const ENTITY_SPECS: Readonly<Record<EntityType, EntitySpec>> = {
       orderColumn: 'seq',
     },
     { field: 'figures', table: 'plan_program_figure', fk: 'program_id', kind: 'objects', orderColumn: 'seq' },
+    // 0011: 추진방향 — 키가 원문 번호(no)라 배열 순서 열 없이 번호 순으로 읽는다
+    { field: 'directions', table: 'plan_program_direction', fk: 'program_id', kind: 'objects', orderBy: 'no' },
   ]),
   plan: spec('plan', [
     {

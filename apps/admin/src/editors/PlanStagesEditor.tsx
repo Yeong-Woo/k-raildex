@@ -7,6 +7,7 @@ import {
   codes,
   formatFuzzy,
   PLAN_STAGE_PROGRESS,
+  RECORDED_PLAN_STAGES,
   type Code,
   type FuzzyDate,
   type PlanMilestone,
@@ -20,6 +21,8 @@ import { FuzzyCell } from '../form/widgets/FuzzyCell';
 import { RefInput } from '../form/widgets/RefInput';
 
 type Stage = Code<'planStage'>;
+/** 기록할 수 있는 단계(계산 단계 추가검토 review_listed 제외 — 0012) */
+type RecStage = Exclude<Stage, 'review_listed'>;
 
 const todayYear = new Date().getFullYear();
 
@@ -68,9 +71,9 @@ export function PlanStagesEditor({
                   className="h-8 text-xs"
                   aria-label="단계"
                   value={e.stage}
-                  onChange={(ev) => setEvent(i, { stage: ev.target.value as Stage })}
+                  onChange={(ev) => setEvent(i, { stage: ev.target.value as RecStage })}
                 >
-                  {codes.planStage.values.map((s) => (
+                  {RECORDED_PLAN_STAGES.map((s) => (
                     <option key={s} value={s}>
                       {codeLabel('planStage', s)}
                     </option>
@@ -153,9 +156,9 @@ export function PlanStagesEditor({
                   className="h-8 text-xs"
                   aria-label="예정 단계"
                   value={m.stage}
-                  onChange={(ev) => setMs(i, { stage: ev.target.value as Stage })}
+                  onChange={(ev) => setMs(i, { stage: ev.target.value as RecStage })}
                 >
-                  {codes.planStage.values.map((s) => (
+                  {RECORDED_PLAN_STAGES.map((s) => (
                     <option key={s} value={s}>
                       {codeLabel('planStage', s)}
                     </option>
@@ -239,9 +242,9 @@ export function PlanStagesEditor({
   );
 }
 
-function nextStage(cur: Stage | null): Stage {
+function nextStage(cur: Stage | null): RecStage {
   if (!cur || PLAN_STAGE_PROGRESS[cur] < 0) return 'concept';
-  return STAGE_ORDER[Math.min(PLAN_STAGE_PROGRESS[cur] + 1, STAGE_ORDER.length - 1)] as Stage;
+  return STAGE_ORDER[Math.min(PLAN_STAGE_PROGRESS[cur] + 1, STAGE_ORDER.length - 1)] as RecStage;
 }
 
 /** 계산된 현재 단계·개통 목표 + 12단계 진행 띠 */

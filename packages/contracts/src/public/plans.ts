@@ -106,6 +106,10 @@ export const publicPlanDetailSchema = z
           length_km: z.number().nullable(),
           cost_100m_krw: z.number().nullable(),
           task_group: z.string().nullable(),
+          /** 0011: 원문 노선명·추진방향(번호·이름) */
+          line_name: z.string().nullable(),
+          direction_no: z.number().int().nullable(),
+          direction_name: z.string().nullable(),
           source_id: z.string().nullable(),
           locator: z.string().nullable(),
           /** 0009 PL: 반영 항목 id·문서의 사업명·해당 부분·계보 구분(L6)·앞 회차 항목 */
@@ -224,6 +228,18 @@ export const publicPlanProgramSchema = z
     ),
     figures: z.array(z.object({ label: z.string(), value: z.string(), source_id: z.string().nullable() }).strict()),
     points: z.array(z.string()),
+    /** 0011: 추진방향(번호 순) */
+    directions: z.array(
+      z
+        .object({
+          no: z.number().int(),
+          name: z.string(),
+          task_name: z.string().nullable(),
+          locator: z.string().nullable(),
+          note: z.string().nullable(),
+        })
+        .strict(),
+    ),
     sources: z.array(pubSourceRefSchema),
     checked_at: z.string(),
     review_status: z.enum(codes.reviewStatus.values),
@@ -239,6 +255,10 @@ export const publicPlanProgramItemSchema = z
     title: z.string().nullable(),
     section: z.string().nullable(),
     content: z.string().nullable(),
+    /** 0011: 원문 노선명(비면 사업구간으로 보인다)·추진방향 번호·각주 */
+    line_name: z.string().nullable(),
+    direction_no: z.number().int().nullable(),
+    note: z.string().nullable(),
     class: z.enum(codes.planRefClass.values),
     category: z.enum(codes.planRefCategory.values).nullable(),
     timing: z.string().nullable(),

@@ -5,8 +5,10 @@ import { codes } from '../codes';
 import { idSchema } from '../ids';
 import {
   checkRange,
+  checkUnique,
   curatedFields,
   defineContract,
+  keyBy,
   nameFieldsNoHanja,
   nullish,
   optInt,
@@ -38,6 +40,19 @@ export const planProgramFigureSchema = z
   .strict();
 export type PlanProgramFigure = z.infer<typeof planProgramFigureSchema>;
 
+/** 추진방향 plan_program_direction (0011 — 원문 번호 no 가 키, 세부추진방향은 두지 않음) */
+export const planProgramDirectionSchema = z
+  .object({
+    no: z.number().int().min(1),
+    name: z.string().trim().min(1),
+    /** 과제별 사업계획의 절 제목(원문 표기 — 추진방향 이름과 다를 때) */
+    task_name: optText(),
+    locator: optText(),
+    note: optText(),
+  })
+  .strict();
+export type PlanProgramDirection = z.infer<typeof planProgramDirectionSchema>;
+
 const shape = {
   id: idSchema('plan_program'),
   ...nameFieldsNoHanja,
@@ -59,10 +74,13 @@ const shape = {
   /** 요점 plan_program_point.text (seq = 배열 순서) */
   points: z.array(z.string().min(1)).default([]),
   figures: z.array(planProgramFigureSchema).default([]),
+  /** 추진방향(번호 순) */
+  directions: z.array(planProgramDirectionSchema).default([]),
 };
 
 const contract = defineContract(shape, recReadFields, (row, ctx) => {
   checkRange(row, ctx, 'period_from', 'period_to');
+  checkUnique(row, ctx, 'directions', keyBy('no'));
 });
 
 export const PlanProgramCreateSchema = contract.create;

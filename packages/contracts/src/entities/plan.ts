@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { fuzzyDateSchema } from '../fuzzy-date';
-import { codes } from '../codes';
+import { codes, recordedPlanStages } from '../codes';
 import { idSchema } from '../ids';
 import {
   checkUnique,
@@ -42,7 +42,7 @@ export type PlanRef = z.infer<typeof planRefSchema>;
 /** 단계 이력 plan_stage_event (날짜·출처 필수) */
 export const planStageEventSchema = z
   .object({
-    stage: z.enum(codes.planStage.values),
+    stage: z.enum(recordedPlanStages),
     kind: z.enum(codes.planStageEventKind.values).default('reached'),
     date: fuzzyDateSchema,
     note: optText(),
@@ -55,7 +55,7 @@ export type PlanStageEvent = z.infer<typeof planStageEventSchema>;
 /** 기대 일정 plan_milestone. Q94 A: basis 'estimate' 금지, 출처 필수(DB CHECK) */
 export const planMilestoneSchema = z
   .object({
-    stage: z.enum(codes.planStage.values),
+    stage: z.enum(recordedPlanStages),
     expected: fuzzyDateSchema,
     basis: z.enum(codes.milestoneBasis.values),
     as_of: optFuzzy(),
@@ -113,7 +113,7 @@ const shape = {
   description: optText(),
   is_national: z.boolean().default(false),
   /** 현재 단계 수동 지정(예외용, Q28 A) */
-  stage_override: nullish(z.enum(codes.planStage.values)),
+  stage_override: nullish(z.enum(recordedPlanStages)),
   /** 공식 노선색이 있을 때만(Q91 A) */
   color: nullish(colorSchema),
   ...curatedFields,
