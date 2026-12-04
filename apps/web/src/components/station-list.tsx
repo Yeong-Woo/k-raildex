@@ -149,7 +149,8 @@ export async function StationList({
           </form>
         </FilterRow>
       </div>
-      <p className="muted num" style={{ fontSize: 'var(--kr-text-sm)' }}>
+      {/* 긴 안내 문장이라 줄바꿈 허용(.num 은 nowrap — 좁은 화면 가로 넘침, 2026-12-04) */}
+      <p className="muted" style={{ fontSize: 'var(--kr-text-sm)' }}>
         {/* 기본 권역(수도권, Q113)으로 좁혀진 상태임을 밝힌다 — 품질 검토 P-6 */}
         {showAreaTabs && area !== 'all' ? `${areaLabel(area)} ` : ''}
         {fmtNum(shown.length)}개 역
