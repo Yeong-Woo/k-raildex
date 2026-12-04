@@ -406,9 +406,9 @@ test('정거장 상세 [관리역]: 코레일 정거장을 관리역으로 저�
   for (const id of ['ls-e2e-korail--fx-b', 'ls-e2e-korail--fx-a']) await removeEntity(page, 'line-station', id);
 });
 
-test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노선을 저장한다', async ({ page }) => {
+test('시설(차량기지): 철도망 메뉴에서 만들고 기능 체크·담당 노선을 저장한다', async ({ page }) => {
   const api = process.env.E2E_API_URL;
-  // 사이드바 "망" 에 역 그룹 → 정거장 → 노선 … → 시설 순서
+  // 사이드바 "철도망" 에 역 그룹 → 정거장 → 노선 … → 시설 순서. 묶음 순서 = 철도망·계획 → 열차 → 지도 → 연표·번호…(2026-12-04)
   await page.goto('/');
   await expect(page.getByRole('link', { name: '시설', exact: true })).toBeVisible();
   const labels = await page.locator('nav a').allInnerTexts();
@@ -416,6 +416,9 @@ test('시설(차량기지): 망 메뉴에서 만들고 기능 체크·담당 노
   expect(at('역 그룹')).toBeLessThan(at('정거장'));
   expect(at('정거장')).toBeLessThan(at('철도 노선'));
   expect(at('시설')).toBeGreaterThan(at('철도 노선'));
+  expect(at('계획 계보')).toBeLessThan(at('열차'));
+  expect(at('열차')).toBeLessThan(at('지도 편집'));
+  expect(at('지도 편집')).toBeLessThan(at('연표 이벤트'));
   expect(labels.map((x) => x.trim())).not.toContain('현재 노선 편집');
   expect(labels.map((x) => x.trim())).toEqual(expect.arrayContaining(['지도 편집', '위성 비교']));
   // 같은 화면인 메뉴는 뺐다(2026-12-03 품질 검토 U-2·U-9)

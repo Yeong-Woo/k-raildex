@@ -1,7 +1,7 @@
 /**
  * 노선 편집(지도, FR-ADM-050·070): 노선 목록(ReviewPicker: 검수 필요 빨강·정상 초록 태그와 필터)에서 노선을 고르면 그 노선을 강조하고 정거장(line_station)을 순서 번호로 보여 준다.
- * 왼쪽 목록에서 순서(위로/아래로)·삭제·km 를 고치고, "지도에서 역 추가"를 켜면 역 점 클릭으로 역을 넣는다
- * (이웃 역 사이 경로가 가장 적게 늘어나는 자리, 좌표가 없으면 끝). 저장은 노선 상세 [정거장 순서] 탭과 같은
+ * 왼쪽 목록에서 순서(위로/아래로)·삭제·km 를 고치고, [역 그룹 찾아 추가](이름·별칭·id·역번호 검색)로 역을 넣는다
+ * (이웃 역 사이 경로가 가장 적게 늘어나는 자리, 좌표가 없으면 끝 — 2026-12-04 사용자 지시로 지도 점 클릭 추가 모드는 없앰). 저장은 노선 상세 [정거장 순서] 탭과 같은
  * PUT /v1/admin/lines/:id/stations(도메인 적용기, 행 version 확인) — editors/useLineStations.
  * 선은 현재 지도 물리화 뷰(mv_map_line, OSM)라 파생 갱신 뒤에 바뀐다. 역 점은 mv_map_station.
  * 좌표 없는 정거장(2026-11-29 사용자 지시): 행의 [좌표 찍기] → 지도 클릭(표식 끌어 다듬기) → [좌표 저장] =
@@ -12,14 +12,14 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Marker, type MapLayerMouseEvent } from 'maplibre-gl';
+import { Marker } from 'maplibre-gl';
 import { codeLabel, isCode } from '@k-raildex/contracts';
 import { CONSTRUCTION_LINE, isConstructionExpression, NO_COLOR_LINE, type LayerSpec } from '@k-raildex/map';
 import { Badge, Button, Card, cn, Empty, Input, Label } from '@k-raildex/ui';
-import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, MapPin, Move, RotateCcw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Crosshair, Move, RotateCcw, Trash2, X } from 'lucide-react';
 import { api, errorText, type EntityResponse } from '../lib/api';
 import { kmRegressions, type LsRow } from '../lib/line-stations';
-import { useLabel } from '../form/widgets/RefInput';
+import { RefInput, useLabel } from '../form/widgets/RefInput';
 import { newLineStationRow, useLineStations } from '../editors/useLineStations';
 import { bestInsertIndex, round6, type Coord } from './geo';
 import { boundsOf, EMPTY_FC, useGeoJsonLayer, useMapBusy, useMapClickOnce, type FeatureCollection } from './useMap';
@@ -85,7 +85,6 @@ export function LineMapEditor({
   /** 노선 고르기·해제(null). 역 그룹·시설 팝업의 [… 편집]은 onPick */
   onLineChange: (id: string | null) => void;
 }) {
-  const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState<{ tone: 'good' | 'warn'; text: string } | null>(null);
   const markers = useRef<Marker[]>([]);
   /** 좌표 찍기: 대상 역 그룹, 찍은(끌어 다듬는) 좌표, 이번 화면에서 저장한 좌표(지도 역 점은 파생 갱신 뒤 반영) */
@@ -96,7 +95,7 @@ export function LineMapEditor({
   // 초안(정거장 표·옮긴 좌표)은 통합 편집의 초안 모음에 둔다 — 저장은 지도 위 [저장] 하나(lineEdit)
   const edit = useLineEdit()!;
   const { moved, setMoved, placed } = edit;
-  const busy = adding || !!placingId || fixing;
+  const busy = !!placingId || fixing;
   // 역 그룹 추가·좌표 찍기 중에는 OSM 객체 팝업도 끈다
   useMapBusy(map, busy);
 
@@ -122,13 +121,11 @@ export function LineMapEditor({
   };
   // 좌표 고치기를 꺼도 옮긴 좌표는 초안에 남는다(저장·되돌리기는 초안 모음에서)
   const toggleFixing = () => {
-    setAdding(false);
     setFixing((v) => !v);
   };
 
   // 노선이 바뀌면 추가 모드·안내를 끈다
   useEffect(() => {
-    setAdding(false);
     setMessage(null);
     setPlacingId(null);
     setPendingCoord(null);
@@ -270,7 +267,7 @@ export function LineMapEditor({
     cancelPlacing();
   };
 
-  // 지도에서 역 추가: 역 점 클릭 → 넣을 자리 계산
+  // 역 그룹 추가(검색·지도 팝업 [이 노선에 추가]): 넣을 자리 계산
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const infoRef = useRef(stationInfo);
@@ -302,19 +299,6 @@ export function LineMapEditor({
   };
   const addRef = useRef(addStation);
   addRef.current = addStation;
-  useEffect(() => {
-    if (!map || !adding) return;
-    map.getCanvas().style.cursor = 'crosshair';
-    const onClick = (e: MapLayerMouseEvent) => {
-      const p = e.features?.[0]?.properties as { station_id?: string; name_ko?: string } | undefined;
-      if (p?.station_id) addRef.current(p.station_id, p.name_ko ?? null);
-    };
-    map.on('click', BASE.station![0]!, onClick);
-    return () => {
-      map.off('click', BASE.station![0]!, onClick);
-      map.getCanvas().style.cursor = '';
-    };
-  }, [map, adding]);
 
   // 추가 모드가 아닐 때: 역 그룹·시설·다른 노선을 누르면 팝업(바로 화면을 바꾸지 않음).
   // 역 그룹은 [이 노선에 추가]로 이 화면에서 넣고, [… 편집]을 눌러야 전환한다. 고른 노선은 위 정보 팝업.
@@ -345,16 +329,7 @@ export function LineMapEditor({
   };
   // Esc = 추가 모드 끄기, 아니면 노선 선택 해제(입력 칸에서는 무시)
   const escRef = useRef<() => void>(() => {});
-  escRef.current = () =>
-    placingId
-      ? cancelPlacing()
-      : adding
-        ? setAdding(false)
-        : fixing
-          ? toggleFixing()
-          : lineId
-            ? clearLine()
-            : undefined;
+  escRef.current = () => (placingId ? cancelPlacing() : fixing ? toggleFixing() : lineId ? clearLine() : undefined);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -456,30 +431,26 @@ export function LineMapEditor({
                   size="sm"
                   variant={fixing ? 'default' : 'outline'}
                   aria-pressed={fixing}
-                  disabled={!!placingId || adding}
+                  disabled={!!placingId}
                   data-testid="lm-fix-toggle"
                   onClick={toggleFixing}
                 >
                   <Move className="size-3.5" /> {fixing ? '좌표 고치는 중 — 끄기' : '좌표 고치기(표식 끌기)'}
                 </Button>
-                <Button
-                  size="sm"
-                  variant={adding ? 'default' : 'outline'}
-                  aria-pressed={adding}
-                  disabled={!!placingId || fixing}
-                  onClick={() => {
-                    setAdding((v) => !v);
-                    setMessage(null);
-                  }}
-                >
-                  <MapPin className="size-3.5" /> {adding ? '지도에서 역 추가 중 — 끄기' : '지도에서 역 추가'}
-                </Button>
-                {adding ? (
-                  <p className="text-[11px] text-fg-muted">
-                    역 점을 클릭하면 이웃 역 사이 경로가 가장 적게 늘어나는 자리에 넣습니다(좌표 없으면 끝). 정보 팝업은
-                    꺼집니다.
-                  </p>
-                ) : null}
+                <div className="flex flex-col gap-1" data-testid="lm-add-search">
+                  <span className="text-[11px] text-fg-muted">
+                    역 그룹 찾아 추가 — 이름·별칭·id·역번호. 이웃 역 사이 경로가 가장 적게 늘어나는 자리에 넣습니다(좌표
+                    없으면 끝)
+                  </span>
+                  <RefInput
+                    target="station"
+                    value={null}
+                    disabled={!!placingId || fixing}
+                    onChange={(id) => {
+                      if (id) addRef.current(id, infoRef.current.get(id)?.name ?? null);
+                    }}
+                  />
+                </div>
                 {message ? (
                   <p
                     className={cn('text-xs', message.tone === 'warn' ? 'text-warn' : 'text-good')}
@@ -515,7 +486,7 @@ export function LineMapEditor({
                 </ul>
               ) : null}
               {rows.length === 0 ? (
-                <Empty>정거장이 없습니다. [지도에서 역 추가]로 넣으세요.</Empty>
+                <Empty>정거장이 없습니다. 위 [역 그룹 찾아 추가]로 넣으세요.</Empty>
               ) : (
                 <ol className="flex flex-col">
                   {rows.map((r, i) => (
@@ -577,7 +548,6 @@ export function LineMapEditor({
                                 data-testid="lm-place"
                                 disabled={!!placingId && placingId !== r.station_id}
                                 onClick={() => {
-                                  setAdding(false);
                                   setPendingCoord(null);
                                   setPlacingId(placingId === r.station_id ? null : r.station_id);
                                 }}

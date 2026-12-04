@@ -1,7 +1,7 @@
 /** 지도(FR-ADM-070~076): 지도 편집(역 그룹 좌표 / 시설 좌표 / 노선 — 정거장·선형·OSM 대응, 2026-11-30 한 지도 위에서) ·
  * 계획 선형(계획 맥락·여러 안) · 미래 지도 · 위성 비교. OSM 매핑 점검은 [OSM 수집]에도 있다.
  * 화면 전환은 사이드바 메뉴만 쓴다(탭 줄 없음). 역·선 클릭 → 정보 팝업(map/FeaturePopup). */
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, useNavigate, useRouterState, useSearch } from '@tanstack/react-router';
 import { Empty } from '@k-raildex/ui';
 import type { PickKind } from '../map/pick';
@@ -18,8 +18,9 @@ type RouteTab = 'edit' | 'future' | 'satellite';
 /** 라우트 검증(router.tsx MapSearch.tab)에 없는 도구 탭 — `?tool=` 으로 둔다(검증되지 않은 검색 키는 그대로 남는다) */
 type ToolTab = 'geometry' | 'osm' | 'line';
 const TOOL_TABS: readonly ToolTab[] = ['geometry', 'osm', 'line'];
-type LineMode = 'stops' | 'table' | 'shape' | 'osm';
-const isLineMode = (v: unknown): v is Exclude<LineMode, 'stops'> => v === 'table' || v === 'shape' || v === 'osm';
+// 2026-12-04 사용자 지시: [정거장 표] 모드를 없앴다(좁은 칸에 넓은 표 — 편집이 안 됨). 표 편집은 노선 상세 [정거장 순서] 탭에서
+type LineMode = 'stops' | 'shape' | 'osm';
+const isLineMode = (v: unknown): v is Exclude<LineMode, 'stops'> => v === 'shape' || v === 'osm';
 /** 지도 편집의 대상(`?target=`, 없으면 역 그룹). 노선은 하위 탭(`?mode=` 정거장·선형·OSM 대응) — 모두 한 지도 위에서 */
 const TARGETS: readonly [PickKind, string][] = [
   ['station', '역 그룹'],
@@ -28,7 +29,6 @@ const TARGETS: readonly [PickKind, string][] = [
 ];
 const LINE_MODES: readonly [LineMode, string][] = [
   ['stops', '정거장'],
-  ['table', '정거장 표'],
   ['shape', '선형'],
   ['osm', 'OSM 대응'],
 ];
@@ -73,6 +73,17 @@ export function MapPage() {
         : 'station';
   const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
   const lineMode: LineMode = isLineMode(raw.mode) ? raw.mode : 'stops';
+  // 옛 [정거장 표] 주소(?mode=table&line=…)는 노선 상세 [정거장 순서] 탭으로
+  const legacyTable = raw.mode === 'table' && !!str(raw.line);
+  useEffect(() => {
+    if (legacyTable)
+      void navigate({
+        to: '/data/$type/$id',
+        params: { type: 'line', id: str(raw.line)! },
+        search: { tab: 'stations' } as never,
+        replace: true,
+      });
+  }, [legacyTable]);
   // 옛 주소: 노선 지도 편집(?tool=line) → 지도 편집 노선 대상, 계획 없이 노선만 연 미래 노선 편집 → 노선 [선형]
   const legacyLineTool = tab === 'line';
   const legacyGeometryLine = tab === 'geometry' && !str(raw.plan) && !!str(raw.line);
