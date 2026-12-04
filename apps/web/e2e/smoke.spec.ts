@@ -23,6 +23,33 @@ test('홈: 검색·통계·바닥 고지, HTML 캐시 헤더', async ({ page }) 
   if (!process.env.WEB_DEV) expect(cc).toContain('s-maxage=30');
 });
 
+test.describe('첫 방문 안내', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('처음 열면 비공식·취미 개발 안내가 뜨고, 닫으면 다시 뜨지 않는다', async ({ page }) => {
+    await page.goto('/');
+    const dialog = page.getByRole('dialog', { name: '안내' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('비공식 철도 팬 사이트');
+    await expect(dialog).toContainText('취미');
+    await expect(dialog.getByRole('link', { name: '사이트 소개' })).toHaveAttribute('href', '/about/');
+    await dialog.getByRole('button', { name: '확인' }).click();
+    await expect(dialog).toBeHidden();
+    await page.reload();
+    await expect(page.locator('footer')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: '안내' })).toBeHidden();
+  });
+});
+
+test('사이트 소개: 비공식 고지·저작권, 바닥 저작권 표시', async ({ page }) => {
+  await page.goto('/about/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('사이트 소개');
+  await expect(page.locator('#unofficial')).toBeVisible();
+  await expect(page.locator('main')).toContainText('아무 관련이 없습니다');
+  await expect(page.locator('#copyright')).toHaveText('저작권');
+  await expect(page.locator('footer')).toContainText('© 2026 한국철도도감');
+});
+
 test('노선 목록 → 상세(정거장 순서·출처)', async ({ page }) => {
   await page.goto('/lines/');
   await expect(page.getByRole('heading', { level: 1, name: '노선' })).toBeVisible();

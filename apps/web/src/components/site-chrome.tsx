@@ -1,5 +1,6 @@
-/** 머리·바닥(모든 페이지 공통). 비상업 고지와 출처·라이선스 문구(NFR-WEB-004)는 바닥에 늘 보인다 */
+/** 머리·바닥(모든 페이지 공통). 비상업·비공식 고지, 출처·라이선스 문구(NFR-WEB-004), 저작권 표시는 바닥에 늘 보인다 */
 import { BrandMark } from '@k-raildex/ui/brand';
+import { SITE_COPYRIGHT } from '@/lib/site';
 import { paths } from '@/lib/urls';
 import { NavLinks, type NavItem } from './nav-links';
 import { ThemeToggle } from './theme-toggle';
@@ -86,7 +87,7 @@ export function SiteFooter({ dataVersion }: { dataVersion: number | null }) {
   return (
     <footer className="site-footer">
       <div className="container in">
-        <span>한국철도도감 — 비상업 공개 자료. 광고·추적 없음.</span>
+        <span>한국철도도감 — 비공식 철도 팬 사이트(철도 운영기관과 관련 없음) · 비상업 공개 자료 · 광고 없음.</span>
         <span>
           자체 데이터 출처·라이선스는 각 페이지 &quot;출처&quot; 절과 <a href={paths.sources()}>출처·라이선스</a> ·
           공공누리 저작물은 출처 표시 · 지도 선형 일부 © OpenStreetMap 기여자(ODbL)
@@ -100,9 +101,13 @@ export function SiteFooter({ dataVersion }: { dataVersion: number | null }) {
           <a href={paths.routeMaps()}>공식 노선도</a>
           <a href={paths.terms()}>용어</a>
           <a href="/changes.xml">변경 기록(Atom)</a>
-          <a href={paths.about()}>소개·비상업 고지</a>
+          <a href={paths.about()}>사이트 소개</a>
+          <a href={`${paths.about()}#copyright`}>저작권</a>
         </nav>
         {dataVersion != null ? <span className="num">데이터 판 #{dataVersion}</span> : null}
+        <span className="copyright">
+          {SITE_COPYRIGHT}. 철도 노선 이름·노선색·노선도 등의 권리는 각 권리자에게 있습니다.
+        </span>
       </div>
     </footer>
   );

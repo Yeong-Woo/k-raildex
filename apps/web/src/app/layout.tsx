@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 // Pretendard Variable(SIL OFL 1.1) 동적 부분 집합 — 빌드가 woff2 를 /_next/static 으로 옮겨 자가 호스팅한다(외부 CDN 없음, R1)
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
 import './globals.css';
+import { FirstVisitNotice } from '@/components/first-visit-notice';
 import { SiteFooter, SiteHeader } from '@/components/site-chrome';
 import { THEME_KEY } from '@/lib/theme';
 import { getVersion } from '@/lib/data';
@@ -47,6 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {children}
         </main>
         <SiteFooter dataVersion={version} />
+        <FirstVisitNotice />
       </body>
     </html>
   );

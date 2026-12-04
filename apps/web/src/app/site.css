@@ -2369,3 +2369,64 @@ table.matrix th.pat {
     max-height: calc(100% - 48dvh - 6.5rem);
   }
 }
+
+/* 첫 방문 안내 팝업(components/first-visit-notice.tsx) */
+.notice-dialog {
+  /* 전역 초기화가 <dialog> 의 기본 margin:auto 를 지우므로 되돌려 가운데에 둔다 */
+  margin: auto;
+  width: min(92vw, 30rem);
+  padding: var(--kr-space-6);
+  border: 1px solid var(--kr-border);
+  border-radius: var(--kr-radius-xl);
+  background: var(--kr-surface);
+  color: var(--kr-fg);
+  box-shadow: var(--kr-shadow-lg);
+  font-size: var(--kr-text-sm);
+  line-height: var(--kr-text-sm-lh);
+}
+.notice-dialog::backdrop {
+  background: var(--kr-overlay);
+}
+.notice-dialog h2 {
+  margin: 0 0 var(--kr-space-3);
+  font-size: var(--kr-text-lg);
+  font-weight: var(--kr-weight-bold);
+}
+.notice-dialog p {
+  margin: 0 0 var(--kr-space-3);
+}
+.notice-dialog a {
+  color: var(--kr-link);
+}
+.notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--kr-space-4);
+}
+.site-footer .copyright {
+  flex-basis: 100%;
+}
+
+/* 소개처럼 제목·목록이 있는 긴 글(about 페이지) */
+.doc-text {
+  font-size: var(--kr-text-sm);
+  line-height: 1.75;
+  max-width: var(--kr-measure);
+}
+.doc-text h2 {
+  margin: var(--kr-space-8) 0 var(--kr-space-3);
+  font-size: var(--kr-text-lg);
+  font-weight: var(--kr-weight-bold);
+  color: var(--kr-fg);
+}
+.doc-text p {
+  margin: 0 0 var(--kr-space-3);
+}
+.doc-text ul {
+  margin: 0 0 var(--kr-space-3);
+  padding-left: 1.25em;
+  list-style: disc;
+}
+.doc-text li + li {
+  margin-top: var(--kr-space-1);
+}
