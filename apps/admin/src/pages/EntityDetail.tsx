@@ -32,6 +32,9 @@ import { MergeLineButton } from '../editors/MergeLine';
 import { MergeStationButton } from '../editors/MergeStation';
 import { OsmFeaturesPanel } from '../editors/OsmFeaturesPanel';
 import { RenameIdButton } from '../editors/RenameId';
+import { PlanDirectionsEditor } from '../editors/PlanDirectionsEditor';
+import { PlanItemsSheet } from '../sheet/PlanItemsSheet';
+import type { PlanProgramDirection } from '@k-raildex/contracts';
 
 // 지도 강조 탭(MapLibre 는 무거우므로 탭을 열 때만 불러온다)
 const FOCUS_MAP_TYPES: readonly EntityType[] = ['station', 'line_station', 'line', 'service', 'facility'];
@@ -80,13 +83,35 @@ function errorMap(issues: { path: string; message: string }[]): Record<string, s
 
 export function EntityDetail() {
   const { type: slug, id } = useParams({ from: '/data/$type/$id' });
-  const { tab, preset } = useSearch({ from: '/data/$type/$id' });
+  const { tab, preset, init } = useSearch({ from: '/data/$type/$id' });
   const type = fromSlug(slug);
   if (!type) return <Empty>알 수 없는 개체 종류: {slug}</Empty>;
-  return <Detail key={`${type}/${id}/${preset ?? ''}`} type={type} id={id} tab={tab ?? 'info'} preset={preset} />;
+  return (
+    <Detail
+      key={`${type}/${id}/${preset ?? ''}/${init ? JSON.stringify(init) : ''}`}
+      type={type}
+      id={id}
+      tab={tab ?? 'info'}
+      preset={preset}
+      init={init}
+    />
+  );
 }
 
-function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: string; preset?: string }) {
+function Detail({
+  type,
+  id,
+  tab,
+  preset,
+  init,
+}: {
+  type: EntityType;
+  id: string;
+  tab: string;
+  preset?: string;
+  /** 새로 만들기 미리 채움(상위 계획 [반영 항목] "줄 추가" — program_id 등) */
+  init?: Record<string, string | number>;
+}) {
   const isNew = id === 'new';
   const presetDef = isNew ? findPreset(type, preset) : undefined;
   const meta = entityUiMeta[type];
@@ -112,8 +137,13 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
     },
   });
   const original = useMemo(
-    () => (isNew ? { ...emptyRecord(type), ...(presetDef?.values ?? {}) } : q.data ? stripMeta(q.data.data) : null),
-    [isNew, type, q.data, presetDef],
+    () =>
+      isNew
+        ? { ...emptyRecord(type), ...(presetDef?.values ?? {}), ...(init ?? {}) }
+        : q.data
+          ? stripMeta(q.data.data)
+          : null,
+    [isNew, type, q.data, presetDef, init],
   );
   const [draft, setDraft] = useState<Obj | null>(original);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -238,7 +268,9 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
     (isNew ? `새 ${meta.label}` : id);
 
   return (
-    <div className={`mx-auto flex flex-col gap-4 ${tab === 'stations' ? 'max-w-7xl' : 'max-w-5xl'}`}>
+    <div
+      className={`mx-auto flex w-full flex-col gap-4 ${tab === 'items' ? 'max-w-none' : tab === 'stations' ? 'max-w-7xl' : 'max-w-5xl'}`}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to="/data/$type"
@@ -376,6 +408,13 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
         <TabsList>
           <TabsTrigger value="info">정보</TabsTrigger>
           {!isNew && type === 'line' ? <TabsTrigger value="stations">정거장 순서</TabsTrigger> : null}
+          {type === 'plan_program' ? (
+            <TabsTrigger value="directions">
+              추진방향
+              {Array.isArray(draft.directions) && draft.directions.length ? ` (${draft.directions.length})` : ''}
+            </TabsTrigger>
+          ) : null}
+          {!isNew && type === 'plan_program' ? <TabsTrigger value="items">반영 항목</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="neighbors">앞뒤 정거장</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="line-stations">노선별</TabsTrigger> : null}
           {!isNew && type === 'station' ? <TabsTrigger value="timetable">시간표</TabsTrigger> : null}
@@ -404,8 +443,22 @@ function Detail({ type, id, tab, preset }: { type: EntityType; id: string; tab: 
             skip={type === 'line' && !isNew ? ['osm'] : undefined}
           />
         </TabsContent>
+        {type === 'plan_program' ? (
+          <TabsContent value="directions" className="pt-4">
+            <PlanDirectionsEditor
+              value={(draft.directions as PlanProgramDirection[] | null) ?? []}
+              onChange={(v) => setDraft({ ...draft, directions: v })}
+              errors={errors}
+            />
+          </TabsContent>
+        ) : null}
         {!isNew && q.data ? (
           <>
+            {type === 'plan_program' ? (
+              <TabsContent value="items" className="pt-4">
+                <PlanItemsSheet programId={id} />
+              </TabsContent>
+            ) : null}
             {type === 'line' ? (
               <TabsContent value="stations" className="pt-4">
                 <LineStationsEditor lineId={id} />

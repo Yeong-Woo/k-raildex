@@ -27,7 +27,7 @@ export const INFO_HEADERS: Partial<Record<EntityType, string[]>> = {
   service: ['종류 · 등급', '철도 노선', '운영기관', '정차', '선형'],
   facility: ['종류 · 시·도', '주소', '좌표', 'OSM', '철도 노선', '운영기관'],
   plan: ['사업 유형 · 노선', '상위 계획', '표시 선형'],
-  plan_item: ['상위 계획', '문서 구분 · 계보', '구간 · 내용', '연장 · 사업비', '계획 사업'],
+  plan_item: ['상위 계획', '분류 · 계보', '사업구간 · 사업내용', '연장 · 사업비', '계획 사업'],
 };
 
 const label = (domain: CodeDomain, v: unknown) =>
@@ -343,9 +343,25 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
             )}
           </td>
           <td className={td} data-testid="pi-class">
-            <Badge tone={i.class === 'review' ? 'warn' : i.class === 'continued' ? 'neutral' : 'good'}>
+            <Badge
+              tone={
+                i.class === 'review'
+                  ? 'warn'
+                  : i.class === 'continued'
+                    ? 'neutral'
+                    : i.class === 'carried'
+                      ? 'info'
+                      : 'good'
+              }
+            >
               {label('planRefClass', i.class) ?? '-'}
             </Badge>
+            {typeof i.timing === 'string' ? <span className="ml-1 text-fg-muted">{i.timing}</span> : null}
+            {typeof i.direction_no === 'number' ? (
+              <span className="ml-1 text-fg-muted" title="추진방향">
+                ({i.direction_no})
+              </span>
+            ) : null}
             {typeof i.lineage === 'string' && i.lineage !== 'first' ? (
               <div className="mt-0.5 text-fg-muted">
                 {label('planItemLineage', i.lineage)}
@@ -367,6 +383,7 @@ export function InfoCells({ type, info: i }: { type: EntityType; info: Info | un
             ) : null}
           </td>
           <td className={td}>
+            {typeof i.line_name === 'string' ? <span className="text-fg-muted">{i.line_name} </span> : null}
             {typeof i.section === 'string' ? i.section : <span className="text-fg-muted">-</span>}
             {typeof i.content === 'string' ? <div className="text-fg-muted">{i.content}</div> : null}
           </td>

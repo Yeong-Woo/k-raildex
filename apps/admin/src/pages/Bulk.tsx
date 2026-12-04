@@ -3,7 +3,7 @@
  * 반영은 변경 묶음 상세에서 승인한다.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { formatFuzzy, type FuzzyDate } from '@k-raildex/contracts';
@@ -52,7 +52,8 @@ export function Bulk() {
     queryKey: ['bulk-targets'],
     queryFn: () => api<{ items: TargetInfo[] }>('/v1/admin/bulk/targets'),
   });
-  const [target, setTarget] = useState('line_station');
+  const search = useSearch({ from: '/bulk' });
+  const [target, setTarget] = useState(search.target ?? 'line_station');
   const [text, setText] = useState('');
   const [sourceId, setSourceId] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState(today());

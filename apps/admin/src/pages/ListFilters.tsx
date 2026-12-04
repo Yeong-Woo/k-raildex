@@ -11,6 +11,8 @@ type ListFilter =
   | { key: string; label: string; kind: 'code'; domain: CodeDomain }
   | { key: string; label: string; kind: 'region' | 'area' | 'bool' }
   | { key: string; label: string; kind: 'ref'; target: EntityType }
+  /** 여러 개 고르기(값 = 쉼표로 이은 id — API 는 합집합, 2026-12-04) */
+  | { key: string; label: string; kind: 'multi_ref'; target: EntityType }
   | { key: string; label: string; kind: 'options'; options: readonly { value: string; label: string }[] };
 
 const REGION: ListFilter = { key: 'region', label: '시·도', kind: 'region' };
@@ -123,13 +125,13 @@ export const LIST_FILTERS: Partial<Record<EntityType, ListFilter[]>> = {
   ],
   // 2026-12-04: 반영 항목 — 상위 계획·계보·계획 사업. 분류(신규·이월·기시행·추가검토)는 목록 위 상태 자리
   plan_item: [
-    { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },
+    { key: 'program', label: '상위 계획', kind: 'multi_ref', target: 'plan_program' },
     { key: 'lineage', label: '계보', kind: 'code', domain: 'planItemLineage' },
     { key: 'plan', label: '계획 사업', kind: 'ref', target: 'plan' },
   ],
   // 2026-11-29: 상위 계획·사업 유형(노선 연결 역할)·표시 선형. 현재 단계는 목록 위 상태 선택
   plan: [
-    { key: 'program', label: '상위 계획', kind: 'ref', target: 'plan_program' },
+    { key: 'program', label: '상위 계획', kind: 'multi_ref', target: 'plan_program' },
     { key: 'plan_role', label: '사업 유형', kind: 'code', domain: 'planLineRole' },
     {
       key: 'shape',
@@ -159,29 +161,105 @@ export function ListFilters({ type, values, onChange }: Props) {
   if (!defs) return null;
   return (
     <>
-      {defs.map((d) => (
-        <FilterSelect
-          key={d.key}
-          def={d}
-          value={typeof values[d.key] === 'string' ? (values[d.key] as string) : ''}
-          onChange={(v) => onChange(d.key, v || undefined)}
-        />
-      ))}
+      {defs.map((d) =>
+        d.kind === 'multi_ref' ? (
+          <MultiRefFilter
+            key={d.key}
+            label={d.label}
+            target={d.target}
+            value={typeof values[d.key] === 'string' ? (values[d.key] as string) : ''}
+            onChange={(v) => onChange(d.key, v || undefined)}
+          />
+        ) : (
+          <FilterSelect
+            key={d.key}
+            def={d}
+            value={typeof values[d.key] === 'string' ? (values[d.key] as string) : ''}
+            onChange={(v) => onChange(d.key, v || undefined)}
+          />
+        ),
+      )}
     </>
+  );
+}
+
+/** 목록 필터에 쓰는 참조 개체 이름(상위 계획은 표시 순서대로) */
+function useRefItems(target: EntityType | null) {
+  return useQuery({
+    queryKey: ['filter-ref', target],
+    enabled: !!target,
+    staleTime: 5 * 60_000,
+    queryFn: () =>
+      api<{ items: { id: string; name_ko: string | null }[] }>(
+        `/v1/admin/${toSlug(target!)}${qs({ sort: target === 'plan_program' ? 'ord' : 'name_ko', limit: 500, info: 'false' })}`,
+      ),
+  });
+}
+
+/** 쉼표로 이은 값 ↔ 배열 */
+export const splitMulti = (v: string) =>
+  v
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** 여러 개 고르기(체크 목록) — 고른 것 가운데 하나 이상(합집합) */
+export function MultiRefFilter({
+  label,
+  target,
+  value,
+  onChange,
+}: {
+  label: string;
+  target: EntityType;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const items = useRefItems(target);
+  const chosen = splitMulti(value);
+  const name = (id: string) => items.data?.items.find((x) => x.id === id)?.name_ko ?? id;
+  const toggle = (id: string, on: boolean) => {
+    const next = on ? [...chosen.filter((x) => x !== id), id] : chosen.filter((x) => x !== id);
+    // 표시 순서(목록 순)로 잇는다
+    const order = new Map((items.data?.items ?? []).map((x, i) => [x.id, i]));
+    next.sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+    onChange(next.join(','));
+  };
+  return (
+    <details className="relative" data-testid={`filter-multi-${target}`}>
+      <summary
+        className="flex h-9 w-56 cursor-pointer select-none items-center truncate rounded-md border border-border bg-surface px-3 text-sm"
+        title={chosen.map(name).join(', ') || undefined}
+      >
+        {chosen.length === 0
+          ? `${label}: 전체`
+          : chosen.length === 1
+            ? `${label}: ${name(chosen[0]!)}`
+            : `${label}: ${chosen.length}개(합집합)`}
+      </summary>
+      <div className="absolute left-0 z-40 mt-1 flex max-h-96 w-80 flex-col gap-1 overflow-auto rounded-md border border-border bg-surface p-2 shadow-lg">
+        {(items.data?.items ?? []).map((it) => (
+          <label key={it.id} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={chosen.includes(it.id)} onChange={(e) => toggle(it.id, e.target.checked)} />
+            <span className="truncate" title={it.id}>
+              {it.name_ko ?? it.id}
+            </span>
+          </label>
+        ))}
+        {chosen.length ? (
+          <button type="button" className="mt-1 text-left text-xs text-fg-muted underline" onClick={() => onChange('')}>
+            모두 풀기
+          </button>
+        ) : null}
+        <p className="text-xs text-fg-muted">고른 것 가운데 하나 이상에 실린 것(합집합)</p>
+      </div>
+    </details>
   );
 }
 
 function FilterSelect({ def, value, onChange }: { def: ListFilter; value: string; onChange: (v: string) => void }) {
   const ref = useReference();
-  const refItems = useQuery({
-    queryKey: ['filter-ref', def.kind === 'ref' ? def.target : null],
-    enabled: def.kind === 'ref',
-    staleTime: 5 * 60_000,
-    queryFn: () =>
-      api<{ items: { id: string; name_ko: string | null }[] }>(
-        `/v1/admin/${toSlug((def as { target: EntityType }).target)}${qs({ sort: (def as { target: EntityType }).target === 'plan_program' ? 'ord' : 'name_ko', limit: 500, info: 'false' })}`,
-      ),
-  });
+  const refItems = useRefItems(def.kind === 'ref' ? def.target : null);
   let options: { value: string; label: string }[];
   if (def.kind === 'code') {
     const t = codes[def.domain] as { values: readonly string[]; labels: Record<string, { ko: string }> };

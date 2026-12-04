@@ -29,6 +29,14 @@ function NotFound() {
   );
 }
 
+function initValues(v: unknown): Record<string, string | number> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+  const out: Record<string, string | number> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>))
+    if (typeof x === 'string' || typeof x === 'number') out[k] = x;
+  return Object.keys(out).length ? out : undefined;
+}
+
 const rootRoute = createRootRoute({ component: Shell, notFoundComponent: NotFound });
 
 const dashboard = createRoute({ getParentRoute: () => rootRoute, path: '/', component: Dashboard });
@@ -59,10 +67,14 @@ const list = createRoute({
 const detail = createRoute({
   getParentRoute: () => rootRoute,
   path: '/data/$type/$id',
-  validateSearch: (s: Record<string, unknown>): { tab?: string; preset?: string } => ({
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): { tab?: string; preset?: string; init?: Record<string, string | number> } => ({
     tab: typeof s.tab === 'string' ? s.tab : undefined,
     // 새로 만들기 단축 입력(packages/contracts presets.ts)
     preset: typeof s.preset === 'string' ? s.preset : undefined,
+    // 새로 만들기 미리 채움(글자·숫자 필드만 — 상위 계획 [반영 항목] "줄 추가")
+    init: initValues(s.init),
   }),
   component: EntityDetail,
 });
@@ -189,7 +201,15 @@ const planLineage = createRoute({
   component: PlanLineage,
 });
 const settings = createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: Settings });
-const bulk = createRoute({ getParentRoute: () => rootRoute, path: '/bulk', component: Bulk });
+const bulk = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/bulk',
+  // 대상 미리 고르기(상위 계획 [반영 항목] → plan_refs)
+  validateSearch: (s: Record<string, unknown>): { target?: string } => ({
+    target: typeof s.target === 'string' ? s.target : undefined,
+  }),
+  component: Bulk,
+});
 
 const external = createRoute({
   getParentRoute: () => rootRoute,

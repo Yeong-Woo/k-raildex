@@ -7,7 +7,8 @@ import { Badge, Button, Card, Empty, Input, Select } from '@k-raildex/ui';
 import { Plus } from 'lucide-react';
 import { api, qs } from '../lib/api';
 import { fromSlug } from '../lib/entity-types';
-import { LIST_FILTERS, ListFilters } from './ListFilters';
+import { LIST_FILTERS, ListFilters, MultiRefFilter } from './ListFilters';
+import { PlanSheet } from '../sheet/PlanSheet';
 import { INFO_HEADERS, InfoCells } from './ListInfo';
 import { ReviewTag, type ReviewIssue, type ReviewListItem, type ReviewType } from '../map/ReviewPicker';
 import type { ListSearch } from '../router';
@@ -42,9 +43,11 @@ export function EntityList() {
     const v = search[d.key];
     if (typeof v === 'string') extra[d.key] = v;
   }
+  // 계획 사업 [표로 보기](엑셀식 표 — 상위 계획 여러 개 고르기만 반영, docs/design/plan-program-page.md 5b절)
+  const sheet = type === 'plan' && search.view === 'sheet';
   const query = useQuery({
     queryKey: ['list', type, search],
-    enabled: !!type,
+    enabled: !!type && !sheet,
     queryFn: () =>
       api<{ items: ListItem[]; total: number }>(
         `/v1/admin/${slug}${qs({ ...extra, q: search.q, status: search.status, review_status: search.review_status, sort: search.sort, offset: search.offset ?? 0, limit: LIMIT })}`,
@@ -63,7 +66,7 @@ export function EntityList() {
   const meta = entityUiMeta[type];
   const offset = search.offset ?? 0;
   const total = query.data?.total ?? 0;
-  // 계획 = 현재 단계, 반영 항목 = 분류(신규·이월·기시행·추가검토 — 문서 표기 + 계보), 그 밖 = 상태
+  // 계획 = 현재 단계, 반영 항목 = 분류(신규·이월·기시행·추가검토 — 원문 표기, 0011), 그 밖 = 상태
   const statusDomain = type === 'plan' ? 'planStage' : type === 'plan_item' ? 'planItemGroup' : 'status';
   const statusLabel = type === 'plan' ? '단계' : type === 'plan_item' ? '분류' : '상태';
 
@@ -94,7 +97,28 @@ export function EntityList() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <h1 className="text-lg font-bold">{meta.label}</h1>
-        <span className="text-sm text-fg-muted">{total.toLocaleString()}건</span>
+        {sheet ? null : <span className="text-sm text-fg-muted">{total.toLocaleString()}건</span>}
+        {type === 'plan' ? (
+          <span className="ml-2 inline-flex overflow-hidden rounded-md border border-border text-sm" role="group">
+            <button
+              type="button"
+              className={`px-2 py-1 ${sheet ? '' : 'bg-accent-soft text-accent-soft-fg'}`}
+              aria-pressed={!sheet}
+              onClick={() => void navigate({ search: { ...search, view: undefined } })}
+            >
+              목록
+            </button>
+            <button
+              type="button"
+              className={`border-l border-border px-2 py-1 ${sheet ? 'bg-accent-soft text-accent-soft-fg' : ''}`}
+              aria-pressed={sheet}
+              data-testid="plan-sheet-toggle"
+              onClick={() => void navigate({ search: { ...search, view: 'sheet', offset: undefined } })}
+            >
+              표로 보기
+            </button>
+          </span>
+        ) : null}
         <span className="ml-auto" />
         {(ENTITY_PRESETS[type] ?? []).map((p) => (
           <Link
@@ -116,143 +140,163 @@ export function EntityList() {
           </Button>
         </Link>
       </div>
-      <form
-        className="flex flex-wrap gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void navigate({ search: { ...search, q: q || undefined, offset: undefined } });
-        }}
-      >
-        <Input
-          className="max-w-xs"
-          placeholder="이름·별칭·id·역번호"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <Select
-          className="w-40"
-          aria-label={statusLabel}
-          value={search.status ?? ''}
-          onChange={(e) =>
-            void navigate({ search: { ...search, status: e.target.value || undefined, offset: undefined } })
-          }
-        >
-          <option value="">{type === 'plan' ? '모든 단계' : `모든 ${statusLabel}`}</option>
-          {(statusDomain === 'planStage'
-            ? [
-                'concept',
-                'plan_listed',
-                'prefeasibility',
-                'feasibility',
-                'basic_plan',
-                'detail_design',
-                'construction',
-                'trial_run',
-                'opened',
-                'abandoned',
-                'dormant',
-              ]
-            : statusDomain === 'planItemGroup'
-              ? [...codes.planItemGroup.values]
-              : ['operating', 'suspended', 'under_construction', 'planned', 'abandoned', 'closed']
-          ).map((v) => (
-            <option key={v} value={v}>
-              {isCode(statusDomain, v) ? codeLabel(statusDomain, v) : v}
-            </option>
-          ))}
-        </Select>
-        <Select
-          className="w-32"
-          aria-label="검수 상태"
-          value={search.review_status ?? ''}
-          onChange={(e) =>
-            void navigate({ search: { ...search, review_status: e.target.value || undefined, offset: undefined } })
-          }
-        >
-          <option value="">검수 전체</option>
-          <option value="verified">검수 완료</option>
-          <option value="unverified">검수 전</option>
-          <option value="flagged">이의 있음</option>
-        </Select>
-        <ListFilters
-          type={type}
-          values={search}
-          onChange={(k, v) => void navigate({ search: { ...search, [k]: v, offset: undefined } })}
-        />
-        <Button type="submit" variant="secondary">
-          검색
-        </Button>
-        {Object.keys(extra).length ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              const next: ListSearch = { ...search, offset: undefined };
-              for (const k of Object.keys(extra)) delete next[k];
-              void navigate({ search: next });
+      {sheet ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <MultiRefFilter
+              label="상위 계획"
+              target="plan_program"
+              value={typeof search.program === 'string' ? search.program : ''}
+              onChange={(v) => void navigate({ search: { ...search, program: v || undefined } })}
+            />
+            <span className="text-xs text-fg-muted">
+              표 보기는 상위 계획 고르기만 씁니다 — 나머지는 표의 칸 거르기로
+            </span>
+          </div>
+          <PlanSheet program={typeof search.program === 'string' ? search.program : undefined} />
+        </>
+      ) : (
+        <>
+          <form
+            className="flex flex-wrap gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void navigate({ search: { ...search, q: q || undefined, offset: undefined } });
             }}
           >
-            필터 지우기
-          </Button>
-        ) : null}
-      </form>
-      <Card>
-        {query.isLoading ? (
-          <Empty>불러오는 중…</Empty>
-        ) : !query.data?.items.length ? (
-          <Empty>없음</Empty>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-fg-muted">
-              <tr>
-                {sortTh('name_ko', '이름')}
-                {sortTh('id', 'id')}
-                {sortTh(type === 'plan' ? 'stage' : 'status', type === 'plan' ? '현재 단계' : statusLabel)}
-                {infoHeaders.map((h) => (
-                  <th key={h} className="px-3 py-2">
-                    {h}
-                  </th>
-                ))}
-                {hasReview ? <th className="px-3 py-2">점검</th> : null}
-                <th className="px-3 py-2">검수</th>
-                {sortTh('updated_at', '수정')}
-              </tr>
-            </thead>
-            <tbody>
-              {query.data.items.map((it) => (
-                <Row
-                  key={it.id}
-                  slug={slug}
-                  type={type}
-                  it={it}
-                  issues={hasReview ? (review.data ? (issues.get(it.id) ?? []) : null) : undefined}
-                />
+            <Input
+              className="max-w-xs"
+              placeholder="이름·별칭·id·역번호"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <Select
+              className="w-40"
+              aria-label={statusLabel}
+              value={search.status ?? ''}
+              onChange={(e) =>
+                void navigate({ search: { ...search, status: e.target.value || undefined, offset: undefined } })
+              }
+            >
+              <option value="">{type === 'plan' ? '모든 단계' : `모든 ${statusLabel}`}</option>
+              {(statusDomain === 'planStage'
+                ? [
+                    'review_listed',
+                    'concept',
+                    'plan_listed',
+                    'prefeasibility',
+                    'feasibility',
+                    'basic_plan',
+                    'detail_design',
+                    'construction',
+                    'trial_run',
+                    'opened',
+                    'abandoned',
+                    'dormant',
+                  ]
+                : statusDomain === 'planItemGroup'
+                  ? [...codes.planItemGroup.values]
+                  : ['operating', 'suspended', 'under_construction', 'planned', 'abandoned', 'closed']
+              ).map((v) => (
+                <option key={v} value={v}>
+                  {isCode(statusDomain, v) ? codeLabel(statusDomain, v) : v}
+                </option>
               ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
-      <div className="flex items-center gap-2 text-sm">
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={offset === 0}
-          onClick={() => void navigate({ search: { ...search, offset: Math.max(0, offset - LIMIT) } })}
-        >
-          이전
-        </Button>
-        <span className="text-fg-muted">
-          {total === 0 ? 0 : offset + 1}–{Math.min(offset + LIMIT, total)} / {total}
-        </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={offset + LIMIT >= total}
-          onClick={() => void navigate({ search: { ...search, offset: offset + LIMIT } })}
-        >
-          다음
-        </Button>
-      </div>
+            </Select>
+            <Select
+              className="w-32"
+              aria-label="검수 상태"
+              value={search.review_status ?? ''}
+              onChange={(e) =>
+                void navigate({ search: { ...search, review_status: e.target.value || undefined, offset: undefined } })
+              }
+            >
+              <option value="">검수 전체</option>
+              <option value="verified">검수 완료</option>
+              <option value="unverified">검수 전</option>
+              <option value="flagged">이의 있음</option>
+            </Select>
+            <ListFilters
+              type={type}
+              values={search}
+              onChange={(k, v) => void navigate({ search: { ...search, [k]: v, offset: undefined } })}
+            />
+            <Button type="submit" variant="secondary">
+              검색
+            </Button>
+            {Object.keys(extra).length ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const next: ListSearch = { ...search, offset: undefined };
+                  for (const k of Object.keys(extra)) delete next[k];
+                  void navigate({ search: next });
+                }}
+              >
+                필터 지우기
+              </Button>
+            ) : null}
+          </form>
+          <Card>
+            {query.isLoading ? (
+              <Empty>불러오는 중…</Empty>
+            ) : !query.data?.items.length ? (
+              <Empty>없음</Empty>
+            ) : (
+              <table className="w-full text-sm">
+                <thead className="text-left text-xs text-fg-muted">
+                  <tr>
+                    {sortTh('name_ko', '이름')}
+                    {sortTh('id', 'id')}
+                    {sortTh(type === 'plan' ? 'stage' : 'status', type === 'plan' ? '현재 단계' : statusLabel)}
+                    {infoHeaders.map((h) => (
+                      <th key={h} className="px-3 py-2">
+                        {h}
+                      </th>
+                    ))}
+                    {hasReview ? <th className="px-3 py-2">점검</th> : null}
+                    <th className="px-3 py-2">검수</th>
+                    {sortTh('updated_at', '수정')}
+                  </tr>
+                </thead>
+                <tbody>
+                  {query.data.items.map((it) => (
+                    <Row
+                      key={it.id}
+                      slug={slug}
+                      type={type}
+                      it={it}
+                      issues={hasReview ? (review.data ? (issues.get(it.id) ?? []) : null) : undefined}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </Card>
+          <div className="flex items-center gap-2 text-sm">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={offset === 0}
+              onClick={() => void navigate({ search: { ...search, offset: Math.max(0, offset - LIMIT) } })}
+            >
+              이전
+            </Button>
+            <span className="text-fg-muted">
+              {total === 0 ? 0 : offset + 1}–{Math.min(offset + LIMIT, total)} / {total}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={offset + LIMIT >= total}
+              onClick={() => void navigate({ search: { ...search, offset: offset + LIMIT } })}
+            >
+              다음
+            </Button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

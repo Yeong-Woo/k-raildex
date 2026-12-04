@@ -56,6 +56,8 @@ const SPECIAL: Record<string, SpecialEditor> = {
     ),
   },
   train_relations: { hidden: true, render: () => null },
+  // 상위 계획 추진방향(0011): [정보] 탭에는 그리지 않고 상세의 [추진방향] 탭(PlanDirectionsEditor)이 그린다
+  plan_program_directions: { hidden: true, render: () => null },
   plan_lines: {
     render: ({ name, record, onChange }) => <PlanLinesEditor name={name} record={record} onChange={onChange} />,
   },

@@ -63,8 +63,9 @@ export function PlanLineage() {
       <h1 className="text-lg font-bold">계획 계보</h1>
       <p className="text-xs text-fg-muted">
         상위 계획 문서의 반영 항목을 회차별로 놓고 잇는다. <b>실선</b> = 분할·통합(다른 사업 사이 — 항목의 &quot;앞 회차
-        항목&quot;), <b>점선</b> = 같은 사업이 뒤 회차에 다시 실림(이월·회차 건너뜀 — 자동 계산). 카드 왼쪽 색은 사업.
-        고치기는 항목·사업 화면에서.
+        항목&quot;), <b>점선</b> = 같은 사업이 뒤 회차에 다시 실림(계보 이월·재등장 — 자동 계산). 카드 왼쪽 색은 사업.
+        카드의 분류 배지는 원문 구분(신규·이월·기시행·추가검토 — 이월 = 원문 &quot;*&quot;)이고 계보 계산과 다를 수
+        있다. 고치기는 항목·사업 화면에서.
       </p>
       <Card className="flex flex-wrap items-end gap-2 p-3 text-sm">
         <label className="flex flex-col gap-1">
@@ -244,7 +245,7 @@ function GroupHead({ group }: { group: LineageGroup }) {
   const color = planColors(group);
   return (
     <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-      {group.stored ? <Badge tone="info">분할·통합 {group.stored}</Badge> : <Badge>이월만</Badge>}
+      {group.stored ? <Badge tone="info">분할·통합 {group.stored}</Badge> : <Badge>같은 사업 이어짐만</Badge>}
       {group.planIds.map((id) => {
         const p = group.items.flatMap((i) => i.plans).find((x) => x.id === id);
         return (
@@ -413,11 +414,21 @@ function ItemCard({
       data-testid="lineage-item"
     >
       <div className="flex items-center gap-1">
-        <Badge tone={i.class === 'review' ? 'warn' : i.class === 'continued' ? 'neutral' : 'good'}>
+        <Badge
+          tone={
+            i.class === 'review'
+              ? 'warn'
+              : i.class === 'continued'
+                ? 'neutral'
+                : i.class === 'carried'
+                  ? 'info'
+                  : 'good'
+          }
+        >
           {codeLabel('planRefClass', i.class)}
         </Badge>
         {i.lineage && i.lineage !== 'first' ? (
-          <span className="text-fg-muted">{codeLabel('planItemLineage', i.lineage)}</span>
+          <span className="text-fg-muted">계보 {codeLabel('planItemLineage', i.lineage)}</span>
         ) : null}
       </div>
       <Link
