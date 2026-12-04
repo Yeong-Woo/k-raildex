@@ -1,5 +1,6 @@
 /**
- * 계획 상세(P1, docs/06 2절·4-1절): 12칸 단계 진행 띠 → 기대 일정 상자 → 단계 이력 타임라인(출처 배지) → 상위 계획 반영 내역 →
+ * 계획 상세(P1, docs/06 2절·4-1절): 최초 추진 근거 + 단계 진행 띠(추진 방식별, 0013) → 기대 일정 상자 → 사업 규모·공정 →
+ * 단계 이력 타임라인(출처 배지) → 상위 계획 반영 내역 →
  * 철도 노선·역 → 관련 계획·환승센터 → 연혁 → 근거 자료 → 출처. 옆 패널 "미래 지도에서 보기"(/map/?at=<연도>#plan=<id>).
  */
 import type { Metadata } from 'next';
@@ -13,7 +14,16 @@ import { ExpectBox, LineStyleLegend, StageStrip, StageTimeline, type TimelineIte
 import { getLineIndex, getPlan, getProgramIndex } from '@/lib/data';
 import { areaLabel } from '@/lib/filters';
 import { fmtEok, fmtKm, formatFuzzy } from '@/lib/format';
-import { stageLabel, stageStrip } from '@/lib/plans';
+import {
+  fmtPercent,
+  fmtPeriod,
+  latestMetrics,
+  originProgramText,
+  stageLabel,
+  stageStrip,
+  stripOutsideStage,
+  studyResultText,
+} from '@/lib/plans';
 import { clip, pageMeta } from '@/lib/site';
 import { groupSources, sourceNumberFor } from '@/lib/sources';
 import { LineageNote, PlanLineage } from '@/components/plan-lineage';
@@ -26,7 +36,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const p = await getPlan(id);
   const t = p.target_open?.value ? ` 개통 예정 ${formatFuzzy(p.target_open as FuzzyDate)}.` : '';
   const desc = clip(
-    `${p.name_ko}${p.name_full && p.name_full !== p.name_ko ? `(${p.name_full})` : ''} — 현재 단계 ${stageLabel(p.stage)}.${t} 단계 이력·기대 일정·상위 계획 반영 내역과 출처.`,
+    `${p.name_ko}${p.name_full && p.name_full !== p.name_ko ? `(${p.name_full})` : ''} — 현재 단계 ${stageLabel(p.stage, p.delivery)}.${t} 단계 이력·기대 일정·상위 계획 반영 내역과 출처.`,
   );
   return pageMeta(p.name_ko, desc, paths.plan(p.id));
 }
@@ -38,8 +48,30 @@ export default async function PlanPage({ params }: { params: Params }) {
   const src = groupSources(p.sources, p.id);
   const srcOf = (sid: string | null) => (sid ? (src.find((g) => g.source_id === sid) ?? null) : null);
   const group = p.stage ? STAGE_GROUP[p.stage] : 'early';
-  const stopped = p.stage === 'abandoned' || p.stage === 'dormant' ? p.stage : null;
-  const cells = stageStrip(p.stage, p.stage_events, p.milestones);
+  const stopped = stripOutsideStage(p.stage);
+  const cells = stageStrip(p.stage, p.stage_events, p.milestones, p.delivery);
+  const stageName = (s: (typeof p.stage_events)[number]['stage']) => stageLabel(s, p.delivery);
+
+  // 사업 규모·공정(0013 metrics — 종류별 최신 값, 공정률은 이력)
+  const latest = latestMetrics(p.metrics);
+  const progressRows = p.metrics.filter((m) => m.kind === 'progress');
+  const periodStart = latest.get('period_start');
+  const periodEnd = latest.get('period_end');
+  const period = fmtPeriod(periodStart?.value, periodEnd?.value);
+  const metricRef = (m: { source_id: string; locator: string | null } | undefined) => {
+    const g = m ? srcOf(m.source_id) : null;
+    return g ? (
+      <sup className="ref">
+        <a href={`#src-${g.n}`} aria-label={`출처 ${g.n}${m?.locator ? `, ${m.locator}` : ''}`}>
+          {g.n}
+        </a>
+      </sup>
+    ) : null;
+  };
+  const asOfText = (m: { as_of: FuzzyDate | null } | undefined) =>
+    m?.as_of?.value ? `${formatFuzzy(m.as_of)} 기준` : '기준 시점 미확인';
+  const cost = latest.get('total_cost');
+  const progress = latest.get('progress');
 
   // 반영 내역: 최신 차수 먼저(상위 계획 ord)
   const refs = [...p.refs].sort(
@@ -79,7 +111,7 @@ export default async function PlanPage({ params }: { params: Params }) {
         key: `m-${i}`,
         date: m.expected,
         stage: m.stage,
-        title: `${codeLabel('planStage', m.stage)} 예정${m.note ? ` — ${m.note}` : ''}`,
+        title: `${stageName(m.stage)} 예정${m.note ? ` — ${m.note}` : ''}`,
         future: true,
         kindLabel: `기대 일정 · ${codeLabel('milestoneBasis', m.basis)}`,
         source: srcOf(m.source_id),
@@ -88,7 +120,16 @@ export default async function PlanPage({ params }: { params: Params }) {
       key: `e-${i}`,
       date: e.date,
       stage: e.stage,
-      title: e.note ?? `${codeLabel('planStage', e.stage)} ${codeLabel('planStageEventKind', e.kind)}`,
+      // 미확보 = 조사는 받았지만 타당성 미확보(진행도에 넣지 않음) · 조사 결과(B/C·AHP)
+      title: [
+        e.note ??
+          (e.kind === 'not_passed'
+            ? `${stageName(e.stage)} — ${codeLabel('planStageEventKind', e.kind)}`
+            : `${stageName(e.stage)} ${codeLabel('planStageEventKind', e.kind)}`),
+        studyResultText(e),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       kindLabel: e.kind !== 'reached' ? codeLabel('planStageEventKind', e.kind) : undefined,
       source: srcOf(e.source_id),
     })),
@@ -123,6 +164,11 @@ export default async function PlanPage({ params }: { params: Params }) {
         badges={
           <>
             <StageBadge stage={p.stage} partial={p.partially_open} />
+            {p.delivery ? (
+              <span className="badge outline" title={`추진 방식: ${codeLabel('planDelivery', p.delivery)}`}>
+                {codeLabel('planDelivery', p.delivery)}
+              </span>
+            ) : null}
             <span className="badge outline">{codeLabel('planScope', p.scope)}</span>
             {p.areas.map((a) => (
               <span key={a} className="badge outline">
@@ -141,11 +187,31 @@ export default async function PlanPage({ params }: { params: Params }) {
             <ReviewBadge status={p.review_status} />
           </>
         }
-        after={<StageStrip cells={cells} stopped={stopped} />}
+        after={
+          <StageStrip
+            cells={cells}
+            stopped={stopped}
+            before={
+              <p className="origin" style={{ margin: '0 0 var(--kr-space-2)', fontSize: 'var(--kr-text-sm)' }}>
+                {p.origin ? (
+                  <>
+                    추진 근거 —{' '}
+                    <a href={`${paths.planProgram(p.origin.program_id)}#${p.origin.item_id}`}>
+                      {originProgramText(p.origin)}
+                    </a>
+                    {p.origin.item_label ? ` · ${p.origin.item_label}` : ''}
+                  </>
+                ) : (
+                  <span className="muted">추진 근거 미확인</span>
+                )}
+              </p>
+            }
+          />
+        }
         facts={
           <>
             <Fact label="현재 단계" note={currentEvent?.date ? `${formatFuzzy(currentEvent.date)}부터` : undefined}>
-              {stageLabel(p.stage)}
+              {stageLabel(p.stage, p.delivery)}
             </Fact>
             <Fact
               label={p.opened ? '개통' : '개통 예정'}
@@ -192,6 +258,7 @@ export default async function PlanPage({ params }: { params: Params }) {
       <Toc
         items={[
           { id: 'expected', label: '기대 일정' },
+          ...(p.metrics.length ? [{ id: 'metrics', label: '사업 규모·공정', count: p.metrics.length }] : []),
           { id: 'stages', label: '단계 이력', count: tl.length },
           { id: 'refs', label: '반영 내역', count: refs.length },
           { id: 'network', label: '철도 노선·역', count: p.lines.length + p.stations.length },
@@ -222,7 +289,7 @@ export default async function PlanPage({ params }: { params: Params }) {
                 {otherMilestones.map((m, i) => (
                   <li key={i}>
                     <span>
-                      <StageBadge stage={m.stage} /> {codeLabel('planStage', m.stage)} 예정
+                      <StageBadge stage={m.stage} /> {stageName(m.stage)} 예정
                       {m.note ? <span className="sub">{m.note}</span> : null}
                     </span>
                     <span className="when num">
@@ -241,6 +308,67 @@ export default async function PlanPage({ params }: { params: Params }) {
               개통 예정은 발표 시점 기준이며 바뀔 수 있습니다.
             </p>
           </Section>
+
+          {p.metrics.length ? (
+            <Section id="metrics" title="사업 규모·공정" sub="기준 시점별 공식 자료 값">
+              <dl className="kv surface" style={{ padding: 'var(--kr-space-4)' }}>
+                {cost ? (
+                  <>
+                    <dt>{codeLabel('planMetricKind', 'total_cost')}</dt>
+                    <dd>
+                      <span className="num">{fmtEok(cost.value)}</span>
+                      {metricRef(cost)} <span className="muted">· {asOfText(cost)}</span>
+                      {cost.raw ? <span className="name-sub">원문: {cost.raw}</span> : null}
+                      {cost.note ? <span className="name-sub">{cost.note}</span> : null}
+                    </dd>
+                  </>
+                ) : null}
+                {progress ? (
+                  <>
+                    <dt>{codeLabel('planMetricKind', 'progress')}</dt>
+                    <dd>
+                      <span className="num">{fmtPercent(progress.value)}</span>
+                      {metricRef(progress)} <span className="muted">· {asOfText(progress)}</span>
+                      {progress.note ? <span className="name-sub">{progress.note}</span> : null}
+                    </dd>
+                  </>
+                ) : null}
+                {period ? (
+                  <>
+                    <dt>사업기간</dt>
+                    <dd>
+                      <span className="num">{period}</span>
+                      {metricRef(periodStart ?? periodEnd)}
+                      {periodStart && periodEnd && periodEnd.source_id !== periodStart.source_id
+                        ? metricRef(periodEnd)
+                        : null}{' '}
+                      <span className="muted">· {asOfText(periodEnd ?? periodStart)}</span>
+                    </dd>
+                  </>
+                ) : null}
+              </dl>
+              {progressRows.length > 1 ? (
+                <>
+                  <h3 style={{ fontSize: 'var(--kr-text-sm)', margin: 'var(--kr-space-4) 0 var(--kr-space-2)' }}>
+                    공정률 이력
+                  </h3>
+                  <ul className="ulist surface">
+                    {[...progressRows]
+                      .sort((a, b) => compareFuzzy(b.as_of, a.as_of))
+                      .map((m, i) => (
+                        <li key={`pr-${i}`}>
+                          <span>{m.as_of?.value ? <FuzzyDateText value={m.as_of} /> : '기준 시점 미확인'}</span>
+                          <span className="when num">
+                            {fmtPercent(m.value)}
+                            {metricRef(m)}
+                          </span>
+                        </li>
+                      ))}
+                  </ul>
+                </>
+              ) : null}
+            </Section>
+          ) : null}
 
           <Section id="stages" title="단계 이력" sub="날짜·출처가 있는 것만 · 최신순">
             <StageTimeline items={tl} />

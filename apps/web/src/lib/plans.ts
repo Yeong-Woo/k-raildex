@@ -1,11 +1,15 @@
 /**
  * 계획 화면 규칙(순수 함수 — test/plans.test.ts).
- * - 12칸 단계 진행 띠(06 문서 4-1절): 칸마다 도달 연도(단계 이력 중 '도달'), 현재 칸, 기대 일정이 있는 앞 칸("예정")
+ * - 단계 진행 띠(06 문서 4-1절, 0013): 추진 방식별 칸(STAGE_TRACK) — 칸마다 도달 연도(단계 이력 중 '도달'), 현재 칸,
+ *   기대 일정이 있는 앞 칸("예정"). 띠에 없는 단계에 도달했으면 진행도 자리에 끼워 넣는다
  * - 목록 필터(06 문서 2절 `/plans/`: 차수·구분·단계·권역·범위) — 기존 사이트 기본 차수는 제4차 국가철도망(legacy site-structure 1절)
  */
 import {
   codeLabel,
+  formatFuzzy,
   PLAN_STAGE_PROGRESS,
+  STAGE_TRACK,
+  stageLabel as contractStageLabel,
   type Code,
   type FuzzyDate,
   type PublicPlanListItem,
@@ -13,24 +17,31 @@ import {
 import { STAGE_GROUP, type StageGroup } from '@k-raildex/ui/tokens';
 
 type Stage = Code<'planStage'>;
+type Delivery = Code<'planDelivery'>;
 
-/** 진행 띠 12칸 순서(구상 → 개통). 폐기·휴면은 띠 밖 */
-export const STAGE_STRIP: readonly Stage[] = (Object.keys(PLAN_STAGE_PROGRESS) as Stage[])
-  .filter((s) => PLAN_STAGE_PROGRESS[s] >= 0)
-  .sort((a, b) => PLAN_STAGE_PROGRESS[a] - PLAN_STAGE_PROGRESS[b]);
+/** 추진 방식별 진행 띠 칸 순서(구상 → 개통). 방식이 없으면 재정 철도. 추가검토·폐기·휴면은 띠 밖 */
+export function stageTrack(delivery: Delivery | null | undefined): readonly Stage[] {
+  return STAGE_TRACK[delivery ?? 'public'];
+}
 
-/** 띠 칸에 쓰는 짧은 이름 */
+/** 띠 칸에 쓰는 짧은 이름(도시철도는 같은 코드에 다른 이름 — stripLabel) */
 const STAGE_STRIP_LABEL: Readonly<Record<Stage, string>> = {
   review_listed: '추가검토',
   concept: '구상',
   plan_listed: '계획 반영',
+  private_proposal: '민간제안',
   prefeasibility: '사전타당성',
   feasibility: '예비타당성',
+  pfi_test: '적격성조사',
   strategic_eia: '전략환경',
   basic_plan: '기본계획',
+  third_party_notice: '제3자 공고',
+  negotiator: '협상대상자',
+  concession: '실시협약',
   basic_design: '기본설계',
   eia: '환경영향',
   detail_design: '실시설계',
+  implementation_approved: '실시계획 승인',
   construction: '공사',
   trial_run: '시운전',
   opened: '개통',
@@ -40,10 +51,21 @@ const STAGE_STRIP_LABEL: Readonly<Record<Stage, string>> = {
 
 export type StripState = 'done' | 'current' | 'expected' | 'todo';
 
+/** 띠 칸 짧은 이름. 도시철도는 방식별 이름(contracts stageLabel)이 다르면 그것 */
+export function stripLabel(stage: Stage, delivery?: Delivery | null): string {
+  if (delivery === 'urban') {
+    const own = contractStageLabel(stage, delivery);
+    if (own !== codeLabel('planStage', stage)) return own;
+  }
+  return STAGE_STRIP_LABEL[stage];
+}
+
 export interface StripCell {
   stage: Stage;
   n: number;
   label: string;
+  /** 긴 이름(추진 방식별 — title·화면 읽기용) */
+  title: string;
   state: StripState;
   /** 도달 연도(단계 이력) 또는 기대 연도("2027 예정") */
   year: string | null;
@@ -62,13 +84,16 @@ interface MilestoneLike {
 const yearOf = (f: FuzzyDate | null | undefined) => (f?.value ? f.value.slice(0, 4) : null);
 
 /**
- * 12칸 띠. 현재 단계 = stage(폐기·휴면이면 도달 이력 중 가장 높은 단계까지만 done, 현재 칸 없음).
- * 도달 연도는 가장 이른 '도달' 이력, 현재 단계 뒤 칸은 기대 일정(milestones)이 있으면 expected.
+ * 진행 띠. 칸 = 추진 방식의 STAGE_TRACK + (띠에 없지만 현재 단계이거나 도달한 단계 — 진행도 자리에 끼움).
+ * 현재 단계 = stage(추가검토·폐기·휴면이면 도달 이력 중 가장 높은 단계까지만 done, 현재 칸 없음).
+ * 같은 진행도 칸(예: 기본계획·제3자 제안공고)은 현재 단계만 current, 나머지는 도달했으면 done.
+ * 도달 연도는 가장 이른 '도달' 이력('미확보'는 도달이 아님), 현재 단계 뒤 칸은 기대 일정(milestones)이 있으면 expected.
  */
 export function stageStrip(
   stage: Stage | null,
   events: readonly StageEventLike[],
   milestones: readonly MilestoneLike[],
+  delivery: Delivery | null = null,
 ): StripCell[] {
   const reached = new Map<Stage, string>();
   for (const e of events) {
@@ -90,15 +115,84 @@ export function stageStrip(
     const y = yearOf(m.expected);
     if (y && !expected.has(m.stage)) expected.set(m.stage, y);
   }
-  return STAGE_STRIP.map((s, i) => {
+  // 띠 칸: 방식의 칸 + 띠 밖 단계(현재·도달) — 같은 진행도 칸 뒤에 끼운다
+  const track = [...stageTrack(delivery)];
+  const extra = [...(stopped ? [] : [stage]), ...reached.keys()].filter(
+    (s): s is Stage => s != null && PLAN_STAGE_PROGRESS[s] >= 0,
+  );
+  for (const s of extra) {
+    if (track.includes(s)) continue;
+    const p = PLAN_STAGE_PROGRESS[s];
+    const at = track.findIndex((t) => PLAN_STAGE_PROGRESS[t] > p);
+    track.splice(at < 0 ? track.length : at, 0, s);
+  }
+  return track.map((s, i) => {
     const p = PLAN_STAGE_PROGRESS[s];
     let state: StripState;
     if (p < cur || (stopped && p === cur)) state = 'done';
-    else if (p === cur) state = 'current';
+    else if (p === cur) state = s === stage ? 'current' : reached.has(s) ? 'done' : 'todo';
     else state = expected.has(s) ? 'expected' : 'todo';
     const year = state === 'expected' ? `${expected.get(s)} 예정` : reached.get(s) ? (reached.get(s) as string) : null;
-    return { stage: s, n: i + 1, label: STAGE_STRIP_LABEL[s], state, year };
+    return { stage: s, n: i + 1, label: stripLabel(s, delivery), title: contractStageLabel(s, delivery), state, year };
   });
+}
+
+/** 띠 밖 상태(추가검토·폐기·휴면) — 띠 아래 안내로 보인다 */
+export function stripOutsideStage(stage: Stage | null): Stage | null {
+  return stage && PLAN_STAGE_PROGRESS[stage] < 0 ? stage : null;
+}
+
+// ------------------------------------------------------------------ 최초 추진 근거·사업 수치(0013)
+
+export interface OriginLike {
+  item_id: string;
+  program_id: string;
+  program_name_ko: string;
+  item_label: string | null;
+  notice_number: string | null;
+  notice_date: FuzzyDate | null;
+}
+
+/** "제4차 국가철도망 구축계획(제2021-936호, 2021-07-05)" — 고시 번호·날짜가 없으면 괄호를 줄인다 */
+export function originProgramText(o: OriginLike): string {
+  const notice = [o.notice_number, o.notice_date?.value ? formatFuzzy(o.notice_date) : null].filter(Boolean).join(', ');
+  return notice ? `${o.program_name_ko}(${notice})` : o.program_name_ko;
+}
+
+interface MetricLike {
+  kind: Code<'planMetricKind'>;
+  value: number;
+  as_of: FuzzyDate | null;
+  source_id: string;
+}
+
+/** 종류별 가장 늦은 기준 시점의 값(기준 시점 없는 값은 가장 앞선 것으로 본다) */
+export function latestMetrics<M extends MetricLike>(metrics: readonly M[]): Map<M['kind'], M> {
+  const out = new Map<M['kind'], M>();
+  for (const m of metrics) {
+    const prev = out.get(m.kind);
+    if (!prev || (m.as_of?.value ?? '') >= (prev.as_of?.value ?? '')) out.set(m.kind, m);
+  }
+  return out;
+}
+
+/** 공정률 "25.4%" */
+export function fmtPercent(v: number): string {
+  return `${Number(v.toFixed(1)).toLocaleString('ko-KR')}%`;
+}
+
+/** 사업기간 "2014~2029년" — 한쪽만 있으면 "2014년~"·"~2029년" */
+export function fmtPeriod(start: number | null | undefined, end: number | null | undefined): string | null {
+  if (start == null && end == null) return null;
+  if (start == null) return `~${end}년`;
+  if (end == null) return `${start}년~`;
+  return `${start}~${end}년`;
+}
+
+/** 조사 결과 "B/C 0.76 · AHP 0.453"(없으면 null) */
+export function studyResultText(e: { bc?: number | null; ahp?: number | null }): string | null {
+  const parts = [e.bc != null ? `B/C ${e.bc}` : null, e.ahp != null ? `AHP ${e.ahp}` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
 }
 
 // ------------------------------------------------------------------ 목록 필터
@@ -189,8 +283,8 @@ export function planMatches(p: PlanLike, f: PlanFilter, areaMatches: (areas: rea
 
 /** 정렬: 단계 진행도 높은 것 먼저(개통 제외는 앞), 같으면 이름 */
 export function comparePlans(a: PublicPlanListItem, b: PublicPlanListItem): number {
-  const pa = a.stage_progress < 0 ? -2 : a.stage_progress === 11 ? -1 : a.stage_progress;
-  const pb = b.stage_progress < 0 ? -2 : b.stage_progress === 11 ? -1 : b.stage_progress;
+  const pa = a.stage_progress < 0 ? -2 : a.stage_progress === PLAN_STAGE_PROGRESS.opened ? -1 : a.stage_progress;
+  const pb = b.stage_progress < 0 ? -2 : b.stage_progress === PLAN_STAGE_PROGRESS.opened ? -1 : b.stage_progress;
   return pb - pa || a.name_ko.localeCompare(b.name_ko, 'ko');
 }
 
@@ -200,8 +294,9 @@ export function programGroupOf(kind: string): 'national_rail' | 'metro_network' 
 }
 export const PROGRAM_GROUP_LABEL = { national_rail: '국가철도망', metro_network: '시·도 도시철도망', other: '기타' };
 
-export function stageLabel(s: Stage | null): string {
-  return s ? codeLabel('planStage', s) : '단계 미확인';
+/** 단계 이름(추진 방식별 — 도시철도·민간투자는 이름이 다를 수 있다). 없으면 '단계 미확인' */
+export function stageLabel(s: Stage | null, delivery?: Delivery | null): string {
+  return s ? contractStageLabel(s, delivery) : '단계 미확인';
 }
 
 // ------------------------------------------------------------------ 반영 항목 계보(0009 PL)

@@ -1,7 +1,8 @@
 /**
- * 계획 상세 부품(docs/06 4-1절 "계획 상세"): 12칸 단계 진행 띠, 기대 일정 상자, 단계 이력 타임라인.
+ * 계획 상세 부품(docs/06 4-1절 "계획 상세"): 단계 진행 띠(추진 방식별 칸, 0013), 기대 일정 상자, 단계 이력 타임라인.
  * 색만으로 단계를 전달하지 않는다 — 칸마다 번호·이름·연도, 현재 칸 aria-current="step", 예정 칸은 빗금 + "예정" 글자.
  */
+import type { ReactNode } from 'react';
 import { codeLabel, type Code, type FuzzyDate } from '@k-raildex/contracts';
 import { STAGE_GROUP } from '@k-raildex/ui/tokens';
 import { formatFuzzy, fuzzyDateTime } from '@/lib/format';
@@ -11,17 +12,28 @@ import { StageBadge } from './badges';
 
 type Stage = Code<'planStage'>;
 
-export function StageStrip({ cells, stopped }: { cells: StripCell[]; stopped?: Stage | null }) {
+export function StageStrip({
+  cells,
+  stopped,
+  before,
+}: {
+  cells: StripCell[];
+  /** 띠 밖 상태(추가검토·폐기·휴면) */
+  stopped?: Stage | null;
+  /** 띠 위 한 줄(최초 추진 근거 등) */
+  before?: ReactNode;
+}) {
   return (
     <div className="track-wrap">
-      <ol className="track" aria-label="사업 단계 진행(12단계)">
+      {before}
+      <ol className="track" aria-label={`사업 단계 진행(${cells.length}단계)`}>
         {cells.map((c) => (
           <li
             key={c.stage}
             className={c.state}
             aria-current={c.state === 'current' ? 'step' : undefined}
             style={{ ['--g' as string]: `var(--kr-stage-${STAGE_GROUP[c.stage]})` }}
-            title={codeLabel('planStage', c.stage)}
+            title={c.title}
           >
             <span className="n">{c.n}</span>
             {c.label}
@@ -33,7 +45,16 @@ export function StageStrip({ cells, stopped }: { cells: StripCell[]; stopped?: S
       </ol>
       {stopped ? (
         <p className="note" style={{ marginTop: 'var(--kr-space-3)' }}>
-          이 계획은 <b>{codeLabel('planStage', stopped)}</b> 상태입니다. 띠는 그 전까지 도달한 단계를 보입니다.
+          {stopped === 'review_listed' ? (
+            <>
+              이 계획은 상위 계획에 <b>{codeLabel('planStage', stopped)}</b> 사업으로만 실려 있어 시행이 정해지지
+              않았습니다. 띠는 그 전까지 도달한 단계를 보입니다.
+            </>
+          ) : (
+            <>
+              이 계획은 <b>{codeLabel('planStage', stopped)}</b> 상태입니다. 띠는 그 전까지 도달한 단계를 보입니다.
+            </>
+          )}
         </p>
       ) : null}
     </div>
