@@ -9,7 +9,8 @@ import { codeLabel, codes } from '@k-raildex/contracts';
 import { LineChip, ReviewBadge, StatusBadge, FuzzyDateText } from '@/components/badges';
 import { FilterRow, LinkTabs } from '@/components/tabs';
 import { getLines, getRegionIndex } from '@/lib/data';
-import { areaCounts, areaLabel, areaMatches, byKo } from '@/lib/filters';
+import { areaCounts, areaLabel } from '@/lib/filters';
+import { lineListView } from '@/lib/line-list';
 import { fmtKm, fmtNum } from '@/lib/format';
 import { pageMeta } from '@/lib/site';
 import { firstParam, paths, pickParam, withQuery } from '@/lib/urls';
@@ -44,29 +45,21 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
 
   const [all, regions] = await Promise.all([getLines(), getRegionIndex()]);
   const base = all.filter((l) => (!wide || l.is_wide_area) && (status === 'all' || l.status === status));
-  const inClass = base.filter((l) => inClassOf(l, cls));
-  const matched = inClass.filter((l) => areaMatches(l.areas, area)).sort(byKo);
-  // 시설 지선(기지선·연결선·삼각선) — 본선이 보이면 본선 아래로 접는다. 시설 지선은 대개 여객 미취급이라
-  // 법적 분류 탭과 상관없이(권역·상태 조건만 맞으면) 본선 아래에 모은다
-  const matchedIds = new Set(matched.map((l) => l.id));
-  const folded = new Map<string, typeof matched>();
-  for (const l of base.filter((x) => areaMatches(x.areas, area)).sort(byKo)) {
-    if (l.line_role && l.branch_of && matchedIds.has(l.branch_of.id)) {
-      const list = folded.get(l.branch_of.id) ?? [];
-      list.push(l);
-      folded.set(l.branch_of.id, list);
-    }
-  }
-  const foldedIds = new Set([...folded.values()].flat().map((l) => l.id));
-  const shown = matched.filter((l) => !foldedIds.has(l.id));
-
+  // 탭 숫자 = 그 탭을 눌렀을 때 보이는 개수(접힌 지선 제외, 다른 필터는 지금 값 — 2026-12-04)
+  const view = (c: LineClass, a: string) => lineListView(base, (l) => inClassOf(l, c), a);
+  const { shown, folded, foldedCount } = view(cls, area);
   const classTabs = CLASSES.map((c) => ({
     value: c,
     label: classLabel(c),
-    count: base.filter((l) => inClassOf(l, c)).length,
+    count: view(c, area).shown.length,
     href: link({ class: c }),
   }));
-  const areaTabs = areaCounts(inClass).map((a) => ({ ...a, label: areaLabel(a.value), href: link({ area: a.value }) }));
+  const areaTabs = areaCounts(base.filter((l) => inClassOf(l, cls))).map((a) => ({
+    ...a,
+    count: view(cls, a.value).shown.length,
+    label: areaLabel(a.value),
+    href: link({ area: a.value }),
+  }));
   const statusTabs = STATUSES.filter((s) => s === 'all' || all.some((l) => l.status === s)).map((s) => ({
     value: s,
     label: s === 'all' ? '전체' : codeLabel('status', s),
@@ -106,7 +99,7 @@ export default async function LinesPage({ searchParams }: { searchParams: SP }) 
       </div>
       <p className="muted num" style={{ fontSize: 'var(--kr-text-sm)' }} aria-live="polite">
         {fmtNum(shown.length)}개 노선
-        {foldedIds.size ? ` · 본선 아래 접은 기지선·연결선·삼각선 ${fmtNum(foldedIds.size)}개` : ''}
+        {foldedCount ? ` · 본선 아래 접은 기지선·연결선·삼각선 ${fmtNum(foldedCount)}개` : ''}
       </p>
       {shown.length === 0 ? <p className="empty surface">조건에 맞는 노선이 없습니다.</p> : null}
       {groups

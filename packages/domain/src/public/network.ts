@@ -186,7 +186,8 @@ const STATION_LIST_SQL = `
 WITH vl AS (
   SELECT v.station_id, array_agg(v.line_id ORDER BY v.line_id) AS line_ids,
          coalesce(array_agg(DISTINCT v.station_code ORDER BY v.station_code) FILTER (WHERE v.station_code IS NOT NULL), '{}') AS codes,
-         array_agg(DISTINCT v.rail_class ORDER BY v.rail_class) AS classes,
+         -- 착공 전 노선은 법적 분류가 비어 있을 수 있다(0065) — 분류 목록에서 뺀다(비면 아래 coalesce 로 일반철도)
+         array_agg(DISTINCT v.rail_class ORDER BY v.rail_class) FILTER (WHERE v.rail_class IS NOT NULL) AS classes,
          bool_or(l.review_status = 'verified') AS line_verified
     FROM v_station_line v JOIN line l ON l.id = v.line_id JOIN v_public_line pv ON pv.line_id = v.line_id GROUP BY v.station_id
 ), vs AS (

@@ -1,7 +1,8 @@
 /**
  * 목록 필터 규칙(순수 함수 — test/filters.test.ts). 기능 명세는 docs/legacy/design/site-structure.md 13-1절:
  * - 권역 필터 기본값은 전체. `national`(전국) 항목은 어느 권역 탭에서도 보인다.
- * - 분류 탭 숫자는 권역과 무관한 전체 합계, 권역 탭 숫자는 현재 분류 탭 기준.
+ * - 탭 숫자 = 그 탭을 눌렀을 때 보이는 개수(2026-12-04 — 다른 필터는 지금 값 그대로). 옛 규칙(분류 탭 = 권역과 무관한 합계)은
+ *   권역을 고르면 탭 숫자와 목록 개수가 달라 혼란스러워 바꿨다.
  */
 import { codes, type Code } from '@k-raildex/contracts';
 

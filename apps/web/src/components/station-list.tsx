@@ -74,12 +74,14 @@ export async function StationList({
     ? shown.slice((Math.min(pageNo, pages) - 1) * PAGE_SIZE, Math.min(pageNo, pages) * PAGE_SIZE)
     : shown;
 
+  // 탭 숫자 = 그 탭을 눌렀을 때 보이는 개수(다른 필터는 지금 값 그대로 — 2026-12-04)
+  const inArea = byText.filter(({ s }) => areaMatches(s.areas, area));
   const classTabs = [
-    { value: 'all', label: '전체', count: byText.length, href: link({ class: 'all' }) },
+    { value: 'all', label: '전체', count: inArea.length, href: link({ class: 'all' }) },
     ...STOP_CLASS_ORDER.map((c) => ({
       value: c,
       label: STOP_CLASS_LABEL[c],
-      count: byText.filter(({ classes }) => classes.includes(c)).length,
+      count: inArea.filter(({ classes }) => classes.includes(c)).length,
       href: link({ class: c }),
     })),
   ];
@@ -91,7 +93,13 @@ export async function StationList({
   const openedTabs = OPENED_FILTERS.map((o) => ({
     value: o,
     label: OPENED_LABEL[o],
-    count: o === 'all' ? items.length : items.filter((s) => openedOf(s.status) === o).length,
+    count: withClass.filter(
+      ({ s, classes }) =>
+        (o === 'all' || openedOf(s.status) === o) &&
+        textMatches(q, s.name_ko, s.display_name, s.name_en, ...s.station_codes) &&
+        (cls === 'all' || (classes as string[]).includes(cls)) &&
+        areaMatches(s.areas, area),
+    ).length,
     href: link({ opened: o }),
   }));
   const kindTabs = KINDS.map((k) => ({ value: k, label: KIND_LABEL[k], href: link({ kind: k }) }));

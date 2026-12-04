@@ -54,7 +54,8 @@ export default async function ServicesPage({ searchParams }: { searchParams: SP 
             items={GROUPS.map((g) => ({
               value: g,
               label: GROUP_LABEL[g],
-              count: all.filter((s) => serviceGroupOf(s.kind) === g).length,
+              // 탭 숫자 = 그 탭을 눌렀을 때 보이는 개수(권역은 지금 값 — 2026-12-04)
+              count: all.filter((s) => serviceGroupOf(s.kind) === g && areaMatches(s.areas, area)).length,
               href: withQuery(paths.services(), {}, { group: g, area }, defaults),
             }))}
           />
@@ -65,11 +66,16 @@ export default async function ServicesPage({ searchParams }: { searchParams: SP 
             label="종류"
             current={kindOk}
             items={[
-              { value: 'all', label: '전체', count: inGroup.length, href: link({ kind: 'all' }) },
+              {
+                value: 'all',
+                label: '전체',
+                count: inGroup.filter((s) => areaMatches(s.areas, area)).length,
+                href: link({ kind: 'all' }),
+              },
               ...kinds.map((k) => ({
                 value: k,
                 label: codeLabel('serviceKind', k),
-                count: inGroup.filter((s) => s.kind === k).length,
+                count: inGroup.filter((s) => s.kind === k && areaMatches(s.areas, area)).length,
                 href: link({ kind: k }),
               })),
             ]}
